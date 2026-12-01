@@ -187,7 +187,7 @@ export class ToOrderLineDto {
 }
 
 export class CurrencyAmountDto {
-  @ApiProperty({ example: 'USD' })
+  @ApiProperty({ description: 'Código ISO 4217 de la moneda de la sede' })
   currency!: string;
 
   @ApiProperty()
