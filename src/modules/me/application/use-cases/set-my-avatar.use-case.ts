@@ -1,28 +1,35 @@
+import { randomBytes } from 'node:crypto';
+import { readFile, rm, writeFile } from 'node:fs/promises';
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import type { UserProfileRepository } from '../../domain/ports/user-profile-repository.port';
 import { USER_PROFILE_REPOSITORY } from '../../domain/ports/user-profile-repository.port';
 import type { FileStoragePort } from '../../../../shared/storage/file-storage.port';
 import { FILE_STORAGE } from '../../../../shared/storage/file-storage.port';
 import { IMMUTABLE_CACHE_CONTROL } from '../../../../shared/storage/public-file-cache';
-import {
-  hashLocalFile,
-  readLocalRange,
-} from '../../../../shared/storage/local-file';
+import { hashLocalFile } from '../../../../shared/storage/local-file';
 import { avatarKeyOf } from '../avatar-url.util';
 import { sniffAvatarImage } from '../avatar-image';
+import {
+  LOGO_EXTENSION,
+  LOGO_MAX_SIDE,
+  LOGO_OUTPUT_TYPE,
+} from '../../../clinic-settings/domain/logo-image';
+import type { LogoImageCodec } from '../../../clinic-settings/domain/ports/logo-image-codec.port';
+import { LOGO_IMAGE_CODEC } from '../../../clinic-settings/domain/ports/logo-image-codec.port';
 import {
   UPLOAD_STORAGE_BUDGET_MS,
   withStorageBudget,
 } from '../../../../shared/storage/storage-budget';
 
-const EXT_BY_MIME: Record<string, string> = {
-  'image/png': 'png',
-  'image/jpeg': 'jpg',
-  'image/webp': 'webp',
-};
+const ACCEPTED_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 
-/** Bytes del principio que bastan para reconocer PNG, JPEG y WebP. */
-const SNIFF_BYTES = 16;
+export const AVATAR_MESSAGES = {
+  type: 'Formato de imagen no admitido.',
+  mismatch: 'El contenido del archivo no coincide con el tipo de imagen.',
+  damaged:
+    'La imagen no es válida o está dañada. Expórtala de nuevo y vuelve a subirla.',
+  dimensions: `La imagen es demasiado grande: como mucho ${LOGO_MAX_SIDE} × ${LOGO_MAX_SIDE} píxeles.`,
+} as const;
 
 export interface SetMyAvatarInput {
   userId: string;
@@ -37,6 +44,8 @@ export class SetMyAvatarUseCase {
     @Inject(USER_PROFILE_REPOSITORY)
     private readonly repo: UserProfileRepository,
     @Inject(FILE_STORAGE) private readonly storage: FileStoragePort,
+    // SEC-012: el mismo re-codificado que el logo (DX-019-bis).
+    @Inject(LOGO_IMAGE_CODEC) private readonly codec: LogoImageCodec,
   ) {}
 
   /** Revisión M-1: guardar y borrar el anterior caben en el proxy de la web. */
@@ -45,33 +54,57 @@ export class SetMyAvatarUseCase {
   }
 
   private async set(input: SetMyAvatarInput): Promise<{ avatarUrl: string }> {
-    const ext = EXT_BY_MIME[input.contentType];
-    if (!ext) {
-      throw new BadRequestException('Formato de imagen no admitido.');
+    if (!ACCEPTED_TYPES.has(input.contentType)) {
+      throw new BadRequestException(AVATAR_MESSAGES.type);
     }
+    // El multer ya cortó en 2 MB: leerlo entero para decodificarlo es acotado.
+    const original = await readFile(input.filePath);
     // DX-084: el contenido debe ser de verdad el tipo declarado (la etiqueta
-    // del multipart la pone el cliente y fija la extensión con la que se sirve).
-    const head = await readLocalRange(input.filePath, 0, SNIFF_BYTES);
-    if (sniffAvatarImage(head) !== input.contentType) {
-      throw new BadRequestException(
-        'El contenido del archivo no coincide con el tipo de imagen.',
-      );
+    // del multipart la pone el cliente).
+    const type = sniffAvatarImage(original);
+    if (type !== input.contentType) {
+      throw new BadRequestException(AVATAR_MESSAGES.mismatch);
     }
-    // DX-084: clave sin PII (el id del usuario) y es lo que va a la BD.
-    // DX-259 (OPS-039): con la versión del contenido (16 hex de su SHA-256),
-    // así la URL de un avatar no cambia nunca de contenido y el navegador lo
-    // guarda en caché sin volver a pedirlo; cambiar de avatar cambia la URL.
-    const { sha256 } = await hashLocalFile(input.filePath);
-    const key = `avatars/${input.userId}-${sha256.toString('hex').slice(0, 16)}.${ext}`;
-    const current = await this.repo.findUserById(input.userId);
+    // SEC-012: el avatar es PÚBLICO; nunca se guarda lo que manda el
+    // navegador tal cual. Se re-codifica desde los píxeles: sin EXIF (la
+    // ubicación de la foto), sin lo pegado tras el final (un «políglota»), con
+    // la orientación aplicada y ≤ 1024 px de lado. WebP sale PNG.
+    const output = LOGO_OUTPUT_TYPE[type];
+    const result = await this.codec
+      .reencode(original, { input: type, output })
+      .catch(() => ({ ok: false as const, reason: 'damaged' as const }));
+    if (!result.ok) {
+      throw new BadRequestException(AVATAR_MESSAGES[result.reason]);
+    }
+    const encodedPath = `${input.filePath}.reencoded`;
+    await writeFile(encodedPath, result.bytes);
+    try {
+      return await this.store(input.userId, encodedPath, output);
+    } finally {
+      await rm(encodedPath, { force: true });
+    }
+  }
+
+  private async store(
+    userId: string,
+    filePath: string,
+    contentType: keyof typeof LOGO_EXTENSION,
+  ): Promise<{ avatarUrl: string }> {
+    // SEC-012: el nombre no lleva el id del usuario ni se puede adivinar
+    // (64 bits aleatorios). DX-259 (OPS-039): detrás, la versión del contenido
+    // (16 hex de su SHA-256): la URL de un avatar no cambia nunca de contenido
+    // y el navegador lo guarda en caché sin volver a pedirlo.
+    const { sha256 } = await hashLocalFile(filePath);
+    const key = `avatars/${randomBytes(8).toString('hex')}-${sha256.toString('hex').slice(0, 16)}.${LOGO_EXTENSION[contentType]}`;
+    const current = await this.repo.findUserById(userId);
     const previous = avatarKeyOf(current?.avatarKey ?? null);
 
     // Primero el nuevo y la columna; si algo falla, el avatar anterior sigue
     // intacto y referenciado.
-    await this.storage.saveFile(key, input.filePath, input.contentType, {
+    await this.storage.saveFile(key, filePath, contentType, {
       cacheControl: IMMUTABLE_CACHE_CONTROL,
     });
-    await this.repo.updateAvatarKey(input.userId, key);
+    await this.repo.updateAvatarKey(userId, key);
 
     if (previous && previous !== key) {
       // Excepción justificada al borrado blando: borra el FICHERO anterior del

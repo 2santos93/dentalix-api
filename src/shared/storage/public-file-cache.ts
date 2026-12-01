@@ -1,8 +1,8 @@
 /**
  * DX-259 (OPS-039): caché de los ficheros públicos (avatares).
  *
- * Un avatar con versión en el nombre (`<userId>-<16 hex del contenido>.<ext>`,
- * `set-my-avatar`) nunca cambia de contenido: el navegador lo guarda un año
+ * Un avatar con versión en el nombre (`<16 hex aleatorios>-<16 hex del
+ * contenido>.<ext>` desde SEC-012; `<userId>-<16 hex>` antes, `set-my-avatar`) nunca cambia de contenido: el navegador lo guarda un año
  * sin volver a preguntar. Uno de antes (`<userId>.<ext>`), 5 minutos y luego
  * revalida con su ETag (304).
  */

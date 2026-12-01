@@ -1,7 +1,11 @@
 import './s3-avatar-env';
 import { INestApplication } from '@nestjs/common';
 import { Prisma, PrismaClient } from '@prisma/client';
-import { createHash } from 'node:crypto';
+import sharp from 'sharp';
+import {
+  JPEG_WITH_EXIF,
+  makePng,
+} from '../../src/modules/clinic-settings/__fixtures__/logo-fixtures';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { S3FileStorage } from '../../src/shared/storage/s3-file-storage';
@@ -84,18 +88,15 @@ describeWithMinio('Avatar con S3 y dos réplicas (e2e)', (cfg) => {
     userId = reg.body.userId;
   });
 
-  /** DX-259: clave versionada con los 16 hex del SHA-256 del contenido. */
-  const versioned = (bytes: Buffer, ext: string): string =>
-    `avatars/${userId}-${createHash('sha256').update(bytes).digest('hex').slice(0, 16)}.${ext}`;
-  const PNG = Buffer.from('89504e470d0a1a0a', 'hex');
-  const JPG = Buffer.from('ffd8ffe000104a464946', 'hex');
+  /** SEC-012: `<16 hex aleatorios>-<16 hex del contenido>.<ext>`, sin el id. */
+  const versioned = (ext: string): RegExp =>
+    new RegExp(`^avatars/[0-9a-f]{16}-[0-9a-f]{16}\\.${ext}$`);
+  const PNG = makePng(4, 4);
+  const JPG = JPEG_WITH_EXIF;
+  const created: string[] = [];
 
   afterAll(async () => {
-    for (const key of [
-      versioned(PNG, 'png'),
-      versioned(JPG, 'jpg'),
-      `avatars/${userId}.webp`,
-    ]) {
+    for (const key of [...created, `avatars/${userId}.webp`]) {
       await bucket.delete(key);
     }
     await cleanup();
@@ -113,11 +114,14 @@ describeWithMinio('Avatar con S3 y dos réplicas (e2e)', (cfg) => {
       .attach('file', png, { filename: 'a.png', contentType: 'image/png' })
       .expect(200);
     const avatarUrl = (up.body as { avatarUrl: string }).avatarUrl;
-    expect(avatarUrl).toBe(
-      `${process.env.FILES_PUBLIC_BASE_URL}/${versioned(png, 'png')}`,
-    );
-    expect(await storedKey()).toBe(versioned(png, 'png'));
-    expect((await bucket.read(versioned(png, 'png')))?.bytes).toEqual(png);
+    const key = (await storedKey())!;
+    created.push(key);
+    expect(key).toMatch(versioned('png'));
+    expect(key).not.toContain(userId);
+    expect(avatarUrl).toBe(`${process.env.FILES_PUBLIC_BASE_URL}/${key}`);
+    // SEC-012: en el bucket va la imagen re-codificada, no lo subido.
+    const inBucket = (await bucket.read(key))!.bytes;
+    expect((await sharp(inBucket).metadata()).format).toBe('png');
 
     const served = await request(replicaB.getHttpServer())
       .get(pathOf(avatarUrl))
@@ -126,7 +130,7 @@ describeWithMinio('Avatar con S3 y dos réplicas (e2e)', (cfg) => {
     expect(served.headers['cache-control']).toBe(
       'public, max-age=31536000, immutable',
     );
-    expect(served.body as Buffer).toEqual(png);
+    expect(served.body as Buffer).toEqual(inBucket);
   });
 
   it('reemplaza en la réplica B: el antiguo se borra del bucket y A sirve el nuevo', async () => {
@@ -138,16 +142,23 @@ describeWithMinio('Avatar con S3 y dos réplicas (e2e)', (cfg) => {
       .attach('file', jpg, { filename: 'b.jpg', contentType: 'image/jpeg' })
       .expect(200);
     const avatarUrl = (up.body as { avatarUrl: string }).avatarUrl;
-    expect(await storedKey()).toBe(versioned(jpg, 'jpg'));
-    expect(await bucket.read(versioned(PNG, 'png'))).toBeNull();
+    const previous = created.at(-1)!;
+    const key = (await storedKey())!;
+    created.push(key);
+    expect(key).toMatch(versioned('jpg'));
+    expect(await bucket.read(previous)).toBeNull();
 
     await request(replicaA.getHttpServer())
-      .get(`/api/v1/files/${versioned(PNG, 'png')}`)
+      .get(`/api/v1/files/${previous}`)
       .expect(404);
     const served = await request(replicaA.getHttpServer())
       .get(pathOf(avatarUrl))
       .expect(200);
-    expect(served.body as Buffer).toEqual(jpg);
+    expect(served.body as Buffer).toEqual((await bucket.read(key))!.bytes);
+    // SEC-012: la foto sale sin EXIF.
+    expect(
+      (await sharp(served.body as Buffer).metadata()).exif,
+    ).toBeUndefined();
   });
 
   it('un avatar existente con URL absoluta de otro dominio sigue funcionando', async () => {
