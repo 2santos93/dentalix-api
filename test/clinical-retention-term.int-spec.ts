@@ -25,6 +25,7 @@ import {
   waitForTransactionWaiters,
 } from './support/postgres-concurrency';
 import { fixedSedeDay } from './support/sede-clock';
+import { waitFor } from './support/wait-for';
 import { purgeTenants } from './support/tenant-purge';
 
 // DX-330: el plazo de conservación de la HC es una columna de la clínica
@@ -1155,30 +1156,35 @@ describe('cambiar el plazo: suelos, ventana y evento (DX-330, int)', () => {
 
     /** El segundo en la cola espera en el bloqueo de la fila, no en el xid. */
     async function waitForTupleWaiter(): Promise<void> {
-      const deadline = Date.now() + 3000;
-      while (Date.now() < deadline) {
-        const [row] = await raw.$queryRaw<{ waiting: number }[]>`
-          SELECT count(*)::int AS waiting FROM pg_catalog.pg_locks
-           WHERE locktype = 'tuple' AND relation = '"tenants"'::regclass
-             AND NOT granted`;
-        if (row.waiting >= 1) return;
-        await new Promise((resolve) => setTimeout(resolve, 10));
-      }
-      throw new Error('el segundo cambio no llegó a la cola de la clínica');
+      await waitFor(
+        async () => {
+          const [row] = await raw.$queryRaw<{ waiting: number }[]>`
+            SELECT count(*)::int AS waiting FROM pg_catalog.pg_locks
+             WHERE locktype = 'tuple' AND relation = '"tenants"'::regclass
+               AND NOT granted`;
+          return row.waiting >= 1;
+        },
+        'el segundo cambio no llegó a la cola de la clínica',
+        { timeoutMs: 3000 },
+      );
     }
 
     /** Cuál de los `xids` espera ya alguien (pg_locks), sin suponer el orden. */
     async function waitedHolder(xids: string[]): Promise<string> {
-      const deadline = Date.now() + 3000;
-      while (Date.now() < deadline) {
-        const [row] = await raw.$queryRaw<{ xid: string | null }[]>`
-          SELECT min(transactionid::text) AS xid FROM pg_catalog.pg_locks
-           WHERE locktype = 'transactionid' AND NOT granted
-             AND transactionid::text = ANY(${xids}::text[])`;
-        if (row.xid) return row.xid;
-        await new Promise((resolve) => setTimeout(resolve, 10));
-      }
-      throw new Error(`nadie llegó a esperar a ${xids.join(' ni a ')}`);
+      let waited = '';
+      await waitFor(
+        async () => {
+          const [row] = await raw.$queryRaw<{ xid: string | null }[]>`
+            SELECT min(transactionid::text) AS xid FROM pg_catalog.pg_locks
+             WHERE locktype = 'transactionid' AND NOT granted
+               AND transactionid::text = ANY(${xids}::text[])`;
+          waited = row.xid ?? '';
+          return waited !== '';
+        },
+        `nadie llegó a esperar a ${xids.join(' ni a ')}`,
+        { timeoutMs: 3000 },
+      );
+      return waited;
     }
 
     it('archive waits for a raise and sees it', async () => {

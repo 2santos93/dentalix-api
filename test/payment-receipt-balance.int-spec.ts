@@ -22,6 +22,7 @@ import {
   transactionId,
   waitForTransactionWaiters,
 } from './support/postgres-concurrency';
+import { waitFor } from './support/wait-for';
 import type { ReceiptBalanceInTx } from '../src/modules/payments/domain/ports/payment-repository.port';
 import {
   REGIONAL_CARACAS_FIXTURE,
@@ -114,21 +115,20 @@ class InTransactionBarrier {
   wrap(inner: ReceiptBalanceInTx): ReceiptBalanceInTx {
     return async (data) => {
       this.arrived += 1;
-      const deadline = Date.now() + 8000;
-      while (!this.open) {
-        const [row] = await owner.$queryRaw<{ waiting: number }[]>`
-          SELECT count(*)::int AS waiting FROM pg_stat_activity
-           WHERE datname = current_database() AND wait_event_type = 'Lock'`;
-        if (this.arrived + row.waiting >= this.parties) {
+      await waitFor(
+        async () => {
+          if (this.open) return true;
+          const [row] = await owner.$queryRaw<{ waiting: number }[]>`
+            SELECT count(*)::int AS waiting FROM pg_stat_activity
+             WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+          if (this.arrived + row.waiting < this.parties) return false;
           this.open = true;
           this.release.open();
-          break;
-        }
-        if (Date.now() > deadline) {
-          throw new Error('la barrera de la transacción no se completó');
-        }
-        await new Promise((resolve) => setTimeout(resolve, 10));
-      }
+          return true;
+        },
+        'la barrera de la transacción no se completó',
+        { timeoutMs: 8000 },
+      );
       await this.release.wait;
       return inner(data);
     };

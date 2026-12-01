@@ -10,7 +10,7 @@ const TEST = join(__dirname, '..');
 const RACE_SPECS = readdirSync(TEST)
   .filter((f) => /\.(int|e2e)-spec\.ts$/.test(f))
   .filter((f) =>
-    /\b(holdLock|holdPlanRowLock|waitForLockWaiters)\(/.test(
+    /\b(holdLock|holdPlanRowLock|waitForLockWaiters|waitForLockedQuery)\(/.test(
       readFileSync(join(TEST, f), 'utf8'),
     ),
   );
@@ -31,5 +31,21 @@ describe('DX-450: las carreras con candado no duermen para sincronizar', () => {
     const text = readFileSync(join(TEST, file), 'utf8');
     expect(text).not.toMatch(/\bsetTimeout\s*\(/);
     expect(text).not.toMatch(/\bsleep\s*\(/);
+  });
+});
+
+// DX-131 (TST-016): ningún spec de integración sincroniza con una pausa fija;
+// el único sondeo de las esperas de bloqueo vive en test/support/locks.ts (y
+// el genérico, con su condición, en test/support/wait-for.ts).
+const INT_SPECS = readdirSync(TEST).filter((f) => f.endsWith('.int-spec.ts'));
+
+describe('DX-131: los int-spec no duermen con setTimeout(resolve, …)', () => {
+  it('ninguno lo usa', () => {
+    expect(INT_SPECS.length).toBeGreaterThan(100);
+    expect(
+      INT_SPECS.filter((f) =>
+        /setTimeout\(resolve\b/.test(readFileSync(join(TEST, f), 'utf8')),
+      ),
+    ).toEqual([]);
   });
 });

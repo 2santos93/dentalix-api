@@ -14,6 +14,7 @@ import type {
   PerioToothMeasure,
 } from '../src/modules/periodontal/domain/entities/perio-exam.entity';
 import type { SavePerioMeasuresRepoInput } from '../src/modules/periodontal/domain/ports/perio-exam-repository.port';
+import { waitFor } from './support/wait-for';
 
 // DX-103: el guardado del periodontograma va en un lote (≤6 sentencias SQL,
 // BEGIN y COMMIT incluidos) en vez de un upsert por celda (≈224 idas y vueltas),
@@ -53,8 +54,11 @@ function observedPrisma(): { service: PrismaService; queries: string[] } {
 }
 
 /** El evento del COMMIT puede llegar justo después de resolver la promesa. */
-function settle(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 100));
+function settle(queries: string[]): Promise<void> {
+  return waitFor(
+    () => queries.at(-1) === 'COMMIT',
+    'el evento del COMMIT no llegó',
+  );
 }
 
 interface Clinic {
@@ -275,7 +279,7 @@ describe('periodontograma: guardado en lote y lista sin medidas (DX-103, int)', 
           observed.saveMeasures(a.patientId, target, fullChart(seed)),
         );
         expect(result).toBe('ok');
-        await settle();
+        await settle(queries);
         expect(queries.at(-1)).toBe('COMMIT');
         // Se imprime para el informe (antes ≈ 227).
         console.log(
@@ -350,7 +354,7 @@ describe('periodontograma: guardado en lote y lista sin medidas (DX-103, int)', 
           notes: 'solo notas',
         }),
       );
-      await settle();
+      await settle(queries);
       expect(queries.some((q) => q.trim().startsWith('INSERT'))).toBe(false);
       expect(queries.length).toBe(4);
     } finally {
@@ -474,7 +478,7 @@ describe('periodontograma: guardado en lote y lista sin medidas (DX-103, int)', 
             DEFAULT_PERIO_THRESHOLDS,
           ),
         );
-        await settle();
+        await settle(queries);
         console.log(
           `DX-103 listSummaries: ${queries.length} sentencias\n  ${queries.map((q) => q.replace(/\s+/g, ' ').slice(0, 90)).join('\n  ')}`,
         );
