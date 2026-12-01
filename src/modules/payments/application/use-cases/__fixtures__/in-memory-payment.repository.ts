@@ -20,6 +20,7 @@ import {
   PaymentVoidTarget,
   ReceivedPayment,
   ReceivedPaymentGroup,
+  PlanBalancePayments,
   ReferenceMatch,
   SplitPaymentRecord,
   PaymentProofRecord,
@@ -28,7 +29,7 @@ import { civilDateIn, civilNoonIn } from '../../../../../shared/time/civil-day';
 import type { RegionalFormat } from '../../../../../shared/format/regional-format';
 import type { CurrencyTexts } from '../../../../../shared/format/currency-text';
 import { requireLocationFormat } from '../../../../../shared/locations/location-regional';
-import { toCents } from '../../../../../shared/money/money';
+import { fromCents, toCents } from '../../../../../shared/money/money';
 
 // `Payment` (the API-facing entity) deliberately has no `deletedAt` field —
 // same convention as Sale/TreatmentPlan. The fake still has to honour
@@ -422,6 +423,32 @@ export class InMemoryPaymentRepository implements PaymentRepository {
           }
         : null,
     );
+  }
+
+  /** DX-044: como el de Prisma (suma en la moneda del plan, el resto uno a uno). */
+  async balancePayments(
+    treatmentPlanId: string,
+    planCurrency: string,
+  ): Promise<PlanBalancePayments> {
+    const live = await this.listByPlan(treatmentPlanId);
+    let cents = 0;
+    for (const p of live) {
+      if (p.currency === planCurrency) cents += toCents(p.amount);
+    }
+    return {
+      count: live.length,
+      paidInPlanCurrency: fromCents(cents),
+      otherCurrency: live
+        .filter((p) => p.currency !== planCurrency)
+        .map((p) => ({
+          id: p.id,
+          amount: p.amount,
+          currency: p.currency,
+          paidOn: p.paidOn,
+          exchangeRateCurrency: p.exchangeRateCurrency,
+          frozenRate: p.frozenRate,
+        })),
+    };
   }
 
   listByPlan(treatmentPlanId: string): Promise<Payment[]> {

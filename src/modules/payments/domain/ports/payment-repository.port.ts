@@ -257,6 +257,17 @@ export type ListPaymentsReceivedInRangeParams = CivilPeriod;
 /** Abono del período (ya trae `paidOn`, su día civil en la zona de su sede). */
 export type ReceivedPayment = Payment;
 
+/** DX-044: ver `PaymentRepository.balancePayments`. */
+export interface PlanBalancePayments {
+  count: number;
+  paidInPlanCurrency: number;
+  otherCurrency: (PaymentRateState & {
+    id: string;
+    amount: number;
+    paidOn: string;
+  })[];
+}
+
 /**
  * DX-044 (DB-007): los abonos activos del período AGREGADOS en la BD por lo
  * único que decide su conversión: (día civil en la zona de su sede, moneda,
@@ -521,6 +532,18 @@ export interface PaymentRepository {
    * list, and a truncated list would report a wrong balance.
    */
   listByPlan(treatmentPlanId: string): Promise<Payment[]>;
+
+  /**
+   * DX-044 (DB-007): lo que el saldo del plan necesita de sus abonos vivos, en
+   * UNA consulta de abonos: los que están en la moneda del plan, SUMADOS en
+   * la BD (`paidInPlanCurrency`, exacto en NUMERIC); los de otra moneda, uno
+   * a uno (cada uno se convierte por su importe y puede quedar «sin tasa»),
+   * en el orden de `listByPlan`. `count` = todos los abonos vivos.
+   */
+  balancePayments(
+    treatmentPlanId: string,
+    planCurrency: string,
+  ): Promise<PlanBalancePayments>;
 
   /** Active payments (`deletedAt: null`) for a patient, ordered by `paidAt` DESC. */
   listByPatient(patientId: string): Promise<Payment[]>;

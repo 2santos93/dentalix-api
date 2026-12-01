@@ -70,6 +70,7 @@ import {
   PaymentVoidTarget,
   ReceivedPayment,
   ReceivedPaymentGroup,
+  PlanBalancePayments,
   ReferenceMatch,
   SplitPaymentRecord,
   ReceiptBalanceInTx,
@@ -1358,6 +1359,73 @@ export class PrismaPaymentRepository implements PaymentRepository {
         orderBy: [{ paidAt: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
       });
       return this.toEntities(tx, payments);
+    });
+  }
+
+  async balancePayments(
+    treatmentPlanId: string,
+    planCurrency: string,
+  ): Promise<PlanBalancePayments> {
+    return this.prisma.runWithTenant(async (tx) => {
+      // Una sentencia: la fila resumen (id NULL) con la suma y el conteo de
+      // los abonos en la moneda del plan, y los de otra moneda uno a uno.
+      const rows = await tx.$queryRaw<
+        {
+          id: string | null;
+          amount: Prisma.Decimal | null;
+          count: number;
+          currency: string;
+          locationId: string | null;
+          paidAt: Date | null;
+          exchangeRateCurrency: string | null;
+          exchangeRateFrom: Prisma.Decimal | null;
+          exchangeRateTo: Prisma.Decimal | null;
+          exchangeRateSource: ExchangeRateSource | null;
+          exchangeRateDate: Date | null;
+        }[]
+      >`
+        (SELECT NULL::uuid AS "id", sum(p."amount") AS "amount",
+                count(*)::int AS "count", ${planCurrency}::text AS "currency",
+                NULL::uuid AS "locationId", NULL::timestamp AS "paidAt",
+                NULL::text AS "exchangeRateCurrency",
+                NULL::numeric AS "exchangeRateFrom", NULL::numeric AS "exchangeRateTo",
+                NULL::"ExchangeRateSource" AS "exchangeRateSource",
+                NULL::date AS "exchangeRateDate"
+           FROM "payments" p
+          WHERE p."treatmentPlanId" = ${treatmentPlanId}::uuid
+            AND p."deletedAt" IS NULL
+            AND p."currency" = ${planCurrency})
+        UNION ALL
+        (SELECT p."id", p."amount", 1, p."currency", p."locationId", p."paidAt",
+                p."exchangeRateCurrency", p."exchangeRateFrom", p."exchangeRateTo",
+                p."exchangeRateSource", p."exchangeRateDate"
+           FROM "payments" p
+          WHERE p."treatmentPlanId" = ${treatmentPlanId}::uuid
+            AND p."deletedAt" IS NULL
+            AND p."currency" <> ${planCurrency}
+          ORDER BY p."paidAt" DESC, p."createdAt" DESC, p."id" DESC)`;
+      const summary = rows.find((r) => r.id === null);
+      const others = rows.filter((r) => r.id !== null);
+      const zoneOf =
+        others.length === 0
+          ? () => 'UTC'
+          : await resolveLocationTimeZones(
+              tx,
+              this.requireTenantId(),
+              others.map((r) => r.locationId!),
+            );
+      return {
+        count: (summary?.count ?? 0) + others.length,
+        paidInPlanCurrency: summary?.amount?.toNumber() ?? 0,
+        otherCurrency: others.map((r) => ({
+          id: r.id!,
+          amount: r.amount!.toNumber(),
+          currency: r.currency,
+          paidOn: civilDateIn(r.paidAt!, zoneOf(r.locationId!)),
+          exchangeRateCurrency: r.exchangeRateCurrency,
+          frozenRate: frozenRateOf(r),
+        })),
+      };
     });
   }
 

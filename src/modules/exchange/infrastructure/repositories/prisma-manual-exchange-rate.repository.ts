@@ -152,7 +152,11 @@ export class PrismaManualExchangeRateRepository implements ManualExchangeRateRep
           date: { in: dates.map(toDateColumn) },
           effectiveFrom: { lte: asOf },
         },
-        orderBy: [{ date: 'asc' }, { currency: 'asc' }, { effectiveFrom: 'asc' }],
+        orderBy: [
+          { date: 'asc' },
+          { currency: 'asc' },
+          { effectiveFrom: 'asc' },
+        ],
         select: {
           id: true,
           date: true,
