@@ -24,7 +24,7 @@ const ctx: AuditRequestContext = {
 };
 
 const before: StaffAccessSnapshot = {
-  fullName: 'Ana Pérez',
+  displayName: null,
   role: ClinicRole.DENTIST,
   locationIds: [LOC_A],
   professionalLicense: 'RP-1',
@@ -71,16 +71,25 @@ describe('staffUpdateAuditEvent (DX-359)', () => {
     expect(sanitizeAuditMetadata(event?.metadata)).toEqual(event?.metadata);
   });
 
-  it('el nombre cuenta como campo cambiado, pero sin su valor', () => {
+  it('el nombre visible (SEC-015) cuenta como campo cambiado, pero sin su valor', () => {
     const event = staffUpdateAuditEvent(ctx, MEMBER, before, {
       ...before,
-      fullName: 'Ana P. Gómez',
+      displayName: 'Ana P. Gómez',
     });
     expect(event?.metadata).toEqual({
       reason: 'STAFF_UPDATED',
-      changedFields: ['fullName'],
+      changedFields: ['displayName'],
     });
     expect(JSON.stringify(event)).not.toContain('Ana');
+    // Borrarlo (vuelve al de la cuenta) también es un cambio.
+    expect(
+      staffUpdateAuditEvent(
+        ctx,
+        MEMBER,
+        { ...before, displayName: 'Ana P. Gómez' },
+        before,
+      )?.metadata,
+    ).toEqual({ reason: 'STAFF_UPDATED', changedFields: ['displayName'] });
   });
 
   it('sin cambios no hay evento', () => {

@@ -226,6 +226,136 @@ describe('Staff (e2e)', () => {
     );
   });
 
+  it('SEC-015: PATCH fija el nombre visible solo en esta clínica; la otra clínica y /me siguen con el de la cuenta', async () => {
+    const a = await registerAndLogin(app, {
+      clinicName: 'Clinica Nombre A',
+      subdomain: 'clinica-sec015-a',
+      email: 'owner@clinica-sec015-a.com',
+    });
+    const b = await registerAndLogin(app, {
+      clinicName: 'Clinica Nombre B',
+      subdomain: 'clinica-sec015-b',
+      email: 'owner@clinica-sec015-b.com',
+    });
+    const email = 'dra.rondon@sec015.com';
+    const shared = await seedRoledMember(
+      a.tenantId,
+      email,
+      ClinicRole.DENTIST,
+      'Dra. María Rondón',
+    );
+    await raw.clinicMembership.create({
+      data: {
+        tenantId: b.tenantId,
+        userId: shared.userId,
+        role: ClinicRole.DENTIST,
+      },
+    });
+    const as = (clinic: { subdomain: string; accessToken: string }) => ({
+      get: (path: string) =>
+        request(app.getHttpServer())
+          .get(`/api/v1${path}`)
+          .set('X-Tenant-Host', hostFor(clinic.subdomain))
+          .set('Authorization', `Bearer ${clinic.accessToken}`),
+      patch: (path: string, body: object) =>
+        request(app.getHttpServer())
+          .patch(`/api/v1${path}`)
+          .set('X-Tenant-Host', hostFor(clinic.subdomain))
+          .set('Authorization', `Bearer ${clinic.accessToken}`)
+          .send(body),
+    });
+    type Named = {
+      fullName: string;
+      displayName?: string | null;
+      accountName?: string;
+    };
+    /** Nombre en el perfil, en GET /staff y en el directorio. */
+    const namesFrom = async (clinic: {
+      subdomain: string;
+      accessToken: string;
+    }) => {
+      const detail = (
+        await as(clinic).get(`/staff/${shared.userId}`).expect(200)
+      ).body as Named;
+      const list = (await as(clinic).get('/staff').expect(200))
+        .body as (Named & {
+        userId: string;
+      })[];
+      const directory = (await as(clinic).get('/staff/directory').expect(200))
+        .body as { items: (Named & { id: string })[] };
+      return [
+        detail.fullName,
+        list.find((m) => m.userId === shared.userId)?.fullName,
+        directory.items.find((e) => e.id === shared.userId)?.fullName,
+      ];
+    };
+
+    // Contrato nuevo: displayName, recortado; responde el efectivo y el de la cuenta.
+    const set = await as(a)
+      .patch(`/staff/${shared.userId}`, {
+        displayName: '  Dra. Rondón (Caracas)  ',
+      })
+      .expect(200);
+    expect(set.body as Named).toMatchObject({
+      fullName: 'Dra. Rondón (Caracas)',
+      displayName: 'Dra. Rondón (Caracas)',
+      accountName: 'Dra. María Rondón',
+    });
+    expect(await namesFrom(a)).toEqual(Array(3).fill('Dra. Rondón (Caracas)'));
+    expect(await namesFrom(b)).toEqual(Array(3).fill('Dra. María Rondón'));
+    const user = await raw.user.findUniqueOrThrow({
+      where: { id: shared.userId },
+      select: { fullName: true },
+    });
+    expect(user.fullName).toBe('Dra. María Rondón');
+
+    // Alias obsoleto: fullName fija el visible, nunca el de la cuenta.
+    await as(a)
+      .patch(`/staff/${shared.userId}`, { fullName: 'NO CONTRATAR' })
+      .expect(200);
+    expect(await namesFrom(b)).toEqual(Array(3).fill('Dra. María Rondón'));
+    const sharedLogin = await loginAs(app, { subdomain: b.subdomain, email });
+    const me = await request(app.getHttpServer())
+      .get('/api/v1/me')
+      .set('X-Tenant-Host', hostFor(b.subdomain))
+      .set('Authorization', `Bearer ${sharedLogin.accessToken}`)
+      .expect(200);
+    expect((me.body as { fullName: string }).fullName).toBe(
+      'Dra. María Rondón',
+    );
+
+    // Los dos a la vez, o 1 carácter tras recortar: 400. Más de 120: 400.
+    await as(a)
+      .patch(`/staff/${shared.userId}`, { displayName: 'X1', fullName: 'X2' })
+      .expect(400);
+    await as(a)
+      .patch(`/staff/${shared.userId}`, { displayName: ' A ' })
+      .expect(400);
+    await as(a)
+      .patch(`/staff/${shared.userId}`, { displayName: 'x'.repeat(121) })
+      .expect(400);
+
+    // null lo borra: A vuelve a ver el de la cuenta.
+    const cleared = await as(a)
+      .patch(`/staff/${shared.userId}`, { displayName: null })
+      .expect(200);
+    expect(cleared.body as Named).toMatchObject({
+      fullName: 'Dra. María Rondón',
+      displayName: null,
+    });
+    expect(await namesFrom(a)).toEqual(Array(3).fill('Dra. María Rondón'));
+
+    // El dueño de la cuenta sí cambia su nombre global desde /me.
+    await request(app.getHttpServer())
+      .patch('/api/v1/me')
+      .set('X-Tenant-Host', hostFor(b.subdomain))
+      .set('Authorization', `Bearer ${sharedLogin.accessToken}`)
+      .send({ fullName: 'María Rondón Pérez' })
+      .expect(200);
+    expect(await namesFrom(a)).toEqual(Array(3).fill('María Rondón Pérez'));
+    expect(await namesFrom(b)).toEqual(Array(3).fill('María Rondón Pérez'));
+  });
+
   it('lists a seeded member, logs in as it, updates role, enforces write permission (403), and deactivates (409/204)', async () => {
     const subdomain = 'clinica-staff-a';
     const clinicA = await registerAndLogin(app, {

@@ -841,6 +841,8 @@ model ClinicMembership {
   professionalLicense    String?
   /// DX-324: especialidad del miembro; la receta la imprime si existe. CHECK 1..80.
   professionalSpecialty  String?
+  /// SEC-015: nombre visible en ESTA clínica (lo fija su ADMIN); null = users.fullName. CHECK 2..120.
+  displayName            String?
   /// DX-090: permisos extra sobre el rol base (catálogo cerrado). Solo los
   /// cambia un ADMIN con PUT /staff/:userId/permissions; nunca uno mismo.
   extraPermissions       ExtraPermission[]      @default([])

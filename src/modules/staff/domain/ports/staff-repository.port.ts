@@ -8,9 +8,14 @@ import {
 
 export const STAFF_REPOSITORY = Symbol('STAFF_REPOSITORY');
 
-/** Cambios de `PATCH /staff/:userId`; `professionalLicense` / `professionalSpecialty: null` lo borran. */
+/**
+ * Cambios de `PATCH /staff/:userId`; `displayName` / `professionalLicense` /
+ * `professionalSpecialty: null` lo borran. SEC-015: no hay `fullName`: el
+ * nombre de la cuenta (`users.fullName`, global) solo lo cambia su dueño.
+ */
 export interface StaffPatch {
-  fullName?: string;
+  /** SEC-015: nombre visible en ESTA clínica; `null` vuelve al de la cuenta. */
+  displayName?: string | null;
   role?: ClinicRole;
   professionalLicense?: string | null;
   professionalSpecialty?: string | null;
@@ -149,8 +154,9 @@ export interface StaffRepository {
   findById(userId: string): Promise<StaffMember | null>;
 
   /**
-   * Partially updates the staff member's `fullName` and/or `role` for the
-   * current tenant. Tenant-scoped (via RLS / `runWithTenant`).
+   * Partially updates the staff member's membership (`displayName`, `role`,
+   * registro, especialidad) for the current tenant. Tenant-scoped (via RLS /
+   * `runWithTenant`). SEC-015: nunca escribe `users` (global, sin RLS).
    *
    * Regla "siempre queda al menos un ADMIN" (DX-042, DB-012): si el cambio
    * degrada a un ADMIN, la comprobación y la escritura van en UNA transacción
@@ -162,7 +168,7 @@ export interface StaffRepository {
    * permitidas (el ADMIN siempre tiene todas).
    *
    * DX-359: lee el antes (rol, sedes, registro profesional, especialidad y
-   * nombre) en la transacción y escribe ahí el evento STAFF_UPDATED con lo
+   * nombre visible) en la transacción y escribe ahí el evento STAFF_UPDATED con lo
    * que cambió (ninguno si nada cambió).
    */
   updateById(

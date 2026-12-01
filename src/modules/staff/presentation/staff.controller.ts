@@ -150,9 +150,9 @@ export class StaffController {
   @Roles(...STAFF_WRITE_ROLES)
   @ApiOperation({
     summary:
-      'Cambia nombre, rol, registro profesional o especialidad de un miembro',
+      'Cambia el nombre visible en esta clínica, el rol, el registro profesional o la especialidad de un miembro',
     description:
-      'Queda en la auditoría (STAFF_UPDATED) con los campos cambiados y, salvo el nombre, su valor anterior y nuevo. Ascender a ADMIN le da todas las sedes.',
+      'SEC-015: el nombre que fija el ADMIN es el visible en ESTA clínica (displayName; fullName es su alias obsoleto) y nunca cambia el nombre de la cuenta ni lo que ven otras clínicas. Queda en la auditoría (STAFF_UPDATED) con los campos cambiados y, salvo el nombre, su valor anterior y nuevo. Ascender a ADMIN le da todas las sedes.',
   })
   @ApiOkResponse({ type: StaffMemberDto })
   @ApiNotFoundResponse({ description: 'Miembro no encontrado' })

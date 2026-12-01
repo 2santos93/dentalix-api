@@ -81,27 +81,37 @@ export class PrismaStaffRepository implements StaffRepository {
           where: {
             deletedAt: membershipDeletedAt,
             role,
-            user: {
-              deletedAt: null,
-              ...(search
-                ? {
-                    OR: [
-                      {
+            user: { deletedAt: null },
+            // SEC-015: también por el nombre visible en esta clínica; el de
+            // la cuenta sigue encontrándolo (el ADMIN puede conocerlo así).
+            ...(search
+              ? {
+                  OR: [
+                    {
+                      displayName: {
+                        contains: search,
+                        mode: Prisma.QueryMode.insensitive,
+                      },
+                    },
+                    {
+                      user: {
                         fullName: {
                           contains: search,
                           mode: Prisma.QueryMode.insensitive,
                         },
                       },
-                      {
+                    },
+                    {
+                      user: {
                         email: {
                           contains: search,
                           mode: Prisma.QueryMode.insensitive,
                         },
                       },
-                    ],
-                  }
-                : {}),
-            },
+                    },
+                  ],
+                }
+              : {}),
           },
           include: { user: true },
         });
@@ -112,7 +122,7 @@ export class PrismaStaffRepository implements StaffRepository {
           ...memberships.map((m): StaffDirectoryEntry => ({
             kind: 'MEMBER',
             id: m.userId,
-            fullName: m.user.fullName,
+            fullName: memberName(m),
             email: m.user.email,
             role: m.role,
             status: m.deletedAt ? 'INACTIVE' : 'ACTIVE',
@@ -207,7 +217,9 @@ export class PrismaStaffRepository implements StaffRepository {
       return membership
         ? {
             userId: membership.userId,
-            fullName: membership.user.fullName,
+            fullName: memberName(membership),
+            displayName: membership.displayName,
+            accountName: membership.user.fullName,
             email: membership.user.email,
             role: membership.role,
             professionalLicense: membership.professionalLicense,
@@ -258,7 +270,7 @@ export class PrismaStaffRepository implements StaffRepository {
       );
       return {
         userId: updated.userId,
-        fullName: updated.user.fullName,
+        fullName: memberName(updated),
         email: updated.user.email,
         role: updated.role,
       };
@@ -276,16 +288,22 @@ export class PrismaStaffRepository implements StaffRepository {
           user: { deletedAt: null },
         },
         include: { user: true, locations: MEMBERSHIP_LOCATIONS_SELECT },
-        orderBy: { user: { fullName: 'asc' } },
       });
 
-      return memberships.map((membership) => ({
-        userId: membership.userId,
-        fullName: membership.user.fullName,
-        email: membership.user.email,
-        role: membership.role,
-        locationIds: allowedLocationIds(membership.role, membership.locations),
-      }));
+      // SEC-015: se ordena por el nombre que se ve en esta clínica, que puede
+      // no ser el de la cuenta; por eso en memoria (decenas de filas).
+      return memberships
+        .map((membership) => ({
+          userId: membership.userId,
+          fullName: memberName(membership),
+          email: membership.user.email,
+          role: membership.role,
+          locationIds: allowedLocationIds(
+            membership.role,
+            membership.locations,
+          ),
+        }))
+        .sort((a, b) => a.fullName.localeCompare(b.fullName, 'es'));
     });
   }
 
@@ -422,7 +440,7 @@ export class PrismaStaffRepository implements StaffRepository {
       return membership
         ? {
             userId: membership.userId,
-            fullName: membership.user.fullName,
+            fullName: memberName(membership),
             email: membership.user.email,
             role: membership.role,
             // DX-121d: la agenda comprueba en qué sedes atiende.
@@ -457,8 +475,11 @@ export class PrismaStaffRepository implements StaffRepository {
       }
       // DX-359: el antes, leído en la transacción que lo cambia.
       const before = await accessSnapshot(tx, membership.id);
+      // SEC-015: el nombre va a la membresía (RLS de esta clínica), nunca a
+      // `users.fullName`, que es global y lo verían las demás clínicas.
       if (
         patch.role ||
+        patch.displayName !== undefined ||
         patch.professionalLicense !== undefined ||
         patch.professionalSpecialty !== undefined
       ) {
@@ -466,6 +487,7 @@ export class PrismaStaffRepository implements StaffRepository {
           where: { id: membership.id },
           data: {
             role: patch.role,
+            displayName: patch.displayName,
             professionalLicense: patch.professionalLicense,
             professionalSpecialty: patch.professionalSpecialty,
           },
@@ -478,12 +500,6 @@ export class PrismaStaffRepository implements StaffRepository {
         // eslint-disable-next-line no-restricted-syntax
         await tx.membershipLocation.deleteMany({
           where: { membershipId: membership.id },
-        });
-      }
-      if (patch.fullName) {
-        await tx.user.update({
-          where: { id: userId },
-          data: { fullName: patch.fullName },
         });
       }
       const updated = await tx.clinicMembership.findFirstOrThrow({
@@ -501,7 +517,9 @@ export class PrismaStaffRepository implements StaffRepository {
         kind: 'UPDATED',
         member: {
           userId: updated.userId,
-          fullName: updated.user.fullName,
+          fullName: memberName(updated),
+          displayName: updated.displayName,
+          accountName: updated.user.fullName,
           email: updated.user.email,
           role: updated.role,
           professionalLicense: updated.professionalLicense,
@@ -579,12 +597,12 @@ async function accessSnapshot(
       role: true,
       professionalLicense: true,
       professionalSpecialty: true,
-      user: { select: { fullName: true } },
+      displayName: true,
       locations: MEMBERSHIP_LOCATIONS_SELECT,
     },
   });
   return {
-    fullName: m.user.fullName,
+    displayName: m.displayName,
     role: m.role,
     locationIds: allowedLocationIds(m.role, m.locations),
     professionalLicense: m.professionalLicense,
@@ -614,6 +632,17 @@ function allowedLocationIds(
   rows: Parameters<typeof activeLocationIds>[0],
 ): string[] | null {
   return role === ClinicRole.ADMIN ? null : activeLocationIds(rows);
+}
+
+/**
+ * SEC-015: nombre con el que se ve al miembro EN ESTA clínica: el visible que
+ * fijó su ADMIN o, si no hay, el de la cuenta.
+ */
+function memberName(m: {
+  displayName: string | null;
+  user: { fullName: string };
+}): string {
+  return m.displayName ?? m.user.fullName;
 }
 
 /** ¿Retirar a este miembro dejaría la clínica sin ADMIN activo? */
