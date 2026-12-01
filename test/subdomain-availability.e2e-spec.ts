@@ -99,6 +99,14 @@ describe('GET /public/subdomains/:slug/availability (e2e)', () => {
     },
   );
 
+  it.each(['dentalix', 'soporte', 'login'])(
+    '%p: reserved (marca o soporte, SEC-018)',
+    async (slug) => {
+      const res = await check(slug).expect(200);
+      expect(res.body).toEqual({ subdomain: slug, status: 'reserved' });
+    },
+  );
+
   it.each([
     '-sonrisa',
     'sonrisa-',
@@ -131,6 +139,15 @@ describe('GET /public/subdomains/:slug/availability (e2e)', () => {
         .post('/api/v1/auth/register')
         .set('X-Tenant-Host', 'localhost')
         .send(body('admin'))
+        .expect(409);
+      expect(res.body).toMatchObject({ code: 'SUBDOMAIN_RESERVED' });
+    });
+
+    it('de marca («soporte») → 409 SUBDOMAIN_RESERVED (SEC-018)', async () => {
+      const res = await http()
+        .post('/api/v1/auth/register')
+        .set('X-Tenant-Host', 'localhost')
+        .send(body('soporte'))
         .expect(409);
       expect(res.body).toMatchObject({ code: 'SUBDOMAIN_RESERVED' });
     });

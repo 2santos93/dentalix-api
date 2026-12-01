@@ -20,6 +20,51 @@ export const SUBDOMAIN_MAX_LENGTH = 63;
 export const SUBDOMAIN_FORMAT_MESSAGE =
   'La dirección web solo admite minúsculas sin tildes, números y guiones (sin guion al principio ni al final, máximo 63).';
 
+/**
+ * SEC-018: nombres que una clínica NO puede registrar aunque el router de
+ * hosts sí los resolvería: la marca, soporte, acceso y servicios que la
+ * plataforma puede necesitar. Imitarlos sirve para suplantar a la plataforma
+ * ante el personal o los pacientes (phishing).
+ *
+ * Solo aplica al REGISTRO y a la comprobación de disponibilidad, no al parser
+ * de hosts: una clínica que ya exista con uno de estos nombres sigue
+ * funcionando (la demo pública vive en «dentalix»). Ninguna otra edición de la
+ * clínica vuelve a validar el subdominio.
+ */
+export const BRAND_RESERVED_SUBDOMAINS: readonly string[] = [
+  'dentalix',
+  'soporte',
+  'support',
+  'ayuda',
+  'help',
+  'login',
+  'signin',
+  'acceso',
+  'registro',
+  'register',
+  'signup',
+  'auth',
+  'cuenta',
+  'account',
+  'facturacion',
+  'billing',
+  'pagos',
+  'status',
+  'estado',
+  'mail',
+  'correo',
+  'email',
+  'docs',
+  'blog',
+  'cdn',
+  'static',
+  'assets',
+  'files',
+  'staging',
+  'seguridad',
+  'security',
+];
+
 export type SubdomainRuleVerdict = 'ok' | 'invalid' | 'reserved';
 
 /** Como la escribe el registro: sin espacios y en minúsculas. */
@@ -31,10 +76,12 @@ export function normalizeSubdomain(raw: string): string {
  * ¿Se puede registrar `subdomain` (ya normalizado) por su forma? `reserved` =
  * una de las direcciones de la plataforma (`RESERVED_SUBDOMAINS`, las que el
  * router de hosts nunca resuelve a una clínica: registrarla dejaría una
- * clínica inalcanzable).
+ * clínica inalcanzable) o un nombre de marca o soporte
+ * (`BRAND_RESERVED_SUBDOMAINS`, SEC-018).
  */
 export function subdomainRuleVerdict(subdomain: string): SubdomainRuleVerdict {
   if (!SUBDOMAIN_PATTERN.test(subdomain)) return 'invalid';
   if (RESERVED_SUBDOMAINS.includes(subdomain)) return 'reserved';
+  if (BRAND_RESERVED_SUBDOMAINS.includes(subdomain)) return 'reserved';
   return 'ok';
 }
