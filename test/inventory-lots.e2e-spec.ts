@@ -11,6 +11,7 @@ import {
   seedMember,
 } from './support/e2e-fixtures';
 import { addCivilDays, civilDateIn } from '../src/shared/time/civil-day';
+import { sedeTodayFixture } from './support/sede-clock';
 import { INVENTORY_MESSAGES } from '../src/modules/inventory/application/inventory-errors';
 
 /**
@@ -53,7 +54,7 @@ let a: Clinic;
 let b: Clinic;
 let assistantA: string;
 let receptionA: string;
-/** Hoy en la zona de la sede de A (America/Caracas, la del fixture). */
+/** Día civil de las sedes de A y B (zona de `sedeTodayFixture`). */
 let today: string;
 
 const day = (offset: number) => addCivilDays(today, offset);
@@ -101,17 +102,16 @@ async function lotsOf(itemId: string): Promise<Map<string, number>> {
 beforeAll(async () => {
   app = await createE2eApp();
   await resetDatabase(raw);
-  a = await registerClinic(app, 'lotes-a');
-  b = await registerClinic(app, 'lotes-b');
+  // DX-449: sedes con una zona lejos de su medianoche, para que el «hoy» de
+  // la prueba y el de la API sean el mismo día civil durante todo el spec.
+  const fixture = sedeTodayFixture();
+  a = await registerClinic(app, 'lotes-a', fixture);
+  b = await registerClinic(app, 'lotes-b', fixture);
   const asst = await seedMember(raw, a, ClinicRole.ASSISTANT);
   const recep = await seedMember(raw, a, ClinicRole.RECEPTION);
   assistantA = await loginAs(app, a.host, asst.email);
   receptionA = await loginAs(app, a.host, recep.email);
-  const location = await raw.location.findFirstOrThrow({
-    where: { tenantId: a.tenantId },
-    select: { timeZone: true },
-  });
-  today = civilDateIn(new Date(), location.timeZone!);
+  today = civilDateIn(new Date(), fixture.timeZone);
 });
 
 afterAll(async () => {
