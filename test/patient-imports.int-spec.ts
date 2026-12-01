@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { PrismaService } from '../src/shared/prisma/prisma.service';
 import { TenantContextService } from '../src/shared/tenancy/tenant-context.service';
+import { waitForLockWaiters } from './support/locks';
+import { backendPid } from './support/postgres-concurrency';
 import { PrismaPatientRepository } from '../src/modules/patients/infrastructure/repositories/prisma-patient.repository';
 import {
   BatchNotRunningError,
@@ -1124,10 +1126,12 @@ describe('patient_import_batches/rows: RLS, FK, CHECKs, único por documento y d
         await t.$queryRaw`
           SELECT "status" FROM "patient_import_batches"
            WHERE "id" = ${batch!.id}::uuid FOR UPDATE`;
+        const holder = await backendPid(t);
         chunk = inTenant(a, () =>
           repo.processChunk(running!, 2, 'EMAIL'),
         ).catch((e: unknown) => e);
-        await new Promise((r) => setTimeout(r, 500));
+        // El bloque ya espera el lote (visto en Postgres, no tras una pausa).
+        await waitForLockWaiters(raw, [holder], 1);
         await t.patientImportBatch.update({
           where: { id: batch!.id },
           data: {

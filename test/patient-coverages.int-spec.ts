@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { ClinicRole, Prisma, PrismaClient } from '@prisma/client';
 import { PrismaService } from '../src/shared/prisma/prisma.service';
 import { TenantContextService } from '../src/shared/tenancy/tenant-context.service';
+import { waitForLockWaiters } from './support/locks';
+import { backendPid } from './support/postgres-concurrency';
 import { PrismaPayerRepository } from '../src/modules/payers/infrastructure/repositories/prisma-payer.repository';
 import { PrismaPatientCoverageRepository } from '../src/modules/patient-coverages/infrastructure/repositories/prisma-patient-coverage.repository';
 
@@ -1012,21 +1014,26 @@ describe('pagadores y coberturas (int, DX-153)', () => {
         // Otra transacción tiene el candado del paciente y verifica la
         // cobertura; la edición de recepción ya leyó «sin verificar» fuera
         // del candado (para saber el paciente) y espera.
-        await raw.$transaction(async (tx) => {
-          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${a.tenantId} || ':' || ${patientId}))`;
-          edit = inA(() =>
-            repo.update(id, {
-              validTo: '2027-06-30',
-              updatedById: editor,
-              editorRole: ClinicRole.RECEPTION,
-            }),
-          );
-          await new Promise((resolve) => setTimeout(resolve, 300));
-          await tx.patientCoverage.update({
-            where: { id },
-            data: { verifiedById: admin, verifiedAt: new Date() },
-          });
-        });
+        await raw.$transaction(
+          async (tx) => {
+            await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${a.tenantId} || ':' || ${patientId}))`;
+            const holder = await backendPid(tx);
+            edit = inA(() =>
+              repo.update(id, {
+                validTo: '2027-06-30',
+                updatedById: editor,
+                editorRole: ClinicRole.RECEPTION,
+              }),
+            );
+            // La edición ya espera el candado (visto en Postgres).
+            await waitForLockWaiters(raw, [holder], 1);
+            await tx.patientCoverage.update({
+              where: { id },
+              data: { verifiedById: admin, verifiedAt: new Date() },
+            });
+          },
+          { timeout: 10_000 },
+        );
         // Leyó con el candado: vio la verificación que se acababa de hacer
         // (fuera del candado habría leído «sin verificar»).
         expect(await edit).toMatchObject({

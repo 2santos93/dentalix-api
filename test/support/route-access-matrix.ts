@@ -1,4 +1,5 @@
 import { ClinicRole, ExtraPermission } from '@prisma/client';
+import type { RateLimitPolicy } from '../../src/shared/security/rate-limit.config';
 
 /**
  * Matriz de autorización ESPERADA de la API (DX-068, hallazgo TST-001).
@@ -49,6 +50,188 @@ export const ALL_CLINIC_ROLES: ClinicRole[] = [
 export function sortRoles(roles: readonly ClinicRole[]): ClinicRole[] {
   return ALL_CLINIC_ROLES.filter((role) => roles.includes(role));
 }
+
+/**
+ * DX-131 (TST-017): límite de peticiones ESPERADO de cada ruta `public` (sin
+ * sesión, lo primero que prueba quien fuerza o enumera). `src/auth-matrix.spec.ts`
+ * lo compara con los metadatos de `@RateLimit` y `@SkipThrottle`:
+ *  - `limit(...)`: `@RateLimit(<políticas>)`, además del balde global;
+ *  - `skipThrottle(motivo, ...)`: `@SkipThrottle()` (fuera del global), con
+ *    su justificación y, si las tiene, sus políticas propias;
+ *  - `globalOnly(motivo)`: ni lo uno ni lo otro (solo el global por IP), con
+ *    la justificación de por qué no necesita una política propia.
+ * Una ruta pública nueva sin entrada, o con otra política, hace fallar el test.
+ */
+export interface PublicRateLimit {
+  /** Las políticas de `@RateLimit(...)`, en el orden del decorador. */
+  policies: RateLimitPolicy[];
+  /** `@SkipThrottle()`: la ruta va fuera del balde global. */
+  skipThrottle: boolean;
+  /** Por qué va fuera del global o se queda solo con él (vacío con `limit`). */
+  reason: string;
+}
+
+const limit = (...policies: RateLimitPolicy[]): PublicRateLimit => ({
+  policies,
+  skipThrottle: false,
+  reason: '',
+});
+const skipThrottle = (
+  reason: string,
+  ...policies: RateLimitPolicy[]
+): PublicRateLimit => ({ policies, skipThrottle: true, reason });
+const globalOnly = (reason: string): PublicRateLimit => ({
+  policies: [],
+  skipThrottle: false,
+  reason,
+});
+
+export const PUBLIC_RATE_LIMITS: Record<string, PublicRateLimit> = {
+  'GET /': globalOnly(
+    'Saludo estático de la raíz: no lee BD ni secretos; le basta el balde global por IP.',
+  ),
+  'GET /health': skipThrottle(
+    'Sonda de vida del orquestador y del balanceador: limitarla tumbaría réplicas sanas (DX-023).',
+  ),
+  'GET /health/ready': skipThrottle(
+    'Sonda de preparación del orquestador: limitarla sacaría réplicas sanas del balanceo (DX-023).',
+  ),
+  'POST /auth/register': limit('auth'),
+  'POST /auth/register/verify': limit('auth'),
+  'POST /auth/login': limit('login-burst'),
+  'POST /auth/refresh': limit('refresh'),
+  'POST /auth/logout': globalOnly(
+    'Solo revoca el refresh token que trae (firmado): sin nada que adivinar ni enumerar; responde 204 siempre. Con el global basta.',
+  ),
+  'POST /auth/forgot-password': limit('password-reset'),
+  'POST /auth/reset-password/check': limit('password-reset'),
+  'POST /auth/reset-password': limit('password-reset'),
+  'GET /public/subdomains/:slug/availability': limit('subdomain-check'),
+  'POST /auth/login/mfa': limit('auth'),
+  'POST /auth/login/mfa/enrollment': limit('auth'),
+  'POST /auth/login/mfa/enrollment/confirm': limit('auth'),
+  'POST /auth/session-alerts/not-me': limit('password-reset'),
+  'GET /public/invitations/:token': limit('invitation'),
+  'POST /public/invitations/:token/accept': limit('invitation'),
+  'GET /files/avatars/:name': limit('public-files'),
+  'GET /files/logos/:name': limit('public-files'),
+  'POST /files/uploads': globalOnly(
+    'Solo existe con el adaptador de DISCO (desarrollo y tests; con S3 es 404): firma comprobada antes de aceptar el fichero y semáforo de subidas (UploadSlotGuard).',
+  ),
+  'GET /files/signed': globalOnly(
+    'Solo existe con el adaptador de DISCO (desarrollo; con S3 es 404): URL firmada que caduca, nada que enumerar.',
+  ),
+  'GET /public/slot-offers/:token': limit('slot-offer', 'slot-token'),
+  'POST /public/slot-offers/:token/accept': limit('slot-offer', 'slot-token'),
+  'POST /public/slot-offers/:token/decline': limit('slot-offer', 'slot-token'),
+  'GET /public/booking': limit('online-booking'),
+  'GET /public/booking/slots': limit('online-booking'),
+  'POST /public/booking/verification': limit('online-booking-write'),
+  'POST /public/booking/verification/:id/verify': limit('online-booking-write'),
+  'POST /public/booking': limit('online-booking-write'),
+  'GET /public/appointment-confirmations/:token/calendar.ics':
+    limit('confirmation'),
+  'GET /public/appointment-confirmations/:token': limit('confirmation'),
+  'POST /public/appointment-confirmations/:token': limit('confirmation'),
+  'POST /public/appointment-confirmations/:token/wants-earlier':
+    limit('confirmation'),
+  'GET /public/medical-history/:token': limit('anamnesis', 'anamnesis-token'),
+  'POST /public/medical-history/:token/opened': limit(
+    'anamnesis',
+    'anamnesis-token',
+  ),
+  'POST /public/medical-history/:token': limit('anamnesis', 'anamnesis-token'),
+  'GET /public/tenant/branding': globalOnly(
+    'Marca pública de la clínica del host (la que se ve en el login): de solo lectura y sin token. Cada carga de página de cualquier usuario la pide tras el NAT de la clínica; un balde estricto por IP la dejaría sin marca.',
+  ),
+  'GET /public/tenant/branding/by-host': skipThrottle(
+    'La pide el render de servidor de la web: todas salen de SU IP, y con el global un aluvión de hosts inventados dejaba sin marca a todas las clínicas (DX-555). Lleva sus baldes propios por IP + host.',
+    'branding-host',
+  ),
+  'GET /public/currencies': limit('auth'),
+  'GET /public/weekly-digest-unsubscribe/:token': limit('confirmation'),
+  'POST /public/weekly-digest-unsubscribe/:token': limit('confirmation'),
+  'GET /public/waiting-room/:token': limit(
+    'waiting-room',
+    'waiting-room-token',
+  ),
+  'GET /public/appointment-confirmations/:token/arrival': limit('confirmation'),
+  'POST /public/appointment-confirmations/:token/arrival':
+    limit('confirmation'),
+  'GET /public/check-in/:token': limit('check-in'),
+  'POST /public/check-in/:token': limit('check-in'),
+  'GET /public/sign/:token': limit('signature', 'signature-token'),
+  'POST /public/sign/:token/code': limit('signature', 'signature-token'),
+  'POST /public/sign/:token/verify': limit('signature', 'signature-token'),
+  'GET /public/sign/:token/document': limit('signature', 'signature-token'),
+  'POST /public/sign/:token/sign': limit('signature', 'signature-token'),
+  'GET /public/signed-consent-copies/:token': limit('copy-link', 'copy-token'),
+  'POST /public/signed-consent-copies/:token/download': limit(
+    'copy-link',
+    'copy-token',
+  ),
+  'GET /public/post-op-instructions/:token': limit('confirmation'),
+  'POST /public/post-op-instructions/:token/opened': limit('confirmation'),
+  'GET /public/prescriptions/:code': limit('prescription-verify'),
+  'GET /public/prescription-copies/:token': limit('copy-link', 'copy-token'),
+  'GET /public/certificate-copies/:token': limit('copy-link', 'copy-token'),
+  'GET /public/certificate-copies/:token/pdf': limit('copy-link', 'copy-token'),
+  'GET /public/external-order-copies/:token': limit('copy-link', 'copy-token'),
+  'POST /public/external-order-copies/:token/download': limit(
+    'copy-link',
+    'copy-token',
+  ),
+  'GET /public/commission-receipts/:token': limit(
+    'signature',
+    'signature-token',
+  ),
+  'POST /public/commission-receipts/:token/opened': limit(
+    'signature',
+    'signature-token',
+  ),
+  'POST /public/commission-receipts/:token/sign': limit(
+    'signature',
+    'signature-token',
+  ),
+  'GET /public/commission-receipts/:token/pdf': limit(
+    'signature',
+    'signature-token',
+  ),
+  'GET /public/reminder-opt-outs/:token': limit('confirmation'),
+  'POST /public/reminder-opt-outs/:token': limit('confirmation'),
+  'GET /public/payment-links/:token': limit(
+    'payment-link',
+    'payment-link-token',
+  ),
+  'POST /public/payment-links/:token/opened': limit(
+    'payment-link',
+    'payment-link-token',
+  ),
+  'POST /public/payment-links/:token/proof-upload': limit(
+    'payment-link',
+    'payment-link-token',
+  ),
+  'POST /public/payment-links/:token/proof-upload/complete': limit(
+    'payment-link',
+    'payment-link-token',
+  ),
+  'POST /public/payment-links/:token/report': limit(
+    'payment-link',
+    'payment-link-token',
+  ),
+  'POST /public/patient-access/:token/verify': limit(
+    'patient-access',
+    'patient-access-token',
+  ),
+  'GET /public/patient-access/me': limit('patient-access'),
+  'POST /public/patient-access/me/appointments/:appointmentId/confirm':
+    limit('patient-access'),
+  'POST /public/patient-access/me/plans/:planId/accept': limit(
+    'patient-access',
+    'patient-access-accept',
+  ),
+  'POST /public/patient-access/me/logout': limit('patient-access'),
+};
 
 function roles(...names: RoleName[]): RouteAccess {
   return { kind: 'roles', roles: sortRoles(names.map((n) => ClinicRole[n])) };

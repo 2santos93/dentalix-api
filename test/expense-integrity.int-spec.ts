@@ -5,6 +5,8 @@ import { Prisma, PrismaClient } from '@prisma/client';
 import { prismaRuleCode } from '../src/shared/prisma/prisma-exception.filter';
 import { PrismaService } from '../src/shared/prisma/prisma.service';
 import { TenantContextService } from '../src/shared/tenancy/tenant-context.service';
+import { waitForLockWaiters } from './support/locks';
+import { backendPid } from './support/postgres-concurrency';
 import {
   REGIONAL_CARACAS_FIXTURE,
   locationData,
@@ -379,15 +381,18 @@ describe('DX-393 · integridad entre gasto y pagos en la BD (int)', () => {
       const held = new Promise<void>((resolve) => (release = resolve));
       let started!: () => void;
       const inside = new Promise<void>((resolve) => (started = resolve));
+      let holder = 0;
       const t1 = asApp(async (tx) => {
         await first(tx);
+        holder = await backendPid(tx);
         started();
         await held;
       });
       await inside;
       const t2 = sqlState(second());
-      // t2 espera el bloqueo de la fila del gasto que tomó t1.
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      // t2 espera el bloqueo de la fila del gasto que tomó t1 (visto en
+      // Postgres, no supuesto tras una pausa).
+      await waitForLockWaiters(raw, [holder], 1);
       release();
       await t1;
       return t2;

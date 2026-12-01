@@ -8,6 +8,8 @@ import {
   dailyRefundWindow,
 } from '../src/modules/patient-credit/domain/patient-credit';
 import { lockDailyRefundCap } from '../src/modules/patient-credit/infrastructure/daily-refund-cap-lock';
+import { waitForLockWaiters } from './support/locks';
+import { backendPid } from './support/postgres-concurrency';
 import {
   REGIONAL_CARACAS_FIXTURE,
   REGIONAL_MADRID_FIXTURE,
@@ -275,6 +277,7 @@ describe('DX-462 · tope diario de devoluciones en la BD (int)', () => {
     let locked!: () => void;
     const hasLock = new Promise<void>((resolve) => (locked = resolve));
     // Otra «petición» ya tiene el bloqueo (la MISMA función que usa producción).
+    let holderPid = 0;
     const holder = raw.$transaction(
       async (tx) => {
         await lockDailyRefundCap(tx, {
@@ -283,6 +286,7 @@ describe('DX-462 · tope diario de devoluciones en la BD (int)', () => {
           userId: userC,
           day: dailyRefundWindow(now, 'America/Caracas').day,
         });
+        holderPid = await backendPid(tx);
         locked();
         await held;
       },
@@ -293,21 +297,13 @@ describe('DX-462 · tope diario de devoluciones en la BD (int)', () => {
     const waiting = refund(ve, userC, 1_000, now, 1_500).finally(() => {
       settled = true;
     });
-    // Espera determinista: hasta que Postgres muestra un bloqueo consultivo SIN
-    // conceder en esta BD (la devolución esperando), o falla si acaba antes.
-    let waiter = false;
-    for (let i = 0; i < 300 && !settled && !waiter; i++) {
-      const [{ n }] = await raw.$queryRaw<{ n: number }[]>`
-        SELECT count(*)::int AS n FROM pg_locks
-         WHERE locktype = 'advisory' AND NOT granted
-           AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`;
-      waiter = n > 0;
-      if (!waiter) await new Promise((resolve) => setTimeout(resolve, 20));
-    }
+    // Espera determinista: hasta que Postgres muestra la devolución esperando
+    // el bloqueo de ESTE holder (no el de otra suite); falla si no llega.
+    await waitForLockWaiters(raw, [holderPid], 1);
+    expect(settled).toBe(false);
     release();
     await holder;
     await waiting;
-    expect(waiter).toBe(true);
   });
 
   it('A5: un reintento con la misma Idempotency-Key en vuelo devuelve la devolución original, no 403', async () => {
