@@ -1,6 +1,15 @@
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { InventoryController } from './presentation/inventory.controller';
+import { InventoryReportsController } from './presentation/inventory-reports.controller';
+import { InventorySuppliersController } from './presentation/inventory-suppliers.controller';
+import {
+  GetStockValuationUseCase,
+  GetToOrderUseCase,
+  ListExpiringLotsUseCase,
+  ListInventoryLotsUseCase,
+} from './application/use-cases/inventory-reports.use-cases';
+import { InventorySuppliersUseCase } from './application/use-cases/inventory-suppliers.use-cases';
 import { CreateInventoryItemUseCase } from './application/use-cases/create-inventory-item.use-case';
 import { ListInventoryItemsUseCase } from './application/use-cases/list-inventory-items.use-case';
 import { GetInventoryItemUseCase } from './application/use-cases/get-inventory-item.use-case';
@@ -22,7 +31,12 @@ import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.in
   // PrismaModule/TenantContextModule in app.module.ts), so PrismaInventoryRepository
   // resolves them without an explicit import here.
   imports: [JwtModule.register({})],
-  controllers: [InventoryController],
+  // DX-078: informes (/inventory/expiring, to-order, valuation) y proveedores.
+  controllers: [
+    InventoryController,
+    InventoryReportsController,
+    InventorySuppliersController,
+  ],
   providers: [
     CreateInventoryItemUseCase,
     ListInventoryItemsUseCase,
@@ -30,6 +44,12 @@ import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.in
     UpdateInventoryItemUseCase,
     DeleteInventoryItemUseCase,
     RecordInventoryMovementUseCase,
+    // DX-078
+    ListInventoryLotsUseCase,
+    ListExpiringLotsUseCase,
+    GetToOrderUseCase,
+    GetStockValuationUseCase,
+    InventorySuppliersUseCase,
     TokenService,
     // TenantContextInterceptor only depends on the @Global TenantContextService;
     // listing it here makes it resolvable for @UseInterceptors on InventoryController.

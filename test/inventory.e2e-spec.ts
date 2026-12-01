@@ -377,8 +377,9 @@ describe('Inventory (e2e)', () => {
         .set('Authorization', `Bearer ${clinicA.accessToken}`)
         .expect(404);
 
-      // --- 11. Roles: RECEPTION is not in INVENTORY_ROLES -> 403 on POST
-      // and GET; ADMIN (already proven above) + a seeded ASSISTANT -> OK.
+      // --- 11. Roles: RECEPTION is not in INVENTORY_ROLES -> 403 on POST;
+      // DX-078: it READS (INVENTORY_READ_ROLES) -> 200 on GET. ADMIN
+      // (already proven above) + a seeded ASSISTANT -> OK.
       await seedRoledMember(
         clinicA.tenantId,
         'reception@clinica-inventory-a.com',
@@ -401,7 +402,7 @@ describe('Inventory (e2e)', () => {
         .get('/api/v1/inventory/items')
         .set('X-Tenant-Host', hostFor(subdomainA))
         .set('Authorization', `Bearer ${receptionToken}`)
-        .expect(403);
+        .expect(200);
 
       await seedRoledMember(
         clinicA.tenantId,

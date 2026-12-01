@@ -47,7 +47,7 @@ describe('RecordInventoryMovementUseCase', () => {
     const { repo, uc } = makeUseCase();
     const item = repo.seedItem();
 
-    const movement = await uc.execute(
+    const [movement] = await uc.execute(
       {
         itemId: item.id,
         type: InventoryMovementType.IN,
@@ -142,7 +142,7 @@ describe('RecordInventoryMovementUseCase', () => {
       quantity: 10,
     });
 
-    const movement = await uc.execute(
+    const [movement] = await uc.execute(
       {
         itemId: item.id,
         type: InventoryMovementType.ADJUSTMENT,

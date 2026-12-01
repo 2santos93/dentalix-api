@@ -678,6 +678,11 @@ describe('Auditoría de la configuración de la clínica (e2e, DX-360)', () => {
                 sku: null,
                 unit: 'caja',
                 minStock: 2,
+                // DX-078
+                unitCost: null,
+                supplierId: null,
+                maxStock: null,
+                tracksLots: false,
               },
             },
           },
@@ -702,6 +707,11 @@ describe('Auditoría de la configuración de la clínica (e2e, DX-360)', () => {
                 sku: null,
                 unit: 'caja',
                 minStock: 5,
+                // DX-078
+                unitCost: null,
+                supplierId: null,
+                maxStock: null,
+                tracksLots: false,
               },
             },
           },

@@ -387,6 +387,9 @@ model Tenant {
   bankStatementImports        BankStatementImport[]
   bankMovements               BankMovement[]
   bankReconciliationMatches   BankReconciliationMatch[]
+  // DX-078: proveedores y lotes del inventario.
+  inventorySuppliers          InventorySupplier[]
+  inventoryLots               InventoryLot[]
   creditRefundPayments        PatientCreditRefundPayment[]
   creditEntries               PatientCreditEntry[]
   creditRefundCounters        PatientCreditRefundCounter[]
@@ -3896,14 +3899,25 @@ model InventoryItem {
   unit        String
   minStock    Decimal   @default(0) @db.Decimal(14, 3)
   notes       String?
+  // DX-078: coste unitario de referencia (moneda de la sede; solo lo ve el
+  // ADMIN), proveedor habitual, stock máximo (para «Por pedir») y si el
+  // insumo controla lotes con caducidad. CHECK en
+  // 20270210140200_dx078_inventory_lots: coste ≥ 0 y máximo ≥ mínimo.
+  unitCost    Decimal?  @db.Decimal(14, 2)
+  supplierId  String?   @db.Uuid
+  maxStock    Decimal?  @db.Decimal(14, 3)
+  tracksLots  Boolean   @default(false)
   createdById String?   @db.Uuid
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
   deletedAt   DateTime?
 
   movements InventoryMovement[]
+  lots      InventoryLot[]
   // FK compuesta: la sede es del MISMO tenant (SEC-004).
   location  Location            @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict)
+  // DX-078: proveedor habitual de la MISMA clínica (SEC-004).
+  supplier  InventorySupplier?  @relation(fields: [tenantId, supplierId], references: [tenantId, id], onDelete: Restrict, map: "inventory_items_supplier_fkey")
 
   // Nombre único POR SEDE y sin distinguir mayúsculas, solo entre vivos:
   // índice de EXPRESIÓN ("tenantId", "locationId", lower(name)) WHERE
@@ -3918,6 +3932,8 @@ model InventoryItem {
   // declara para que migrate diff no lo vea como drift. Indexa además el lado
   // hijo de la FK compuesta (tenantId, locationId).
   @@index([tenantId, locationId])
+  // DX-078: lado hijo de la FK al proveedor.
+  @@index([tenantId, supplierId])
   @@map("inventory_items")
 }
 
@@ -3929,6 +3945,10 @@ model InventoryMovement {
   type        InventoryMovementType
   quantity    Decimal               @db.Decimal(14, 3)
   reason      String?
+  // DX-078: lote del movimiento (obligatorio en los insumos con lotes) y
+  // coste unitario de una entrada (solo IN; CHECK en la migración).
+  lotId       String?               @db.Uuid
+  unitCost    Decimal?              @db.Decimal(14, 2)
   occurredAt  DateTime              @default(now())
   createdById String?               @db.Uuid
   createdAt   DateTime              @default(now())
@@ -3937,9 +3957,63 @@ model InventoryMovement {
   // movimiento coincida con la del ítem es otra regla (SEC-014), no esta.
   item     InventoryItem @relation(fields: [tenantId, itemId], references: [tenantId, id], onDelete: Restrict)
   location Location      @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict)
+  // DX-078: el lote es del MISMO ítem y de la MISMA clínica (SEC-004).
+  lot      InventoryLot? @relation(fields: [tenantId, itemId, lotId], references: [tenantId, itemId, id], onDelete: Restrict, map: "inventory_movements_lot_fkey")
 
   @@index([tenantId, itemId])
+  @@index([tenantId, lotId])
   @@map("inventory_movements")
+}
+
+/// DX-078: proveedor de insumos de la clínica (no de una sede). Borrado
+/// blando; nombre único entre los vivos sin distinguir mayúsculas (índice de
+/// expresión en la migración, que Prisma no expresa).
+model InventorySupplier {
+  id          String    @id @default(uuid()) @db.Uuid
+  tenantId    String    @db.Uuid
+  name        String
+  contact     String?
+  notes       String?
+  createdById String?   @db.Uuid
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  tenant Tenant          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  items  InventoryItem[]
+
+  // Destino de la FK compuesta de inventory_items.supplier (SEC-004).
+  @@unique([tenantId, id], map: "inventory_suppliers_tenant_id_key")
+  @@map("inventory_suppliers")
+}
+
+/// DX-078: lote de un insumo con caducidad. `quantity` es la suma con signo
+/// de los movimientos del lote; la mantiene el trigger de sentencia
+/// `dx_inventory_lot_quantity_refresh` en la MISMA transacción del movimiento
+/// (nunca la escribe la app) y el CHECK `quantity >= 0` impide dejarlo en
+/// negativo. `unitCost`: coste de la entrada que lo creó (o el de referencia
+/// del insumo), en la moneda de la sede.
+model InventoryLot {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @db.Uuid
+  itemId      String   @db.Uuid
+  lotNumber   String
+  expiresOn   DateTime @db.Date
+  unitCost    Decimal? @db.Decimal(14, 2)
+  quantity    Decimal  @default(0) @db.Decimal(14, 3)
+  createdById String?  @db.Uuid
+  createdAt   DateTime @default(now())
+
+  tenant    Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  item      InventoryItem       @relation(fields: [tenantId, itemId], references: [tenantId, id], onDelete: Restrict, map: "inventory_lots_item_fkey")
+  movements InventoryMovement[]
+
+  // Un nº de lote por insumo.
+  @@unique([tenantId, itemId, lotNumber], map: "inventory_lots_item_number_key")
+  // Destino de la FK compuesta de inventory_movements.lot (SEC-004).
+  @@unique([tenantId, itemId, id], map: "inventory_lots_item_id_key")
+  @@unique([tenantId, id], map: "inventory_lots_tenant_id_key")
+  @@map("inventory_lots")
 }
 
 // Denylist de refresh tokens revocados por logout. Cada fila vive a lo sumo el
@@ -5156,6 +5230,8 @@ enum AuditResourceType {
   PRESCRIPTION_TEMPLATE
   INVENTORY_ITEM
   INVENTORY_MOVEMENT
+  // DX-078: proveedores del inventario (alta, edición, baja).
+  INVENTORY_SUPPLIER
   // DX-211: sillones de cada sede (alta, edición, orden, desactivación).
   CHAIR
   // DX-542: equipos biomédicos de la sede (alta, edición, baja) y sus

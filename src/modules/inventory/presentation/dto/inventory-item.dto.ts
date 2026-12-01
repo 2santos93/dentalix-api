@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { InventoryMovementDto } from './inventory-movement.dto';
+import { InventoryLotDto, NextExpiryDto } from './inventory-lots.dto';
 
 // Response shape for InventoryItem endpoints -- documents the
 // InventoryItem/InventoryItemWithStock/InventoryItemDetail entity contracts
@@ -51,4 +52,50 @@ export class InventoryItemDto {
 
   @ApiPropertyOptional({ type: [InventoryMovementDto] })
   movements?: InventoryMovementDto[];
+
+  // ---- DX-078 ----------------------------------------------------------
+
+  @ApiProperty({ format: 'uuid', description: 'Sede del insumo' })
+  locationId!: string;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description:
+      'Coste unitario de referencia (moneda de la sede). SOLO en respuestas a un ADMIN: para otro rol la clave no viene.',
+  })
+  unitCost?: number | null;
+
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  supplierId!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  supplierName!: string | null;
+
+  @ApiProperty({ type: Number, nullable: true })
+  maxStock!: number | null;
+
+  @ApiProperty({ description: 'Si el insumo controla lotes con caducidad' })
+  tracksLots!: boolean;
+
+  @ApiPropertyOptional({
+    enum: ['OUT', 'LOW', 'OK'],
+    description:
+      'Semáforo: OUT sin stock (≤ 0), LOW bajo mínimo (≤ mínimo), OK suficiente. Solo en lista y detalle.',
+  })
+  stockStatus?: 'OUT' | 'LOW' | 'OK';
+
+  @ApiPropertyOptional({
+    type: NextExpiryDto,
+    nullable: true,
+    description:
+      'Lote con existencias que caduca antes (columna «Caduca»). Solo en lista y detalle.',
+  })
+  nextExpiry?: NextExpiryDto | null;
+
+  @ApiPropertyOptional({
+    type: [InventoryLotDto],
+    description: 'Lotes con existencias por caducidad. Solo en el detalle.',
+  })
+  lots?: InventoryLotDto[];
 }

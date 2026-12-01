@@ -7,6 +7,8 @@ const LOCKABLE_TABLES = [
   // DX-572: plantillas de órdenes externas (edición con versión optimista).
   'external_order_templates',
   'inventory_items',
+  // DX-078: proveedores del inventario (edición y baja auditadas).
+  'inventory_suppliers',
   'location_schedules',
   'locations',
   'payers',

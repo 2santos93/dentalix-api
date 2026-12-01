@@ -11,6 +11,7 @@ import { INVENTORY_AUDITED_WRITES } from '../../domain/ports/inventory-audited-w
 import type { InventoryAuditedWrites } from '../../domain/ports/inventory-audited-writes.port';
 import type { AuditRequestContext } from '../../../audit/domain/audit-request-context';
 import { toInventoryNameConflict } from '../inventory-name-conflict';
+import { assertCanWriteCost, assertMaxNotBelowMin } from '../item-rules';
 
 export interface UpdateInventoryItemInput {
   name?: string;
@@ -18,6 +19,11 @@ export interface UpdateInventoryItemInput {
   unit?: string;
   minStock?: number;
   notes?: string | null;
+  // DX-078
+  unitCost?: number | null;
+  supplierId?: string | null;
+  maxStock?: number | null;
+  tracksLots?: boolean;
 }
 
 @Injectable()
@@ -67,6 +73,14 @@ export class UpdateInventoryItemUseCase {
       );
     }
 
+    // DX-078: el máximo se compara con el mínimo que quedará (el nuevo o el
+    // de ahora); el CHECK de la BD es el respaldo.
+    assertMaxNotBelowMin(
+      input.minStock ?? existing.minStock,
+      input.maxStock === undefined ? existing.maxStock : input.maxStock,
+    );
+    assertCanWriteCost(audit, input.unitCost);
+
     try {
       return await this.writes.updateItem(
         id,
@@ -76,6 +90,10 @@ export class UpdateInventoryItemUseCase {
           unit,
           minStock: input.minStock,
           notes: input.notes,
+          unitCost: input.unitCost,
+          supplierId: input.supplierId,
+          maxStock: input.maxStock,
+          tracksLots: input.tracksLots,
         },
         audit,
       );

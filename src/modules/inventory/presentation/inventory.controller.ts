@@ -26,7 +26,17 @@ import { RecordInventoryMovementDto } from './dto/record-inventory-movement.dto'
 import { ListInventoryItemsQueryDto } from './dto/list-inventory-items-query.dto';
 import { ListInventoryItemsResponseDto } from './dto/list-inventory-items-response.dto';
 import { InventoryItemDto } from './dto/inventory-item.dto';
-import { InventoryMovementDto } from './dto/inventory-movement.dto';
+import {
+  InventoryMovementDto,
+  RecordedInventoryMovementDto,
+} from './dto/inventory-movement.dto';
+import {
+  InventoryLotDto,
+  ListInventoryLotsQueryDto,
+} from './dto/inventory-lots.dto';
+import { ListInventoryLotsUseCase } from '../application/use-cases/inventory-reports.use-cases';
+import type { InventoryLot } from '../domain/entities/inventory-lot.entity';
+import { costFor } from './cost-visibility';
 import { CreateInventoryItemUseCase } from '../application/use-cases/create-inventory-item.use-case';
 import {
   ListInventoryItemsUseCase,
@@ -44,7 +54,10 @@ import { InventoryMovement } from '../domain/entities/inventory-movement.entity'
 import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
 import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
 import { Roles } from '../../auth/presentation/guards/roles.decorator';
-import { INVENTORY_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
+import {
+  INVENTORY_READ_ROLES,
+  INVENTORY_ROLES,
+} from '../../auth/presentation/guards/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import {
@@ -55,7 +68,10 @@ import type { AuditRequestContext } from '../../audit/domain/audit-request-conte
 
 // Inventario es gestión de insumos + admin -> @Roles(...INVENTORY_ROLES)
 // (ADMIN/ASSISTANT; RECEPTION/DENTIST NO -- ver
-// docs/plans/2026-07-24-inventory.md "Global Constraints"). Single
+// docs/plans/2026-07-24-inventory.md "Global Constraints"). DX-078: las
+// LECTURAS (@Roles(...INVENTORY_READ_ROLES) en cada GET) también para
+// RECEPTION, que consulta sin ajustar; el coste solo sale para el ADMIN
+// (`costFor`). Single
 // `@Controller('inventory/items')` prefix covers every route below (unlike
 // TreatmentPlansController, which mixes two different prefixes) --
 // `:id`/`:id/movements` never collide since Express matches by segment
@@ -74,61 +90,91 @@ export class InventoryController {
     private readonly updateInventoryItem: UpdateInventoryItemUseCase,
     private readonly deleteInventoryItem: DeleteInventoryItemUseCase,
     private readonly recordInventoryMovement: RecordInventoryMovementUseCase,
+    private readonly listInventoryLots: ListInventoryLotsUseCase,
     private readonly tenantContext: TenantContextService,
   ) {}
 
   @Post()
   @ApiCreatedResponse({ type: InventoryItemDto })
-  create(
+  async create(
     @Body() dto: CreateInventoryItemDto,
     @Req() req: AuditableRequest,
   ): Promise<InventoryItem> {
     // `createdById` comes from the authenticated user (the audit context),
     // never from the client body -- same convention as
     // SalesController.create / TreatmentPlansController.create.
-    return this.createInventoryItem.execute(
+    const item = await this.createInventoryItem.execute(
       {
         name: dto.name,
         sku: dto.sku,
         unit: dto.unit,
         minStock: dto.minStock,
         notes: dto.notes,
+        unitCost: dto.unitCost,
+        supplierId: dto.supplierId,
+        maxStock: dto.maxStock,
+        tracksLots: dto.tracksLots,
       },
       this.audit(req),
     );
+    return costFor(req, item);
   }
 
   @Get()
+  @Roles(...INVENTORY_READ_ROLES)
   @ApiOkResponse({ type: ListInventoryItemsResponseDto })
-  list(
+  async list(
     @Query() query: ListInventoryItemsQueryDto,
+    @Req() req: AuditableRequest,
   ): Promise<ListInventoryItemsOutput> {
-    return this.listInventoryItems.execute({
+    const page = await this.listInventoryItems.execute({
       query: query.query,
       page: query.page,
       pageSize: query.pageSize,
       lowStockOnly: query.lowStockOnly,
     });
+    return costFor(req, page);
   }
 
   @Get(':id')
+  @Roles(...INVENTORY_READ_ROLES)
   @ApiOkResponse({ type: InventoryItemDto })
   @ApiBadRequestResponse({ description: 'Id que no es UUID' })
   @ApiParam({ name: 'id', format: 'uuid' })
-  get(@Param('id', ParseUUIDPipe) id: string): Promise<InventoryItemDetail> {
-    return this.getInventoryItem.execute(id);
+  async get(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() req: AuditableRequest,
+  ): Promise<InventoryItemDetail> {
+    return costFor(req, await this.getInventoryItem.execute(id));
+  }
+
+  /** DX-078: lotes del insumo por caducidad (con `includeEmpty`, también los agotados). */
+  @Get(':id/lots')
+  @Roles(...INVENTORY_READ_ROLES)
+  @ApiOkResponse({ type: [InventoryLotDto] })
+  @ApiBadRequestResponse({ description: 'Id que no es UUID' })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  async listLots(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: ListInventoryLotsQueryDto,
+    @Req() req: AuditableRequest,
+  ): Promise<InventoryLot[]> {
+    return costFor(
+      req,
+      await this.listInventoryLots.execute(id, query.includeEmpty ?? false),
+    );
   }
 
   @Patch(':id')
   @ApiOkResponse({ type: InventoryItemDto })
   @ApiBadRequestResponse({ description: 'Id que no es UUID' })
   @ApiParam({ name: 'id', format: 'uuid' })
-  update(
+  async update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateInventoryItemDto,
     @Req() req: AuditableRequest,
   ): Promise<InventoryItem> {
-    return this.updateInventoryItem.execute(
+    const item = await this.updateInventoryItem.execute(
       id,
       {
         name: dto.name,
@@ -136,9 +182,14 @@ export class InventoryController {
         unit: dto.unit,
         minStock: dto.minStock,
         notes: dto.notes,
+        unitCost: dto.unitCost,
+        supplierId: dto.supplierId,
+        maxStock: dto.maxStock,
+        tracksLots: dto.tracksLots,
       },
       this.audit(req),
     );
+    return costFor(req, item);
   }
 
   @Delete(':id')
@@ -153,34 +204,42 @@ export class InventoryController {
   }
 
   @Post(':id/movements')
-  @ApiCreatedResponse({ type: InventoryMovementDto })
+  @ApiCreatedResponse({ type: RecordedInventoryMovementDto })
   @ApiBadRequestResponse({ description: 'Id que no es UUID' })
   @ApiParam({ name: 'id', format: 'uuid' })
-  createMovement(
+  async createMovement(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: RecordInventoryMovementDto,
     @Req() req: AuditableRequest,
-  ): Promise<InventoryMovement> {
+  ): Promise<InventoryMovement & { movements: InventoryMovement[] }> {
     // `itemId` comes from the route param (never duplicated in the body);
     // `createdById` from the authenticated user -- same convention as
     // `create` above.
-    return this.recordInventoryMovement.execute(
+    const movements = await this.recordInventoryMovement.execute(
       {
         itemId: id,
         type: dto.type,
         quantity: dto.quantity,
         reason: dto.reason,
+        lotId: dto.lotId,
+        lotNumber: dto.lotNumber,
+        expiresOn: dto.expiresOn,
+        unitCost: dto.unitCost,
       },
       this.audit(req),
     );
+    // DX-078: arriba el primero (la forma de siempre); todos en `movements`.
+    return costFor(req, { ...movements[0], movements });
   }
 
   @Get(':id/movements')
+  @Roles(...INVENTORY_READ_ROLES)
   @ApiOkResponse({ type: [InventoryMovementDto] })
   @ApiBadRequestResponse({ description: 'Id que no es UUID' })
   @ApiParam({ name: 'id', format: 'uuid' })
   async listMovements(
     @Param('id', ParseUUIDPipe) id: string,
+    @Req() req: AuditableRequest,
   ): Promise<InventoryMovement[]> {
     // Reuses GetInventoryItemUseCase (the only use case that already loads
     // an item's movements) instead of reaching into the repository
@@ -189,7 +248,7 @@ export class InventoryController {
     // missing/soft-deleted/cross-tenant) handling for free, same rationale
     // as GetSaleUseCase/GetTreatmentPlanUseCase.
     const detail = await this.getInventoryItem.execute(id);
-    return detail.movements;
+    return costFor(req, detail.movements);
   }
 
   /** Quién escribe, para el evento que el repositorio guarda (DX-360). */

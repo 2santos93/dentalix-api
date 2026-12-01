@@ -509,6 +509,13 @@ export const ID_INPUTS_COVERED_ELSEWHERE: Record<string, string> = {
   // «un ítem … de otra clínica … dan 400» (procedimiento de otra clínica).
   'POST /post-op-templates body.catalogItemIds[]':
     'post-op-templates.e2e-spec.ts',
+  // DX-078: el proveedor de otra clínica es 404 «Proveedor no encontrado.»
+  // (alta y edición del insumo) y el lote de otra clínica, 404 «Lote no
+  // encontrado en este insumo.» (la FK compuesta además lo impide en la BD).
+  'POST /inventory/items body.supplierId': 'inventory-lots.e2e-spec.ts',
+  'PATCH /inventory/items/:id body.supplierId': 'inventory-lots.e2e-spec.ts',
+  'POST /inventory/items/:id/movements body.lotId':
+    'inventory-lots.e2e-spec.ts',
   // DX-274: gastos. «Una sede de otra clínica es 400 (alta y edición)» y «la
   // subida de otra clínica es 404» (alta y adjuntar después).
   'POST /expenses body.locationId': 'expenses.e2e-spec.ts',

@@ -19,6 +19,13 @@ export interface InventoryMovement {
   type: InventoryMovementType;
   quantity: number;
   reason: string | null;
+  /** DX-078: lote del movimiento (insumos con lotes). */
+  lotId: string | null;
+  lotNumber: string | null;
+  /** `YYYY-MM-DD`. */
+  lotExpiresOn: string | null;
+  /** DX-078: coste unitario de una entrada. Solo ADMIN. */
+  unitCost: number | null;
   occurredAt: Date;
   createdById: string | null;
   createdAt: Date;

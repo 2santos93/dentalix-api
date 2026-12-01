@@ -2394,22 +2394,61 @@ export const DEMO_SCHEDULED_PRODUCTION: readonly {
   },
 ];
 
+/**
+ * DX-078: proveedores de la demo (de la clínica, no de una sede). Nombres y
+ * contactos inventados; dominios `.example` (RFC 2606).
+ */
+export type DemoSupplierKey = 'andina' | 'caribe';
+
+export const DEMO_INVENTORY_SUPPLIERS: readonly {
+  key: DemoSupplierKey;
+  name: string;
+  contact: string;
+  notes: string;
+}[] = [
+  {
+    key: 'andina',
+    name: 'Distribuidora Dental Andina',
+    contact: 'Carla Méndez · ventas@dental-andina.example',
+    notes: 'Pedidos los lunes; entrega en 48 horas en Caracas.',
+  },
+  {
+    key: 'caribe',
+    name: 'Insumos Odontológicos del Caribe',
+    contact: 'Luis Rivas · pedidos@odontocaribe.example',
+    notes: 'Anestésicos y resinas. Precios en USD.',
+  },
+];
+
 interface DemoInventoryItem {
   location: DemoLocationKey;
   name: string;
   sku: string;
   unit: string;
   minStock: number;
+  // DX-078: coste de referencia (USD, la moneda de las dos sedes de VE),
+  // proveedor habitual, máximo y lotes.
+  unitCost?: number;
+  supplier?: DemoSupplierKey;
+  maxStock?: number;
+  tracksLots?: boolean;
   movements: {
     type: InventoryMovementType;
     quantity: number;
     reason: string;
+    /** Entrada de un insumo con lotes: nº y caducidad en días desde hoy. */
+    lot?: { number: string; expiresInDays: number };
+    unitCost?: number;
   }[];
 }
 
 const { IN, OUT, ADJUSTMENT } = InventoryMovementType;
 
-/** Varios ítems quedan por debajo del mínimo a propósito (alerta de stock). */
+/**
+ * Varios ítems quedan por debajo del mínimo a propósito (alerta de stock y
+ * «Por pedir»). DX-078: la lidocaína lleva lotes, uno CADUCADO (hace 15
+ * días) y otro que caduca en 20 días (el que consume la salida, por FEFO).
+ */
 export const DEMO_INVENTORY: readonly DemoInventoryItem[] = [
   {
     location: 'principal',
@@ -2417,6 +2456,9 @@ export const DEMO_INVENTORY: readonly DemoInventoryItem[] = [
     sku: 'GUA-NTR-M',
     unit: 'caja x100',
     minStock: 10,
+    maxStock: 40,
+    unitCost: 9.9,
+    supplier: 'andina',
     movements: [
       { type: IN, quantity: 30, reason: 'Compra a proveedor' },
       { type: OUT, quantity: 12, reason: 'Consumo del mes' },
@@ -2429,8 +2471,31 @@ export const DEMO_INVENTORY: readonly DemoInventoryItem[] = [
     sku: 'ANE-LID-2',
     unit: 'cartucho',
     minStock: 50,
+    maxStock: 150,
+    unitCost: 0.85,
+    supplier: 'caribe',
+    tracksLots: true,
     movements: [
-      { type: IN, quantity: 100, reason: 'Compra a proveedor' },
+      {
+        type: IN,
+        quantity: 12,
+        reason: 'Compra a proveedor',
+        lot: { number: 'LD-2405', expiresInDays: -15 },
+        unitCost: 0.8,
+      },
+      {
+        type: IN,
+        quantity: 60,
+        reason: 'Compra a proveedor',
+        lot: { number: 'LD-2411', expiresInDays: 20 },
+      },
+      {
+        type: IN,
+        quantity: 40,
+        reason: 'Compra a proveedor',
+        lot: { number: 'LD-2502', expiresInDays: 240 },
+        unitCost: 0.9,
+      },
       { type: OUT, quantity: 38, reason: 'Consumo en procedimientos' },
     ],
   },
@@ -2440,8 +2505,17 @@ export const DEMO_INVENTORY: readonly DemoInventoryItem[] = [
     sku: 'RES-A2',
     unit: 'jeringa 4 g',
     minStock: 5,
+    maxStock: 12,
+    unitCost: 18.5,
+    supplier: 'caribe',
+    tracksLots: true,
     movements: [
-      { type: IN, quantity: 8, reason: 'Compra a proveedor' },
+      {
+        type: IN,
+        quantity: 8,
+        reason: 'Compra a proveedor',
+        lot: { number: 'RA2-0931', expiresInDays: 400 },
+      },
       { type: OUT, quantity: 4, reason: 'Consumo en procedimientos' },
     ],
   },
@@ -2451,6 +2525,8 @@ export const DEMO_INVENTORY: readonly DemoInventoryItem[] = [
     sku: 'EYE-SAL',
     unit: 'bolsa x100',
     minStock: 3,
+    unitCost: 3.2,
+    supplier: 'andina',
     movements: [
       { type: IN, quantity: 10, reason: 'Compra a proveedor' },
       { type: OUT, quantity: 2, reason: 'Consumo del mes' },
@@ -2496,6 +2572,8 @@ export const DEMO_INVENTORY: readonly DemoInventoryItem[] = [
     sku: 'ALG-ROL',
     unit: 'paquete',
     minStock: 5,
+    unitCost: 2.4,
+    supplier: 'andina',
     movements: [
       { type: IN, quantity: 6, reason: 'Compra a proveedor' },
       { type: OUT, quantity: 3, reason: 'Consumo del mes' },

@@ -1,12 +1,22 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsNumber, IsOptional, IsString } from 'class-validator';
+import {
+  IsEnum,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  MinLength,
+} from 'class-validator';
 import {
   INPUT_REASON_MAX,
   TextMaxLength,
 } from '../../../../shared/validation/input-limits';
 import { InventoryMovementType } from '@prisma/client';
 import {
+  IsNonNegativeMoney,
   IsQuantity,
+  MONEY_MAX,
   QUANTITY_MAX,
 } from '../../../../shared/validation/bounded-decimal';
 
@@ -48,4 +58,51 @@ export class RecordInventoryMovementDto {
   @IsString()
   @TextMaxLength(INPUT_REASON_MAX)
   reason?: string;
+
+  // ---- DX-078: lotes y coste -------------------------------------------
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Lote de una salida (opcional: sin él, FEFO) o de un ajuste (obligatorio) de un insumo con lotes.',
+  })
+  @IsOptional()
+  @IsUUID('4', { message: 'El lote no es válido.' })
+  lotId?: string;
+
+  @ApiPropertyOptional({
+    example: 'L2311-A',
+    maxLength: 60,
+    description:
+      'Nº de lote de una ENTRADA de un insumo con lotes (obligatorio con la caducidad). Si ya existe en el insumo, suma a ese lote.',
+  })
+  @IsOptional()
+  @IsString({ message: 'El número de lote debe ser un texto.' })
+  @MinLength(1, { message: 'El número de lote no puede estar vacío.' })
+  @TextMaxLength(60)
+  lotNumber?: string;
+
+  @ApiPropertyOptional({
+    example: '2027-06-30',
+    description:
+      'Caducidad (AAAA-MM-DD) de una ENTRADA de un insumo con lotes (obligatoria con el nº de lote).',
+  })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'La fecha de caducidad debe ser AAAA-MM-DD.',
+  })
+  expiresOn?: string;
+
+  @ApiPropertyOptional({
+    minimum: 0,
+    maximum: MONEY_MAX,
+    example: 8.75,
+    description:
+      'Coste unitario de una ENTRADA (moneda de la sede, 2 decimales). Solo ADMIN (403 para otro rol). Sin él, el de referencia del insumo.',
+  })
+  @IsOptional()
+  @IsNonNegativeMoney(
+    'El coste unitario debe ser un importe mayor o igual a 0.',
+  )
+  unitCost?: number;
 }

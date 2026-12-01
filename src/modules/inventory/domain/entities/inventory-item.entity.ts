@@ -1,4 +1,6 @@
 import { InventoryMovement } from './inventory-movement.entity';
+import type { InventoryLot } from './inventory-lot.entity';
+import type { StockStatus } from '../reorder';
 
 /**
  * API-facing shape of an InventoryItem. Deliberately NOT the raw Prisma
@@ -16,6 +18,17 @@ export interface InventoryItem {
   unit: string;
   minStock: number;
   notes: string | null;
+  /** DX-078: sede del insumo (el stock es físico). */
+  locationId: string;
+  /** DX-078: coste unitario de referencia (moneda de la sede). Solo ADMIN. */
+  unitCost: number | null;
+  /** DX-078: proveedor habitual. */
+  supplierId: string | null;
+  supplierName: string | null;
+  /** DX-078: stock máximo (para la cantidad sugerida de «Por pedir»). */
+  maxStock: number | null;
+  /** DX-078: si el insumo controla lotes con caducidad. */
+  tracksLots: boolean;
   createdById: string | null;
   createdAt: Date;
   updatedAt: Date;
@@ -31,6 +44,19 @@ export interface InventoryItem {
 export interface InventoryItemWithStock extends InventoryItem {
   stock: number;
   lowStock: boolean;
+  /** DX-078: semáforo (sin stock / bajo mínimo / suficiente). */
+  stockStatus: StockStatus;
+  /** DX-078: el lote con existencias que caduca antes (columna «Caduca»). */
+  nextExpiry: NextExpiry | null;
+}
+
+/** DX-078: el lote con existencias más próximo a caducar de un insumo. */
+export interface NextExpiry {
+  lotId: string;
+  lotNumber: string;
+  /** `YYYY-MM-DD`. */
+  expiresOn: string;
+  quantity: number;
 }
 
 /**
@@ -39,4 +65,6 @@ export interface InventoryItemWithStock extends InventoryItem {
  */
 export interface InventoryItemDetail extends InventoryItemWithStock {
   movements: InventoryMovement[];
+  /** DX-078: lotes con existencias, por caducidad (vacío sin lotes). */
+  lots: InventoryLot[];
 }

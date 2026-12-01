@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { InventoryMovementType } from '@prisma/client';
 
 // Response shape for InventoryMovement, embedded in InventoryItemDto and
@@ -24,6 +24,23 @@ export class InventoryMovementDto {
   @ApiProperty({ type: String, nullable: true })
   reason!: string | null;
 
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  lotId!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  lotNumber!: string | null;
+
+  @ApiProperty({ type: String, format: 'date', nullable: true })
+  lotExpiresOn!: string | null;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description:
+      'Coste unitario de una entrada. SOLO en respuestas a un ADMIN: para otro rol la clave no viene.',
+  })
+  unitCost?: number | null;
+
   @ApiProperty({ format: 'date-time' })
   occurredAt!: Date;
 
@@ -32,4 +49,14 @@ export class InventoryMovementDto {
 
   @ApiProperty({ format: 'date-time' })
   createdAt!: Date;
+}
+
+/**
+ * DX-078: respuesta de POST /inventory/items/:id/movements. Arriba, el primer
+ * movimiento (la forma de siempre); en `movements`, TODOS los creados (una
+ * salida FEFO de un insumo con lotes puede repartirse entre varios lotes).
+ */
+export class RecordedInventoryMovementDto extends InventoryMovementDto {
+  @ApiProperty({ type: [InventoryMovementDto] })
+  movements!: InventoryMovementDto[];
 }

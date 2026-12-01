@@ -203,6 +203,7 @@ interface SeedA {
   appointmentId: string;
   catalogItemId: string;
   inventoryItemId: string;
+  inventorySupplierId: string;
   planId: string;
   planItemId: string;
   bareplanId: string;
@@ -369,6 +370,10 @@ async function seedA(app: INestApplication<App>, a: Clinic): Promise<SeedA> {
   await create(app, a, `/inventory/items/${inventoryItem.id}/movements`, {
     type: 'IN',
     quantity: 10,
+  });
+  // DX-078: proveedor de la clínica A.
+  const inventorySupplier = await create(app, a, '/inventory/suppliers', {
+    name: 'Proveedor de A',
   });
 
   const plan = await create(app, a, `/patients/${patientId}/treatment-plans`, {
@@ -830,6 +835,7 @@ async function seedA(app: INestApplication<App>, a: Clinic): Promise<SeedA> {
     appointmentId: appointment.id,
     catalogItemId,
     inventoryItemId: inventoryItem.id,
+    inventorySupplierId: inventorySupplier.id,
     planId: plan.id,
     planItemId: planItem.id,
     bareplanId: bareplan.id,
@@ -1641,6 +1647,26 @@ describe('Tenant isolation matrix (e2e, DX-068)', () => {
       name: 'GET /inventory/items/:id/movements',
       verb: 'get',
       path: () => `/inventory/items/${a.inventoryItemId}/movements`,
+      status: 404,
+    },
+    // DX-078: lotes del ítem y proveedores de A.
+    {
+      name: 'GET /inventory/items/:id/lots',
+      verb: 'get',
+      path: () => `/inventory/items/${a.inventoryItemId}/lots`,
+      status: 404,
+    },
+    {
+      name: 'PATCH /inventory/suppliers/:id',
+      verb: 'patch',
+      path: () => `/inventory/suppliers/${a.inventorySupplierId}`,
+      body: () => ({ name: 'Hackeado' }),
+      status: 404,
+    },
+    {
+      name: 'DELETE /inventory/suppliers/:id',
+      verb: 'delete',
+      path: () => `/inventory/suppliers/${a.inventorySupplierId}`,
       status: 404,
     },
     // --- treatment-plans ---
