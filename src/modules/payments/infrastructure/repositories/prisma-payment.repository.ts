@@ -1244,11 +1244,12 @@ export class PrismaPaymentRepository implements PaymentRepository {
   }
 
   async proofKeyInUse(key: string): Promise<boolean> {
-    const count = await this.prisma.runWithTenant((tx) =>
-      tx.paymentProof.count({
+    // DX-044 (DB-019): una sentencia, una ida y vuelta.
+    const [count] = await this.prisma.readWithTenant((db) => [
+      db.paymentProof.count({
         where: { tenantId: this.requireTenantId(), key },
       }),
-    );
+    ]);
     return count > 0;
   }
 
@@ -1436,36 +1437,40 @@ export class PrismaPaymentRepository implements PaymentRepository {
     to: Date;
   }): Promise<ReferenceMatch[]> {
     // payments_tenant_method_reference_idx (tenantId por RLS y el filtro).
-    return this.prisma.runWithTenant(async (tx) => {
-      const rows = await tx.payment.findMany({
-        where: {
-          tenantId: this.requireTenantId(),
-          paymentMethodId: params.paymentMethodId,
-          referenceNormalized: params.referenceNormalized,
-          paidAt: { gte: params.from, lte: params.to },
-          deletedAt: null,
-        },
-        select: {
-          id: true,
-          paidAt: true,
-          amount: true,
-          currency: true,
-          receipt: RECEIPT_NUMBER_SELECT,
-          splitHead: { select: { receipt: RECEIPT_NUMBER_SELECT } },
-        },
-        orderBy: [{ paidAt: 'desc' }, { id: 'desc' }],
-        take: 5,
-      });
-      return rows.map((row) => ({
-        id: row.id,
-        paidAt: row.paidAt,
-        amount: row.amount.toNumber(),
-        currency: row.currency,
-        receiptNumber: receiptNumberOf(
-          row.receipt ?? row.splitHead?.receipt ?? null,
-        ),
-      }));
-    });
+    // DX-044 (DB-019): una sentencia, una ida y vuelta.
+    return this.prisma
+      .readWithTenant((db) => [
+        db.payment.findMany({
+          where: {
+            tenantId: this.requireTenantId(),
+            paymentMethodId: params.paymentMethodId,
+            referenceNormalized: params.referenceNormalized,
+            paidAt: { gte: params.from, lte: params.to },
+            deletedAt: null,
+          },
+          select: {
+            id: true,
+            paidAt: true,
+            amount: true,
+            currency: true,
+            receipt: RECEIPT_NUMBER_SELECT,
+            splitHead: { select: { receipt: RECEIPT_NUMBER_SELECT } },
+          },
+          orderBy: [{ paidAt: 'desc' }, { id: 'desc' }],
+          take: 5,
+        }),
+      ])
+      .then(([rows]) =>
+        rows.map((row) => ({
+          id: row.id,
+          paidAt: row.paidAt,
+          amount: row.amount.toNumber(),
+          currency: row.currency,
+          receiptNumber: receiptNumberOf(
+            row.receipt ?? row.splitHead?.receipt ?? null,
+          ),
+        })),
+      );
   }
 
   async findOpeningBalance(id: string): Promise<OpeningBalanceTarget | null> {

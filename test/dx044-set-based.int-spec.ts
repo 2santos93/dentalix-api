@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { Logger } from '@nestjs/common';
 import {
   ClinicRole,
   InventoryMovementType,
@@ -151,6 +152,8 @@ async function addPayments(n: number, from: number): Promise<void> {
 }
 
 beforeAll(async () => {
+  // Los abonos «sin tasa» del fixture avisan por el log: aquí no hace falta.
+  jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
   await prisma.onModuleInit();
   const tenant = await raw.tenant.create({
     data: { name: SUBDOMAIN, subdomain: SUBDOMAIN },
@@ -436,6 +439,38 @@ describe('DX-044: stock materializado (int)', () => {
     ]);
     expect(lowOnly.total).toBe(1);
     expect(lowOnly.items.map((i) => i.id)).toEqual([low.id]);
+  });
+
+  it('readWithTenant no cambia la RLS: el insumo de otra clínica no se ve ni se cuenta', async () => {
+    const other = await raw.tenant.create({
+      data: { name: `${SUBDOMAIN}-b`, subdomain: `${SUBDOMAIN}-b` },
+    });
+    try {
+      const otherLocation = await raw.location.create({
+        data: locationData(REGIONAL_CARACAS_FIXTURE, {
+          tenantId: other.id,
+          name: 'Sede B',
+        }),
+      });
+      const foreign = await raw.inventoryItem.create({
+        data: {
+          tenantId: other.id,
+          locationId: otherLocation.id,
+          name: 'Insumo de la clínica B',
+          unit: 'u',
+          minStock: 99,
+        },
+      });
+      const repo = new PrismaInventoryRepository(prisma, tenantContext);
+      const listed = await inTenant(() =>
+        repo.listItems({ lowStockOnly: true }),
+      );
+      expect(listed.items.map((i) => i.id)).not.toContain(foreign.id);
+      expect(listed.items.every((i) => i.tenantId === s.tenantId)).toBe(true);
+      expect(await inTenant(() => repo.findItemById(foreign.id))).toBeNull();
+    } finally {
+      await purgeTenants(raw, [other.id]);
+    }
   });
 
   it('100 movimientos concurrentes: el stock = Σ movimientos (tres rondas)', async () => {
