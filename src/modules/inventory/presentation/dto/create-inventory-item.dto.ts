@@ -75,7 +75,9 @@ export class CreateInventoryItemDto {
       'Coste unitario de referencia en la moneda de la sede (2 decimales). Solo ADMIN: otro rol recibe 403. `null` lo borra.',
   })
   @IsOptional()
-  @IsNonNegativeMoney('El coste unitario debe ser un importe mayor o igual a 0.')
+  @IsNonNegativeMoney(
+    'El coste unitario debe ser un importe mayor o igual a 0.',
+  )
   unitCost?: number | null;
 
   @ApiPropertyOptional({

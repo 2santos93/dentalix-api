@@ -18,7 +18,9 @@ export interface SupplierInput {
 }
 
 /** Texto opcional: vacío o solo espacios → `null`. */
-function optionalText(value: string | null | undefined): string | null | undefined {
+function optionalText(
+  value: string | null | undefined,
+): string | null | undefined {
   if (value === undefined || value === null) return value;
   const trimmed = value.trim();
   return trimmed === '' ? null : trimmed;

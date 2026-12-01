@@ -1,6 +1,10 @@
 import { ClinicRole } from '@prisma/client';
 import type { AuditRequestContext } from '../../audit/domain/audit-request-context';
-import { INVENTORY_MESSAGES, badRequest, costForbidden } from './inventory-errors';
+import {
+  INVENTORY_MESSAGES,
+  badRequest,
+  costForbidden,
+} from './inventory-errors';
 
 /** DX-078: el coste solo lo escribe (y lo ve) el ADMIN. */
 export function assertCanWriteCost(

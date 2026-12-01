@@ -56,7 +56,9 @@ export class InventoryReportsController {
 
   @Get('expiring')
   @ApiOkResponse({ type: ExpiringLotsResponseDto })
-  listExpiring(@Query() query: ExpiringLotsQueryDto): Promise<ExpiringLotsReport> {
+  listExpiring(
+    @Query() query: ExpiringLotsQueryDto,
+  ): Promise<ExpiringLotsReport> {
     return this.expiring.execute(query.days ?? EXPIRING_DEFAULT_DAYS);
   }
 

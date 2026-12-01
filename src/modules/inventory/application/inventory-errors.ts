@@ -19,8 +19,7 @@ export const INVENTORY_MESSAGES = {
     'En una salida o un ajuste indica el lote, no su número ni su caducidad.',
   lotRequiredAdjustment:
     'Este insumo controla lotes: indica el lote del ajuste.',
-  noLotsOnItem:
-    'Este insumo no controla lotes: no indiques lote ni caducidad.',
+  noLotsOnItem: 'Este insumo no controla lotes: no indiques lote ni caducidad.',
   unitCostOnlyIn: 'El coste unitario solo se registra en las entradas.',
   costAdminOnly: 'Solo un administrador puede registrar o cambiar costes.',
   maxBelowMin: 'El stock máximo no puede ser menor que el stock mínimo.',
@@ -129,7 +128,10 @@ export function toSupplierNameConflict(error: unknown): unknown {
     error instanceof Prisma.PrismaClientKnownRequestError &&
     error.code === 'P2002'
   ) {
-    return conflict('INVENTORY_SUPPLIER_NAME_TAKEN', INVENTORY_MESSAGES.supplierNameTaken);
+    return conflict(
+      'INVENTORY_SUPPLIER_NAME_TAKEN',
+      INVENTORY_MESSAGES.supplierNameTaken,
+    );
   }
   return error;
 }

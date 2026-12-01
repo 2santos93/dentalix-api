@@ -2826,6 +2826,11 @@ const AUDITED_IN_USE_CASE: Record<string, string> = {
   'PATCH /inventory/items/:id': 'config-audit.e2e-spec.ts',
   'DELETE /inventory/items/:id': 'config-audit.e2e-spec.ts',
   'POST /inventory/items/:id/movements': 'config-audit.e2e-spec.ts',
+  // DX-078: proveedores (INVENTORY_SUPPLIER, de la clínica, sin contacto ni
+  // notas); los lotes van en el evento del movimiento.
+  'POST /inventory/suppliers': 'inventory-lots.e2e-spec.ts',
+  'PATCH /inventory/suppliers/:id': 'inventory-lots.e2e-spec.ts',
+  'DELETE /inventory/suppliers/:id': 'inventory-lots.e2e-spec.ts',
 };
 
 /**

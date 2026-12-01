@@ -101,6 +101,8 @@ export class RecordInventoryMovementDto {
       'Coste unitario de una ENTRADA (moneda de la sede, 2 decimales). Solo ADMIN (403 para otro rol). Sin él, el de referencia del insumo.',
   })
   @IsOptional()
-  @IsNonNegativeMoney('El coste unitario debe ser un importe mayor o igual a 0.')
+  @IsNonNegativeMoney(
+    'El coste unitario debe ser un importe mayor o igual a 0.',
+  )
   unitCost?: number;
 }

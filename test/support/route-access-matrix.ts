@@ -81,6 +81,8 @@ const EVERY_ROLE = roles('ADMIN', 'DENTIST', 'ASSISTANT', 'RECEPTION');
 const CLINICAL = roles('ADMIN', 'DENTIST', 'ASSISTANT');
 const BILLING = roles('ADMIN', 'RECEPTION');
 const STOCK = roles('ADMIN', 'ASSISTANT');
+// DX-078: el inventario lo consulta también recepción, sin ajustarlo.
+const STOCK_READERS = roles('ADMIN', 'ASSISTANT', 'RECEPTION');
 const PRESCRIBERS = roles('ADMIN', 'DENTIST');
 const PLAN_DECIDERS = roles('ADMIN', 'DENTIST');
 const PLAN_REJECTERS = roles('ADMIN', 'DENTIST', 'RECEPTION');
@@ -1325,13 +1327,23 @@ export const ROUTE_ACCESS: Record<string, RouteAccess> = {
 
   // --- Inventario ----------------------------------------------------------
   // dentalix-docs/docs/plans/2026-07-24-inventory.md (INVENTORY_ROLES).
+  // DX-078 (lotes, caducidad, proveedores, «Por pedir»): las lecturas
+  // también para RECEPTION (INVENTORY_READ_ROLES); la valoración, solo ADMIN.
   'POST /inventory/items': STOCK,
-  'GET /inventory/items': STOCK,
-  'GET /inventory/items/:id': STOCK,
+  'GET /inventory/items': STOCK_READERS,
+  'GET /inventory/items/:id': STOCK_READERS,
   'PATCH /inventory/items/:id': STOCK,
   'DELETE /inventory/items/:id': STOCK,
   'POST /inventory/items/:id/movements': STOCK,
-  'GET /inventory/items/:id/movements': STOCK,
+  'GET /inventory/items/:id/movements': STOCK_READERS,
+  'GET /inventory/items/:id/lots': STOCK_READERS,
+  'GET /inventory/expiring': STOCK_READERS,
+  'GET /inventory/to-order': STOCK_READERS,
+  'GET /inventory/valuation': ADMIN_ONLY,
+  'GET /inventory/suppliers': STOCK_READERS,
+  'POST /inventory/suppliers': STOCK,
+  'PATCH /inventory/suppliers/:id': STOCK,
+  'DELETE /inventory/suppliers/:id': STOCK,
 
   // --- Auditoría (DX-009) --------------------------------------------------
   // loop/informes/DX-009.md: solo ADMIN (lleva IP y user agent de cada acceso).

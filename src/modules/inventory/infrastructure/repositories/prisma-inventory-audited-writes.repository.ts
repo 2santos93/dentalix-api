@@ -603,4 +603,3 @@ export class PrismaInventoryAuditedWritesRepository implements InventoryAuditedW
     });
   }
 }
-

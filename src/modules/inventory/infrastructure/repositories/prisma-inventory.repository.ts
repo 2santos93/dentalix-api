@@ -241,7 +241,10 @@ export class PrismaInventoryRepository implements InventoryRepository {
 
   // ---- DX-078 ----------------------------------------------------------
 
-  async listLots(itemId: string, includeEmpty: boolean): Promise<InventoryLot[]> {
+  async listLots(
+    itemId: string,
+    includeEmpty: boolean,
+  ): Promise<InventoryLot[]> {
     return this.prisma.runWithTenant(async (tx) => {
       const lots = await tx.inventoryLot.findMany({
         where: { itemId, ...(includeEmpty ? {} : { quantity: { gt: 0 } }) },

@@ -47,7 +47,12 @@ export class InMemoryInventoryRepository
   readonly lots: InventoryLot[] = [];
   readonly suppliers: InventorySupplier[] = [];
   readonly locations: InventoryLocationInfo[] = [
-    { id: 'loc-1', name: 'Sede Principal', currency: 'USD', timeZone: 'America/Caracas' },
+    {
+      id: 'loc-1',
+      name: 'Sede Principal',
+      currency: 'USD',
+      timeZone: 'America/Caracas',
+    },
   ];
   /** Filas de valoración que devuelve `valuationRows` (las fija el spec). */
   valuation: ValuationRow[] = [];

@@ -27,7 +27,10 @@ export class InventoryLotDto {
   })
   unitCost?: number | null;
 
-  @ApiProperty({ example: 12, description: 'Σ con signo de sus movimientos; nunca < 0' })
+  @ApiProperty({
+    example: 12,
+    description: 'Σ con signo de sus movimientos; nunca < 0',
+  })
   quantity!: number;
 
   @ApiProperty({ format: 'date-time' })
@@ -88,7 +91,8 @@ export class ExpiringLotDto {
   expiresOn!: string;
 
   @ApiProperty({
-    description: 'Días civiles hasta la caducidad en la zona de la sede (negativo: caducado)',
+    description:
+      'Días civiles hasta la caducidad en la zona de la sede (negativo: caducado)',
   })
   daysToExpiry!: number;
 
@@ -154,11 +158,16 @@ export class ToOrderLineDto {
   maxStock!: number | null;
 
   @ApiProperty({
-    description: 'máximo − actual (actual < 0 cuenta 0), o mínimo × 2 sin máximo',
+    description:
+      'máximo − actual (actual < 0 cuenta 0), o mínimo × 2 sin máximo',
   })
   suggestedQuantity!: number;
 
-  @ApiProperty({ type: String, nullable: true, description: 'Moneda de la sede' })
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Moneda de la sede',
+  })
   currency!: string | null;
 
   @ApiPropertyOptional({
@@ -171,7 +180,8 @@ export class ToOrderLineDto {
   @ApiPropertyOptional({
     type: Number,
     nullable: true,
-    description: 'sugerida × coste, redondeado a la moneda. SOLO para un ADMIN.',
+    description:
+      'sugerida × coste, redondeado a la moneda. SOLO para un ADMIN.',
   })
   estimatedCost?: number | null;
 }
@@ -185,7 +195,12 @@ export class CurrencyAmountDto {
 }
 
 export class ToOrderGroupDto {
-  @ApiProperty({ type: String, format: 'uuid', nullable: true, description: 'null = sin proveedor' })
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'null = sin proveedor',
+  })
   supplierId!: string | null;
 
   @ApiProperty({ type: String, nullable: true })
@@ -205,7 +220,10 @@ export class ToOrderGroupDto {
 }
 
 export class ToOrderResponseDto {
-  @ApiProperty({ type: [ToOrderGroupDto], description: 'Por nombre de proveedor; «sin proveedor» al final' })
+  @ApiProperty({
+    type: [ToOrderGroupDto],
+    description: 'Por nombre de proveedor; «sin proveedor» al final',
+  })
   groups!: ToOrderGroupDto[];
 
   @ApiProperty()
@@ -222,7 +240,9 @@ export class LocationValuationDto {
   @ApiProperty({ type: String, nullable: true })
   currency!: string | null;
 
-  @ApiProperty({ description: 'Σ cantidad × coste, cada línea redondeada a la moneda' })
+  @ApiProperty({
+    description: 'Σ cantidad × coste, cada línea redondeada a la moneda',
+  })
   total!: number;
 
   @ApiProperty({ description: 'Lotes con existencias' })

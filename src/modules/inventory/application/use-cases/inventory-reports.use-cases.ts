@@ -33,7 +33,10 @@ const MS_PER_DAY = 86_400_000;
 
 /** Días civiles de `from` a `to` (negativo si `to` es anterior). */
 export function civilDaysUntil(from: string, to: string): number {
-  return (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / MS_PER_DAY;
+  return (
+    (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) /
+    MS_PER_DAY
+  );
 }
 
 /** Decimales de redondeo de la moneda de una sede; sin moneda configurada, 2. */
@@ -54,7 +57,10 @@ export class ListInventoryLotsUseCase {
     @Inject(INVENTORY_REPOSITORY) private readonly repo: InventoryRepository,
   ) {}
 
-  async execute(itemId: string, includeEmpty: boolean): Promise<InventoryLot[]> {
+  async execute(
+    itemId: string,
+    includeEmpty: boolean,
+  ): Promise<InventoryLot[]> {
     // Misma comprobación que el detalle: 404 si no está (u otra clínica),
     // 403 LOCATION_NOT_ALLOWED si es de una sede no permitida.
     const item = await this.repo.findItemById(itemId);
@@ -84,7 +90,9 @@ export class ListExpiringLotsUseCase {
     const rough = addCivilDays(civilDateIn(now, 'UTC'), days + 1);
     const rows = await this.repo.listLotsExpiringBy(rough);
     const locations = byId(
-      await this.repo.locationsInfo([...new Set(rows.map((r) => r.locationId))]),
+      await this.repo.locationsInfo([
+        ...new Set(rows.map((r) => r.locationId)),
+      ]),
     );
     const todayOf = new Map<string, string>();
     const items = [];
@@ -261,9 +269,7 @@ export class GetStockValuationUseCase {
     const locationIds = [...new Set(rows.map((r) => r.locationId))];
     const locations = await this.repo.locationsInfo(locationIds);
     const table = await this.digits.table(
-      locations
-        .map((l) => l.currency)
-        .filter((c): c is string => c !== null),
+      locations.map((l) => l.currency).filter((c): c is string => c !== null),
     );
     return {
       locations: locations.map((location) => {
