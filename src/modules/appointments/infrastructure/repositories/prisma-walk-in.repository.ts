@@ -16,6 +16,10 @@ import {
   insertPatientRowInTx,
 } from '../../../patients/infrastructure/repositories/prisma-patient.repository';
 import { livePatientWithDoc } from '../../../patients/infrastructure/patient-doc-lock';
+import {
+  APPOINTMENT_PATIENT_ARCHIVED_MESSAGE,
+  lockLivePatientOrConflict,
+} from '../../../../shared/patients/lock-live-patient';
 import { PATIENT_DUPLICATE_CODE } from '../../domain/walk-in';
 import type {
   WalkInCreateOutcome,
@@ -162,6 +166,16 @@ export class PrismaWalkInRepository implements WalkInRepository {
         });
       } else {
         patientId = input.patient.id;
+        // DX-511: el paciente vivo (FOR KEY SHARE) antes de escribir nada, en
+        // el orden de archivar (paciente primero; ver
+        // PrismaAppointmentRepository.create). La clave de idempotencia es un
+        // candado consultivo que archivar no toma: no forma ciclo. Archivado
+        // mientras tanto: 409 y ninguna cita.
+        await lockLivePatientOrConflict(
+          tx,
+          patientId,
+          APPOINTMENT_PATIENT_ARCHIVED_MESSAGE,
+        );
       }
 
       // FK compuestas (tenantId, patientId) / (tenantId, locationId) /

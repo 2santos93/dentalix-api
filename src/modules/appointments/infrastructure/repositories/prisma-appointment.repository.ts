@@ -46,6 +46,10 @@ import {
   lockAgenda,
 } from '../../../schedule-blocks/infrastructure/agenda-lock';
 import { ScheduleBlockedRaceError } from '../../../schedule-blocks/domain/schedule-block-rules';
+import {
+  APPOINTMENT_PATIENT_ARCHIVED_MESSAGE,
+  lockLivePatientOrConflict,
+} from '../../../../shared/patients/lock-live-patient';
 import { WAITLIST_NOT_OPEN_MESSAGE } from '../../../waitlist/domain/waitlist-rules';
 import { MOVABLE_STATUSES } from '../../../waitlist/domain/opening-candidates';
 import { WANTS_EARLIER_GONE_MESSAGE } from '../../domain/wants-earlier';
@@ -213,6 +217,22 @@ export class PrismaAppointmentRepository implements AppointmentRepository {
     const tenantId = this.requireTenantId();
     const appointment = await this.prisma
       .runWithTenant(async (tx) => {
+        // DX-511 (BE-061): orden de bloqueo frente a archivar. Archivar
+        // (PrismaPatientRepository.archive) bloquea `tenants` FOR SHARE, luego
+        // el paciente FOR UPDATE y solo después cuenta sus citas y cierra sus
+        // pendientes y enlaces. Crear la cita (aquí, la serie y «Atender sin
+        // cita») toma el MISMO paciente FOR KEY SHARE como su primer candado,
+        // antes que pendientes, agenda o serie. FOR KEY SHARE choca con el FOR
+        // UPDATE: o la cita entra antes y archivar, que espera su COMMIT, la
+        // cuenta como abierta (409 de siempre); o la cita espera al COMMIT de
+        // archivar y lo ve archivado (409). Paciente siempre primero en los
+        // dos lados: no hay ciclo posible y no hay deadlock. Dos citas del
+        // mismo paciente no se esperan entre sí (FOR KEY SHARE es compartido).
+        await lockLivePatientOrConflict(
+          tx,
+          input.patientId,
+          APPOINTMENT_PATIENT_ARCHIVED_MESSAGE,
+        );
         if (input.waitlistEntryId !== undefined) {
           // Dos INSERT simultáneos pueden esperarse mutuamente dentro de EXCLUDE
           // (40P01), antes de producir el solape 23P01. Ordenar las asignaciones

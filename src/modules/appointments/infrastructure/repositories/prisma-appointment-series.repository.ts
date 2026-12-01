@@ -9,6 +9,10 @@ import {
   hardBlockOver,
   lockAgenda,
 } from '../../../schedule-blocks/infrastructure/agenda-lock';
+import {
+  APPOINTMENT_PATIENT_ARCHIVED_MESSAGE,
+  lockLivePatientOrConflict,
+} from '../../../../shared/patients/lock-live-patient';
 import { ScheduleBlockedRaceError } from '../../../schedule-blocks/domain/schedule-block-rules';
 import {
   loadMajorityReview,
@@ -127,6 +131,13 @@ export class PrismaAppointmentSeriesRepository implements AppointmentSeriesRepos
     return this.retryOnDeadlock(() =>
       this.prisma.runWithTenant(
         async (tx) => {
+          // DX-511: el paciente vivo primero (FOR KEY SHARE), en el orden de
+          // archivar; ver PrismaAppointmentRepository.create.
+          await lockLivePatientOrConflict(
+            tx,
+            input.patientId,
+            APPOINTMENT_PATIENT_ARCHIVED_MESSAGE,
+          );
           await this.lockSeries(tx, tenantId);
           await lockAgenda(tx, tenantId, {
             providerId: input.providerId,
