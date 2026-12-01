@@ -34,6 +34,7 @@ import {
   seedMember,
 } from './support/e2e-fixtures';
 import { waitFor } from './support/wait-for';
+import { makePng } from '../src/modules/clinic-settings/__fixtures__/logo-fixtures';
 
 // SEC-046 · La lectura de un fichero de importación (inspect, dry-run y hoja
 // de saldos) pesa decenas de MB por petición. El cuerpo se recibe a un
@@ -207,10 +208,8 @@ describe('Importación de pacientes: tope de lecturas y throttle (SEC-046, e2e)'
     const avatar = () =>
       as(api().post('/api/v1/me/avatar'), b).attach(
         'file',
-        Buffer.concat([
-          Buffer.from('89504e470d0a1a0a', 'hex'),
-          Buffer.from(`rev1-${Date.now()}`),
-        ]),
+        // SEC-012: una imagen que decodifica (el avatar se re-codifica).
+        makePng(4, 4),
         { filename: 'a.png', contentType: 'image/png' },
       );
     const fill = (slots: UploadSlots): (() => void)[] => {
