@@ -156,7 +156,9 @@ describe('DX-044: caja, saldo e inventario por conjuntos (e2e)', () => {
 
     const dashboard = (
       await as(
-        api().get(`/api/v1/dashboard?from=${TODAY}&to=${TOMORROW}&currency=USD`),
+        api().get(
+          `/api/v1/dashboard?from=${TODAY}&to=${TOMORROW}&currency=USD`,
+        ),
         a,
       ).expect(200)
     ).body as {
@@ -174,7 +176,9 @@ describe('DX-044: caja, saldo e inventario por conjuntos (e2e)', () => {
 
     const inVes = (
       await as(
-        api().get(`/api/v1/dashboard?from=${TODAY}&to=${TOMORROW}&currency=VES`),
+        api().get(
+          `/api/v1/dashboard?from=${TODAY}&to=${TOMORROW}&currency=VES`,
+        ),
         a,
       ).expect(200)
     ).body as { incomes: { totalConverted: number } };

@@ -15,10 +15,11 @@ describe('PrismaService.readWithTenant', () => {
   function spyTransaction() {
     return jest
       .spyOn(prisma, '$transaction')
-      .mockImplementation(((arg: unknown) =>
+      .mockImplementation((arg: unknown) =>
         Promise.resolve(
           Array.isArray(arg) ? arg.map((_, i) => `r${i}`) : 'interactive',
-        )) as never);
+        ),
+      );
   }
 
   afterEach(() => jest.restoreAllMocks());
@@ -85,13 +86,13 @@ describe('PrismaService.readWithTenant', () => {
   it('respeta el presupuesto de transacciones (OPS-056) como runWithTenant', async () => {
     let open = 0;
     let peak = 0;
-    jest.spyOn(prisma, '$transaction').mockImplementation((async () => {
+    jest.spyOn(prisma, '$transaction').mockImplementation(async () => {
       open++;
       peak = Math.max(peak, open);
       await new Promise((resolve) => setImmediate(resolve));
       open--;
       return ['set', 'x'];
-    }) as never);
+    });
     await ctx.run(TENANT, () =>
       withTransactionBudget(2, () =>
         Promise.all(
