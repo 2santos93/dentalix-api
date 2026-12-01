@@ -2,6 +2,8 @@ import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { INVENTORY_REPOSITORY } from '../../domain/ports/inventory-repository.port';
 import type { InventoryRepository } from '../../domain/ports/inventory-repository.port';
 import { InventoryItemDetail } from '../../domain/entities/inventory-item.entity';
+import { stockStatus } from '../../domain/reorder';
+import { nextExpiryOf } from './list-inventory-items.use-case';
 
 @Injectable()
 export class GetInventoryItemUseCase {
@@ -19,16 +21,22 @@ export class GetInventoryItemUseCase {
       throw new NotFoundException('Insumo no encontrado');
     }
 
-    const [movements, stock] = await Promise.all([
+    const [movements, stock, lots] = await Promise.all([
       this.repo.listMovements(id),
       this.repo.sumSignedQuantity(id),
+      // DX-078: los lotes con existencias, por caducidad (el primero es la
+      // próxima caducidad).
+      item.tracksLots ? this.repo.listLots(id, false) : Promise.resolve([]),
     ]);
 
     return {
       ...item,
       stock,
       lowStock: stock <= item.minStock,
+      stockStatus: stockStatus(stock, item.minStock),
+      nextExpiry: nextExpiryOf(lots[0]),
       movements,
+      lots,
     };
   }
 }

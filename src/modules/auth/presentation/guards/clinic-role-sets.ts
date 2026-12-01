@@ -159,6 +159,18 @@ export const INVENTORY_ROLES: ClinicRole[] = [
   ClinicRole.ASSISTANT,
 ];
 
+// DX-078: el inventario lo CONSULTA también recepción (stock, lotes,
+// «Caducan pronto», «Por pedir», proveedores), sin poder ajustarlo: las
+// escrituras siguen en INVENTORY_ROLES. El coste y la valoración solo los ve
+// el ADMIN (INVENTORY_COST_ROLES).
+export const INVENTORY_READ_ROLES: ClinicRole[] = [
+  ClinicRole.ADMIN,
+  ClinicRole.ASSISTANT,
+  ClinicRole.RECEPTION,
+];
+
+export const INVENTORY_COST_ROLES: ClinicRole[] = [ClinicRole.ADMIN];
+
 // Dashboard del doctor: agrega pagos/abonos convertidos (dato financiero) +
 // bajo stock + próximas citas + # pacientes en una sola vista de gestión ->
 // ADMIN solamente, coherente con PAYMENT_ROLES (que ya restringe el

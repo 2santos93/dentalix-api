@@ -1,12 +1,19 @@
 import { InventoryMovementType } from '@prisma/client';
 import { InventoryItem } from '../../../domain/entities/inventory-item.entity';
 import { InventoryMovement } from '../../../domain/entities/inventory-movement.entity';
+import type { InventoryLot } from '../../../domain/entities/inventory-lot.entity';
+import type { InventorySupplier } from '../../../domain/entities/inventory-supplier.entity';
 import {
   CreateInventoryItemRepoInput,
   CreateInventoryMovementRepoInput,
+  CreateInventorySupplierRepoInput,
+  InventoryLocationInfo,
   InventoryRepository,
   ListInventoryItemsRepoParams,
+  ScopedLotRow,
   UpdateInventoryItemRepoInput,
+  UpdateInventorySupplierRepoInput,
+  ValuationRow,
 } from '../../../domain/ports/inventory-repository.port';
 import type { InventoryAuditedWrites } from '../../../domain/ports/inventory-audited-writes.port';
 import type { AuditRequestContext } from '../../../../audit/domain/audit-request-context';
@@ -36,6 +43,14 @@ export class InMemoryInventoryRepository
 {
   private readonly items: StoredItem[] = [];
   private readonly movements: InventoryMovement[] = [];
+  // DX-078
+  readonly lots: InventoryLot[] = [];
+  readonly suppliers: InventorySupplier[] = [];
+  readonly locations: InventoryLocationInfo[] = [
+    { id: 'loc-1', name: 'Sede Principal', currency: 'USD', timeZone: 'America/Caracas' },
+  ];
+  /** Filas de valoración que devuelve `valuationRows` (las fija el spec). */
+  valuation: ValuationRow[] = [];
 
   /** Test spy: the `params` the use case last passed to `listItems`, so a
    * spec can assert the text filter reached the repo (that's where
@@ -52,6 +67,12 @@ export class InMemoryInventoryRepository
       unit: overrides.unit ?? 'unidad',
       minStock: overrides.minStock ?? 0,
       notes: overrides.notes ?? null,
+      locationId: overrides.locationId ?? 'loc-1',
+      unitCost: overrides.unitCost ?? null,
+      supplierId: overrides.supplierId ?? null,
+      supplierName: overrides.supplierName ?? null,
+      maxStock: overrides.maxStock ?? null,
+      tracksLots: overrides.tracksLots ?? false,
       createdById: overrides.createdById ?? null,
       createdAt: overrides.createdAt ?? NOW,
       updatedAt: overrides.updatedAt ?? NOW,
@@ -72,6 +93,10 @@ export class InMemoryInventoryRepository
       type: overrides.type ?? InventoryMovementType.IN,
       quantity: overrides.quantity ?? 1,
       reason: overrides.reason ?? null,
+      lotId: overrides.lotId ?? null,
+      lotNumber: overrides.lotNumber ?? null,
+      lotExpiresOn: overrides.lotExpiresOn ?? null,
+      unitCost: overrides.unitCost ?? null,
       occurredAt: overrides.occurredAt ?? NOW,
       createdById: overrides.createdById ?? null,
       createdAt: overrides.createdAt ?? NOW,
@@ -92,6 +117,12 @@ export class InMemoryInventoryRepository
       unit: row.unit,
       minStock: row.minStock,
       notes: row.notes,
+      locationId: row.locationId,
+      unitCost: row.unitCost,
+      supplierId: row.supplierId,
+      supplierName: row.supplierName,
+      maxStock: row.maxStock,
+      tracksLots: row.tracksLots,
       createdById: row.createdById,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
@@ -111,6 +142,12 @@ export class InMemoryInventoryRepository
       unit: input.unit,
       minStock: input.minStock,
       notes: input.notes ?? null,
+      locationId: 'loc-1',
+      unitCost: input.unitCost ?? null,
+      supplierId: input.supplierId ?? null,
+      supplierName: null,
+      maxStock: input.maxStock ?? null,
+      tracksLots: input.tracksLots ?? false,
       createdById: audit?.actor.userId ?? input.createdById ?? null,
       createdAt: NOW,
       updatedAt: NOW,
@@ -171,10 +208,18 @@ export class InMemoryInventoryRepository
     return Promise.resolve();
   }
 
+  /** Test spy: la última entrada que llegó a `createMovement`. */
+  lastMovementInput: CreateInventoryMovementRepoInput | undefined;
+
+  /**
+   * Sin lotes ni FEFO: el reparto por lotes vive en la transacción del
+   * repositorio de Prisma (con las filas bloqueadas) y se prueba en la int.
+   */
   createMovement(
     input: CreateInventoryMovementRepoInput,
     audit?: AuditRequestContext,
-  ): Promise<InventoryMovement> {
+  ): Promise<InventoryMovement[]> {
+    this.lastMovementInput = input;
     const row: InventoryMovement = {
       id: `movement-${++seq}`,
       tenantId: 't1',
@@ -182,12 +227,16 @@ export class InMemoryInventoryRepository
       type: input.type,
       quantity: input.quantity,
       reason: input.reason ?? null,
+      lotId: input.lotId ?? null,
+      lotNumber: input.lotNumber ?? null,
+      lotExpiresOn: input.expiresOn ?? null,
+      unitCost: input.unitCost ?? null,
       occurredAt: NOW,
       createdById: audit?.actor.userId ?? input.createdById ?? null,
       createdAt: NOW,
     };
     this.movements.push(row);
-    return Promise.resolve(row);
+    return Promise.resolve([row]);
   }
 
   listMovements(itemId: string): Promise<InventoryMovement[]> {
@@ -215,5 +264,104 @@ export class InMemoryInventoryRepository
         (totals[m.itemId] ?? 0) + signedQuantity(m.type, m.quantity);
     }
     return Promise.resolve(totals);
+  }
+
+  // ---- DX-078 ----------------------------------------------------------
+
+  listLots(itemId: string, includeEmpty: boolean): Promise<InventoryLot[]> {
+    return Promise.resolve(
+      this.lots
+        .filter((l) => l.itemId === itemId && (includeEmpty || l.quantity > 0))
+        .sort((a, b) => a.expiresOn.localeCompare(b.expiresOn)),
+    );
+  }
+
+  async nextExpiryByItem(
+    itemIds: readonly string[],
+  ): Promise<Record<string, InventoryLot>> {
+    const out: Record<string, InventoryLot> = {};
+    for (const id of itemIds) {
+      const [first] = await this.listLots(id, false);
+      if (first) out[id] = first;
+    }
+    return out;
+  }
+
+  listLotsExpiringBy(until: string): Promise<ScopedLotRow[]> {
+    const rows: ScopedLotRow[] = [];
+    for (const lot of this.lots) {
+      const item = this.items.find((i) => i.id === lot.itemId);
+      if (!item || item.deletedAt || lot.quantity <= 0 || lot.expiresOn > until)
+        continue;
+      rows.push({
+        lotId: lot.id,
+        lotNumber: lot.lotNumber,
+        expiresOn: lot.expiresOn,
+        quantity: lot.quantity,
+        itemId: item.id,
+        itemName: item.name,
+        unit: item.unit,
+        locationId: item.locationId,
+      });
+    }
+    return Promise.resolve(
+      rows.sort((a, b) => a.expiresOn.localeCompare(b.expiresOn)),
+    );
+  }
+
+  locationsInfo(ids: readonly string[]): Promise<InventoryLocationInfo[]> {
+    return Promise.resolve(this.locations.filter((l) => ids.includes(l.id)));
+  }
+
+  valuationRows(): Promise<ValuationRow[]> {
+    return Promise.resolve(this.valuation);
+  }
+
+  listSuppliers(): Promise<InventorySupplier[]> {
+    return Promise.resolve(
+      [...this.suppliers].sort((a, b) => a.name.localeCompare(b.name)),
+    );
+  }
+
+  findSupplierById(id: string): Promise<InventorySupplier | null> {
+    return Promise.resolve(this.suppliers.find((s) => s.id === id) ?? null);
+  }
+
+  createSupplier(
+    input: CreateInventorySupplierRepoInput,
+    audit: AuditRequestContext,
+  ): Promise<InventorySupplier> {
+    const row: InventorySupplier = {
+      id: `supplier-${++seq}`,
+      name: input.name,
+      contact: input.contact ?? null,
+      notes: input.notes ?? null,
+      createdById: audit.actor.userId,
+      createdAt: NOW,
+      updatedAt: NOW,
+    };
+    this.suppliers.push(row);
+    return Promise.resolve(row);
+  }
+
+  updateSupplier(
+    id: string,
+    patch: UpdateInventorySupplierRepoInput,
+  ): Promise<InventorySupplier> {
+    const row = this.suppliers.find((s) => s.id === id);
+    if (!row) return Promise.reject(new Error(`supplier not found ${id}`));
+    Object.assign(
+      row,
+      Object.fromEntries(
+        Object.entries(patch).filter(([, value]) => value !== undefined),
+      ),
+    );
+    return Promise.resolve(row);
+  }
+
+  softDeleteSupplier(id: string): Promise<void> {
+    const index = this.suppliers.findIndex((s) => s.id === id);
+    if (index >= 0) this.suppliers.splice(index, 1);
+    return Promise.resolve();
   }
 }

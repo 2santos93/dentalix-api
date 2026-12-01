@@ -1,7 +1,9 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  IsBoolean,
   IsNumber,
   IsOptional,
+  IsUUID,
   IsString,
   Min,
   MinLength,
@@ -13,7 +15,9 @@ import {
   TextMaxLength,
 } from '../../../../shared/validation/input-limits';
 import {
+  IsNonNegativeMoney,
   IsQuantity,
+  MONEY_MAX,
   QUANTITY_MAX,
 } from '../../../../shared/validation/bounded-decimal';
 
@@ -60,4 +64,53 @@ export class UpdateInventoryItemDto {
   @IsString()
   @TextMaxLength(INPUT_NOTES_MAX)
   notes?: string | null;
+
+  // ---- DX-078 ----------------------------------------------------------
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    minimum: 0,
+    maximum: MONEY_MAX,
+    example: 12.5,
+    description:
+      'Coste unitario de referencia en la moneda de la sede (2 decimales). Solo ADMIN: otro rol recibe 403. `null` lo borra.',
+  })
+  @IsOptional()
+  @IsNonNegativeMoney('El coste unitario debe ser un importe mayor o igual a 0.')
+  unitCost?: number | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'Proveedor habitual (de esta clínica). `null` lo quita.',
+  })
+  @IsOptional()
+  @IsUUID('4', { message: 'El proveedor no es válido.' })
+  supplierId?: string | null;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    minimum: 0,
+    maximum: QUANTITY_MAX,
+    example: 20,
+    description:
+      'Stock máximo (≥ mínimo; 3 decimales). Con él, «Por pedir» sugiere máximo − actual. `null` lo quita.',
+  })
+  @IsOptional()
+  @IsNumber({}, { message: 'El stock máximo debe ser un número.' })
+  @Min(0, { message: 'El stock máximo debe ser mayor o igual a 0.' })
+  @IsQuantity()
+  maxStock?: number | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Si el insumo controla lotes con caducidad. Solo se cambia con el stock a 0 (409 INVENTORY_TRACKS_LOTS_STOCK).',
+    default: false,
+  })
+  @IsOptional()
+  @IsBoolean({ message: 'tracksLots debe ser verdadero o falso.' })
+  tracksLots?: boolean;
 }

@@ -7,6 +7,11 @@ export interface InventoryItemAuditRow {
   unit: string;
   minStock: number;
   notes: string | null;
+  // DX-078
+  unitCost: number | null;
+  supplierId: string | null;
+  maxStock: number | null;
+  tracksLots: boolean;
 }
 
 /**
@@ -24,5 +29,29 @@ export function inventoryItemSnapshot(
     unit: item.unit,
     minStock: item.minStock,
     notes: item.notes,
+    unitCost: item.unitCost,
+    supplierId: item.supplierId,
+    maxStock: item.maxStock,
+    tracksLots: item.tracksLots,
+  };
+}
+
+/** DX-078: columnas de un proveedor en su foto de auditoría. */
+export interface InventorySupplierAuditRow {
+  name: string;
+  contact: string | null;
+  notes: string | null;
+}
+
+/** El contacto y las notas son texto libre: solo por nombre de campo. */
+export const INVENTORY_SUPPLIER_HIDDEN_FIELDS = ['contact', 'notes'] as const;
+
+export function inventorySupplierSnapshot(
+  supplier: InventorySupplierAuditRow,
+): ConfigSnapshot {
+  return {
+    name: supplier.name,
+    contact: supplier.contact,
+    notes: supplier.notes,
   };
 }

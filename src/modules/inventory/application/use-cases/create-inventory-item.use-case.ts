@@ -4,6 +4,7 @@ import type { InventoryAuditedWrites } from '../../domain/ports/inventory-audite
 import type { AuditRequestContext } from '../../../audit/domain/audit-request-context';
 import { InventoryItem } from '../../domain/entities/inventory-item.entity';
 import { toInventoryNameConflict } from '../inventory-name-conflict';
+import { assertCanWriteCost, assertMaxNotBelowMin } from '../item-rules';
 
 // NOTE: deliberately NO `tenantId`/`id` field — tenant comes from the
 // guarded request context (the repository reads it, never this input),
@@ -14,6 +15,11 @@ export interface CreateInventoryItemInput {
   unit: string;
   minStock?: number;
   notes?: string;
+  // DX-078
+  unitCost?: number | null;
+  supplierId?: string | null;
+  maxStock?: number | null;
+  tracksLots?: boolean;
 }
 
 @Injectable()
@@ -46,6 +52,9 @@ export class CreateInventoryItemUseCase {
       );
     }
 
+    assertMaxNotBelowMin(minStock, input.maxStock);
+    assertCanWriteCost(audit, input.unitCost);
+
     const sku = input.sku?.trim();
 
     try {
@@ -56,6 +65,10 @@ export class CreateInventoryItemUseCase {
           unit,
           minStock,
           notes: input.notes,
+          unitCost: input.unitCost,
+          supplierId: input.supplierId,
+          maxStock: input.maxStock,
+          tracksLots: input.tracksLots,
         },
         audit,
       );

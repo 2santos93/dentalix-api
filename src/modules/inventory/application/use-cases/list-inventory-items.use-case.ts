@@ -1,7 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { INVENTORY_REPOSITORY } from '../../domain/ports/inventory-repository.port';
 import type { InventoryRepository } from '../../domain/ports/inventory-repository.port';
-import { InventoryItemWithStock } from '../../domain/entities/inventory-item.entity';
+import {
+  InventoryItemWithStock,
+  NextExpiry,
+} from '../../domain/entities/inventory-item.entity';
+import type { InventoryLot } from '../../domain/entities/inventory-lot.entity';
+import { stockStatus } from '../../domain/reorder';
 
 const DEFAULT_PAGE = 1;
 const DEFAULT_PAGE_SIZE = 20;
@@ -38,6 +43,18 @@ function normalizePageSize(pageSize?: number): number {
   return Math.min(Math.floor(pageSize), MAX_PAGE_SIZE);
 }
 
+/** DX-078: la columna «Caduca» de un lote (o `null` sin lotes con stock). */
+export function nextExpiryOf(lot: InventoryLot | undefined): NextExpiry | null {
+  return lot
+    ? {
+        lotId: lot.id,
+        lotNumber: lot.lotNumber,
+        expiresOn: lot.expiresOn,
+        quantity: lot.quantity,
+      }
+    : null;
+}
+
 @Injectable()
 export class ListInventoryItemsUseCase {
   constructor(
@@ -69,12 +86,13 @@ export class ListInventoryItemsUseCase {
       this.repo.sumSignedQuantityAll(),
     ]);
 
-    const withStock: InventoryItemWithStock[] = items.map((item) => {
+    const withStock = items.map((item) => {
       const stock = stockByItemId[item.id] ?? 0;
       return {
         ...item,
         stock,
         lowStock: stock <= item.minStock,
+        stockStatus: stockStatus(stock, item.minStock),
       };
     });
 
@@ -84,7 +102,16 @@ export class ListInventoryItemsUseCase {
 
     const total = filtered.length;
     const start = (page - 1) * pageSize;
-    const pageItems = filtered.slice(start, start + pageSize);
+    const pageSlice = filtered.slice(start, start + pageSize);
+
+    // DX-078: la próxima caducidad, solo de la página y en UNA consulta.
+    const nextByItem = await this.repo.nextExpiryByItem(
+      pageSlice.filter((item) => item.tracksLots).map((item) => item.id),
+    );
+    const pageItems: InventoryItemWithStock[] = pageSlice.map((item) => ({
+      ...item,
+      nextExpiry: nextExpiryOf(nextByItem[item.id]),
+    }));
 
     return { items: pageItems, total, page, pageSize };
   }
