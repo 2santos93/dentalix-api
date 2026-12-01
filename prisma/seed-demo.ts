@@ -141,6 +141,7 @@ import { CreateExpenseUseCase } from '../src/modules/expenses/application/use-ca
 import { CreatePaymentPlanUseCase } from '../src/modules/payment-plans/application/use-cases/create-payment-plan.use-case';
 import { CreateInventoryItemUseCase } from '../src/modules/inventory/application/use-cases/create-inventory-item.use-case';
 import { RecordInventoryMovementUseCase } from '../src/modules/inventory/application/use-cases/record-inventory-movement.use-case';
+import { InventorySuppliersUseCase } from '../src/modules/inventory/application/use-cases/inventory-suppliers.use-cases';
 import { CreateConsentTemplateUseCase } from '../src/modules/consents/application/use-cases/consent-templates.use-cases';
 import { SignPatientConsentUseCase } from '../src/modules/consents/application/use-cases/patient-consents.use-cases';
 import { CreatePrescriptionTemplateUseCase } from '../src/modules/prescriptions/application/use-cases/prescription-templates.use-cases';
@@ -243,6 +244,7 @@ import {
   demoRateDates,
   DEMO_EMAIL_DOMAIN,
   DEMO_INVENTORY,
+  DEMO_INVENTORY_SUPPLIERS,
   DEMO_LOCATIONS,
   DEMO_PASSWORD,
   DEMO_PATIENTS,
@@ -1029,7 +1031,7 @@ class DemoSeeder {
 
     await this.createExpenses(tenantId, locations, ownerId, receptionId);
 
-    await this.createInventory(tenantId, locations, userIds[4]);
+    await this.createInventory(tenantId, locations, userIds[4], ownerId);
 
     await this.inTenant(tenantId, undefined, () =>
       this.createConsents(ownerId, patientIds, dentists),
@@ -4615,12 +4617,30 @@ class DemoSeeder {
     }
   }
 
+  /**
+   * DX-078: los proveedores (de la clínica) y los insumos con coste, máximo y
+   * lotes. El coste solo lo escribe el ADMIN: el alta y las entradas con
+   * coste van como el dueño; el resto de movimientos, como la asistente.
+   */
   private async createInventory(
     tenantId: string,
     locations: Record<DemoLocationKey, string>,
     createdById: string,
+    adminId: string,
   ): Promise<void> {
+    const supplierIds = new Map<string, string>();
+    await this.inTenant(tenantId, undefined, async () => {
+      for (const s of DEMO_INVENTORY_SUPPLIERS) {
+        const created = await this.use(InventorySuppliersUseCase).create(
+          { name: s.name, contact: s.contact, notes: s.notes },
+          this.auditAs(adminId, ClinicRole.ADMIN),
+        );
+        supplierIds.set(s.key, created.id);
+      }
+    });
     for (const spec of DEMO_INVENTORY) {
+      const site = DEMO_LOCATIONS[spec.location];
+      const today = civilDateIn(this.now, site.timeZone);
       await this.inTenant(tenantId, locations[spec.location], async () => {
         const item = await this.use(CreateInventoryItemUseCase).execute(
           {
@@ -4628,8 +4648,14 @@ class DemoSeeder {
             sku: spec.sku,
             unit: spec.unit,
             minStock: spec.minStock,
+            maxStock: spec.maxStock,
+            unitCost: spec.unitCost,
+            supplierId: spec.supplier
+              ? supplierIds.get(spec.supplier)
+              : undefined,
+            tracksLots: spec.tracksLots,
           },
-          this.auditAs(createdById, ClinicRole.ASSISTANT),
+          this.auditAs(adminId, ClinicRole.ADMIN),
         );
         for (const m of spec.movements) {
           await this.use(RecordInventoryMovementUseCase).execute(
@@ -4638,8 +4664,15 @@ class DemoSeeder {
               type: m.type,
               quantity: m.quantity,
               reason: m.reason,
+              lotNumber: m.lot?.number,
+              expiresOn: m.lot
+                ? addCivilDays(today, m.lot.expiresInDays)
+                : undefined,
+              unitCost: m.unitCost,
             },
-            this.auditAs(createdById, ClinicRole.ASSISTANT),
+            m.unitCost === undefined
+              ? this.auditAs(createdById, ClinicRole.ASSISTANT)
+              : this.auditAs(adminId, ClinicRole.ADMIN),
           );
         }
       });

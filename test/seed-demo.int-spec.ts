@@ -1831,6 +1831,41 @@ describe('seed demo (prisma/seed-demo.ts)', () => {
     expect(new Set(items.map((i) => i.locationId)).size).toBe(2);
   });
 
+  it('DX-078: dos proveedores y lotes de lidocaína, uno caducado y otro que caduca en 20 días', async () => {
+    const tenantId = await liveDemoTenantId();
+    const suppliers = await raw.inventorySupplier.findMany({
+      where: { tenantId, deletedAt: null },
+    });
+    expect(suppliers).toHaveLength(2);
+    const lots = await raw.inventoryLot.findMany({
+      where: { tenantId, item: { sku: 'ANE-LID-2' } },
+      orderBy: { expiresOn: 'asc' },
+    });
+    // La siembra puede cruzar la medianoche: el «hoy» del inicio o del final.
+    const todays = [seededBetween.start, seededBetween.end].map((t) =>
+      civilDateIn(new Date(t), DEMO_LOCATIONS.principal.timeZone),
+    );
+    const day = (d: Date) => d.toISOString().slice(0, 10);
+    expect(lots.map((l) => l.lotNumber)).toEqual([
+      'LD-2405',
+      'LD-2411',
+      'LD-2502',
+    ]);
+    expect(todays.map((t) => addCivilDays(t, -15))).toContain(
+      day(lots[0].expiresOn),
+    );
+    expect(todays.map((t) => addCivilDays(t, 20))).toContain(
+      day(lots[1].expiresOn),
+    );
+    // El caducado conserva su stock (se retira eligiéndolo); la salida FEFO
+    // salió del que caduca en 20 días.
+    expect(lots.map((l) => l.quantity.toNumber())).toEqual([12, 22, 40]);
+    const priced = await raw.inventoryItem.count({
+      where: { tenantId, unitCost: { not: null }, supplierId: { not: null } },
+    });
+    expect(priced).toBeGreaterThanOrEqual(4);
+  });
+
   it('manual rates cover every non-USD currency up to the most advanced location today', async () => {
     const tenantId = await liveDemoTenantId();
     const rates = await raw.manualExchangeRate.findMany({
