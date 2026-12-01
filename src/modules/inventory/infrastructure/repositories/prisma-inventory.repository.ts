@@ -5,15 +5,18 @@ import { TenantContextService } from '../../../../shared/tenancy/tenant-context.
 import {
   InventoryLocationInfo,
   InventoryRepository,
+  ListedInventoryItems,
   ListInventoryItemsRepoParams,
   ScopedLotRow,
   ValuationRow,
 } from '../../domain/ports/inventory-repository.port';
-import { InventoryItem } from '../../domain/entities/inventory-item.entity';
+import type {
+  InventoryItem,
+  StockedInventoryItem,
+} from '../../domain/entities/inventory-item.entity';
 import { InventoryMovement } from '../../domain/entities/inventory-movement.entity';
 import type { InventoryLot } from '../../domain/entities/inventory-lot.entity';
 import type { InventorySupplier } from '../../domain/entities/inventory-supplier.entity';
-import { signedQuantity } from '../../domain/stock-signing';
 
 /** DX-078: el ítem se lee siempre con el nombre de su proveedor habitual. */
 export const ITEM_INCLUDE = {
@@ -68,6 +71,13 @@ export function mapToEntity(item: PrismaInventoryItem): InventoryItem {
     createdAt: item.createdAt,
     updatedAt: item.updatedAt,
   };
+}
+
+/** DX-044: el ítem con su stock materializado (lista, detalle y checks). */
+export function mapToStockedEntity(
+  item: PrismaInventoryItem,
+): StockedInventoryItem {
+  return { ...mapToEntity(item), stock: item.stock.toNumber() };
 }
 
 export function mapLotToEntity(lot: PrismaInventoryLot): InventoryLot {
@@ -130,128 +140,105 @@ export class PrismaInventoryRepository implements InventoryRepository {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  async findItemById(id: string): Promise<InventoryItem | null> {
-    const item = await this.prisma.runWithTenant(async (tx) => {
-      return tx.inventoryItem.findFirst({
+  async findItemById(id: string): Promise<StockedInventoryItem | null> {
+    // DX-044 (DB-019): una sola sentencia, una ida y vuelta.
+    const [item] = await this.prisma.readWithTenant((db) => [
+      db.inventoryItem.findFirst({
         where: { id, deletedAt: null },
         include: ITEM_INCLUDE,
-      });
-    });
+      }),
+    ]);
     // DX-089: el stock es de una sede; un ítem de otra no permitida es 403
     // (no 404: existe). Leer, editar, borrar y moverlo pasan por aquí.
     if (item) this.tenantContext.assertLocationAllowed(item.locationId);
-    return item ? mapToEntity(item) : null;
+    return item ? mapToStockedEntity(item) : null;
   }
 
+  /**
+   * DX-044 (DB-009): el stock es la columna materializada (trigger de
+   * sentencia de los movimientos), así que el filtro «bajo mínimo»
+   * (`stock <= minStock`, la regla de `isBelowMinimum`) y la paginación van
+   * en la BD y NUNCA se lee inventory_movements. Página y total en el mismo
+   * lote y la misma foto (`RepeatableRead`), en una ida y vuelta.
+   */
   async listItems(
-    params?: ListInventoryItemsRepoParams,
-  ): Promise<InventoryItem[]> {
-    return this.prisma.runWithTenant(async (tx) => {
-      const items = await tx.inventoryItem.findMany({
-        // El stock es físico: pertenece a una sede.
-        where: {
-          deletedAt: null,
-          ...this.tenantContext.locationScope(),
-          ...(params?.query
-            ? {
-                OR: [
-                  {
-                    name: {
-                      contains: params.query,
-                      mode: 'insensitive' as const,
-                    },
-                  },
-                  {
-                    sku: {
-                      contains: params.query,
-                      mode: 'insensitive' as const,
-                    },
-                  },
-                ],
-              }
+    params: ListInventoryItemsRepoParams = {},
+  ): Promise<ListedInventoryItems> {
+    const where: Prisma.InventoryItemWhereInput = {
+      deletedAt: null,
+      // El stock es físico: pertenece a una sede.
+      ...this.tenantContext.locationScope(),
+      ...(params.query
+        ? {
+            OR: [
+              {
+                name: {
+                  contains: params.query,
+                  mode: 'insensitive' as const,
+                },
+              },
+              {
+                sku: {
+                  contains: params.query,
+                  mode: 'insensitive' as const,
+                },
+              },
+            ],
+          }
+        : {}),
+      ...(params.lowStockOnly
+        ? { stock: { lte: this.prisma.inventoryItem.fields.minStock } }
+        : {}),
+    };
+    const [rows, total] = await this.prisma.readWithTenant(
+      (db) => [
+        db.inventoryItem.findMany({
+          where,
+          // Orden estable: sin él, cortar por página podría repetir o
+          // saltarse filas entre una llamada y la siguiente.
+          orderBy: [{ name: 'asc' }, { id: 'asc' }],
+          include: ITEM_INCLUDE,
+          ...(params.page
+            ? { skip: params.page.skip, take: params.page.take }
             : {}),
-        },
-        // Orden estable: sin él, cortar por página podría repetir o
-        // saltarse filas entre una llamada y la siguiente.
-        orderBy: { name: 'asc' },
-        include: ITEM_INCLUDE,
-      });
-      return items.map(mapToEntity);
-    });
+        }),
+        db.inventoryItem.count({ where }),
+      ],
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
+    return { items: rows.map(mapToStockedEntity), total };
   }
 
   // listMovements NO filtra por sede: los movimientos ya cuelgan de un ítem,
   // que a su vez es de una sede — volver a filtrar sería redundante y podría
   // ocultar el historial del propio ítem que se está consultando.
   async listMovements(itemId: string): Promise<InventoryMovement[]> {
-    return this.prisma.runWithTenant(async (tx) => {
-      const movements = await tx.inventoryMovement.findMany({
+    const [movements] = await this.prisma.readWithTenant((db) => [
+      db.inventoryMovement.findMany({
         where: { itemId },
         orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
         include: MOVEMENT_INCLUDE,
-      });
-      return movements.map(mapMovementToEntity);
-    });
-  }
-
-  /**
-   * Aggregates in the DB via `groupBy(['type'])` instead of pulling every
-   * movement row over the wire — one query regardless of how many movements
-   * the item has. Summing `quantity` per `type` first and THEN applying
-   * `signedQuantity` per group (rather than per row) is mathematically
-   * equivalent because summation is linear, e.g.
-   * `Σ signed(m) = Σ_type signed(type, Σ_{m.type=type} m.quantity)`.
-   */
-  async sumSignedQuantity(itemId: string): Promise<number> {
-    return this.prisma.runWithTenant(async (tx) => {
-      const groups = await tx.inventoryMovement.groupBy({
-        by: ['type'],
-        where: { itemId },
-        _sum: { quantity: true },
-      });
-      return groups.reduce((total, group) => {
-        const sum = group._sum.quantity?.toNumber() ?? 0;
-        return total + signedQuantity(group.type, sum);
-      }, 0);
-    });
-  }
-
-  /**
-   * Same `groupBy` aggregation as `sumSignedQuantity`, but grouped by
-   * `[itemId, type]` across ALL items in one query — this is what lets
-   * `ListInventoryItemsUseCase` compute stock for every item without an
-   * N+1. An item with no movements never appears in any group and is
-   * therefore simply absent from the returned map.
-   */
-  async sumSignedQuantityAll(): Promise<Record<string, number>> {
-    return this.prisma.runWithTenant(async (tx) => {
-      const groups = await tx.inventoryMovement.groupBy({
-        by: ['itemId', 'type'],
-        _sum: { quantity: true },
-      });
-      const totals: Record<string, number> = {};
-      for (const group of groups) {
-        const sum = group._sum.quantity?.toNumber() ?? 0;
-        const delta = signedQuantity(group.type, sum);
-        totals[group.itemId] = (totals[group.itemId] ?? 0) + delta;
-      }
-      return totals;
-    });
+      }),
+    ]);
+    return movements.map(mapMovementToEntity);
   }
 
   // ---- DX-078 ----------------------------------------------------------
+
+  // DX-044 (DB-019): todas las lecturas de aquí abajo son de una sentencia:
+  // `readWithTenant`, una ida y vuelta con la misma RLS.
 
   async listLots(
     itemId: string,
     includeEmpty: boolean,
   ): Promise<InventoryLot[]> {
-    return this.prisma.runWithTenant(async (tx) => {
-      const lots = await tx.inventoryLot.findMany({
+    const [lots] = await this.prisma.readWithTenant((db) => [
+      db.inventoryLot.findMany({
         where: { itemId, ...(includeEmpty ? {} : { quantity: { gt: 0 } }) },
         orderBy: [{ expiresOn: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
-      });
-      return lots.map(mapLotToEntity);
-    });
+      }),
+    ]);
+    return lots.map(mapLotToEntity);
   }
 
   /**
@@ -262,22 +249,22 @@ export class PrismaInventoryRepository implements InventoryRepository {
     itemIds: readonly string[],
   ): Promise<Record<string, InventoryLot>> {
     if (itemIds.length === 0) return {};
-    return this.prisma.runWithTenant(async (tx) => {
-      const lots = await tx.inventoryLot.findMany({
+    const [lots] = await this.prisma.readWithTenant((db) => [
+      db.inventoryLot.findMany({
         where: { itemId: { in: [...itemIds] }, quantity: { gt: 0 } },
         orderBy: [{ expiresOn: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
-      });
-      const first: Record<string, InventoryLot> = {};
-      for (const lot of lots) {
-        if (!first[lot.itemId]) first[lot.itemId] = mapLotToEntity(lot);
-      }
-      return first;
-    });
+      }),
+    ]);
+    const first: Record<string, InventoryLot> = {};
+    for (const lot of lots) {
+      if (!first[lot.itemId]) first[lot.itemId] = mapLotToEntity(lot);
+    }
+    return first;
   }
 
   async listLotsExpiringBy(until: string): Promise<ScopedLotRow[]> {
-    return this.prisma.runWithTenant(async (tx) => {
-      const lots = await tx.inventoryLot.findMany({
+    const [lots] = await this.prisma.readWithTenant((db) => [
+      db.inventoryLot.findMany({
         where: {
           quantity: { gt: 0 },
           expiresOn: { lte: dateColumn(until) },
@@ -293,112 +280,94 @@ export class PrismaInventoryRepository implements InventoryRepository {
             select: { id: true, name: true, unit: true, locationId: true },
           },
         },
-      });
-      return lots.map((lot) => ({
-        lotId: lot.id,
-        lotNumber: lot.lotNumber,
-        expiresOn: civilDateOf(lot.expiresOn),
-        quantity: lot.quantity.toNumber(),
-        itemId: lot.item.id,
-        itemName: lot.item.name,
-        unit: lot.item.unit,
-        locationId: lot.item.locationId,
-      }));
-    });
+      }),
+    ]);
+    return lots.map((lot) => ({
+      lotId: lot.id,
+      lotNumber: lot.lotNumber,
+      expiresOn: civilDateOf(lot.expiresOn),
+      quantity: lot.quantity.toNumber(),
+      itemId: lot.item.id,
+      itemName: lot.item.name,
+      unit: lot.item.unit,
+      locationId: lot.item.locationId,
+    }));
   }
 
   async locationsInfo(
     ids: readonly string[],
   ): Promise<InventoryLocationInfo[]> {
     if (ids.length === 0) return [];
-    return this.prisma.runWithTenant((tx) =>
-      tx.location.findMany({
+    const [rows] = await this.prisma.readWithTenant((db) => [
+      db.location.findMany({
         where: { id: { in: [...ids] } },
         select: { id: true, name: true, currency: true, timeZone: true },
         orderBy: { name: 'asc' },
       }),
-    );
+    ]);
+    return rows;
   }
 
   /**
    * Insumos con lotes: una línea por lote con existencias (coste del lote o,
    * si no tiene, el de referencia). Insumos sin lotes: una línea con su stock
-   * (Σ con signo de los movimientos, agregado en la BD) y el coste de
-   * referencia. Dos consultas, sin N+1.
+   * materializado (DX-044) y el coste de referencia. Una lectura, sin
+   * agregar movimientos.
    */
   async valuationRows(): Promise<ValuationRow[]> {
-    return this.prisma.runWithTenant(async (tx) => {
-      const items = await tx.inventoryItem.findMany({
+    const [items] = await this.prisma.readWithTenant((db) => [
+      db.inventoryItem.findMany({
         where: { deletedAt: null, ...this.tenantContext.locationScope() },
         select: {
           id: true,
           locationId: true,
           unitCost: true,
           tracksLots: true,
+          stock: true,
           lots: {
             where: { quantity: { gt: 0 } },
             select: { quantity: true, unitCost: true },
           },
         },
-      });
-      const plainIds = items.filter((i) => !i.tracksLots).map((i) => i.id);
-      const groups =
-        plainIds.length === 0
-          ? []
-          : await tx.inventoryMovement.groupBy({
-              by: ['itemId', 'type'],
-              where: { itemId: { in: plainIds } },
-              _sum: { quantity: true },
-            });
-      const stock = new Map<string, Prisma.Decimal>();
-      for (const g of groups) {
-        const sum = g._sum.quantity ?? new Prisma.Decimal(0);
-        const signed = g.type === 'OUT' ? sum.neg() : sum;
-        stock.set(
-          g.itemId,
-          (stock.get(g.itemId) ?? new Prisma.Decimal(0)).add(signed),
-        );
-      }
-      const rows: ValuationRow[] = [];
-      for (const item of items) {
-        if (item.tracksLots) {
-          for (const lot of item.lots) {
-            rows.push({
-              locationId: item.locationId,
-              kind: 'LOT',
-              quantity: lot.quantity,
-              unitCost: lot.unitCost ?? item.unitCost,
-            });
-          }
-        } else {
+      }),
+    ]);
+    const rows: ValuationRow[] = [];
+    for (const item of items) {
+      if (item.tracksLots) {
+        for (const lot of item.lots) {
           rows.push({
             locationId: item.locationId,
-            kind: 'ITEM',
-            quantity: stock.get(item.id) ?? new Prisma.Decimal(0),
-            unitCost: item.unitCost,
+            kind: 'LOT',
+            quantity: lot.quantity,
+            unitCost: lot.unitCost ?? item.unitCost,
           });
         }
+      } else {
+        rows.push({
+          locationId: item.locationId,
+          kind: 'ITEM',
+          quantity: item.stock,
+          unitCost: item.unitCost,
+        });
       }
-      return rows;
-    });
+    }
+    return rows;
   }
 
   async listSuppliers(): Promise<InventorySupplier[]> {
-    return this.prisma.runWithTenant(async (tx) => {
-      const rows = await tx.inventorySupplier.findMany({
+    const [rows] = await this.prisma.readWithTenant((db) => [
+      db.inventorySupplier.findMany({
         where: { deletedAt: null },
         orderBy: [{ name: 'asc' }, { id: 'asc' }],
-      });
-      return rows.map(mapSupplierToEntity);
-    });
+      }),
+    ]);
+    return rows.map(mapSupplierToEntity);
   }
 
   async findSupplierById(id: string): Promise<InventorySupplier | null> {
-    return this.prisma.runWithTenant(async (tx) => {
-      const row = await tx.inventorySupplier.findFirst({
-        where: { id, deletedAt: null },
-      });
-      return row ? mapSupplierToEntity(row) : null;
-    });
+    const [row] = await this.prisma.readWithTenant((db) => [
+      db.inventorySupplier.findFirst({ where: { id, deletedAt: null } }),
+    ]);
+    return row ? mapSupplierToEntity(row) : null;
   }
 }

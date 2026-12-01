@@ -129,22 +129,6 @@ export class PrismaInventoryAuditedWritesRepository implements InventoryAuditedW
     if (!found) throw supplierNotFound();
   }
 
-  /** Stock del ítem (Σ con signo de sus movimientos), en Decimal. */
-  private async itemStock(
-    tx: Prisma.TransactionClient,
-    itemId: string,
-  ): Promise<Prisma.Decimal> {
-    const groups = await tx.inventoryMovement.groupBy({
-      by: ['type'],
-      where: { itemId },
-      _sum: { quantity: true },
-    });
-    return groups.reduce((total, g) => {
-      const sum = g._sum.quantity ?? new Prisma.Decimal(0);
-      return total.add(g.type === 'OUT' ? sum.neg() : sum);
-    }, new Prisma.Decimal(0));
-  }
-
   createItem(
     input: Omit<CreateInventoryItemRepoInput, 'createdById'>,
     audit: AuditRequestContext,
@@ -197,11 +181,12 @@ export class PrismaInventoryAuditedWritesRepository implements InventoryAuditedW
       await this.assertLiveSupplier(tx, patch.supplierId);
       // DX-078: cambiar el control por lotes con existencias separaría el
       // stock del ítem del de sus lotes. Con la fila bloqueada, ninguna
-      // salida concurrente cambia el stock mientras se comprueba.
+      // salida concurrente cambia el stock mientras se comprueba. DX-044: el
+      // stock materializado de esa misma fila (sin agregar movimientos).
       if (
         patch.tracksLots !== undefined &&
         patch.tracksLots !== before.tracksLots &&
-        !(await this.itemStock(tx, id)).isZero()
+        !before.stock.isZero()
       ) {
         throw tracksLotsNeedsZeroStock();
       }

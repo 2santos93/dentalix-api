@@ -19,6 +19,7 @@ import {
   PaymentVoidAudit,
   PaymentVoidTarget,
   ReceivedPayment,
+  ReceivedPaymentGroup,
   ReferenceMatch,
   SplitPaymentRecord,
   PaymentProofRecord,
@@ -491,6 +492,36 @@ export class InMemoryPaymentRepository implements PaymentRepository {
       .map((p) => this.toEntity(p))
       .filter((p) => p.paidOn >= params.from && p.paidOn <= params.to);
     return Promise.resolve(rows);
+  }
+
+  /** DX-044: como el de Prisma, agrupando lo que decide la conversión. */
+  async aggregateReceivedInRange(
+    params: ListPaymentsReceivedInRangeParams,
+  ): Promise<ReceivedPaymentGroup[]> {
+    const groups = new Map<string, ReceivedPaymentGroup>();
+    for (const p of await this.listReceivedInRange(params)) {
+      const key = JSON.stringify([
+        p.paidOn,
+        p.currency,
+        p.amount,
+        p.exchangeRateCurrency,
+        p.frozenRate?.currency ?? null,
+        p.frozenRate?.fromPerBase ?? null,
+        p.frozenRate?.toPerBase ?? null,
+      ]);
+      const group = groups.get(key);
+      if (group) group.count += 1;
+      else
+        groups.set(key, {
+          paidOn: p.paidOn,
+          currency: p.currency,
+          amount: p.amount,
+          exchangeRateCurrency: p.exchangeRateCurrency,
+          frozenRate: p.frozenRate,
+          count: 1,
+        });
+    }
+    return [...groups.values()];
   }
 
   // La caja une paciente, plan y sede, que este fake no modela: ningún caso de

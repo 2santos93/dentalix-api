@@ -63,6 +63,14 @@ export interface AmountConverter {
   quote(input: QuoteInput): Promise<ExchangeRateQuote>;
 }
 
+/**
+ * DX-044 (DB-007): el convertidor memoizado de un cálculo, que además precarga
+ * en UNA lectura las tasas guardadas de los días que va a convertir.
+ */
+export interface PrefetchingConverter extends AmountConverter {
+  prefetchRates(dates: Iterable<string>): Promise<void>;
+}
+
 function isFiniteNonNegativeAmount(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0;
 }
@@ -106,11 +114,12 @@ export class ConvertAmountUseCase implements AmountConverter {
    * los ajustes y las tasas de cada día una sola vez. Cada abono se sigue
    * convirtiendo por su importe (sin reutilizar `rateUsed`, ver IMP-4a).
    */
-  memoized(options: RatesLookupOptions = {}): AmountConverter {
+  memoized(options: RatesLookupOptions = {}): PrefetchingConverter {
     const lookup = this.getRatesForDate.memoized(options);
     return {
       execute: (input) => this.convertWith(input, lookup),
       quote: (input) => this.quoteWith(input, lookup),
+      prefetchRates: (dates) => lookup.prefetch(dates),
     };
   }
 

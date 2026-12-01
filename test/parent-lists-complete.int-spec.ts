@@ -95,7 +95,8 @@ describe('Listados por padre completos, sin topes silenciosos (DX-043, int)', ()
     expect(movements).toHaveLength(n);
     expect(movements[0].occurredAt).toEqual(minutes(n - 1));
     expect(movements.at(-1)?.occurredAt).toEqual(minutes(0));
-    expect(await inTenant(() => repo.sumSignedQuantity(itemId))).toBe(n);
+    // DX-044: el stock materializado (trigger) cuadra con los movimientos.
+    expect((await inTenant(() => repo.findItemById(itemId)))?.stock).toBe(n);
   });
 
   it('evoluciones de un paciente: todas', async () => {

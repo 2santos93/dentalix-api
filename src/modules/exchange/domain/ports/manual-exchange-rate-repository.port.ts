@@ -67,6 +67,15 @@ export interface ManualExchangeRateRepository {
    * si no hay).
    */
   ratesOn(date: string, asOf: Date): Promise<Record<string, ManualRateInForce>>;
+
+  /**
+   * DX-044 (DB-007): `ratesOn` de VARIOS días en una sola lectura, por día
+   * (un día sin tasas no aparece). Opcional: sin él, día a día.
+   */
+  ratesOnDays?(
+    dates: readonly string[],
+    asOf: Date,
+  ): Promise<Map<string, Record<string, ManualRateInForce>>>;
   /**
    * DX-384: las tasas de los días `from`..`to` (ambos incluidos, días
    * civiles), de `currencies` si se dan; con ellas se elige la última tasa

@@ -21,9 +21,10 @@ export class GetInventoryItemUseCase {
       throw new NotFoundException('Insumo no encontrado');
     }
 
-    const [movements, stock, lots] = await Promise.all([
+    // DX-044: el stock es el materializado del ítem (sin agregar movimientos).
+    const stock = item.stock;
+    const [movements, lots] = await Promise.all([
       this.repo.listMovements(id),
-      this.repo.sumSignedQuantity(id),
       // DX-078: los lotes con existencias, por caducidad (el primero es la
       // próxima caducidad).
       item.tracksLots ? this.repo.listLots(id, false) : Promise.resolve([]),

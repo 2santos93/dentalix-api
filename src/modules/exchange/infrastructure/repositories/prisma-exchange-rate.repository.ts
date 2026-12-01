@@ -36,6 +36,23 @@ export class PrismaExchangeRateRepository implements ExchangeRateRepository {
     return rows.map(mapToEntity);
   }
 
+  /** DX-044 (DB-007): varios días en UNA lectura (`date IN (…)`). */
+  async findByDates(
+    dates: readonly string[],
+  ): Promise<Map<string, ExchangeRateSnapshot[]>> {
+    const byDate = new Map<string, ExchangeRateSnapshot[]>();
+    if (dates.length === 0) return byDate;
+    const rows = await this.prisma.exchangeRateSnapshot.findMany({
+      where: { date: { in: [...dates] } },
+    });
+    for (const row of rows) {
+      const list = byDate.get(row.date) ?? [];
+      list.push(mapToEntity(row));
+      byDate.set(row.date, list);
+    }
+    return byDate;
+  }
+
   async upsertMany(date: string, rates: Record<string, number>): Promise<void> {
     const fetchedAt = new Date();
     const entries = Object.entries(rates);

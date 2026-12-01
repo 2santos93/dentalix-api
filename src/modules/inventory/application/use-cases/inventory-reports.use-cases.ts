@@ -144,15 +144,16 @@ export class GetToOrderUseCase {
   ) {}
 
   async execute(): Promise<ToOrderReport> {
-    const [items, stockByItemId, suppliers] = await Promise.all([
-      this.repo.listItems(),
-      this.repo.sumSignedQuantityAll(),
+    // DX-044: solo los bajo mínimo, filtrados en la BD sobre el stock
+    // materializado (sin agregar movimientos).
+    const [{ items }, suppliers] = await Promise.all([
+      this.repo.listItems({ lowStockOnly: true }),
       this.repo.listSuppliers(),
     ]);
     const contactOf = new Map(suppliers.map((s) => [s.id, s.contact]));
     const due = items
       .map((item) => {
-        const stock = stockByItemId[item.id] ?? 0;
+        const stock = item.stock;
         const reorder = {
           stock,
           minStock: item.minStock,

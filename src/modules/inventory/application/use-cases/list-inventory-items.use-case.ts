@@ -63,17 +63,12 @@ export class ListInventoryItemsUseCase {
   ) {}
 
   /**
-   * Two queries total, REGARDLESS of how many items exist: `listItems()`
-   * for the active rows (with the text filter, if any — that's the repo's
-   * job) and `sumSignedQuantityAll()` for every item's stock in one
-   * aggregation — never one stock query per item (N+1). `stock`/`lowStock`
-   * are then computed HERE, per item, from that same aggregation:
-   * `signedQuantity` stays the single source of truth for the sign rule, so
-   * `lowStockOnly` filters over the value this method just derived rather
-   * than a second, hand-written SQL definition of "low stock" that could
-   * drift from the first. Pagination happens AFTER that filter for the same
-   * reason — slicing before filtering would make `total`/"page N" describe
-   * the wrong universe (all items, not the filtered ones).
+   * DX-044 (DB-009): el repositorio filtra (texto y «bajo mínimo»), cuenta y
+   * pagina en la BD sobre el stock materializado: dos lecturas en total
+   * (página + conteo en un lote, y la próxima caducidad de la página), sin
+   * importar cuántos insumos o movimientos haya, y ninguna lee
+   * inventory_movements. `lowStock` y el semáforo se derivan aquí del mismo
+   * `stock` que filtró la BD (`stock <= minStock`, `isBelowMinimum`).
    */
   async execute(
     input: ListInventoryItemsInput = {},
@@ -81,28 +76,17 @@ export class ListInventoryItemsUseCase {
     const page = normalizePage(input.page);
     const pageSize = normalizePageSize(input.pageSize);
 
-    const [items, stockByItemId] = await Promise.all([
-      this.repo.listItems({ query: input.query }),
-      this.repo.sumSignedQuantityAll(),
-    ]);
-
-    const withStock = items.map((item) => {
-      const stock = stockByItemId[item.id] ?? 0;
-      return {
-        ...item,
-        stock,
-        lowStock: stock <= item.minStock,
-        stockStatus: stockStatus(stock, item.minStock),
-      };
+    const { items, total } = await this.repo.listItems({
+      query: input.query,
+      lowStockOnly: input.lowStockOnly === true,
+      page: { skip: (page - 1) * pageSize, take: pageSize },
     });
 
-    const filtered = input.lowStockOnly
-      ? withStock.filter((item) => item.lowStock)
-      : withStock;
-
-    const total = filtered.length;
-    const start = (page - 1) * pageSize;
-    const pageSlice = filtered.slice(start, start + pageSize);
+    const pageSlice = items.map((item) => ({
+      ...item,
+      lowStock: item.stock <= item.minStock,
+      stockStatus: stockStatus(item.stock, item.minStock),
+    }));
 
     // DX-078: la próxima caducidad, solo de la página y en UNA consulta.
     const nextByItem = await this.repo.nextExpiryByItem(
