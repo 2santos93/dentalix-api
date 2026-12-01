@@ -17,6 +17,8 @@ import { AuthModule } from '../auth/auth.module';
 import { GetDeviceDraftKeyUseCase } from './application/use-cases/get-device-draft-key.use-case';
 import { DRAFT_KEY_GATE } from './domain/ports/draft-key-gate.port';
 import { PrismaDraftKeyGate } from './infrastructure/repositories/prisma-draft-key-gate';
+import { LOGO_IMAGE_CODEC } from '../clinic-settings/domain/ports/logo-image-codec.port';
+import { SharpLogoImageCodec } from '../clinic-settings/infrastructure/sharp-logo-image-codec';
 
 // JwtModule.register({}) + TokenService: JwtAuthGuard depende de TokenService
 // (patrón de patients.module). StorageModule aporta FILE_STORAGE. AuthModule
@@ -37,6 +39,8 @@ import { PrismaDraftKeyGate } from './infrastructure/repositories/prisma-draft-k
     // DX-574: clave de los borradores cifrados en el dispositivo.
     GetDeviceDraftKeyUseCase,
     { provide: DRAFT_KEY_GATE, useClass: PrismaDraftKeyGate },
+    // SEC-012: el avatar se re-codifica con el mismo códec que el logo.
+    { provide: LOGO_IMAGE_CODEC, useClass: SharpLogoImageCodec },
   ],
 })
 export class MeModule {}

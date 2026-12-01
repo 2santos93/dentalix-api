@@ -16,6 +16,11 @@ import {
 } from './support/location-fixtures';
 import { purgeTenantsBySubdomain } from './support/tenant-purge';
 import { createAppValidationPipe } from '../src/shared/validation/app-validation-pipe';
+import sharp from 'sharp';
+import {
+  JPEG_WITH_EXIF,
+  makePng,
+} from '../src/modules/clinic-settings/__fixtures__/logo-fixtures';
 
 const raw = new PrismaClient<Prisma.PrismaClientOptions>({
   datasources: { db: { url: process.env.DIRECT_URL } },
@@ -141,7 +146,7 @@ describe('Me (e2e)', () => {
 
   it('uploads an avatar, exposes it on GET /me and serves the file', async () => {
     const token = await login('NewPass2!');
-    const png = Buffer.from('89504e470d0a1a0a', 'hex'); // PNG magic bytes
+    const png = makePng(4, 4);
     const up = await request(app.getHttpServer())
       .post('/api/v1/me/avatar')
       .set('Authorization', `Bearer ${token}`)
@@ -154,10 +159,12 @@ describe('Me (e2e)', () => {
       where: { email: 'perfil@e2e.com' },
       select: { id: true, avatarKey: true },
     });
-    // DX-259: con la versión del contenido en la clave (`-<16 hex>`).
+    // SEC-012: nombre aleatorio (sin el id del usuario) y, DX-259, con la
+    // versión del contenido detrás (`-<16 hex>`).
     expect(stored.avatarKey).toMatch(
-      new RegExp(`^avatars/${stored.id}-[0-9a-f]{16}\\.png$`),
+      /^avatars\/[0-9a-f]{16}-[0-9a-f]{16}\.png$/,
     );
+    expect(stored.avatarKey).not.toContain(stored.id);
     expect(avatarUrl).toBe(
       `${process.env.FILES_PUBLIC_BASE_URL}/${stored.avatarKey}`,
     );
@@ -178,14 +185,12 @@ describe('Me (e2e)', () => {
       'public, max-age=31536000, immutable',
     );
 
-    // Cambiar el avatar cambia su URL (otra versión), y el anterior se borra.
+    // Cambiar el avatar cambia su URL (aunque sea la misma imagen: el nombre
+    // es aleatorio), y el anterior se borra.
     const next = await request(app.getHttpServer())
       .post('/api/v1/me/avatar')
       .set('Authorization', `Bearer ${token}`)
-      .attach('file', Buffer.concat([png, Buffer.from('v2')]), {
-        filename: 'b.png',
-        contentType: 'image/png',
-      })
+      .attach('file', png, { filename: 'b.png', contentType: 'image/png' })
       .expect(200);
     const nextUrl = (next.body as { avatarUrl: string }).avatarUrl;
     expect(nextUrl).not.toBe(avatarUrl);
@@ -252,6 +257,79 @@ describe('Me (e2e)', () => {
       .get(new URL(avatarUrl).pathname)
       .set('If-None-Match', etag)
       .expect(304);
+  });
+
+  it('SEC-012: a JPEG photo is served re-encoded, without EXIF', async () => {
+    expect((await sharp(JPEG_WITH_EXIF).metadata()).exif).toBeDefined();
+    const token = await login('NewPass2!');
+    const up = await request(app.getHttpServer())
+      .post('/api/v1/me/avatar')
+      .set('Authorization', `Bearer ${token}`)
+      .attach('file', JPEG_WITH_EXIF, {
+        filename: 'foto.jpg',
+        contentType: 'image/jpeg',
+      })
+      .expect(200);
+    const avatarUrl = (up.body as { avatarUrl: string }).avatarUrl;
+    expect(avatarUrl).toMatch(
+      /\/files\/avatars\/[0-9a-f]{16}-[0-9a-f]{16}\.jpg$/,
+    );
+    const served = await request(app.getHttpServer())
+      .get(new URL(avatarUrl).pathname)
+      .buffer(true)
+      .parse((res, done) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (c: Buffer) => chunks.push(c));
+        res.on('end', () => done(null, Buffer.concat(chunks)));
+      })
+      .expect(200);
+    expect(served.headers['content-type']).toContain('image/jpeg');
+    const meta = await sharp(served.body as Buffer).metadata();
+    expect(meta.format).toBe('jpeg');
+    expect(meta.exif).toBeUndefined();
+  });
+
+  it('SEC-012: a polyglot (valid PNG + HTML) is stored without the HTML; a broken image is a 400', async () => {
+    const token = await login('NewPass2!');
+    const polyglot = makePng(4, 4, {
+      after: Buffer.from('<html><script>alert(1)</script></html>'),
+    });
+    const up = await request(app.getHttpServer())
+      .post('/api/v1/me/avatar')
+      .set('Authorization', `Bearer ${token}`)
+      .attach('file', polyglot, { filename: 'p.png', contentType: 'image/png' })
+      .expect(200);
+    const avatarUrl = (up.body as { avatarUrl: string }).avatarUrl;
+    const served = await request(app.getHttpServer())
+      .get(new URL(avatarUrl).pathname)
+      .buffer(true)
+      .parse((res, done) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (c: Buffer) => chunks.push(c));
+        res.on('end', () => done(null, Buffer.concat(chunks)));
+      })
+      .expect(200);
+    expect((served.body as Buffer).includes(Buffer.from('<script>'))).toBe(
+      false,
+    );
+
+    const broken = await request(app.getHttpServer())
+      .post('/api/v1/me/avatar')
+      .set('Authorization', `Bearer ${token}`)
+      .attach('file', makePng(4, 4).subarray(0, 40), {
+        filename: 'roto.png',
+        contentType: 'image/png',
+      })
+      .expect(400);
+    expect((broken.body as { message: string }).message).toBe(
+      'La imagen no es válida o está dañada. Expórtala de nuevo y vuelve a subirla.',
+    );
+    // El avatar anterior sigue siendo el mismo.
+    const me = await request(app.getHttpServer())
+      .get('/api/v1/me')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    expect((me.body as Profile).avatarUrl).toBe(avatarUrl);
   });
 
   it('removes the avatar (204) and nulls it on GET /me', async () => {
