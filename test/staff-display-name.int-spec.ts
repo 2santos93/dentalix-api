@@ -157,7 +157,7 @@ describe('SEC-015 · el ADMIN de una clínica no renombra a la persona en otra (
     const member = await patchFromA({
       userId: shared,
       displayName: null,
-    } as UpdateStaffInput);
+    });
     expect(member).toMatchObject({
       fullName: ACCOUNT_NAME,
       displayName: null,
