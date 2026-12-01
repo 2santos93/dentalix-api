@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Inject,
   Injectable,
@@ -15,6 +16,15 @@ import type { AuditRequestContext } from '../../../audit/domain/audit-request-co
 
 export interface UpdateStaffInput {
   userId: string;
+  /**
+   * SEC-015: nombre visible en ESTA clínica. `null`, `''` o solo espacios lo
+   * borran (vuelve a mostrarse el de la cuenta).
+   */
+  displayName?: string | null;
+  /**
+   * Obsoleto (SEC-015): alias de `displayName` para clientes anteriores. Ya
+   * no toca `users.fullName`, que es global y solo cambia su dueño en /me.
+   */
   fullName?: string;
   role?: ClinicRole;
   /** `''` o solo espacios lo borran. */
@@ -35,7 +45,8 @@ export class UpdateStaffUseCase {
   ): Promise<StaffMember> {
     const patch: StaffPatch = {};
     if (input.role) patch.role = input.role;
-    if (input.fullName) patch.fullName = input.fullName.trim();
+    const displayName = visibleName(input);
+    if (displayName !== undefined) patch.displayName = displayName;
     if (input.professionalLicense !== undefined) {
       patch.professionalLicense = input.professionalLicense.trim() || null;
     }
@@ -53,4 +64,25 @@ export class UpdateStaffUseCase {
       );
     return outcome.member;
   }
+}
+
+/** Nombre visible pedido: `undefined` = no se toca, `null` = se borra. */
+function visibleName(input: UpdateStaffInput): string | null | undefined {
+  if (input.displayName !== undefined && input.fullName !== undefined) {
+    throw new BadRequestException(
+      'Envía el nombre visible en displayName; fullName es su alias antiguo y no se pueden mandar los dos.',
+    );
+  }
+  const raw =
+    input.displayName !== undefined ? input.displayName : input.fullName;
+  if (raw === undefined) return undefined;
+  const trimmed = raw?.trim() ?? '';
+  if (trimmed === '') return null;
+  // El CHECK de la BD pide 2..120 sin los espacios de los extremos.
+  if (trimmed.length < 2) {
+    throw new BadRequestException(
+      'El nombre visible debe tener al menos 2 caracteres.',
+    );
+  }
+  return trimmed;
 }
