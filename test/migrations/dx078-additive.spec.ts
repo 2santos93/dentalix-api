@@ -20,10 +20,10 @@ const code = (migration: string): string =>
 const ddl = (migration: string): string =>
   code(migration).replace(/\$\$[\s\S]*?\$\$/g, '$$$$');
 
-const ENUM = '20270209140000_dx078_audit_enum';
-const IDX = '20270209140100_dx078_audit_events_idx';
-const ADD = '20270209140200_dx078_inventory_lots';
-const VALIDATE = '20270209140300_dx078_inventory_lots_validate';
+const ENUM = '20270210140000_dx078_audit_enum';
+const IDX = '20270210140100_dx078_audit_events_idx';
+const ADD = '20270210140200_dx078_inventory_lots';
+const VALIDATE = '20270210140300_dx078_inventory_lots_validate';
 
 describe('DX-078: migraciones aditivas', () => {
   it('el valor de enum va solo, idempotente', () => {

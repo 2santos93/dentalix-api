@@ -3902,7 +3902,7 @@ model InventoryItem {
   // DX-078: coste unitario de referencia (moneda de la sede; solo lo ve el
   // ADMIN), proveedor habitual, stock máximo (para «Por pedir») y si el
   // insumo controla lotes con caducidad. CHECK en
-  // 20270209140200_dx078_inventory_lots: coste ≥ 0 y máximo ≥ mínimo.
+  // 20270210140200_dx078_inventory_lots: coste ≥ 0 y máximo ≥ mínimo.
   unitCost    Decimal?  @db.Decimal(14, 2)
   supplierId  String?   @db.Uuid
   maxStock    Decimal?  @db.Decimal(14, 3)

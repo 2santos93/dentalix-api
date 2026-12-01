@@ -25,7 +25,7 @@
 --   inventory_movements."lotId"    lote del movimiento (FK compuesta con el
 --                                  ítem: el lote es del MISMO insumo)
 --   inventory_movements."unitCost" coste unitario de una entrada (solo IN)
--- Sus CHECK y FK van NOT VALID; se validan en 20270209140300, en su propia
+-- Sus CHECK y FK van NOT VALID; se validan en 20270210140300, en su propia
 -- transacción. Las filas existentes cumplen: todas las columnas nuevas son
 -- NULL o false.
 --

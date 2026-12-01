@@ -3,12 +3,12 @@
 -- DX-102 (audit_events particionada) exige un índice parcial
 -- "audit_events_resource_<valor>_idx" por cada valor de "AuditResourceType".
 -- Va en su PROPIA migración: el valor se añadió en
--- 20270209140000_dx078_audit_enum. Plantilla ON ONLY + ATTACH de DX-556
+-- 20270210140000_dx078_audit_enum. Plantilla ON ONLY + ATTACH de DX-556
 -- (DX-148): primero el índice de cada partición (la del mes en curso y la
 -- DEFAULT al final), luego el del padre ON ONLY y el ATTACH de cada una.
 --
 -- lock_timeout 5 s. Si falla: `npx prisma migrate resolve --rolled-back
--- 20270209140100_dx078_audit_events_idx` y repetir `migrate deploy`.
+-- 20270210140100_dx078_audit_events_idx` y repetir `migrate deploy`.
 --
 -- Aditiva. IF NOT EXISTS: idempotente.
 -- Vuelta atrás: DROP INDEX "audit_events_resource_inventory_supplier_idx".

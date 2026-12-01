@@ -1,4 +1,4 @@
--- DX-078: VALIDATE de los CHECK y FK que 20270209140200 añadió NOT VALID.
+-- DX-078: VALIDATE de los CHECK y FK que 20270210140200 añadió NOT VALID.
 -- Su propia transacción: SHARE UPDATE EXCLUSIVE lee la tabla sin bloquear las
 -- escrituras (molde de DX-058-bis). DX-134: la validación de una FK lee la
 -- hija y la referenciada con la RLS del owner; sin NO FORCE no vería las

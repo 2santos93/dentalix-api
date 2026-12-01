@@ -7,10 +7,18 @@ describe('«Por pedir»: cantidad sugerida (DX-078)', () => {
     ).toBe(17);
   });
 
-  it('sin máximo: mínimo × 2', () => {
+  it('sin máximo: hasta mínimo × 2 (mínimo × 2 − actual)', () => {
+    const q = (stock: number) =>
+      suggestedOrderQuantity({ stock, minStock: 5, maxStock: null });
+    expect(q(3)).toBe(7);
+    expect(q(5)).toBe(5);
+    expect(q(0)).toBe(10);
+  });
+
+  it('sin máximo y con stock negativo: cuenta 0, nunca por encima de mínimo × 2', () => {
     expect(
-      suggestedOrderQuantity({ stock: 3, minStock: 5, maxStock: null }),
-    ).toBe(10);
+      suggestedOrderQuantity({ stock: -3, minStock: 4, maxStock: null }),
+    ).toBe(8);
   });
 
   it('en el mínimo justo también se pide (stock <= mínimo, como lowStock)', () => {
@@ -47,6 +55,9 @@ describe('«Por pedir»: cantidad sugerida (DX-078)', () => {
     expect(
       suggestedOrderQuantity({ stock: 0, minStock: 1.255, maxStock: null }),
     ).toBe(2.51);
+    expect(
+      suggestedOrderQuantity({ stock: 0.1, minStock: 0.2, maxStock: null }),
+    ).toBe(0.3);
   });
 });
 
