@@ -159,7 +159,7 @@ export class ToOrderLineDto {
 
   @ApiProperty({
     description:
-      'máximo − actual (actual < 0 cuenta 0), o mínimo × 2 sin máximo',
+      'max(0, objetivo − actual): objetivo = máximo, o mínimo × 2 sin máximo (actual < 0 cuenta 0)',
   })
   suggestedQuantity!: number;
 

@@ -78,7 +78,7 @@ describe('«Por pedir» (DX-078)', () => {
     ]);
     const [alfa, zeta, none] = report.groups;
     expect(alfa.items).toMatchObject([
-      { name: 'Resina', suggestedQuantity: 10, stock: 1 },
+      { name: 'Resina', suggestedQuantity: 9, stock: 1 },
     ]);
     expect(zeta.supplierContact).toBe('zeta@ejemplo.com');
     expect(zeta.items).toMatchObject([
@@ -92,7 +92,7 @@ describe('«Por pedir» (DX-078)', () => {
     ]);
     expect(zeta.estimatedTotals).toEqual([{ currency: 'USD', amount: 345 }]);
     expect(none.items).toMatchObject([
-      { name: 'Algodón', suggestedQuantity: 4 },
+      { name: 'Algodón', suggestedQuantity: 3 },
     ]);
     expect(alfa.estimatedTotals).toEqual([]);
   });
