@@ -11,9 +11,9 @@
 --
 -- CHECK 2..120 caracteres sin los espacios de los extremos, mismos topes que
 -- la API (MinLength 2, INPUT_NAME_MAX 120; responde 400 antes y esto es la
--- red). NOT VALID + VALIDATE en la misma transacción, como DX-324: el
--- VALIDATE corre bajo el ACCESS EXCLUSIVE del ADD COLUMN y es breve porque
--- todas las filas tienen NULL.
+-- red). Se añade NOT VALID (rige ya para las escrituras nuevas) y se valida
+-- en 20270210100100, en su propia transacción (regla validate-same-file del
+-- lint de migraciones, molde de DX-066).
 --
 -- lock_timeout 5 s: si una transacción larga retiene la tabla, falla limpia
 -- y se reintenta el deploy.
@@ -31,5 +31,3 @@ ALTER TABLE "clinic_memberships"
     "displayName" IS NULL
     OR length(btrim("displayName")) BETWEEN 2 AND 120
   ) NOT VALID;
-ALTER TABLE "clinic_memberships"
-  VALIDATE CONSTRAINT "clinic_memberships_display_name_check";
