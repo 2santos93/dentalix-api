@@ -11,14 +11,15 @@ import {
  * transacción del cambio (DX-359). `locationIds: null` = todas las sedes.
  */
 export interface StaffAccessSnapshot {
-  fullName: string;
+  /** SEC-015: nombre visible en esta clínica (`null` = el de la cuenta). */
+  displayName: string | null;
   role: ClinicRole;
   locationIds: string[] | null;
   professionalLicense: string | null;
   professionalSpecialty: string | null;
 }
 
-/** Campos de acceso cuyo antes y después se guardan (nunca el nombre). */
+/** Campos de acceso cuyo antes y después se guardan (nunca el nombre visible). */
 const ACCESS_FIELDS = [
   'role',
   'locationIds',
@@ -34,7 +35,8 @@ function sameValue(a: unknown, b: unknown): boolean {
  * DX-359: evento de `PATCH /staff/:userId` con los campos que de verdad
  * cambiaron. Rol, sedes (ascender a ADMIN las vacía: pasan a «todas»),
  * registro profesional y especialidad llevan su antes y después; el nombre
- * solo figura en `changedFields`, sin su valor. `null` si nada cambió (no hay
+ * visible (SEC-015, `displayName`) solo figura en `changedFields`, sin su
+ * valor, como antes el nombre. `null` si nada cambió (no hay
  * evento, como en los ajustes de DX-324).
  */
 export function staffUpdateAuditEvent(
@@ -52,7 +54,7 @@ export function staffUpdateAuditEvent(
     Object.assign(beforeSide, { [field]: before[field] });
     Object.assign(afterSide, { [field]: after[field] });
   }
-  if (before.fullName !== after.fullName) changed.push('fullName');
+  if (before.displayName !== after.displayName) changed.push('displayName');
   if (changed.length === 0) return null;
   return auditDraftFromContext(ctx, {
     action: 'UPDATE',

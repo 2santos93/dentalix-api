@@ -67,8 +67,25 @@ export class StaffMemberDetailDto {
   @ApiProperty({ format: 'uuid' })
   userId!: string;
 
-  @ApiProperty()
+  @ApiProperty({
+    description:
+      'Nombre con el que se ve en esta clínica: el visible (displayName) si lo hay, si no el de la cuenta (SEC-015).',
+  })
   fullName!: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'SEC-015: nombre visible fijado por el ADMIN de esta clínica; null = se usa el de la cuenta.',
+  })
+  displayName!: string | null;
+
+  @ApiProperty({
+    description:
+      'SEC-015: nombre de la cuenta (solo lo cambia su dueño en /me); es al que se vuelve si se borra el visible.',
+  })
+  accountName!: string;
 
   @ApiProperty()
   email!: string;

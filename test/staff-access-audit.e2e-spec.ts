@@ -279,7 +279,7 @@ describe('Auditoría de personal y cuenta (e2e, DX-359)', () => {
       {
         reason: 'STAFF_UPDATED',
         changedFields: [
-          'fullName',
+          'displayName',
           'professionalLicense',
           'professionalSpecialty',
           'role',
