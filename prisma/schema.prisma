@@ -3907,6 +3907,11 @@ model InventoryItem {
   supplierId  String?   @db.Uuid
   maxStock    Decimal?  @db.Decimal(14, 3)
   tracksLots  Boolean   @default(false)
+  // DX-044: stock materializado = Σ con signo de TODOS sus movimientos. Lo
+  // mantiene el trigger de sentencia dx_inventory_lot_quantity_refresh() (el
+  // mismo que la cantidad del lote, DX-078) en la transacción del movimiento.
+  // La app NUNCA lo escribe; solo lo lee (listado, «bajo mínimo», detalle).
+  stock       Decimal   @default(0) @db.Decimal(14, 3)
   createdById String?   @db.Uuid
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
