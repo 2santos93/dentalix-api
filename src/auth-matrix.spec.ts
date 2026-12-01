@@ -1,6 +1,9 @@
 import { ExtraPermission } from '@prisma/client';
 import { CanActivate, NestInterceptor, Type } from '@nestjs/common';
+import { THROTTLER_SKIP } from '@nestjs/throttler/dist/throttler.constants';
 import {
+  PUBLIC_RATE_LIMITS,
+  PublicRateLimit,
   ROUTE_ACCESS,
   RouteAccess,
   sortRoles,
@@ -16,6 +19,8 @@ import { RolesGuard } from './modules/auth/presentation/guards/roles.guard';
 import { PlatformAdminGuard } from './modules/platform/presentation/guards/platform-admin.guard';
 import { PublicTenantContextInterceptor } from './shared/tenancy/public-tenant-context.interceptor';
 import { TenantContextInterceptor } from './shared/tenancy/tenant-context.interceptor';
+import { RATE_LIMIT_POLICIES } from './shared/security/rate-limit.decorator';
+import type { RateLimitPolicy } from './shared/security/rate-limit.config';
 
 // El ConfigModule real valida el entorno (secretos JWT, URLs de BD) al
 // IMPORTARSE (`NestConfigModule.forRoot` corre al evaluar el decorador), y el
@@ -128,6 +133,26 @@ function effectiveAccess(route: DiscoveredRoute): RouteAccess {
     : { kind: 'roles', roles: sortRoles(route.roles ?? []) };
 }
 
+/**
+ * DX-131: el límite de peticiones EFECTIVO de una ruta según sus metadatos
+ * (el del handler manda sobre el del controlador, como en RateLimitGuard y
+ * ThrottlerGuard). La justificación no está en el código: se compara aparte.
+ */
+function effectiveRateLimit(
+  route: DiscoveredRoute,
+): Omit<PublicRateLimit, 'reason'> {
+  const handler = (route.controllerClass.prototype as Record<string, object>)[
+    route.handler
+  ];
+  const read = <T>(key: string): T | undefined =>
+    (Reflect.getMetadata(key, handler) as T | undefined) ??
+    (Reflect.getMetadata(key, route.controllerClass) as T | undefined);
+  return {
+    policies: read<RateLimitPolicy[]>(RATE_LIMIT_POLICIES) ?? [],
+    skipThrottle: read<boolean>(`${THROTTLER_SKIP}default`) === true,
+  };
+}
+
 /** `/a/:x/b` con un segmento fijo `b` lo captura antes `/a/:x` si va antes. */
 function shadows(earlier: string, later: string): boolean {
   const [verbA, pathA] = earlier.split(' ');
@@ -179,5 +204,52 @@ describe('Matriz de autorización de AppModule (DX-068, TST-001)', () => {
       routes.map((r) => [r.key, effectiveAccess(r)]),
     );
     expect(actual).toEqual(ROUTE_ACCESS);
+  });
+
+  describe('límite de peticiones de las rutas públicas (DX-131, TST-017)', () => {
+    const publicRoutes = routes.filter(
+      (r) => ROUTE_ACCESS[r.key]?.kind === 'public',
+    );
+
+    it('cada ruta pública tiene su entrada en PUBLIC_RATE_LIMITS y ninguna sobra', () => {
+      const discovered = publicRoutes.map((r) => r.key).sort();
+      const expected = Object.keys(PUBLIC_RATE_LIMITS).sort();
+      expect(discovered.length).toBeGreaterThan(50);
+      expect({
+        rutaPublicaSinEntrada: discovered.filter((k) => !expected.includes(k)),
+        entradaSinRutaPublica: expected.filter((k) => !discovered.includes(k)),
+      }).toEqual({ rutaPublicaSinEntrada: [], entradaSinRutaPublica: [] });
+    });
+
+    it('@RateLimit y @SkipThrottle de cada ruta pública coinciden con la tabla', () => {
+      const actual = Object.fromEntries(
+        publicRoutes.map((r) => [r.key, effectiveRateLimit(r)]),
+      );
+      const expected = Object.fromEntries(
+        Object.entries(PUBLIC_RATE_LIMITS).map(([key, entry]) => [
+          key,
+          { policies: entry.policies, skipThrottle: entry.skipThrottle },
+        ]),
+      );
+      expect(actual).toEqual(expected);
+    });
+
+    it('sin @RateLimit propio o fuera del global, la tabla dice por qué', () => {
+      const unexplained = Object.entries(PUBLIC_RATE_LIMITS)
+        .filter(
+          ([, entry]) =>
+            (entry.skipThrottle || entry.policies.length === 0) &&
+            entry.reason.trim().length < 20,
+        )
+        .map(([key]) => key);
+      expect(unexplained).toEqual([]);
+    });
+
+    it('una ruta fuera del global sin políticas propias es solo una sonda de salud', () => {
+      const unlimited = Object.entries(PUBLIC_RATE_LIMITS)
+        .filter(([, e]) => e.skipThrottle && e.policies.length === 0)
+        .map(([key]) => key);
+      expect(unlimited).toEqual(['GET /health', 'GET /health/ready']);
+    });
   });
 });

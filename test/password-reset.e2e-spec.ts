@@ -6,7 +6,6 @@ import { AppLogger, LogSink } from '../src/shared/observability/app-logger';
 import { MAILER } from '../src/modules/notifications/email/domain/ports/mailer.port';
 import type { Mailer } from '../src/modules/notifications/email/domain/ports/mailer.port';
 import type { OutgoingEmail } from '../src/modules/notifications/email/domain/email-message';
-import { EmailDispatcher } from '../src/modules/notifications/email/application/email-dispatcher.service';
 import { FORGOT_PASSWORD_MESSAGE } from '../src/modules/auth/presentation/password-reset.controller';
 import { createE2eApp } from './support/create-e2e-app';
 import { hostFor } from './support/tenant-host';
@@ -16,6 +15,7 @@ import {
   registerBody,
 } from './support/location-fixtures';
 import { purgeTenantsBySubdomain } from './support/tenant-purge';
+import { PasswordResetDrain, trackPasswordResets } from './support/email-drain';
 
 // DX-010 (e2e): «¿Olvidaste tu contraseña?» responde SIEMPRE 202 con el mismo
 // cuerpo y sin esperar a nada; el email lleva la marca y el host de la
@@ -73,9 +73,35 @@ async function waitUntil(
   }
 }
 
+/** Reloj de la BD (el de "createdAt"), sin depender del de este proceso. */
+async function dbNow(): Promise<Date> {
+  const [{ now }] = await raw.$queryRaw<{ now: Date }[]>`SELECT now() AS now`;
+  return now;
+}
+
+/** Correos PASSWORD_RESET de las clínicas del test desde `since`, por clínica. */
+async function resetEmailsSince(
+  since: Date,
+  status?: 'SENT',
+): Promise<Record<string, number>> {
+  const rows = await raw.emailOutbox.groupBy({
+    by: ['tenantId'],
+    where: {
+      template: 'PASSWORD_RESET',
+      createdAt: { gte: since },
+      tenant: { subdomain: { in: [SUB_A, SUB_B] } },
+      ...(status ? { status } : {}),
+    },
+    _count: { _all: true },
+  });
+  return Object.fromEntries(
+    rows.map((r) => [r.tenantId ?? 'sin-clínica', r._count._all]),
+  );
+}
+
 describe('Recuperar la contraseña (e2e, DX-010)', () => {
   let app: INestApplication<App>;
-  let dispatcher: EmailDispatcher;
+  let resets: PasswordResetDrain;
   let tenantA: string;
   let userId: string;
   const mailer = new RecordingMailer();
@@ -94,8 +120,8 @@ describe('Recuperar la contraseña (e2e, DX-010)', () => {
   async function requestLink(email = USER_EMAIL, host = HOST_A) {
     const before = mailer.sent.length;
     await post(host, 'forgot-password', { email }).expect(202);
-    await waitUntil(() => mailer.sent.length > before);
-    await dispatcher.whenIdle();
+    expect(await resets.drain()).toEqual(['SENT']);
+    expect(mailer.sent.length).toBe(before + 1);
     const message = mailer.sent[mailer.sent.length - 1];
     const match = /\/restablecer\/([A-Za-z0-9_-]{43})/.exec(message.text);
     if (!match) throw new Error('el email no trae el enlace');
@@ -113,7 +139,7 @@ describe('Recuperar la contraseña (e2e, DX-010)', () => {
         builder.overrideProvider(MAILER).useValue(mailer);
       },
     });
-    dispatcher = app.get(EmailDispatcher);
+    resets = trackPasswordResets(app);
     const register = (sub: string, email: string, clinicName: string) =>
       registerVerified(
         app,
@@ -144,14 +170,15 @@ describe('Recuperar la contraseña (e2e, DX-010)', () => {
   });
 
   afterAll(async () => {
-    await dispatcher.whenIdle();
+    await resets.drain();
+    resets.restore();
     await app.close();
     await cleanup();
     await raw.$disconnect();
   });
 
   beforeEach(async () => {
-    await dispatcher.whenIdle();
+    await resets.drain();
     await raw.userToken.deleteMany({ where: { userId } });
     mailer.sent.length = 0;
     mailer.delayMs = 0;
@@ -159,6 +186,7 @@ describe('Recuperar la contraseña (e2e, DX-010)', () => {
   });
 
   it('202 idéntico exista o no el email, esté activo o sea de otra clínica, y nada cambia en la cuenta', async () => {
+    const startedAt = await dbNow();
     const before = await raw.user.findUniqueOrThrow({ where: { id: userId } });
     const emails = [
       USER_EMAIL,
@@ -186,14 +214,19 @@ describe('Recuperar la contraseña (e2e, DX-010)', () => {
     expect(unknown.status).toBe(202);
     expect(unknown.body).toEqual({ message: FORGOT_PASSWORD_MESSAGE });
 
-    // El 202 no espera al trabajo: se aguarda a los dos correos que deben
-    // salir (uno solo aquí, bajo carga, es la carrera que daba el intermitente)
-    // y un margen por si saliera alguno de más.
-    await waitUntil(() => mailer.sent.length >= 2);
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    await dispatcher.whenIdle();
+    // El 202 no espera al trabajo: se drena (cada petición en segundo plano
+    // terminada y el despachador ocioso) en vez de dormir un margen, así que
+    // un correo de más se vería aunque tardara (DX-131).
+    expect((await resets.drain()).sort()).toEqual([
+      'NO_MEMBER',
+      'NO_MEMBER',
+      'NO_MEMBER',
+      'SENT',
+      'SENT',
+    ]);
     // Solo la miembro activa recibe el correo (dos veces, la segunda en
     // mayúsculas: el email se normaliza) y solo vale el último enlace.
+    expect(await resetEmailsSince(startedAt)).toEqual({ [tenantA]: 2 });
     expect(mailer.sent.map((m) => m.to)).toEqual([USER_EMAIL, USER_EMAIL]);
     const tokens = await raw.userToken.findMany({ where: { userId } });
     expect(tokens).toHaveLength(2);
@@ -452,9 +485,47 @@ describe('Recuperar la contraseña (e2e, DX-010)', () => {
       .expect({ status: 'VALID' });
     // Y pedirlo desde la clínica B para un usuario de A no envía nada.
     const before = mailer.sent.length;
+    const startedAt = await dbNow();
     await post(HOST_B, 'forgot-password', { email: USER_EMAIL }).expect(202);
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    await dispatcher.whenIdle();
+    expect(await resets.drain()).toEqual(['NO_MEMBER']);
+    expect(await resetEmailsSince(startedAt)).toEqual({});
     expect(mailer.sent.length).toBe(before);
+  });
+
+  describe('control de los negativos (DX-131): con 1 s de retraso en el segundo plano y en el despachador', () => {
+    // Si el negativo durmiera un margen fijo (los 300 ms de antes), con este
+    // retraso daría verde aunque SÍ saliera un correo: justo después del 202
+    // aún no hay nada. El control demuestra que el drenaje espera de verdad:
+    // el correo que sí se encola está en email_outbox (SENT) y en el mailer
+    // en cuanto `drain()` vuelve.
+    beforeEach(() => {
+      resets.delayMs = 1_000;
+      mailer.delayMs = 1_000;
+    });
+
+    afterEach(() => {
+      resets.delayMs = 0;
+    });
+
+    it('control: un correo que sí se encola aparece tras drenar, aunque llegue más de 1 s tarde', async () => {
+      const startedAt = await dbNow();
+      await post(HOST_A, 'forgot-password', { email: USER_EMAIL }).expect(202);
+      // Lo que vería una comprobación sin drenar: nada todavía (falso verde).
+      expect(await resetEmailsSince(startedAt)).toEqual({});
+      expect(mailer.sent).toHaveLength(0);
+      expect(await resets.drain()).toEqual(['SENT']);
+      expect(await resetEmailsSince(startedAt, 'SENT')).toEqual({
+        [tenantA]: 1,
+      });
+      expect(mailer.sent.map((m) => m.to)).toEqual([USER_EMAIL]);
+    });
+
+    it('negativo: con el mismo retraso, un usuario de otra clínica no deja ningún correo', async () => {
+      const startedAt = await dbNow();
+      await post(HOST_B, 'forgot-password', { email: USER_EMAIL }).expect(202);
+      expect(await resets.drain()).toEqual(['NO_MEMBER']);
+      expect(await resetEmailsSince(startedAt)).toEqual({});
+      expect(mailer.sent).toHaveLength(0);
+    });
   });
 });

@@ -8,6 +8,8 @@ import { TenantContextService } from '../src/shared/tenancy/tenant-context.servi
 import { PrismaMedicalAlertsRepository } from '../src/modules/medical-history/infrastructure/repositories/prisma-medical-alerts.repository';
 import { lockPatientAnamnesis } from '../src/modules/medical-history/infrastructure/repositories/anamnesis-lock';
 import { createE2eApp } from './support/create-e2e-app';
+import { waitForLockWaiters } from './support/locks';
+import { backendPid } from './support/postgres-concurrency';
 import {
   registerClinic,
   resetDatabase,
@@ -229,8 +231,10 @@ describe('DX-247 · banderas médicas y «Sin cambios hoy» en la BD (int)', () 
     let locked!: () => void;
     const lockTaken = new Promise<void>((r) => (locked = r));
     let v4 = '';
+    let holder = 0;
     const saving = prisma.runWithTenant(a.tenantId, async (tx) => {
       await lockPatientAnamnesis(tx, a.tenantId, a.withHistory);
+      holder = await backendPid(tx);
       v4 = (
         await tx.medicalHistoryVersion.create({
           data: {
@@ -252,7 +256,8 @@ describe('DX-247 · banderas médicas y «Sin cambios hoy» en la BD (int)', () 
         reviewedById: reviewer,
       }),
     );
-    await new Promise((r) => setTimeout(r, 300));
+    // La confirmación ya espera el candado del paciente (visto en Postgres).
+    await waitForLockWaiters(owner, [holder], 1);
     release();
     await saving;
     const confirmation = await confirming;

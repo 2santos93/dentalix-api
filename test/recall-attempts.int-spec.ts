@@ -19,6 +19,7 @@ import {
 } from './support/location-fixtures';
 import { SEDE_FIXTURE_ZONE, fixedSedeDay } from './support/sede-clock';
 import { purgeTenantsBySubdomain } from './support/tenant-purge';
+import { waitFor } from './support/wait-for';
 import { seedDefaultRecallTypes } from './support/recall-types';
 
 // DX-465 (D8, capa BD): el ciclo de intentos con el repositorio Prisma REAL
@@ -1257,15 +1258,25 @@ describe('recall: ciclo de intentos en la BD (int, DX-465)', () => {
   });
 
   it('el relleno de 20270122140100 deja el estado desde los contactos del ciclo (y es idempotente)', async () => {
-    // El trigger pone "createdAt" (ms): un respiro entre altas para que el
-    // orden de los contactos no dependa del desempate por id.
+    // El trigger pone "createdAt" (ms): cada alta espera a que el reloj de
+    // la BD pase del "createdAt" de la anterior, para que el orden de los
+    // contactos no dependa del desempate por id.
+    let previous = '';
     const insert = async (
       recallId: string,
       patientId: string,
       outcome: string,
     ) => {
-      await new Promise((resolve) => setTimeout(resolve, 5));
-      return raw.recallContact.create({
+      const after = previous;
+      if (after) {
+        await waitFor(async () => {
+          const [{ later }] = await raw.$queryRaw<{ later: boolean }[]>`
+            SELECT date_trunc('milliseconds', pg_catalog.timezone('UTC', clock_timestamp())) > c."createdAt" AS later
+              FROM "recall_contacts" c WHERE c."id" = ${after}::uuid`;
+          return later;
+        }, 'el reloj de la BD no pasó del contacto anterior');
+      }
+      const row = await raw.recallContact.create({
         data: {
           tenantId: a.tenantId,
           recallId,
@@ -1275,6 +1286,8 @@ describe('recall: ciclo de intentos en la BD (int, DX-465)', () => {
           authorId: a.authorId,
         },
       });
+      previous = row.id;
+      return row;
     };
     const plain = await seedRecall(a);
     await insert(plain.recallId, plain.patientId, 'NO_ANSWER');

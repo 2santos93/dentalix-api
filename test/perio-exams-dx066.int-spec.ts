@@ -9,6 +9,7 @@ import {
   indicesFromCounts,
 } from '../src/modules/periodontal/domain/perio-measures';
 import type { SavePerioMeasuresRepoInput } from '../src/modules/periodontal/domain/ports/perio-exam-repository.port';
+import { waitFor } from './support/wait-for';
 
 // DX-066 (integración con Postgres): el guardado de 32 dientes completos es
 // UNA sentencia por tabla, el FINAL sigue inmutable también para las notas y
@@ -42,8 +43,11 @@ function observedPrisma(): { service: PrismaService; queries: string[] } {
 }
 
 /** El evento del COMMIT puede llegar justo después de resolver la promesa. */
-function settle(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 100));
+function settle(queries: string[]): Promise<void> {
+  return waitFor(
+    () => queries.at(-1) === 'COMMIT',
+    'el evento del COMMIT no llegó',
+  );
 }
 
 interface Clinic {
@@ -151,7 +155,7 @@ describe('periodontograma DX-066 (int)', () => {
         );
         const elapsedMs = performance.now() - started;
         expect(result).toBe('ok');
-        await settle();
+        await settle(queries);
         const inserts = (table: string) =>
           queries.filter((q) =>
             new RegExp(`^\\s*INSERT INTO "public"\\."${table}"`).test(q),

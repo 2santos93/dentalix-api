@@ -155,6 +155,19 @@ describe('Rate limiting (e2e)', () => {
       );
     });
 
+    it('POST auth/register/verify (DX-131): 429 y Retry-After tras el límite `auth` por IP, en su propio balde', async () => {
+      // El balde de register ya está agotado (test anterior): verify cuenta
+      // aparte (un balde por ruta) y corta en su propio límite.
+      const verify = () =>
+        request(app.getHttpServer())
+          .post('/api/v1/auth/register/verify')
+          .send({});
+      for (let i = 0; i < LOW_LIMITS.auth.limit; i++) {
+        expect((await verify()).status).toBe(400);
+      }
+      expectTooMany(await verify());
+    });
+
     it('GET public/subdomains/:slug/availability: política propia `subdomain-check`, 429 por IP', async () => {
       for (const slug of ['libre-uno', 'libre-dos', 'libre-tres']) {
         await request(app.getHttpServer())

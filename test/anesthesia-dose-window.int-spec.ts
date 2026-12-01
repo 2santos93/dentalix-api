@@ -3,6 +3,8 @@ import { Prisma, PrismaClient } from '@prisma/client';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { createE2eApp } from './support/create-e2e-app';
+import { waitForLockWaiters, waitForLockedQuery } from './support/locks';
+import { backendPid } from './support/postgres-concurrency';
 import { Clinic, registerClinic, resetDatabase } from './support/e2e-fixtures';
 import { AnesthesiaUseCases } from '../src/modules/anesthesia/application/use-cases/anesthesia.use-cases';
 import {
@@ -173,8 +175,9 @@ describe('anestesia: acumulado del paciente y bloqueo por paciente (DX-418, int)
     });
     const secondResult = second.catch((err: unknown) => err);
 
-    // Mientras el primero no confirma, el segundo está esperando el bloqueo.
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    // Mientras el primero no confirma, el segundo está esperando el bloqueo
+    // del paciente (Postgres lo muestra en Lock, no se deduce de una pausa).
+    await waitForLockedQuery(raw, /FROM "patients"[\s\S]*FOR NO KEY UPDATE/);
     expect(secondSettled).toBe(false);
 
     release();
@@ -227,6 +230,7 @@ describe('anestesia: acumulado del paciente y bloqueo por paciente (DX-418, int)
           SELECT "id" FROM "clinical_entries"
           WHERE "id" = ${e1}::uuid AND "patientId" = ${patientId}::uuid
           FOR UPDATE`;
+        const holder = await backendPid(tx);
         // ...mientras la anestesia de la MISMA evolución toma al paciente y
         // espera a la evolución (FK del INSERT)...
         anesthesiaDone = post(a, anesthesia(patientId, e1), {
@@ -235,8 +239,9 @@ describe('anestesia: acumulado del paciente y bloqueo por paciente (DX-418, int)
         }).then((res) => {
           anesthesiaStatus = res.status;
         });
-        // Más que deadlock_timeout (1 s): un ciclo ya habría saltado.
-        await new Promise((resolve) => setTimeout(resolve, 1500));
+        // La anestesia ya tiene al paciente y espera a la evolución (Lock
+        // detrás de esta transacción): el escenario del ciclo está montado.
+        await waitForLockWaiters(raw, [holder], 1);
         expect(anesthesiaStatus).toBe(0);
         // ...y el INSERT de la hoja toma la FK del paciente (FOR KEY SHARE):
         // compatible con el FOR NO KEY UPDATE de la anestesia, no espera.

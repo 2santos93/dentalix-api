@@ -11,6 +11,8 @@ import { assertNoPendingAppointments } from '../src/modules/patients/application
 import { PATIENT_ARCHIVED_LINKS_REVOKED_REASON } from '../src/modules/patients/domain/live-public-links';
 import type { AuditRequestContext } from '../src/modules/audit/domain/audit-request-context';
 import { resetDatabase } from './support/e2e-fixtures';
+import { waitForLockWaiters } from './support/locks';
+import { backendPid } from './support/postgres-concurrency';
 import {
   PNG,
   signedConsentFixtures,
@@ -228,7 +230,7 @@ async function anamnesis(
 
 /**
  * «Archivar» a mano en el orden del repo (paciente FOR UPDATE, luego sus
- * enlaces) con una pausa en medio, para que la ruta pública llegue con el
+ * enlaces) y, en medio, la espera a que la ruta pública llegue con el
  * paciente ya bloqueado. `revoke` anula el enlace con la `tx` de archivar.
  */
 async function archiveSlowly(
@@ -240,8 +242,11 @@ async function archiveSlowly(
   const archiving = owner.$transaction(
     async (tx) => {
       await tx.$queryRaw`SELECT 1 FROM "patients" WHERE "id" = ${patientId}::uuid FOR UPDATE`;
+      const holder = await backendPid(tx);
       locked();
-      await new Promise((r) => setTimeout(r, 500));
+      // DX-131: sigue cuando la ruta pública ya espera el paciente (Lock en
+      // Postgres), no tras una pausa que da falso verde si aún no llegó.
+      await waitForLockWaiters(owner, [holder], 1);
       await revoke(tx);
       await tx.patient.update({
         where: { id: patientId },

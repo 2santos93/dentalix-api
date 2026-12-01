@@ -2,6 +2,8 @@ import { HttpException } from '@nestjs/common';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { PrismaService } from '../src/shared/prisma/prisma.service';
 import { TenantContextService } from '../src/shared/tenancy/tenant-context.service';
+import { waitForLockWaiters } from './support/locks';
+import { backendPid } from './support/postgres-concurrency';
 import { PrismaTreatmentPlanRepository } from '../src/modules/treatment-plans/infrastructure/repositories/prisma-treatment-plan.repository';
 import type { TemplateItemInput } from '../src/modules/treatment-plans/domain/ports/treatment-plan-repository.port';
 import { assertTemplateApplicable } from '../src/modules/treatment-plans/application/use-cases/apply-plan-template.use-case';
@@ -381,6 +383,7 @@ describe('plantillas de plan de tratamiento (int, DX-559)', () => {
       const held = new Promise<void>((resolve) => (release = resolve));
       let markLocked!: () => void;
       const locked = new Promise<void>((resolve) => (markLocked = resolve));
+      let holder = 0;
       const acceptance = raw.$transaction(
         async (tx) => {
           await tx.$queryRaw`
@@ -389,6 +392,7 @@ describe('plantillas de plan de tratamiento (int, DX-559)', () => {
             where: { id: planId },
             data: { status: 'ACCEPTED' },
           });
+          holder = await backendPid(tx);
           markLocked();
           await held;
         },
@@ -406,8 +410,8 @@ describe('plantillas de plan de tratamiento (int, DX-559)', () => {
         .finally(() => {
           settled = true;
         });
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      // Sigue esperando el bloqueo de la aceptación.
+      // Espera el bloqueo de la aceptación (visto en Postgres).
+      await waitForLockWaiters(raw, [holder], 1);
       expect(settled).toBe(false);
       release();
       await acceptance;

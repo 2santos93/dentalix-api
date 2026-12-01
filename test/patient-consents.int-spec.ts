@@ -1,6 +1,8 @@
 import { Prisma, PrismaClient } from '@prisma/client';
 import { PrismaService } from '../src/shared/prisma/prisma.service';
 import { TenantContextService } from '../src/shared/tenancy/tenant-context.service';
+import { waitForLockWaiters } from './support/locks';
+import { backendPid } from './support/postgres-concurrency';
 import { PrismaPatientConsentRepository } from '../src/modules/consents/infrastructure/repositories/prisma-patient-consent.repository';
 import {
   TemplateVersionChangedError,
@@ -294,15 +296,17 @@ describe('patient_consents: FK compuestas, RLS, inmutabilidad y CHECKs (DX-006, 
           await tx.$queryRaw`
             SELECT "id" FROM "consent_templates"
              WHERE "id" = ${a.templateId}::uuid FOR UPDATE`;
+          const holder = await backendPid(tx);
           await tx.consentTemplate.update({
             where: { id: a.templateId },
             data: { version: { increment: 1 } },
           });
-          // La firma (con la versión que vio) llega mientras tanto y espera.
+          // La firma (con la versión que vio) llega mientras tanto y espera
+          // la fila de la plantilla (visto en Postgres, no tras una pausa).
           insert = tenantContext
             .run(a.tenantId, () => repo.create(repoInput(version)))
             .catch((error: unknown) => error);
-          await new Promise((resolve) => setTimeout(resolve, 300));
+          await waitForLockWaiters(raw, [holder], 1);
         },
         { timeout: 10_000 },
       );

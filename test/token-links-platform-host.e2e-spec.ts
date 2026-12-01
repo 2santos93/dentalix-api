@@ -15,6 +15,7 @@ import {
   registerBody,
 } from './support/location-fixtures';
 import { purgeTenantsBySubdomain } from './support/tenant-purge';
+import { PasswordResetDrain, trackPasswordResets } from './support/email-drain';
 
 // SEC-033 / DX-143 (e2e): los enlaces con un token que da control de la
 // cuenta GLOBAL (restablecer la contraseña, invitación que puede reclamar una
@@ -74,6 +75,8 @@ function urlsOf(email: OutgoingEmail): string[] {
 describe('Enlaces con token hacia el host de plataforma (e2e, SEC-033)', () => {
   let app: INestApplication<App>;
   let dispatcher: EmailDispatcher;
+  let resets: PasswordResetDrain;
+  let tenantId: string;
   let adminToken: string;
   let seq = 0;
   const mailer = new RecordingMailer();
@@ -86,6 +89,7 @@ describe('Enlaces con token hacia el host de plataforma (e2e, SEC-033)', () => {
       },
     });
     dispatcher = app.get(EmailDispatcher);
+    resets = trackPasswordResets(app);
     const register = await registerVerified(
       app,
       registerBody(REGIONAL_CARACAS_FIXTURE, {
@@ -96,7 +100,7 @@ describe('Enlaces con token hacia el host de plataforma (e2e, SEC-033)', () => {
         fullName: 'Dra. Propia',
       }),
     );
-    const tenantId = (register.body as { tenantId: string }).tenantId;
+    tenantId = (register.body as { tenantId: string }).tenantId;
     // Dominio personalizado VERIFIED (solo TXT: su A/CNAME lo controla la
     // clínica, SEC-009).
     await raw.tenantDomain.create({
@@ -125,14 +129,17 @@ describe('Enlaces con token hacia el host de plataforma (e2e, SEC-033)', () => {
   });
 
   afterAll(async () => {
-    await dispatcher.whenIdle();
+    await resets.drain();
+    resets.restore();
     await app.close();
     await cleanup();
     await raw.$disconnect();
   });
 
   beforeEach(async () => {
-    await dispatcher.whenIdle();
+    // Drena los restablecimientos en segundo plano del caso anterior (y el
+    // despachador): cada caso empieza sin trabajo en vuelo.
+    await resets.drain();
     mailer.sent.length = 0;
   });
 
@@ -226,16 +233,35 @@ describe('Enlaces con token hacia el host de plataforma (e2e, SEC-033)', () => {
     );
     expect(`${email.text}${email.html}`).not.toContain(CUSTOM_HOST);
   });
-  /** 202 idéntico y, tras dar tiempo al segundo plano, ningún email. */
+  /** Correos de la clínica con esa plantilla desde `since` (reloj de la BD). */
+  async function outboxSince(
+    since: Date,
+    template: 'PASSWORD_RESET' | 'INVITATION',
+  ): Promise<number> {
+    return raw.emailOutbox.count({
+      where: { tenantId, template, createdAt: { gte: since } },
+    });
+  }
+
+  async function dbNow(): Promise<Date> {
+    const [{ now }] = await raw.$queryRaw<{ now: Date }[]>`SELECT now() AS now`;
+    return now;
+  }
+
+  /**
+   * 202 idéntico y, con el segundo plano DRENADO (no tras una pausa: DX-131),
+   * ningún email ni en email_outbox ni en el mailer.
+   */
   async function forgotPasswordSendsNothing(host: string): Promise<void> {
+    const since = await dbNow();
     const res = await request(app.getHttpServer())
       .post('/api/v1/auth/forgot-password')
       .set('X-Tenant-Host', host)
       .send({ email: ADMIN_EMAIL })
       .expect(202);
     expect(res.body).toEqual({ message: FORGOT_PASSWORD_MESSAGE });
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    await dispatcher.whenIdle();
+    expect(await resets.drain()).not.toContain('SENT');
+    expect(await outboxSince(since, 'PASSWORD_RESET')).toBe(0);
     expect(mailer.sent).toHaveLength(0);
   }
 
@@ -253,6 +279,7 @@ describe('Enlaces con token hacia el host de plataforma (e2e, SEC-033)', () => {
   });
 
   it('invitar desde un host no reconocido o un dominio sin verificar: rechazado y sin email', async () => {
+    const since = await dbNow();
     for (const host of ['clinica-ajena.example', PENDING_HOST]) {
       seq += 1;
       const res = await staff('post', '', host).send({
@@ -263,8 +290,10 @@ describe('Enlaces con token hacia el host de plataforma (e2e, SEC-033)', () => {
       expect(res.status).toBeGreaterThanOrEqual(400);
       expect(res.status).toBeLessThan(500);
     }
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    // La invitación se encola DENTRO de la petición: con la respuesta ya
+    // dada, basta el despachador ocioso (sin pausa) para que sea definitivo.
     await dispatcher.whenIdle();
+    expect(await outboxSince(since, 'INVITATION')).toBe(0);
     expect(mailer.sent).toHaveLength(0);
   });
 
