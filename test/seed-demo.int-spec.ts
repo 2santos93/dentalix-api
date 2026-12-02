@@ -1222,7 +1222,13 @@ describe('seed demo (prisma/seed-demo.ts)', () => {
         new Date(block.start.getTime() - 4 * 3_600_000).getUTCDay(),
       );
       // DX-471: dentro del reservado no hay ninguna cita viva de otro tipo
-      // (la QA de DX-446 vio una «Limpieza» el 04/11 a las 15:00).
+      // (la QA de DX-446 vio una «Limpieza» el 04/11 a las 15:00). Salvo el
+      // de hoy si la semilla corrió tras liberarse (11:00 de Caracas = 15:00
+      // UTC): ya admite cualquier cita, p. ej. las de «En clínica», que se
+      // ponen alrededor de la hora actual (la CI de las 15:16 vio una).
+      const releasedAt = new Date(block.start);
+      releasedAt.setUTCHours(15, 0, 0, 0);
+      if (seedNow.getTime() >= releasedAt.getTime()) continue;
       const inside = await raw.appointment.findMany({
         where: {
           tenantId,
