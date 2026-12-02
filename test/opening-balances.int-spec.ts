@@ -13,6 +13,7 @@ import {
   REGIONAL_CARACAS_FIXTURE,
   locationData,
 } from './support/location-fixtures';
+import { analyzeTables } from './support/analyze-tables';
 
 // DX-262, capa DB del saldo migrado: RLS FORCE de opening_balances y de los
 // saldos preparados, FK compuestas por tenant (paciente, sede, lote), CHECK
@@ -1106,6 +1107,10 @@ describe('hoja de saldos del lote: dry-run, importación por bloques y deshacer 
         })),
       });
     }
+    // DX-495-ter: el cronómetro de abajo no puede depender de cuándo pase el
+    // autovacuum: 20.000 pacientes recién sembrados con las estadísticas de
+    // la tabla casi vacía (o las que dejó la suite anterior).
+    await analyzeTables(raw, 'patients');
     const batch = await tenantContext.run(big.tenantId, () =>
       repo.createBatch({
         createdById: big.userId,
