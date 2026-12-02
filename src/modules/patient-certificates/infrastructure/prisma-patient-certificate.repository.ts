@@ -1,5 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { AppointmentStatus, Prisma } from '@prisma/client';
+import {
+  membershipDisplayName,
+  membershipNameSelect,
+  staffDisplayName,
+  staffNameSelect,
+} from '../../../shared/staff/staff-display-name';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import { CLINIC_FISCAL_SELECT } from '../../../shared/clinic/clinic-fiscal';
@@ -21,13 +27,15 @@ import type {
 } from '../domain/ports/patient-certificate-repository.port';
 
 /** Lo que se lee de cada certificado (con los nombres de quien emitió/anuló). */
-const CERTIFICATE_INCLUDE = {
-  issuedBy: { select: { fullName: true } },
-  voidedBy: { select: { fullName: true } },
-} satisfies Prisma.PatientCertificateInclude;
+function certificateInclude(tenantId: string) {
+  return {
+    issuedBy: { select: staffNameSelect(tenantId) },
+    voidedBy: { select: staffNameSelect(tenantId) },
+  } satisfies Prisma.PatientCertificateInclude;
+}
 
 type CertificateRow = Prisma.PatientCertificateGetPayload<{
-  include: typeof CERTIFICATE_INCLUDE;
+  include: ReturnType<typeof certificateInclude>;
 }>;
 
 /** Un día `@db.Date` (medianoche UTC) como 'YYYY-MM-DD'. */
@@ -44,7 +52,7 @@ function toCertificate(row: CertificateRow): PatientCertificate {
     locationId: row.locationId,
     professionalMembershipId: row.professionalMembershipId,
     issuedById: row.issuedById,
-    issuedByName: row.issuedBy?.fullName ?? null,
+    issuedByName: staffDisplayName(row.issuedBy),
     kind: row.kind,
     number: row.number,
     issuedAt: row.issuedAt,
@@ -59,7 +67,7 @@ function toCertificate(row: CertificateRow): PatientCertificate {
     documentId: row.documentId,
     voidedAt: row.voidedAt,
     voidedById: row.voidedById,
-    voidedByName: row.voidedBy?.fullName ?? null,
+    voidedByName: staffDisplayName(row.voidedBy),
     voidReason: row.voidReason,
     voidedDocumentId: row.voidedDocumentId,
   };
@@ -122,13 +130,14 @@ export class PrismaPatientCertificateRepository implements PatientCertificateRep
         id: true,
         professionalLicense: true,
         professionalSpecialty: true,
-        user: { select: { fullName: true } },
+        ...membershipNameSelect,
       },
     });
     if (!membership) return null;
     return {
       membershipId: membership.id,
-      name: membership.user.fullName,
+      // SEC-015-bis: el nombre que se congela al emitir es el visible en la clínica.
+      name: membershipDisplayName(membership),
       license: membership.professionalLicense?.trim() || null,
       specialty: membership.professionalSpecialty?.trim() || null,
     };
@@ -253,7 +262,7 @@ export class PrismaPatientCertificateRepository implements PatientCertificateRep
             diagnosis: input.rest?.diagnosis ?? null,
             snapshot: input.snapshot as unknown as Prisma.InputJsonValue,
           },
-          include: CERTIFICATE_INCLUDE,
+          include: certificateInclude(this.tenantId()),
         });
         const certificate = toCertificate(created);
         const pdf = await archive(certificate);
@@ -267,7 +276,7 @@ export class PrismaPatientCertificateRepository implements PatientCertificateRep
         const linked = await tx.patientCertificate.update({
           where: { id: certificate.id },
           data: { documentId: pdf.documentId },
-          include: CERTIFICATE_INCLUDE,
+          include: certificateInclude(this.tenantId()),
         });
         return { kind: 'ISSUED', certificate: toCertificate(linked) };
       });
@@ -327,7 +336,7 @@ export class PrismaPatientCertificateRepository implements PatientCertificateRep
       const rows = await tx.patientCertificate.findMany({
         where: { patientId, ...locationFilter(locationIds) },
         orderBy: [{ issuedAt: 'desc' }, { number: 'desc' }],
-        include: CERTIFICATE_INCLUDE,
+        include: certificateInclude(this.tenantId()),
       });
       return rows.map(toCertificate);
     });
@@ -341,7 +350,7 @@ export class PrismaPatientCertificateRepository implements PatientCertificateRep
     return this.prisma.runWithTenant(async (tx) => {
       const row = await tx.patientCertificate.findFirst({
         where: { id, patientId, ...locationFilter(locationIds) },
-        include: CERTIFICATE_INCLUDE,
+        include: certificateInclude(this.tenantId()),
       });
       return row ? toCertificate(row) : null;
     });
@@ -371,7 +380,7 @@ export class PrismaPatientCertificateRepository implements PatientCertificateRep
       if (visible === 0) return { kind: 'NOT_FOUND' };
       const row = await tx.patientCertificate.findFirstOrThrow({
         where: { id },
-        include: CERTIFICATE_INCLUDE,
+        include: certificateInclude(this.tenantId()),
       });
       const current = toCertificate(row);
       authorize(current);
@@ -384,7 +393,7 @@ export class PrismaPatientCertificateRepository implements PatientCertificateRep
             voidedById: actor.userId,
             voidReason: actor.reason,
           },
-          include: CERTIFICATE_INCLUDE,
+          include: certificateInclude(this.tenantId()),
         }),
       );
       // El PDF archivado al emitir queda anulado en la ficha (con el motivo)
@@ -404,7 +413,7 @@ export class PrismaPatientCertificateRepository implements PatientCertificateRep
       const linked = await tx.patientCertificate.update({
         where: { id },
         data: { voidedDocumentId: pdf.documentId },
-        include: CERTIFICATE_INCLUDE,
+        include: certificateInclude(this.tenantId()),
       });
       return { kind: 'VOIDED', certificate: toCertificate(linked) };
     });
@@ -446,9 +455,9 @@ export class PrismaPatientCertificateRepository implements PatientCertificateRep
       const providerIds = [...new Set(rows.map((r) => r.providerId))];
       const users = await tx.user.findMany({
         where: { id: { in: providerIds } },
-        select: { id: true, fullName: true },
+        select: { id: true, ...staffNameSelect(this.tenantId()) },
       });
-      const nameOf = new Map(users.map((u) => [u.id, u.fullName]));
+      const nameOf = new Map(users.map((u) => [u.id, staffDisplayName(u)]));
       return rows.map((r) => ({
         id: r.id,
         locationId: r.locationId,

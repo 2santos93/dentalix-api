@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import {
+  staffDisplayName,
+  staffNameSelect,
+} from '../../../../shared/staff/staff-display-name';
 import { PrismaService } from '../../../../shared/prisma/prisma.service';
 import { resolveLocationTimeZones } from '../../../../shared/locations/location-time-zone';
 import { locationRegionalOrNull } from '../../../../shared/locations/location-regional';
@@ -190,7 +194,7 @@ export class PrismaPaymentReceiptRepository implements PaymentReceiptRepository 
         payment.createdById
           ? tx.user.findUnique({
               where: { id: payment.createdById },
-              select: { id: true, fullName: true },
+              select: { id: true, ...staffNameSelect(payment.tenantId) },
             })
           : Promise.resolve(null),
         resolveLocationTimeZones(tx, payment.tenantId, [payment.locationId]),
@@ -252,7 +256,9 @@ export class PrismaPaymentReceiptRepository implements PaymentReceiptRepository 
                     .slice(0, 10),
                 }
               : null,
-            cashier,
+            cashier: cashier
+              ? { id: cashier.id, fullName: staffDisplayName(cashier) }
+              : null,
           },
         },
       };

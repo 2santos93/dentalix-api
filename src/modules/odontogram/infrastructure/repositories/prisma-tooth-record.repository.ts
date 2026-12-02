@@ -10,6 +10,10 @@ import {
 } from '../../domain/ports/tooth-record-repository.port';
 import { resolveReferenceLocation } from '../../../../shared/locations/reference-location';
 import { ToothRecord } from '../../domain/entities/tooth-record.entity';
+import {
+  membershipNameSelect,
+  membershipDisplayName,
+} from '../../../../shared/staff/staff-display-name';
 
 type PrismaToothRecord = Prisma.ToothRecordGetPayload<Record<string, never>>;
 
@@ -152,10 +156,10 @@ export class PrismaToothRecordRepository implements ToothRecordRepository {
     const rows = await this.prisma.runWithTenant((tx) =>
       tx.clinicMembership.findMany({
         where: { userId: { in: [...userIds] } },
-        select: { userId: true, user: { select: { fullName: true } } },
+        select: { userId: true, ...membershipNameSelect },
       }),
     );
-    return new Map(rows.map((r) => [r.userId, r.user.fullName]));
+    return new Map(rows.map((r) => [r.userId, membershipDisplayName(r)]));
   }
 
   /** Sede activa (cabecera validada por el guard) → su zona; sin sede, la de la principal (R6). */

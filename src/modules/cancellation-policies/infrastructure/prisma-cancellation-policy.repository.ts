@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import {
+  staffDisplayName,
+  staffNameSelect,
+} from '../../../shared/staff/staff-display-name';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import type {
@@ -12,22 +16,24 @@ import type {
 } from '../domain/ports/cancellation-policy-repository.port';
 import { requireLocationTimeZone } from '../../../shared/locations/location-time-zone';
 
-const VERSION_SELECT = {
-  id: true,
-  locationId: true,
-  version: true,
-  noticeHours: true,
-  suggestedFee: true,
-  currency: true,
-  patientText: true,
-  receptionCanCharge: true,
-  createdAt: true,
-  createdById: true,
-  createdBy: { select: { fullName: true } },
-} as const satisfies Prisma.CancellationPolicyVersionSelect;
+function versionSelect(tenantId: string) {
+  return {
+    id: true,
+    locationId: true,
+    version: true,
+    noticeHours: true,
+    suggestedFee: true,
+    currency: true,
+    patientText: true,
+    receptionCanCharge: true,
+    createdAt: true,
+    createdById: true,
+    createdBy: { select: staffNameSelect(tenantId) },
+  } satisfies Prisma.CancellationPolicyVersionSelect;
+}
 
 type SelectedVersion = Prisma.CancellationPolicyVersionGetPayload<{
-  select: typeof VERSION_SELECT;
+  select: ReturnType<typeof versionSelect>;
 }>;
 
 function toVersion(row: SelectedVersion): CancellationPolicyVersion {
@@ -43,7 +49,7 @@ function toVersion(row: SelectedVersion): CancellationPolicyVersion {
     receptionCanCharge: row.receptionCanCharge,
     createdAt: row.createdAt,
     createdById: row.createdById,
-    createdByName: row.createdBy.fullName,
+    createdByName: staffDisplayName(row.createdBy),
   };
 }
 
@@ -92,7 +98,7 @@ export class PrismaCancellationPolicyRepository implements CancellationPolicyRep
       const rows = await tx.cancellationPolicyVersion.findMany({
         where: { locationId },
         orderBy: { version: 'desc' },
-        select: VERSION_SELECT,
+        select: versionSelect(this.tenantContext.requireTenantId()),
       });
       return rows.map(toVersion);
     });
@@ -130,7 +136,7 @@ export class PrismaCancellationPolicyRepository implements CancellationPolicyRep
           receptionCanCharge: input.receptionCanCharge ?? false,
           createdById,
         },
-        select: VERSION_SELECT,
+        select: versionSelect(this.tenantContext.requireTenantId()),
       });
       return toVersion(created);
     });

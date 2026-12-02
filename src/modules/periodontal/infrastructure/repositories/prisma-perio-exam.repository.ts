@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { PerioExamStatus, Prisma } from '@prisma/client';
+import {
+  staffDisplayName,
+  staffDisplayNameSql,
+  staffNameSelect,
+} from '../../../../shared/staff/staff-display-name';
 import { PrismaService } from '../../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../../shared/tenancy/tenant-context.service';
 import { resolveReferenceLocation } from '../../../../shared/locations/reference-location';
@@ -18,13 +23,17 @@ import type {
   SavePerioMeasuresRepoInput,
 } from '../../domain/ports/perio-exam-repository.port';
 
-const EXAM_INCLUDE = {
-  provider: { select: { fullName: true } },
-  siteMeasures: true,
-  toothMeasures: true,
-} satisfies Prisma.PerioExamInclude;
+function examInclude(tenantId: string) {
+  return {
+    provider: { select: staffNameSelect(tenantId) },
+    siteMeasures: true,
+    toothMeasures: true,
+  } satisfies Prisma.PerioExamInclude;
+}
 
-type ExamRow = Prisma.PerioExamGetPayload<{ include: typeof EXAM_INCLUDE }>;
+type ExamRow = Prisma.PerioExamGetPayload<{
+  include: ReturnType<typeof examInclude>;
+}>;
 
 /** `examDate` es DATE: Prisma lo trae como medianoche UTC. */
 function toDateOnly(value: Date): string {
@@ -63,7 +72,7 @@ function mapRow(row: ExamRow): PerioExamRecord {
     tenantId: row.tenantId,
     patientId: row.patientId,
     providerId: row.providerId,
-    providerName: row.provider.fullName,
+    providerName: staffDisplayName(row.provider),
     examDate: toDateOnly(row.examDate),
     notes: row.notes,
     status: row.status,
@@ -138,7 +147,8 @@ export class PrismaPerioExamRepository implements PerioExamRepository {
           ORDER BY e."examDate" DESC, e."createdAt" DESC
           LIMIT ${limit}
         )
-        SELECT p.*, u."fullName" AS "providerName",
+        SELECT p.*,
+               ${staffDisplayNameSql(Prisma.sql`u."id"`, Prisma.sql`u."fullName"`, tenantId)} AS "providerName",
                c."sitesExamined", c."bleedingSites", c."plaqueSites",
                c."sites4mmOrMore", c."sites6mmOrMore",
                c."sitesAlertOrMore", c."sitesSevereOrMore"
@@ -200,7 +210,7 @@ export class PrismaPerioExamRepository implements PerioExamRepository {
     const rows = await this.prisma.runWithTenant((tx) =>
       tx.perioExam.findMany({
         where: { id: { in: [...ids] }, patientId, deletedAt: null },
-        include: EXAM_INCLUDE,
+        include: examInclude(this.tenantContext.requireTenantId()),
       }),
     );
     return rows.map(mapRow);
@@ -213,7 +223,7 @@ export class PrismaPerioExamRepository implements PerioExamRepository {
     const row = await this.prisma.runWithTenant((tx) =>
       tx.perioExam.findFirst({
         where: { id, patientId, deletedAt: null },
-        include: EXAM_INCLUDE,
+        include: examInclude(this.tenantContext.requireTenantId()),
       }),
     );
     return row ? mapRow(row) : null;
@@ -224,7 +234,7 @@ export class PrismaPerioExamRepository implements PerioExamRepository {
       tx.perioExam.findFirst({
         where: { patientId, deletedAt: null },
         orderBy: [{ examDate: 'desc' }, { createdAt: 'desc' }],
-        include: EXAM_INCLUDE,
+        include: examInclude(this.tenantContext.requireTenantId()),
       }),
     );
     return row ? mapRow(row) : null;
@@ -248,7 +258,7 @@ export class PrismaPerioExamRepository implements PerioExamRepository {
             })),
           },
         },
-        include: EXAM_INCLUDE,
+        include: examInclude(this.tenantContext.requireTenantId()),
       }),
     );
     return mapRow(row);

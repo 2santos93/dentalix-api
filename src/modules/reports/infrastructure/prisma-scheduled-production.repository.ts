@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { AppointmentStatus, Prisma } from '@prisma/client';
+import { staffDisplayNameSql } from '../../../shared/staff/staff-display-name';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import type { AllowedLocations } from '../../../shared/tenancy/location-access';
@@ -173,7 +174,8 @@ export class PrismaScheduledProductionRepository implements ScheduledProductionR
     const rows = await this.prisma.runWithTenant(
       (tx) =>
         tx.$queryRaw<ScheduledProductionProfessional[]>`
-        SELECT DISTINCT m."userId", u."fullName"
+        SELECT DISTINCT m."userId",
+               ${staffDisplayNameSql(Prisma.sql`u."id"`, Prisma.sql`u."fullName"`, Prisma.sql`m."tenantId"`)} AS "fullName"
           FROM "clinic_memberships" m
           JOIN "users" u ON u."id" = m."userId"
          WHERE m."tenantId" = ${tenantId}::uuid
@@ -269,7 +271,7 @@ export class PrismaScheduledProductionRepository implements ScheduledProductionR
               ${LINKED_ITEMS(t)}
           ),
           "linked" AS (SELECT DISTINCT "appointmentId" FROM "lines")
-          SELECT s.*, u."fullName" AS "professionalName"
+          SELECT s.*, ${staffDisplayNameSql(Prisma.sql`u."id"`, Prisma.sql`u."fullName"`, t)} AS "professionalName"
             FROM (
               SELECT 'APPOINTMENTS' AS "kind", a."day", a."providerId" AS "professionalId",
                      a."locationId", NULL::text AS "currency",
@@ -537,7 +539,8 @@ export class PrismaScheduledProductionRepository implements ScheduledProductionR
                  btrim(pt."firstName" || ' ' || pt."lastName") AS "patientName",
                  (pt."deletedAt" IS NOT NULL) AS "patientArchived",
                  ty."name" AS "appointmentTypeName",
-                 a."providerId" AS "professionalId", u."fullName" AS "professionalName",
+                 a."providerId" AS "professionalId",
+                 ${staffDisplayNameSql(Prisma.sql`u."id"`, Prisma.sql`u."fullName"`, t)} AS "professionalName",
                  a."locationId", lo."name" AS "locationName", lo."timeZone",
                  count(*) OVER () AS "total"
             FROM "appointments" a

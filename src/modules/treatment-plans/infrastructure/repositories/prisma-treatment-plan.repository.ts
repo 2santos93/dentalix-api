@@ -75,6 +75,10 @@ import type {
   IdempotencyRequest,
   IdempotentRecord,
 } from '../../../../shared/validation/idempotent-create';
+import {
+  membershipNameSelect,
+  membershipDisplayName,
+} from '../../../../shared/staff/staff-display-name';
 
 type PrismaTreatmentPlan = Prisma.TreatmentPlanGetPayload<
   Record<string, never>
@@ -154,7 +158,7 @@ export const LIVE_FEE_INCLUDE = {
  * desactivado: su producción sigue siendo suya).
  */
 export const ITEM_ATTRIBUTION_INCLUDE = {
-  performedByMembership: { select: { user: { select: { fullName: true } } } },
+  performedByMembership: { select: membershipNameSelect },
   performedLocation: { select: { name: true } },
   ...LIVE_FEE_INCLUDE,
 } satisfies Prisma.TreatmentPlanItemInclude;
@@ -238,7 +242,7 @@ function mapItemToEntity(item: PrismaItemWithAttribution): TreatmentPlanItem {
     discountLocationId: item.discountLocationId,
     status: item.status,
     performedById: item.performedById,
-    performedByName: item.performedByMembership?.user.fullName ?? null,
+    performedByName: membershipDisplayName(item.performedByMembership),
     performedLocationId: item.performedLocationId,
     performedLocationName: item.performedLocation?.name ?? null,
     completedAt: item.completedAt,

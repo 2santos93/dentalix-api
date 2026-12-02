@@ -15,7 +15,10 @@ import {
   type ExternalOrderCopyChannel,
 } from '../domain/external-order-copy-link';
 import type { ExternalOrderStatus } from '../domain/external-order-rules';
-import { toExternalOrder } from './prisma-external-order.repository';
+import {
+  orderInclude,
+  toExternalOrder,
+} from './prisma-external-order.repository';
 
 export const EXTERNAL_ORDER_COPY_REPOSITORY = Symbol(
   'EXTERNAL_ORDER_COPY_REPOSITORY',
@@ -266,11 +269,7 @@ export class PrismaExternalOrderCopyRepository {
     return this.prisma.runWithTenant(async (tx) => {
       const row = await tx.externalOrder.findFirst({
         where: { id: orderId },
-        include: {
-          issuedBy: { select: { fullName: true } },
-          voidedBy: { select: { fullName: true } },
-          resultLinkedBy: { select: { fullName: true } },
-        },
+        include: orderInclude(this.tenantId()),
       });
       return row ? toExternalOrder(row) : null;
     });
@@ -311,11 +310,7 @@ export class PrismaExternalOrderCopyRepository {
       if (link.usedAt !== null) return { kind: 'USED' };
       const row = await tx.externalOrder.findFirst({
         where: { id: link.orderId },
-        include: {
-          issuedBy: { select: { fullName: true } },
-          voidedBy: { select: { fullName: true } },
-          resultLinkedBy: { select: { fullName: true } },
-        },
+        include: orderInclude(this.tenantId()),
       });
       if (!row || row.status === 'VOIDED') return { kind: 'GONE' };
       const order = toExternalOrder(row);

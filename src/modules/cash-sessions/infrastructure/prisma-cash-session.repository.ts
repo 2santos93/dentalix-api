@@ -58,6 +58,10 @@ import {
   lockCashAdjustmentAssignment,
   lockOpenSessionOf,
 } from './payment-cash-session';
+import {
+  membershipNameSelect,
+  membershipDisplayName,
+} from '../../../shared/staff/staff-display-name';
 
 type Tx = Prisma.TransactionClient;
 
@@ -1002,9 +1006,9 @@ export class PrismaCashSessionRepository implements CashSessionRepository {
     if (ids.length === 0) return new Map();
     const members = await tx.clinicMembership.findMany({
       where: { userId: { in: ids } },
-      select: { userId: true, user: { select: { fullName: true } } },
+      select: { userId: true, ...membershipNameSelect },
     });
-    return new Map(members.map((m) => [m.userId, m.user.fullName]));
+    return new Map(members.map((m) => [m.userId, membershipDisplayName(m)]));
   }
 
   private staff(id: string, names: Map<string, string>): StaffRef {

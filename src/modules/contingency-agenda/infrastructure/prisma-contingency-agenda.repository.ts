@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, type AppointmentStatus } from '@prisma/client';
+import { staffDisplayNameSql } from '../../../shared/staff/staff-display-name';
 import { isHourCycle } from '../../../shared/locations/location-regional';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
@@ -81,7 +82,8 @@ export class PrismaContingencyAgendaRepository implements ContingencyAgendaRepos
       tx.$queryRaw<AppointmentSqlRow[]>(Prisma.sql`
         SELECT a."id" AS "appointmentId", a."patientId", a."start", a."end", a."status",
                p."firstName", p."lastName", p."phone",
-               u."fullName" AS "professionalName", t."name" AS "appointmentTypeName",
+               ${staffDisplayNameSql(Prisma.sql`u."id"`, Prisma.sql`u."fullName"`, tenantId)} AS "professionalName",
+               t."name" AS "appointmentTypeName",
                c."name" AS "chairName",
                NOT EXISTS (
                  SELECT 1 FROM "appointments" prev

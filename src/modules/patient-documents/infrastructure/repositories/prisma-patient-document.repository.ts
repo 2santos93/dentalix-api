@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import {
+  staffDisplayName,
+  staffNameSelect,
+} from '../../../../shared/staff/staff-display-name';
 import { PrismaService } from '../../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../../shared/tenancy/tenant-context.service';
 import { resolveLocationTimeZones } from '../../../../shared/locations/location-time-zone';
@@ -215,14 +219,18 @@ export class PrismaPatientDocumentRepository implements PatientDocumentRepositor
     return row ? mapRow(row) : null;
   }
 
-  /** `users` es global: se lee por id (autor y quien anuló, de esta clínica). */
+  /**
+   * `users` es global: se lee por id (autor y quien anuló, de esta clínica),
+   * con su nombre visible en esta clínica (SEC-015-bis).
+   */
   async userNames(ids: string[]): Promise<Map<string, string>> {
+    const tenantId = this.tenantContext.requireTenantId();
     const users = await this.prisma.runWithTenant((tx) =>
       tx.user.findMany({
         where: { id: { in: ids } },
-        select: { id: true, fullName: true },
+        select: { id: true, ...staffNameSelect(tenantId) },
       }),
     );
-    return new Map(users.map((u) => [u.id, u.fullName]));
+    return new Map(users.map((u) => [u.id, staffDisplayName(u)]));
   }
 }

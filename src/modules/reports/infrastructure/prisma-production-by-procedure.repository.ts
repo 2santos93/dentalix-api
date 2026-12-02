@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { staffDisplayNameSql } from '../../../shared/staff/staff-display-name';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import type { AllowedLocations } from '../../../shared/tenancy/location-access';
@@ -128,7 +129,8 @@ export class PrismaProductionByProcedureRepository implements ProductionByProced
     const rows = await this.prisma.runWithTenant(
       (tx) =>
         tx.$queryRaw<ProductionProfessional[]>`
-        SELECT DISTINCT m."userId", u."fullName"
+        SELECT DISTINCT m."userId",
+               ${staffDisplayNameSql(Prisma.sql`u."id"`, Prisma.sql`u."fullName"`, Prisma.sql`m."tenantId"`)} AS "fullName"
           FROM "clinic_memberships" m
           JOIN "users" u ON u."id" = m."userId"
          WHERE m."tenantId" = ${tenantId}::uuid
@@ -344,7 +346,7 @@ export class PrismaProductionByProcedureRepository implements ProductionByProced
                pt."id" AS "patientId",
                btrim(pt."firstName" || ' ' || pt."lastName") AS "patientName",
                i."performedById" AS "professionalId",
-               u."fullName" AS "professionalName",
+               ${staffDisplayNameSql(Prisma.sql`u."id"`, Prisma.sql`u."fullName"`, Prisma.sql`i."tenantId"`)} AS "professionalName",
                i."performedLocationId" AS "locationId",
                l."name" AS "locationName", l."timeZone",
                i."toothNumber", p."currency", i."price", i."discount"

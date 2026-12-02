@@ -121,12 +121,16 @@ const LOCATION_JOIN = `LEFT JOIN "locations" loc ON loc."id" = t."locationId" AN
 const LOCATION_ZONE = 'loc."timeZone"';
 const LOCATION_COLUMN = text('Sede', 'loc."name"');
 
-/** Nombre de un usuario (personal) por su id; `users` no es de clínica. */
+/**
+ * Nombre de un usuario (personal) por su id; `users` no es de clínica.
+ * SEC-015-bis: el visible en esta clínica (`displayName` de su membresía,
+ * la viva primero) y, sin él, el de la cuenta.
+ */
 const userName = (column: string): string =>
-  `(SELECT u."fullName" FROM "users" u WHERE u."id" = ${column})`;
-/** Nombre del usuario de una membresía de la clínica. */
+  `COALESCE((SELECT m."displayName" FROM "clinic_memberships" m WHERE m."tenantId" = t."tenantId" AND m."userId" = ${column} ORDER BY m."deletedAt" DESC NULLS FIRST LIMIT 1), (SELECT u."fullName" FROM "users" u WHERE u."id" = ${column}))`;
+/** Nombre visible del usuario de una membresía de la clínica (SEC-015-bis). */
 const memberName = (column: string): string =>
-  `(SELECT u."fullName" FROM "clinic_memberships" m JOIN "users" u ON u."id" = m."userId" WHERE m."id" = ${column} AND m."tenantId" = t."tenantId")`;
+  `(SELECT COALESCE(m."displayName", u."fullName") FROM "clinic_memberships" m JOIN "users" u ON u."id" = m."userId" WHERE m."id" = ${column} AND m."tenantId" = t."tenantId")`;
 /** Código de otro paciente de la clínica. */
 const patientCode = (column: string): string =>
   `(SELECT x."patientCode" FROM "patients" x WHERE x."id" = ${column} AND x."tenantId" = t."tenantId")`;
@@ -163,7 +167,8 @@ export const EXPORT_CATALOG: readonly ExportTable[] = [
     columns: [
       text('Id', 't."id"'),
       text('Usuario (id)', 't."userId"'),
-      text('Nombre', 'u."fullName"'),
+      // SEC-015-bis: el nombre visible en la clínica.
+      text('Nombre', 'COALESCE(t."displayName", u."fullName")'),
       text('Email', 'u."email"'),
       text('Rol', 't."role"::text'),
       list('Permisos adicionales', 't."extraPermissions"::text[]'),

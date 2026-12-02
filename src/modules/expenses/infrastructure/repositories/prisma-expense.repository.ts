@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import {
+  staffDisplayName,
+  staffNameSelect,
+} from '../../../../shared/staff/staff-display-name';
 import { prismaRuleCode } from '../../../../shared/prisma/prisma-exception.filter';
 import { PrismaService } from '../../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../../shared/tenancy/tenant-context.service';
@@ -220,13 +224,14 @@ export class PrismaExpenseRepository implements ExpenseRepository {
 
   async userNames(ids: string[]): Promise<Map<string, string>> {
     if (ids.length === 0) return new Map();
+    const tenantId = this.tenantContext.requireTenantId();
     const users = await this.prisma.runWithTenant((tx) =>
       tx.user.findMany({
         where: { id: { in: ids } },
-        select: { id: true, fullName: true },
+        select: { id: true, ...staffNameSelect(tenantId) },
       }),
     );
-    return new Map(users.map((u) => [u.id, u.fullName]));
+    return new Map(users.map((u) => [u.id, staffDisplayName(u)]));
   }
 
   // --- Lecturas ---------------------------------------------------------------

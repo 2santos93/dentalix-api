@@ -28,6 +28,10 @@ import type {
   SlotOfferResolution,
 } from '../../domain/ports/slot-offer-repository.port';
 import { recallOnAppointmentBookedInTx } from '../../../recall/infrastructure/recall-from-appointment';
+import {
+  membershipNameSelect,
+  membershipDisplayName,
+} from '../../../../shared/staff/staff-display-name';
 
 const MINUTE = 60_000;
 
@@ -198,7 +202,7 @@ export class PrismaSlotOfferRepository implements SlotOfferRepository {
         const membership = await tx.clinicMembership.findFirst({
           where: { userId: row.providerId },
           orderBy: { createdAt: 'desc' },
-          select: { user: { select: { fullName: true } } },
+          select: membershipNameSelect,
         });
         const durationMs = row.appointment
           ? row.appointment.end.getTime() - row.appointment.start.getTime()
@@ -222,7 +226,7 @@ export class PrismaSlotOfferRepository implements SlotOfferRepository {
           slotStart: row.slotStart,
           appointmentEnd: new Date(row.slotStart.getTime() + durationMs),
           patientFirstName: row.patient.firstName,
-          providerName: membership?.user.fullName ?? null,
+          providerName: membershipDisplayName(membership),
           locationName: row.location.name,
           locationActive: row.location.isActive,
           locationAddress: row.location.address,

@@ -11,6 +11,10 @@ import type {
   NewMajorityReview,
 } from '../../domain/ports/majority-review-repository.port';
 import { loadNoticeSettings } from '../notices/notice-context';
+import {
+  membershipNameSelect,
+  membershipDisplayName,
+} from '../../../../shared/staff/staff-display-name';
 
 const civilDay = (d: Date): string => d.toISOString().slice(0, 10);
 
@@ -107,7 +111,7 @@ export class PrismaMajorityReviewRepository implements MajorityReviewRepository 
         ? await tx.clinicMembership.findFirst({
             where: { userId: review.reviewedById },
             orderBy: { createdAt: 'desc' },
-            select: { user: { select: { fullName: true } } },
+            select: membershipNameSelect,
           })
         : null;
       return {
@@ -130,7 +134,7 @@ export class PrismaMajorityReviewRepository implements MajorityReviewRepository 
               majorityDate: civilDay(review.majorityDate),
               reviewedAt: review.reviewedAt,
               reviewedById: review.reviewedById,
-              reviewedByName: reviewer?.user.fullName ?? null,
+              reviewedByName: membershipDisplayName(reviewer),
             }
           : null,
         settings,
