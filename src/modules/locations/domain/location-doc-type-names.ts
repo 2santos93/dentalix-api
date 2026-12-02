@@ -1,7 +1,6 @@
 import type { DocumentType } from '@prisma/client';
 import { DOCUMENT_TYPES } from '../../patients/domain/document-type';
 import {
-  DOC_TYPE_NAME_FIELD,
   normalizeDocumentTypeName,
   validateDocumentTypeNames,
   type DocumentTypeNames,
@@ -43,21 +42,4 @@ export function resolveLocationDocTypeNames(
   }
   const all = validateDocumentTypeNames(merged);
   return all.ok ? { ok: true, patch } : all;
-}
-
-/** Antes y después de la auditoría (DX-360): solo las columnas que cambiaron. */
-export interface LocationDocTypeNamesChange {
-  before: Record<string, string | null>;
-  after: Record<string, string | null>;
-}
-
-export function locationDocTypeNamesChange(
-  before: DocumentTypeNames,
-  after: DocumentTypeNames,
-): LocationDocTypeNamesChange | null {
-  const changed = DOCUMENT_TYPES.filter((type) => before[type] !== after[type]);
-  if (changed.length === 0) return null;
-  const side = (names: DocumentTypeNames) =>
-    Object.fromEntries(changed.map((t) => [DOC_TYPE_NAME_FIELD[t], names[t]]));
-  return { before: side(before), after: side(after) };
 }

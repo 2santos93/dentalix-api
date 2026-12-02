@@ -127,18 +127,30 @@ export interface LocationRepository {
   /** Sedes no borradas del tenant, ordenadas por fecha de creación. */
   list(): Promise<Location[]>;
   findById(id: string): Promise<Location | null>;
-  update(id: string, patch: UpdateLocationRepoInput): Promise<Location | null>;
+  /**
+   * DX-512: bloquea la sede, lee el antes, escribe y deja el evento (UPDATE
+   * LOCATION, LOCATION_UPDATED, antes y después) en la misma transacción; sin
+   * evento si nada cambió. Si el evento no se escribe, no se guarda nada.
+   * null = la sede no existe.
+   */
+  update(
+    id: string,
+    patch: UpdateLocationRepoInput,
+    audit: AuditRequestContext,
+  ): Promise<Location | null>;
   /**
    * Edición con campos regionales (G1, spec §3.2): en UNA transacción bloquea
    * la sede (`SELECT … FOR UPDATE`, para que no se abra una caja entre la
    * comprobación y la escritura), llama a `decide` (que puede lanzar 409) y
    * escribe `patch` + lo regional. Si cambia la zona, actualiza en la misma
-   * transacción `location_schedules.timezone` (R20). null = la sede no existe.
+   * transacción `location_schedules.timezone` (R20). DX-512: el evento, como
+   * en `update`, en la misma transacción. null = la sede no existe.
    */
   updateRegional(
     id: string,
     patch: UpdateLocationRepoInput,
     decide: (ctx: RegionalWriteContext) => Promise<RegionalWrite>,
+    audit: AuditRequestContext,
   ): Promise<Location | null>;
   /** Cuántas sedes ACTIVAS quedan — para no dejar la clínica sin ninguna. */
   countActive(): Promise<number>;

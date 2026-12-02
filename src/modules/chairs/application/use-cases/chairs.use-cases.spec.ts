@@ -18,6 +18,17 @@ import type { LocationRepository } from '../../../locations/domain/ports/locatio
 import type { StaffRepository } from '../../../staff/domain/ports/staff-repository.port';
 import type { StaffMember } from '../../../staff/domain/entities/staff-member.entity';
 import { TenantContextService } from '../../../../shared/tenancy/tenant-context.service';
+import type { AuditRequestContext } from '../../../audit/domain/audit-request-context';
+
+/** Quién escribe (DX-512: el repositorio deja el evento con este contexto). */
+const ADMIN: AuditRequestContext = {
+  tenantId: 't1',
+  locationId: null,
+  actor: { userId: 'admin', role: ClinicRole.ADMIN },
+  requestId: null,
+  ip: null,
+  userAgent: null,
+};
 
 function makeLocations(known = ['norte', 'sur']): LocationRepository {
   return {
@@ -82,7 +93,7 @@ describe('sillones (DX-211)', () => {
     it('cuenta las del sillón y da 404 si no existe', async () => {
       const chair = await create.execute(
         { locationId: 'norte', name: 'Sillón 1' },
-        'admin',
+        ADMIN,
       );
       repo.upcoming.set(chair.id, 7);
       const count = new CountChairUpcomingAppointmentsUseCase(repo, ctx);
@@ -95,7 +106,7 @@ describe('sillones (DX-211)', () => {
     it('un sillón de una sede no permitida → 403', async () => {
       const chair = await create.execute(
         { locationId: 'norte', name: 'Sillón 1' },
-        'admin',
+        ADMIN,
       );
       build(['sur']);
       const count = new CountChairUpcomingAppointmentsUseCase(repo, ctx);
@@ -108,10 +119,10 @@ describe('sillones (DX-211)', () => {
 
   describe('crear', () => {
     it('crea el sillón en la sede, recortado, al final del orden', async () => {
-      await create.execute({ locationId: 'norte', name: 'Sillón 1' }, 'admin');
+      await create.execute({ locationId: 'norte', name: 'Sillón 1' }, ADMIN);
       const second = await create.execute(
         { locationId: 'norte', name: '  Sillón 2 ' },
-        'admin',
+        ADMIN,
       );
       expect(second).toMatchObject({
         locationId: 'norte',
@@ -123,16 +134,16 @@ describe('sillones (DX-211)', () => {
     });
 
     it('los sillones de la sede Norte no salen en la Sur', async () => {
-      await create.execute({ locationId: 'norte', name: 'Sillón 1' }, 'admin');
+      await create.execute({ locationId: 'norte', name: 'Sillón 1' }, ADMIN);
       await expect(
         list.execute({ locationId: 'sur', includeInactive: true }),
       ).resolves.toEqual([]);
     });
 
     it('un nombre repetido en la misma sede (sin distinguir mayúsculas) es 409', async () => {
-      await create.execute({ locationId: 'norte', name: 'Sillón 1' }, 'admin');
+      await create.execute({ locationId: 'norte', name: 'Sillón 1' }, ADMIN);
       await expect(
-        create.execute({ locationId: 'norte', name: 'sillón 1' }, 'admin'),
+        create.execute({ locationId: 'norte', name: 'sillón 1' }, ADMIN),
       ).rejects.toThrow(
         new ConflictException(
           'Ya existe un sillón con ese nombre en esta sede.',
@@ -140,37 +151,37 @@ describe('sillones (DX-211)', () => {
       );
       // En otra sede, el mismo nombre vale.
       await expect(
-        create.execute({ locationId: 'sur', name: 'Sillón 1' }, 'admin'),
+        create.execute({ locationId: 'sur', name: 'Sillón 1' }, ADMIN),
       ).resolves.toMatchObject({ locationId: 'sur' });
     });
 
     it('el nombre de un sillón desactivado tampoco se repite (se reactiva)', async () => {
       const chair = await create.execute(
         { locationId: 'norte', name: 'Sillón 1' },
-        'admin',
+        ADMIN,
       );
-      await setActive.execute(chair.id, false, 'admin');
+      await setActive.execute(chair.id, false, ADMIN);
       await expect(
-        create.execute({ locationId: 'norte', name: 'Sillón 1' }, 'admin'),
+        create.execute({ locationId: 'norte', name: 'Sillón 1' }, ADMIN),
       ).rejects.toBeInstanceOf(ConflictException);
     });
 
     it('nombre vacío o de más de 40: 400', async () => {
       await expect(
-        create.execute({ locationId: 'norte', name: ' ' }, 'admin'),
+        create.execute({ locationId: 'norte', name: ' ' }, ADMIN),
       ).rejects.toBeInstanceOf(BadRequestException);
       await expect(
-        create.execute({ locationId: 'norte', name: 'x'.repeat(41) }, 'admin'),
+        create.execute({ locationId: 'norte', name: 'x'.repeat(41) }, ADMIN),
       ).rejects.toBeInstanceOf(BadRequestException);
     });
 
     it('sede inexistente o de otra clínica: 404; no permitida al usuario: 403', async () => {
       await expect(
-        create.execute({ locationId: 'ajena', name: 'Sillón 1' }, 'admin'),
+        create.execute({ locationId: 'ajena', name: 'Sillón 1' }, ADMIN),
       ).rejects.toThrow(new NotFoundException('Sede no encontrada'));
       build(['sur']);
       await expect(
-        create.execute({ locationId: 'norte', name: 'Sillón 1' }, 'admin'),
+        create.execute({ locationId: 'norte', name: 'Sillón 1' }, ADMIN),
       ).rejects.toBeInstanceOf(ForbiddenException);
     });
 
@@ -178,25 +189,25 @@ describe('sillones (DX-211)', () => {
       await expect(
         create.execute(
           { locationId: 'norte', name: 'Sillón 1', defaultProviderId: 'dra' },
-          'admin',
+          ADMIN,
         ),
       ).resolves.toMatchObject({ defaultProviderId: 'dra' });
       await expect(
         create.execute(
           { locationId: 'norte', name: 'Sillón 2', defaultProviderId: 'nadie' },
-          'admin',
+          ADMIN,
         ),
       ).rejects.toThrow(new NotFoundException('Profesional no encontrado'));
       await expect(
         create.execute(
           { locationId: 'norte', name: 'Sillón 3', defaultProviderId: 'rec' },
-          'admin',
+          ADMIN,
         ),
       ).rejects.toBeInstanceOf(BadRequestException);
       await expect(
         create.execute(
           { locationId: 'norte', name: 'Sillón 4', defaultProviderId: 'drSur' },
-          'admin',
+          ADMIN,
         ),
       ).rejects.toThrow(
         new BadRequestException('Algún profesional no atiende en esta sede.'),
@@ -208,13 +219,13 @@ describe('sillones (DX-211)', () => {
     it('renombra, cambia el orden y quita el profesional por defecto', async () => {
       const chair = await create.execute(
         { locationId: 'norte', name: 'Sillón 1', defaultProviderId: 'dra' },
-        'admin',
+        ADMIN,
       );
       await expect(
         update.execute(
           chair.id,
           { name: 'Gabinete A', sortOrder: 5, defaultProviderId: null },
-          'admin',
+          ADMIN,
         ),
       ).resolves.toMatchObject({
         name: 'Gabinete A',
@@ -232,7 +243,7 @@ describe('sillones (DX-211)', () => {
         update.execute(
           chair.id,
           { name: 'Gabinete B', defaultProviderId: 'nadie' },
-          'admin',
+          ADMIN,
         ),
       ).resolves.toMatchObject({
         name: 'Gabinete B',
@@ -243,26 +254,26 @@ describe('sillones (DX-211)', () => {
     it('renombrar al nombre de otro sillón de la sede es 409; a su propio nombre, no', async () => {
       const one = await create.execute(
         { locationId: 'norte', name: 'Sillón 1' },
-        'admin',
+        ADMIN,
       );
-      await create.execute({ locationId: 'norte', name: 'Sillón 2' }, 'admin');
+      await create.execute({ locationId: 'norte', name: 'Sillón 2' }, ADMIN);
       await expect(
-        update.execute(one.id, { name: 'SILLÓN 2' }, 'admin'),
+        update.execute(one.id, { name: 'SILLÓN 2' }, ADMIN),
       ).rejects.toBeInstanceOf(ConflictException);
       await expect(
-        update.execute(one.id, { name: 'sillón 1' }, 'admin'),
+        update.execute(one.id, { name: 'sillón 1' }, ADMIN),
       ).resolves.toMatchObject({ name: 'sillón 1' });
     });
 
     it('un sillón de otra clínica es 404 y uno de una sede no permitida, 403', async () => {
       await expect(
-        update.execute('no-existe', { name: 'X' }, 'admin'),
+        update.execute('no-existe', { name: 'X' }, ADMIN),
       ).rejects.toThrow(new NotFoundException('Sillón no encontrado'));
       const chair = repo.seed({ locationId: 'norte' });
       build(['sur']);
       repo.rows.push({ ...chair });
       await expect(
-        update.execute(chair.id, { name: 'X' }, 'admin'),
+        update.execute(chair.id, { name: 'X' }, ADMIN),
       ).rejects.toBeInstanceOf(ForbiddenException);
     });
   });
@@ -271,10 +282,10 @@ describe('sillones (DX-211)', () => {
     it('desactivar no borra: sale de la lista de activos y sigue con includeInactive', async () => {
       const chair = await create.execute(
         { locationId: 'norte', name: 'Sillón 1' },
-        'admin',
+        ADMIN,
       );
       await expect(
-        setActive.execute(chair.id, false, 'admin'),
+        setActive.execute(chair.id, false, ADMIN),
       ).resolves.toMatchObject({ active: false });
       await expect(
         list.execute({ locationId: 'norte', includeInactive: false }),
@@ -283,44 +294,44 @@ describe('sillones (DX-211)', () => {
         list.execute({ locationId: 'norte', includeInactive: true }),
       ).resolves.toEqual([expect.objectContaining({ id: chair.id })]);
       await expect(
-        setActive.execute(chair.id, true, 'admin'),
+        setActive.execute(chair.id, true, ADMIN),
       ).resolves.toMatchObject({ active: true });
+    });
+
+    it('DX-512: cada escritura lleva su código de evento al repositorio', async () => {
+      const chair = await create.execute(
+        { locationId: 'norte', name: 'Sillón 1' },
+        ADMIN,
+      );
+      await update.execute(chair.id, { name: 'Sillón A' }, ADMIN);
+      await setActive.execute(chair.id, false, ADMIN);
+      await setActive.execute(chair.id, true, ADMIN);
+      expect(repo.updateReasons).toEqual([
+        'CHAIR_UPDATED',
+        'CHAIR_DEACTIVATED',
+        'CHAIR_REACTIVATED',
+      ]);
     });
   });
 
   describe('ordenar', () => {
     it('fija el orden con todos los sillones de la sede', async () => {
-      const a = await create.execute(
-        { locationId: 'norte', name: 'A' },
-        'admin',
-      );
-      const b = await create.execute(
-        { locationId: 'norte', name: 'B' },
-        'admin',
-      );
+      const a = await create.execute({ locationId: 'norte', name: 'A' }, ADMIN);
+      const b = await create.execute({ locationId: 'norte', name: 'B' }, ADMIN);
       const sorted = await reorder.execute(
         { locationId: 'norte', chairIds: [b.id, a.id] },
-        'admin',
+        ADMIN,
       );
       expect(sorted.map((c) => c.id)).toEqual([b.id, a.id]);
     });
 
     it('faltan, sobran, se repiten o son de otra sede: 400', async () => {
-      const a = await create.execute(
-        { locationId: 'norte', name: 'A' },
-        'admin',
-      );
-      const b = await create.execute(
-        { locationId: 'norte', name: 'B' },
-        'admin',
-      );
-      const sur = await create.execute(
-        { locationId: 'sur', name: 'S' },
-        'admin',
-      );
+      const a = await create.execute({ locationId: 'norte', name: 'A' }, ADMIN);
+      const b = await create.execute({ locationId: 'norte', name: 'B' }, ADMIN);
+      const sur = await create.execute({ locationId: 'sur', name: 'S' }, ADMIN);
       for (const chairIds of [[a.id], [a.id, a.id], [a.id, b.id, sur.id]]) {
         await expect(
-          reorder.execute({ locationId: 'norte', chairIds }, 'admin'),
+          reorder.execute({ locationId: 'norte', chairIds }, ADMIN),
         ).rejects.toThrow(
           new BadRequestException(
             'Envía todos los sillones de la sede, cada uno una vez',

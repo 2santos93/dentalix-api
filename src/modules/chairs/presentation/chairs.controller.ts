@@ -34,7 +34,12 @@ import {
   CHAIR_WRITE_ROLES,
 } from '../../auth/presentation/guards/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import { Audit } from '../../audit/presentation/audit.decorator';
+import {
+  requireAuditRequestContext,
+  type AuditableRequest,
+} from '../../audit/presentation/audit-request-context';
+import type { AuditRequestContext } from '../../audit/domain/audit-request-context';
+import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import {
   CreateChairUseCase,
   ListChairsUseCase,
@@ -52,7 +57,6 @@ import {
   ReorderChairsDto,
   UpdateChairDto,
 } from './dto/chair.dto';
-import type { AuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 
 /** 403 en español para quien no es ADMIN (la web lo enseña tal cual). */
 export const CHAIR_WRITE_FORBIDDEN_MESSAGE =
@@ -61,8 +65,15 @@ export const CHAIR_WRITE_FORBIDDEN_MESSAGE =
 /**
  * Sillones (gabinetes) de cada sede (DX-211). Leerlos: los 4 roles de agenda
  * (selector del formulario de cita y columnas «Sillones» de la vista Día).
- * Crear, editar, ordenar, desactivar y reactivar: solo ADMIN, con
- * `audit_event` CHAIR. No se borran.
+ * Crear, editar, ordenar, desactivar y reactivar: solo ADMIN. No se borran.
+ *
+ * DX-512: sin `@Audit`. Cada escritura deja su `audit_event` CHAIR en la
+ * transacción del cambio (patrón de DX-360), con el antes y el después de
+ * los campos que cambiaron (`configChange`) y la sede del sillón; si el
+ * evento no se puede escribir, el cambio no se guarda. Códigos:
+ * CHAIR_CREATED, CHAIR_UPDATED, CHAIR_DEACTIVATED, CHAIR_REACTIVATED y
+ * CHAIR_ORDER (sin `resourceId`, con los nombres en el orden de antes y de
+ * después). Una edición que no cambia nada no deja evento.
  */
 @ApiTags('chairs')
 @ApiBearerAuth()
@@ -78,7 +89,13 @@ export class ChairsController {
     private readonly setChairActive: SetChairActiveUseCase,
     private readonly countUpcoming: CountChairUpcomingAppointmentsUseCase,
     private readonly reorderChairs: ReorderChairsUseCase,
+    private readonly tenantContext: TenantContextService,
   ) {}
+
+  /** Quién escribe, para el evento que guarda el repositorio (DX-512). */
+  private audit(req: AuditableRequest): AuditRequestContext {
+    return requireAuditRequestContext(req, this.tenantContext);
+  }
 
   @Get()
   @ApiOkResponse({
@@ -94,11 +111,6 @@ export class ChairsController {
     });
   }
 
-  @Audit({
-    action: 'CREATE',
-    resource: 'CHAIR',
-    resourceId: { response: 'id' },
-  })
   @Post()
   @Roles(...CHAIR_WRITE_ROLES)
   @RolesDeniedMessage(CHAIR_WRITE_FORBIDDEN_MESSAGE)
@@ -118,7 +130,7 @@ export class ChairsController {
   })
   create(
     @Body() dto: CreateChairDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuditableRequest,
   ): Promise<Chair> {
     return this.createChair.execute(
       {
@@ -127,11 +139,10 @@ export class ChairsController {
         sortOrder: dto.sortOrder,
         defaultProviderId: dto.defaultProviderId,
       },
-      req.user.sub,
+      this.audit(req),
     );
   }
 
-  @Audit({ action: 'UPDATE', resource: 'CHAIR', reason: 'CHAIR_ORDER' })
   @Put('order')
   @Roles(...CHAIR_WRITE_ROLES)
   @RolesDeniedMessage(CHAIR_WRITE_FORBIDDEN_MESSAGE)
@@ -148,15 +159,14 @@ export class ChairsController {
   })
   reorder(
     @Body() dto: ReorderChairsDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuditableRequest,
   ): Promise<Chair[]> {
     return this.reorderChairs.execute(
       { locationId: dto.locationId, chairIds: dto.chairIds },
-      req.user.sub,
+      this.audit(req),
     );
   }
 
-  @Audit({ action: 'UPDATE', resource: 'CHAIR', resourceId: { param: 'id' } })
   @Patch(':id')
   @Roles(...CHAIR_WRITE_ROLES)
   @RolesDeniedMessage(CHAIR_WRITE_FORBIDDEN_MESSAGE)
@@ -174,7 +184,7 @@ export class ChairsController {
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateChairDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuditableRequest,
   ): Promise<Chair> {
     return this.updateChair.execute(
       id,
@@ -183,7 +193,7 @@ export class ChairsController {
         sortOrder: dto.sortOrder,
         defaultProviderId: dto.defaultProviderId,
       },
-      req.user.sub,
+      this.audit(req),
     );
   }
 
@@ -205,12 +215,6 @@ export class ChairsController {
     return this.countUpcoming.execute(id);
   }
 
-  @Audit({
-    action: 'UPDATE',
-    resource: 'CHAIR',
-    resourceId: { param: 'id' },
-    reason: 'CHAIR_DEACTIVATED',
-  })
   @Post(':id/deactivate')
   @HttpCode(200)
   @Roles(...CHAIR_WRITE_ROLES)
@@ -226,17 +230,11 @@ export class ChairsController {
   })
   deactivate(
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuditableRequest,
   ): Promise<Chair> {
-    return this.setChairActive.execute(id, false, req.user.sub);
+    return this.setChairActive.execute(id, false, this.audit(req));
   }
 
-  @Audit({
-    action: 'UPDATE',
-    resource: 'CHAIR',
-    resourceId: { param: 'id' },
-    reason: 'CHAIR_REACTIVATED',
-  })
   @Post(':id/reactivate')
   @HttpCode(200)
   @Roles(...CHAIR_WRITE_ROLES)
@@ -248,8 +246,8 @@ export class ChairsController {
   })
   reactivate(
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuditableRequest,
   ): Promise<Chair> {
-    return this.setChairActive.execute(id, true, req.user.sub);
+    return this.setChairActive.execute(id, true, this.audit(req));
   }
 }

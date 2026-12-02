@@ -36,8 +36,6 @@ import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
 import { Roles } from '../../auth/presentation/guards/roles.decorator';
 import { PATIENT_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import { Audit } from '../../audit/presentation/audit.decorator';
-import type { AuditedRequest } from '../../audit/presentation/audit-request';
 import {
   requireAuditRequestContext,
   type AuditableRequest,
@@ -104,40 +102,30 @@ export class LocationsController {
     );
   }
 
-  // Los cambios de la sede quedan auditados (campos cambiados, nunca sus
-  // valores). DX-319: el nº de registro sanitario y si se imprime, además,
-  // con su antes y después (es un dato de la sede, no de un paciente).
-  @Audit({
-    action: 'UPDATE',
-    resource: 'LOCATION',
-    resourceId: { param: 'id' },
-  })
+  // DX-512: auditado en la transacción de la edición (UPDATE LOCATION,
+  // LOCATION_UPDATED) con el antes y el después de lo que cambió; sin @Audit
+  // (un solo evento). Sin evento si la edición no cambia nada.
   @Patch(':id')
   @Roles(ClinicRole.ADMIN)
+  @ApiOperation({
+    summary: 'Edita una sede',
+    description:
+      'Queda en la auditoría (LOCATION_UPDATED), en la misma transacción, con los campos que cambiaron y su antes y después (nombre, país, teléfono, región telefónica, activa, moneda, zona, formato, reloj y nombres de documento); de la dirección, solo que cambió; el nº de registro sanitario, en healthRegistration.',
+  })
   @ApiOkResponse({ type: LocationDto })
   @ApiBadRequestResponse({ description: 'Id que no es UUID' })
   @ApiParam({ name: 'id', format: 'uuid' })
   async update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateLocationDto,
-    @Req() req: AuditedRequest,
+    @Req() req: AuditableRequest,
   ): Promise<LocationOutput> {
-    const {
-      location,
-      healthRegistration,
-      regionalSettings,
-      docTypeNamesChange,
-    } = await this.updateLocation.execute(id, dto);
-    if (healthRegistration || regionalSettings || docTypeNamesChange) {
-      req.auditMetadata = {
-        ...(healthRegistration ? { healthRegistration } : {}),
-        ...(regionalSettings ? { regionalSettings } : {}),
-        // DX-524 (DX-360): los nombres de documento de la sede son
-        // configuración, no datos de un paciente: antes y después de los
-        // tipos que cambiaron.
-        ...(docTypeNamesChange ? { configChange: docTypeNamesChange } : {}),
-      };
-    }
-    return present(location);
+    return present(
+      await this.updateLocation.execute(
+        id,
+        dto,
+        requireAuditRequestContext(req, this.tenantContext),
+      ),
+    );
   }
 }

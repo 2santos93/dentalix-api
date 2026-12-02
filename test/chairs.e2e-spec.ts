@@ -281,16 +281,60 @@ describe('Sillones por sede y anti-solape por sillón (e2e, DX-211)', () => {
       await as(api().put('/api/v1/chairs/order'), clinic.adminToken)
         .send({ locationId: norte, chairIds: [one.id] })
         .expect(400);
-      const reasons = (
-        await raw.auditEvent.findMany({
-          where: {
-            tenantId: clinic.tenantId,
-            resourceType: 'CHAIR',
-            action: 'UPDATE',
+      // DX-512: UN evento por escritura, en la transacción, con antes y
+      // después y en la sede del sillón (no el @Audit del interceptor).
+      const edits = await raw.auditEvent.findMany({
+        where: {
+          tenantId: clinic.tenantId,
+          resourceType: 'CHAIR',
+          resourceId: one.id,
+          action: 'UPDATE',
+        },
+      });
+      expect(edits).toHaveLength(1);
+      expect(edits[0].locationId).toBe(norte);
+      expect(edits[0].metadata).toMatchObject({
+        reason: 'CHAIR_UPDATED',
+        changedFields: ['defaultProviderId'],
+        configChange: { after: { defaultProviderId: clinic.adminUserId } },
+      });
+      const orders = await raw.auditEvent.findMany({
+        where: {
+          tenantId: clinic.tenantId,
+          resourceType: 'CHAIR',
+          metadata: { path: ['reason'], equals: 'CHAIR_ORDER' },
+        },
+        orderBy: [{ occurredAt: 'asc' }, { id: 'asc' }],
+      });
+      // Dos órdenes que cambian; el 400 no deja evento.
+      expect(
+        orders.map((e) => [e.resourceId, e.locationId, e.metadata]),
+      ).toEqual([
+        [
+          null,
+          norte,
+          {
+            reason: 'CHAIR_ORDER',
+            changedFields: ['order'],
+            configChange: {
+              before: { order: [one.name, two.name] },
+              after: { order: [two.name, one.name] },
+            },
           },
-        })
-      ).map((e) => (e.metadata as { reason?: string } | null)?.reason ?? null);
-      expect(reasons).toEqual(expect.arrayContaining([null, 'CHAIR_ORDER']));
+        ],
+        [
+          null,
+          norte,
+          {
+            reason: 'CHAIR_ORDER',
+            changedFields: ['order'],
+            configChange: {
+              before: { order: [two.name, one.name] },
+              after: { order: [one.name, two.name] },
+            },
+          },
+        ],
+      ]);
     });
   });
 
@@ -564,9 +608,19 @@ describe('Sillones por sede y anti-solape por sillón (e2e, DX-211)', () => {
           action: 'UPDATE',
         },
       });
-      expect(
-        deactivated.map((e) => (e.metadata as { reason?: string }).reason),
-      ).toEqual(['CHAIR_DEACTIVATED']);
+      expect(deactivated.map((e) => [e.locationId, e.metadata])).toEqual([
+        [
+          norte,
+          {
+            reason: 'CHAIR_DEACTIVATED',
+            changedFields: ['active'],
+            configChange: {
+              before: { active: true },
+              after: { active: false },
+            },
+          },
+        ],
+      ]);
       await as(
         api().post(`/api/v1/chairs/${chair.id}/reactivate`),
         clinic.adminToken,
