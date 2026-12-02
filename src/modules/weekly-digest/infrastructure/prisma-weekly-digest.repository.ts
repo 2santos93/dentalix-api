@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ClinicRole, Prisma } from '@prisma/client';
+import { membershipDisplayName } from '../../../shared/staff/staff-display-name';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { resolveReferenceLocation } from '../../../shared/locations/reference-location';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
@@ -50,6 +51,8 @@ const MEMBER_SELECT = {
   id: true,
   role: true,
   deletedAt: true,
+  // SEC-015-bis: el nombre visible en la clínica.
+  displayName: true,
   user: {
     select: {
       id: true,
@@ -77,7 +80,7 @@ function adminOf(m: MemberRow): DigestAdmin {
   return {
     membershipId: m.id,
     userId: m.user.id,
-    fullName: m.user.fullName,
+    fullName: membershipDisplayName(m),
     email: m.user.email,
     verified: m.user.emailVerifiedAt !== null,
   };
@@ -137,7 +140,7 @@ export class PrismaWeeklyDigestRepository implements WeeklyDigestRepository {
     });
     return rows.sort(
       (a, b) =>
-        a.user.fullName.localeCompare(b.user.fullName, 'es', {
+        membershipDisplayName(a).localeCompare(membershipDisplayName(b), 'es', {
           sensitivity: 'base',
         }) || a.id.localeCompare(b.id),
     );

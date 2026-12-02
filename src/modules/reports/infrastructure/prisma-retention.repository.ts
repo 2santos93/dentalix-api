@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { staffDisplayNameSql } from '../../../shared/staff/staff-display-name';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import type { AllowedLocations } from '../../../shared/tenancy/location-access';
@@ -195,7 +196,8 @@ export function retentionGroupsSql(p: RetentionSqlParams): Prisma.Sql {
         FROM f
        GROUP BY 1, 2, 3, 4, 5, 6, 7, 8
     )
-    SELECT g.*, lo."name" AS "locationName", u."fullName" AS "providerName"
+    SELECT g.*, lo."name" AS "locationName",
+           ${staffDisplayNameSql(Prisma.sql`u."id"`, Prisma.sql`u."fullName"`, p.tenantId)} AS "providerName"
       FROM g
       JOIN "locations" lo
         ON lo."tenantId" = ${p.tenantId}::uuid AND lo."id" = g."locationId"
@@ -244,7 +246,7 @@ export function retentionPatientsSql(
            pg."locationId",
            lo."name" AS "locationName",
            pg."providerId",
-           u."fullName" AS "providerName",
+           ${staffDisplayNameSql(Prisma.sql`u."id"`, Prisma.sql`u."fullName"`, p.tenantId)} AS "providerName",
            CASE WHEN pg."patientId" IS NULL THEN NULL
                 ELSE ${upcomingExists(p.tenantId, Prisma.sql`pg."patientId"`, p.now)} END
              AS "hasUpcomingAppointment"
@@ -328,7 +330,8 @@ export class PrismaRetentionRepository implements RetentionRepository {
     const rows = await this.prisma.runWithTenant(
       (tx) =>
         tx.$queryRaw<RetentionProfessionalOption[]>`
-        SELECT DISTINCT m."userId", u."fullName"
+        SELECT DISTINCT m."userId",
+               ${staffDisplayNameSql(Prisma.sql`u."id"`, Prisma.sql`u."fullName"`, Prisma.sql`m."tenantId"`)} AS "fullName"
           FROM "clinic_memberships" m
           JOIN "users" u ON u."id" = m."userId"
          WHERE m."tenantId" = ${tenantId}::uuid

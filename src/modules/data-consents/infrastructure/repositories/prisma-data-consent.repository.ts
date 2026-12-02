@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { staffDisplayName, staffNameSelect } from '../../../../shared/staff/staff-display-name';
 import { PrismaService } from '../../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../../shared/tenancy/tenant-context.service';
 import type {
@@ -9,13 +10,15 @@ import type {
 import type { DataConsentRecord } from '../../domain/entities/data-consent.entity';
 import { recordConsentsInTx } from '../record-consents-in-tx';
 
-const WITH_REFS = {
-  policyVersion: { select: { id: true, version: true } },
-  recordedBy: { select: { id: true, fullName: true } },
-} satisfies Prisma.DataProcessingConsentInclude;
+function withRefs(tenantId: string) {
+  return {
+    policyVersion: { select: { id: true, version: true } },
+    recordedBy: { select: { id: true, ...staffNameSelect(tenantId) } },
+  } satisfies Prisma.DataProcessingConsentInclude;
+}
 
 type Row = Prisma.DataProcessingConsentGetPayload<{
-  include: typeof WITH_REFS;
+  include: ReturnType<typeof withRefs>;
 }>;
 
 function mapToEntity(row: Row): DataConsentRecord {
@@ -28,7 +31,10 @@ function mapToEntity(row: Row): DataConsentRecord {
     policyVersion: row.policyVersion,
     legacyPolicyVersion: row.legacyPolicyVersion,
     recordedAt: row.recordedAt,
-    recordedBy: row.recordedBy,
+    recordedBy: row.recordedBy && {
+      id: row.recordedBy.id,
+      fullName: staffDisplayName(row.recordedBy),
+    },
     ipAddress: row.ipAddress,
     userAgent: row.userAgent,
   };
@@ -57,7 +63,7 @@ export class PrismaDataConsentRepository implements DataConsentRepository {
         where: { tenantId, patientId },
         // DX-058: desempate por id en el mismo milisegundo (consent-state).
         orderBy: [{ recordedAt: 'desc' }, { id: 'desc' }],
-        include: WITH_REFS,
+        include: withRefs(this.requireTenantId()),
       }),
     );
     return rows.map(mapToEntity);

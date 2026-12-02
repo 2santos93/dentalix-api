@@ -73,6 +73,7 @@ import type {
   SetPatientRecallData,
   StaffRef,
 } from '../domain/recall.entity';
+import { membershipNameSelect, membershipDisplayName } from '../../../shared/staff/staff-display-name';
 
 const RECALL_TYPE_AUDIT = { resourceType: 'RECALL_TYPE' } as const;
 
@@ -1753,9 +1754,9 @@ export class PrismaRecallRepository implements RecallRepository {
     if (ids.length === 0) return new Map();
     const members = await tx.clinicMembership.findMany({
       where: { userId: { in: ids } },
-      select: { userId: true, user: { select: { fullName: true } } },
+      select: { userId: true, ...membershipNameSelect },
     });
-    return new Map(members.map((m) => [m.userId, m.user.fullName]));
+    return new Map(members.map((m) => [m.userId, membershipDisplayName(m)]));
   }
 
   private toContact(

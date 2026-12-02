@@ -5,6 +5,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { staffDisplayName, staffNameSelect } from '../../../../shared/staff/staff-display-name';
 import { PrismaService } from '../../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../../shared/tenancy/tenant-context.service';
 import { resolveDefaultLocationId } from '../../../../shared/locations/default-location';
@@ -54,6 +55,7 @@ const dateOrNull = (value: string | null | undefined) =>
 /** Nombre de quien verificó cada cobertura: `users` es global, una consulta por lote. */
 async function verifierNames(
   tx: Prisma.TransactionClient,
+  tenantId: string,
   rows: readonly Row[],
 ): Promise<Map<string, string>> {
   const ids = [
@@ -62,9 +64,9 @@ async function verifierNames(
   if (ids.length === 0) return new Map();
   const users = await tx.user.findMany({
     where: { id: { in: ids } },
-    select: { id: true, fullName: true },
+    select: { id: true, ...staffNameSelect(tenantId) },
   });
-  return new Map(users.map((u) => [u.id, u.fullName]));
+  return new Map(users.map((u) => [u.id, staffDisplayName(u)]));
 }
 
 /** DX-326 fase 1: el pagador sale con su tipo genérico (R4). */
@@ -229,7 +231,7 @@ export class PrismaPatientCoverageRepository implements PatientCoverageRepositor
         include: COVERAGE_INCLUDE,
         orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }, { id: 'asc' }],
       });
-      const names = await verifierNames(tx, rows);
+      const names = await verifierNames(tx, this.requireTenantId(), rows);
       return rows.map((r) => toEntity(r, names));
     });
   }
@@ -240,7 +242,7 @@ export class PrismaPatientCoverageRepository implements PatientCoverageRepositor
         where: { id, patientId, deletedAt: null },
         include: COVERAGE_INCLUDE,
       });
-      return row ? toEntity(row, await verifierNames(tx, [row])) : null;
+      return row ? toEntity(row, await verifierNames(tx, this.requireTenantId(), [row])) : null;
     });
   }
 
@@ -454,7 +456,7 @@ export class PrismaPatientCoverageRepository implements PatientCoverageRepositor
 
   private withNames(row: Row): Promise<PatientCoverage> {
     return this.prisma.runWithTenant(async (tx) =>
-      toEntity(row, await verifierNames(tx, [row])),
+      toEntity(row, await verifierNames(tx, this.requireTenantId(), [row])),
     );
   }
 

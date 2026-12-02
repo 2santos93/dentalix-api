@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { staffDisplayName, staffNameSelect } from '../../../../shared/staff/staff-display-name';
 import { PrismaService } from '../../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../../shared/tenancy/tenant-context.service';
 import type {
@@ -11,12 +12,14 @@ import type { AuditRequestContext } from '../../../audit/domain/audit-request-co
 import { writeAuditEvent } from '../../../audit/infrastructure/prisma-audit-event.repository';
 import { privacyPolicyPublishedAuditEvent } from '../../domain/privacy-policy-audit';
 
-const WITH_PUBLISHER = {
-  publishedBy: { select: { id: true, fullName: true } },
-} satisfies Prisma.PrivacyPolicyVersionInclude;
+function withPublisher(tenantId: string) {
+  return {
+    publishedBy: { select: { id: true, ...staffNameSelect(tenantId) } },
+  } satisfies Prisma.PrivacyPolicyVersionInclude;
+}
 
 type Row = Prisma.PrivacyPolicyVersionGetPayload<{
-  include: typeof WITH_PUBLISHER;
+  include: ReturnType<typeof withPublisher>;
 }>;
 
 function mapToEntity(row: Row): PrivacyPolicyVersion {
@@ -30,7 +33,10 @@ function mapToEntity(row: Row): PrivacyPolicyVersion {
     marketingText: row.marketingText,
     contentHash: row.contentHash,
     publishedAt: row.publishedAt,
-    publishedBy: row.publishedBy,
+    publishedBy: {
+      id: row.publishedBy.id,
+      fullName: staffDisplayName(row.publishedBy),
+    },
   };
 }
 
@@ -57,7 +63,7 @@ export class PrismaPrivacyPolicyRepository implements PrivacyPolicyRepository {
         // Tenant explícito además de la RLS (defensa en profundidad).
         where: { tenantId },
         orderBy: { version: 'desc' },
-        include: WITH_PUBLISHER,
+        include: withPublisher(this.requireTenantId()),
       }),
     );
     return rows.map(mapToEntity);
@@ -94,7 +100,7 @@ export class PrismaPrivacyPolicyRepository implements PrivacyPolicyRepository {
           contentHash: input.contentHash,
           publishedById: input.publishedById,
         },
-        include: WITH_PUBLISHER,
+        include: withPublisher(this.requireTenantId()),
       });
       await writeAuditEvent(
         tx,

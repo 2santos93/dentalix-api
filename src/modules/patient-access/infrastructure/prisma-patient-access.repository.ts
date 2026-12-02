@@ -48,6 +48,7 @@ import type {
   SessionLink,
   VerifyAttemptOutcome,
 } from '../domain/ports/patient-access-repository.port';
+import { membershipDisplayName, membershipNameSelect, staffDisplayName, staffNameSelect } from '../../../shared/staff/staff-display-name';
 
 /** Citas que todavía van a ocurrir y que el paciente ve (DX-101). */
 const UPCOMING_STATUSES = ['SCHEDULED', 'CONFIRMED'] as const;
@@ -180,6 +181,7 @@ export class PrismaPatientAccessRepository implements PatientAccessRepository {
   }
 
   listLive(patientId: string, now: Date): Promise<AccessLinkRow[] | null> {
+    const tenantId = this.tenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const patient = await tx.patient.findFirst({
         where: { id: patientId },
@@ -197,11 +199,12 @@ export class PrismaPatientAccessRepository implements PatientAccessRepository {
           expiresAt: true,
           lastViewedAt: true,
           lockedUntil: true,
-          createdBy: { select: { id: true, fullName: true } },
+          createdBy: { select: { id: true, ...staffNameSelect(tenantId) } },
         },
       });
-      return rows.map((row) => ({
+      return rows.map(({ createdBy, ...row }) => ({
         ...row,
+        createdBy: { id: createdBy.id, fullName: staffDisplayName(createdBy) },
         lockedUntil:
           row.lockedUntil && row.lockedUntil.getTime() > now.getTime()
             ? row.lockedUntil
@@ -440,10 +443,10 @@ export class PrismaPatientAccessRepository implements PatientAccessRepository {
           ? []
           : await tx.clinicMembership.findMany({
               where: { userId: { in: providerIds } },
-              select: { userId: true, user: { select: { fullName: true } } },
+              select: { userId: true, ...membershipNameSelect },
             });
       const names = new Map(
-        memberships.map((m) => [m.userId, m.user.fullName]),
+        memberships.map((m) => [m.userId, membershipDisplayName(m)]),
       );
       return rows.map((r) => ({
         id: r.id,

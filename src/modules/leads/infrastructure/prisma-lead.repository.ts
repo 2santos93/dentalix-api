@@ -1,5 +1,6 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { ClinicRole, DocumentType, Prisma, Sex } from '@prisma/client';
+import { membershipDisplayName, membershipNameSelect, staffDisplayNameSql } from '../../../shared/staff/staff-display-name';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import type { AuditRequestContext } from '../../audit/domain/audit-request-context';
@@ -49,7 +50,8 @@ const STALE = Prisma.sql`(
 const ROW_COLUMNS = Prisma.sql`
   l."id", l."locationId", loc."name" AS "locationName", l."fullName", l."phone",
   l."phoneE164", l."channel"::text AS "channel", l."interestReason",
-  l."stage"::text AS "stage", l."lostReason", l."ownerId", u."fullName" AS "ownerName",
+  l."stage"::text AS "stage", l."lostReason", l."ownerId",
+  ${staffDisplayNameSql(Prisma.sql`u."id"`, Prisma.sql`u."fullName"`, Prisma.sql`l."tenantId"`)} AS "ownerName",
   l."nextActionAt", l."nextActionNote", l."lastContactAt", l."scheduledAt",
   l."attendedAt", l."lostAt", l."patientId" AS "convertedPatientId", l."convertedAt",
   l."firstAppointmentId", l."anonymizedAt", l."createdById", l."createdAt",
@@ -159,13 +161,13 @@ export class PrismaLeadRepository implements LeadRepository {
         select: {
           userId: true,
           role: true,
-          user: { select: { fullName: true } },
+          ...membershipNameSelect,
         },
       });
       return rows
         .map((r) => ({
           userId: r.userId,
-          fullName: r.user.fullName,
+          fullName: membershipDisplayName(r),
           role: r.role,
         }))
         .sort((a, b) => a.fullName.localeCompare(b.fullName, 'es'));
@@ -275,7 +277,9 @@ export class PrismaLeadRepository implements LeadRepository {
     return this.prisma.runWithTenant(
       (tx) =>
         tx.$queryRaw<LeadNoteRow[]>`
-        SELECT n."id", n."body", n."authorId", u."fullName" AS "authorName", n."createdAt"
+        SELECT n."id", n."body", n."authorId",
+               ${staffDisplayNameSql(Prisma.sql`u."id"`, Prisma.sql`u."fullName"`, Prisma.sql`n."tenantId"`)} AS "authorName",
+               n."createdAt"
           FROM "lead_notes" n
           LEFT JOIN "users" u ON u."id" = n."authorId"
          WHERE n."tenantId" = ${tenantId}::uuid AND n."leadId" = ${id}::uuid
@@ -388,7 +392,9 @@ export class PrismaLeadRepository implements LeadRepository {
         }),
       );
       const [row] = await tx.$queryRaw<LeadNoteRow[]>`
-        SELECT n."id", n."body", n."authorId", u."fullName" AS "authorName", n."createdAt"
+        SELECT n."id", n."body", n."authorId",
+               ${staffDisplayNameSql(Prisma.sql`u."id"`, Prisma.sql`u."fullName"`, Prisma.sql`n."tenantId"`)} AS "authorName",
+               n."createdAt"
           FROM "lead_notes" n LEFT JOIN "users" u ON u."id" = n."authorId"
          WHERE n."id" = ${note.id}::uuid`;
       return row;
@@ -618,15 +624,16 @@ export class PrismaLeadRepository implements LeadRepository {
              GROUP BY l."channel"
              ORDER BY count(*) DESC, l."channel"`
         : tx.$queryRaw<LeadReportRow[]>`
-            SELECT l."ownerId"::text AS "key", u."fullName" AS "label",
+            SELECT l."ownerId"::text AS "key",
+                   ${staffDisplayNameSql(Prisma.sql`u."id"`, Prisma.sql`u."fullName"`, tenantId)} AS "label",
                    count(*)::int AS "leads",
                    count(l."scheduledAt")::int AS "scheduled",
                    count(l."attendedAt")::int AS "attended"
               FROM "leads" l
               LEFT JOIN "users" u ON u."id" = l."ownerId"
              WHERE ${where}
-             GROUP BY l."ownerId", u."fullName"
-             ORDER BY count(*) DESC, u."fullName" NULLS LAST`,
+             GROUP BY l."ownerId", u."id", u."fullName"
+             ORDER BY count(*) DESC, "label" NULLS LAST`,
     );
   }
 

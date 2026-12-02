@@ -1,5 +1,6 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { staffDisplayName, staffNameSelect } from '../../../../shared/staff/staff-display-name';
 import { PrismaService } from '../../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../../shared/tenancy/tenant-context.service';
 import type {
@@ -27,12 +28,14 @@ type EquipmentRow = Prisma.EquipmentGetPayload<{
   include: typeof EQUIPMENT_INCLUDE;
 }>;
 
-const MAINTENANCE_INCLUDE = {
-  createdBy: { select: { fullName: true } },
-} satisfies Prisma.EquipmentMaintenanceInclude;
+function maintenanceInclude(tenantId: string) {
+  return {
+    createdBy: { select: staffNameSelect(tenantId) },
+  } satisfies Prisma.EquipmentMaintenanceInclude;
+}
 
 type MaintenanceRow = Prisma.EquipmentMaintenanceGetPayload<{
-  include: typeof MAINTENANCE_INCLUDE;
+  include: ReturnType<typeof maintenanceInclude>;
 }>;
 
 const ORDER = [
@@ -107,7 +110,7 @@ function mapMaintenance(row: MaintenanceRow): EquipmentMaintenance {
     currency: row.currency,
     nextDueOn: civil(row.nextDueOn),
     createdById: row.createdById,
-    createdByName: row.createdBy.fullName,
+    createdByName: staffDisplayName(row.createdBy),
     createdAt: row.createdAt,
     voidedAt: row.voidedAt,
     voidedById: row.voidedById,
@@ -407,7 +410,7 @@ export class PrismaEquipmentRepository implements EquipmentRepository {
     return this.prisma.runWithTenant(async (tx) => {
       const rows = await tx.equipmentMaintenance.findMany({
         where: { equipmentId },
-        include: MAINTENANCE_INCLUDE,
+        include: maintenanceInclude(this.requireTenantId()),
         orderBy: [{ performedOn: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
       });
       return rows.map(mapMaintenance);
@@ -421,7 +424,7 @@ export class PrismaEquipmentRepository implements EquipmentRepository {
     return this.prisma.runWithTenant(async (tx) => {
       const row = await tx.equipmentMaintenance.findFirst({
         where: { id: maintenanceId, equipmentId },
-        include: MAINTENANCE_INCLUDE,
+        include: maintenanceInclude(this.requireTenantId()),
       });
       return row ? mapMaintenance(row) : null;
     });
@@ -458,7 +461,7 @@ export class PrismaEquipmentRepository implements EquipmentRepository {
             nextDueOn: asDate(input.nextDueOn),
             createdById: input.createdById,
           },
-          include: MAINTENANCE_INCLUDE,
+          include: maintenanceInclude(this.requireTenantId()),
         });
         return mapMaintenance(row);
       })
@@ -481,7 +484,7 @@ export class PrismaEquipmentRepository implements EquipmentRepository {
       if (count === 0) return null;
       const row = await tx.equipmentMaintenance.findFirstOrThrow({
         where: { id: maintenanceId },
-        include: MAINTENANCE_INCLUDE,
+        include: maintenanceInclude(this.requireTenantId()),
       });
       return mapMaintenance(row);
     });

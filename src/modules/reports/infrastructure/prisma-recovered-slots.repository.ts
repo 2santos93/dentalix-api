@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { staffDisplayNameSql } from '../../../shared/staff/staff-display-name';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import type { AllowedLocations } from '../../../shared/tenancy/location-access';
@@ -183,7 +184,8 @@ export class PrismaRecoveredSlotsRepository implements RecoveredSlotsRepository 
             : await tx.$queryRaw<
                 { providerId: string; providerName: string }[]
               >`
-              SELECT u."id" AS "providerId", u."fullName" AS "providerName"
+              SELECT u."id" AS "providerId",
+                     ${staffDisplayNameSql(Prisma.sql`u."id"`, Prisma.sql`u."fullName"`, tenantId)} AS "providerName"
                 FROM "users" u
                WHERE u."id" = ANY(${providerIds}::uuid[])`;
         return { slots, candidates, values, counts, offers, providers };

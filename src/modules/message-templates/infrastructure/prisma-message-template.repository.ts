@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
+import { staffDisplayName, staffNameSelect } from '../../../shared/staff/staff-display-name';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import type { AuditRequestContext } from '../../audit/domain/audit-request-context';
@@ -23,18 +24,20 @@ export const MESSAGE_TEMPLATE_UPDATED_REASON = 'MESSAGE_TEMPLATE_UPDATED';
 export const MESSAGE_TEMPLATE_RESET_REASON = 'MESSAGE_TEMPLATE_RESET';
 export const MESSAGE_TEMPLATE_TEST_SENT_REASON = 'MESSAGE_TEMPLATE_TEST_SENT';
 
-const ROW_SELECT = {
-  id: true,
-  key: true,
-  channel: true,
-  language: true,
-  subject: true,
-  body: true,
-  updatedAt: true,
-  updatedBy: { select: { fullName: true } },
-} as const;
+function rowSelect(tenantId: string) {
+  return {
+    id: true,
+    key: true,
+    channel: true,
+    language: true,
+    subject: true,
+    body: true,
+    updatedAt: true,
+    updatedBy: { select: staffNameSelect(tenantId) },
+  } satisfies Prisma.MessageTemplateSelect;
+}
 
-type Row = Prisma.MessageTemplateGetPayload<{ select: typeof ROW_SELECT }>;
+type Row = Prisma.MessageTemplateGetPayload<{ select: ReturnType<typeof rowSelect> }>;
 
 function stored(row: Row): StoredMessageTemplate {
   return {
@@ -45,7 +48,7 @@ function stored(row: Row): StoredMessageTemplate {
     subject: row.subject,
     body: row.body,
     updatedAt: row.updatedAt,
-    updatedByName: row.updatedBy?.fullName ?? null,
+    updatedByName: staffDisplayName(row.updatedBy),
   };
 }
 
@@ -106,7 +109,7 @@ export class PrismaMessageTemplateRepository implements MessageTemplateRepositor
       (
         await tx.messageTemplate.findMany({
           where: { tenantId },
-          select: ROW_SELECT,
+          select: rowSelect(this.tenantId()),
           orderBy: [{ key: 'asc' }, { channel: 'asc' }, { language: 'asc' }],
         })
       ).map(stored),
@@ -159,7 +162,7 @@ export class PrismaMessageTemplateRepository implements MessageTemplateRepositor
       await this.lock(tx, tenantId, id);
       const before = await tx.messageTemplate.findUnique({
         where: this.where(tenantId, id),
-        select: ROW_SELECT,
+        select: rowSelect(this.tenantId()),
       });
       if (
         before &&
@@ -176,7 +179,7 @@ export class PrismaMessageTemplateRepository implements MessageTemplateRepositor
               body: text.body,
               updatedById: ctx.actor.userId,
             },
-            select: ROW_SELECT,
+            select: rowSelect(this.tenantId()),
           })
         : await tx.messageTemplate.create({
             data: {
@@ -189,7 +192,7 @@ export class PrismaMessageTemplateRepository implements MessageTemplateRepositor
               body: text.body,
               updatedById: ctx.actor.userId,
             },
-            select: ROW_SELECT,
+            select: rowSelect(this.tenantId()),
           });
       // DX-363: ajuste de TODA la clínica, sin la sede activa de quien lo cambia.
       const event = before
@@ -225,7 +228,7 @@ export class PrismaMessageTemplateRepository implements MessageTemplateRepositor
       await this.lock(tx, tenantId, id);
       const before = await tx.messageTemplate.findUnique({
         where: this.where(tenantId, id),
-        select: ROW_SELECT,
+        select: rowSelect(this.tenantId()),
       });
       if (!before) return false;
       // eslint-disable-next-line no-restricted-syntax -- DX-565: configuración sin datos de pacientes (HARD_DELETE_ALLOWLIST), auditada en la transacción.

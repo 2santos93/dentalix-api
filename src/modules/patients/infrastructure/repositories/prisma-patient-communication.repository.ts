@@ -21,6 +21,7 @@ import {
   loadMajorityReview,
 } from '../notices/notice-context';
 import { defaultPhoneRegionIn, reconcilePatientPhoneE164 } from '../phone-e164';
+import { membershipNameSelect, membershipDisplayName } from '../../../../shared/staff/staff-display-name';
 
 const SELECT = {
   id: true,
@@ -65,7 +66,7 @@ export class PrismaPatientCommunicationRepository implements PatientCommunicatio
           ? tx.clinicMembership.findFirst({
               where: { userId: whatsappOptInById },
               orderBy: { createdAt: 'desc' },
-              select: { user: { select: { fullName: true } } },
+              select: membershipNameSelect,
             })
           : null,
         loadNoticeResponsibles(tx, id),
@@ -91,7 +92,7 @@ export class PrismaPatientCommunicationRepository implements PatientCommunicatio
       whatsappOptInBy: whatsappOptInById
         ? {
             id: whatsappOptInById,
-            fullName: membership?.user.fullName ?? null,
+            fullName: membershipDisplayName(membership),
           }
         : null,
     };

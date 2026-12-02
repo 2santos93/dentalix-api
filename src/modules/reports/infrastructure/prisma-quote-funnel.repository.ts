@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { staffDisplayNameSql } from '../../../shared/staff/staff-display-name';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import type { AllowedLocations } from '../../../shared/tenancy/location-access';
@@ -214,7 +215,8 @@ export class PrismaQuoteFunnelRepository implements QuoteFunnelRepository {
     const rows = await this.prisma.runWithTenant(
       (tx) =>
         tx.$queryRaw<QuoteFunnelProfessional[]>`
-        SELECT DISTINCT m."userId", u."fullName"
+        SELECT DISTINCT m."userId",
+               ${staffDisplayNameSql(Prisma.sql`u."id"`, Prisma.sql`u."fullName"`, Prisma.sql`m."tenantId"`)} AS "fullName"
           FROM "clinic_memberships" m
           JOIN "users" u ON u."id" = m."userId"
          WHERE m."tenantId" = ${tenantId}::uuid
@@ -616,7 +618,7 @@ export class PrismaQuoteFunnelRepository implements QuoteFunnelRepository {
           );
         const rows = await tx.$queryRaw<AggregateRow[]>`
           WITH RECURSIVE ${this.funnel(tenantId, resolved, scope)}
-          SELECT s.*, u."fullName" AS "professionalName"
+          SELECT s.*, ${staffDisplayNameSql(Prisma.sql`u."id"`, Prisma.sql`u."fullName"`, tenantId)} AS "professionalName"
             FROM (
               SELECT CASE WHEN GROUPING(f."professionalId") = 0 THEN 'PROFESSIONAL'
                           WHEN GROUPING(f."rejectionReason") = 0 THEN 'REASON'
@@ -716,7 +718,8 @@ export class PrismaQuoteFunnelRepository implements QuoteFunnelRepository {
                  -- Un paciente eliminado no se nombra ni se enlaza.
                  pt."id" AS "patientId",
                  btrim(pt."firstName" || ' ' || pt."lastName") AS "patientName",
-                 l."name" AS "locationName", u."fullName" AS "professionalName"
+                 l."name" AS "locationName",
+                 ${staffDisplayNameSql(Prisma.sql`u."id"`, Prisma.sql`u."fullName"`, tenantId)} AS "professionalName"
             FROM (
               SELECT f."g" AS "groupId", f."firstPlanId",
                      f."patientId" AS "funnelPatientId", f."presentedAt",

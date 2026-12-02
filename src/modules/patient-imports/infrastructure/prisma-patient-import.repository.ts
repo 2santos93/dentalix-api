@@ -14,6 +14,7 @@ import {
   type PatientImportStatus,
   type Sex,
 } from '@prisma/client';
+import { staffDisplayName, staffNameSelect } from '../../../shared/staff/staff-display-name';
 import {
   phoneRegionOrNull,
   type PhoneRegion,
@@ -1208,15 +1209,21 @@ export class PrismaPatientImportRepository {
     });
   }
 
-  /** Nombres de los usuarios (tabla global `users`, sin RLS). */
+  /**
+   * Nombres de los usuarios (tabla global `users`) con su nombre visible en
+   * esta clínica (SEC-015-bis): la membresía va con RLS, dentro del tenant.
+   */
   async userNames(ids: string[]): Promise<Map<string, string>> {
     const unique = [...new Set(ids)];
     if (unique.length === 0) return new Map();
-    const users = await this.prisma.user.findMany({
-      where: { id: { in: unique } },
-      select: { id: true, fullName: true },
-    });
-    return new Map(users.map((u) => [u.id, u.fullName]));
+    const tenantId = this.tenantId();
+    const users = await this.prisma.runWithTenant((tx) =>
+      tx.user.findMany({
+        where: { id: { in: unique } },
+        select: { id: true, ...staffNameSelect(tenantId) },
+      }),
+    );
+    return new Map(users.map((u) => [u.id, staffDisplayName(u)]));
   }
 
   /**
