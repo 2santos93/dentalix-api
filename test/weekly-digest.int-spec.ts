@@ -195,10 +195,12 @@ describe('DX-568 · resumen semanal por email (int)', () => {
     await app.init();
   });
 
+  // DX-495-quater: purga sus clínicas al terminar, como las demás int-spec.
   afterAll(async () => {
     await app?.close();
+    await funnelSeed.purge();
     await owner.$disconnect();
-  });
+  }, 60_000);
 
   const metric = (
     digest: WeeklyDigest,

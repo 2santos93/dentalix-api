@@ -229,10 +229,13 @@ describe('DX-561 · seguimiento automático de presupuestos (int)', () => {
     await app.init();
   });
 
+  // DX-495-quater: sin la purga quedaban sus 5 clínicas con ~29 enlaces de
+  // baja, avisos y emails, que contaban las suites de después.
   afterAll(async () => {
     await app?.close();
+    await seed.purge();
     await owner.$disconnect();
-  });
+  }, 60_000);
 
   beforeEach(() => {
     clock.now = DAY3;
