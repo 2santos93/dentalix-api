@@ -1221,6 +1221,28 @@ describe('seed demo (prisma/seed-demo.ts)', () => {
       expect([0, 6]).not.toContain(
         new Date(block.start.getTime() - 4 * 3_600_000).getUTCDay(),
       );
+      // DX-471: dentro del reservado no hay ninguna cita viva de otro tipo
+      // (la QA de DX-446 vio una «Limpieza» el 04/11 a las 15:00).
+      const inside = await raw.appointment.findMany({
+        where: {
+          tenantId,
+          providerId: block.providerId as string,
+          deletedAt: null,
+          status: { notIn: ['CANCELLED', 'NO_SHOW'] },
+          start: { lt: block.end },
+          end: { gt: block.start },
+        },
+        select: {
+          appointmentTypeId: true,
+          reason: true,
+          start: true,
+          status: true,
+          wantsEarlier: true,
+        },
+      });
+      expect(inside.filter((a) => a.appointmentTypeId !== urgent.id)).toEqual(
+        [],
+      );
     }
   });
 

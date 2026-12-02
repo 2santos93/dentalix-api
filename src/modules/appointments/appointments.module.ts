@@ -142,6 +142,8 @@ import { PrismaAppointmentSeriesRepository } from './infrastructure/repositories
     APPOINTMENT_REPOSITORY,
     // DX-265: «Ya llegué» del paciente por el mismo camino que recepción.
     UpdateAppointmentUseCase,
+    // DX-471: «Agendar igualmente» desde pendientes guarda el motivo igual.
+    RESERVED_OVERRIDE_REPOSITORY,
   ],
 })
 export class AppointmentsModule {}

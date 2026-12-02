@@ -31,6 +31,11 @@ export interface ScheduleBlock {
    * del día del bloque (0..1439). `null` = no se libera. Solo en `RESERVED`.
    */
   releaseAtMinute: number | null;
+  /**
+   * DX-471: serie de reservados recurrentes a la que pertenece (una fila por
+   * día). `null` = bloque suelto.
+   */
+  seriesId: string | null;
   createdById: string | null;
   createdAt: Date;
   updatedAt: Date;

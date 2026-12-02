@@ -4,6 +4,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsInt,
   IsOptional,
   IsUUID,
@@ -89,6 +90,25 @@ export class OpeningsQueryDto {
   })
   @IsUUID('all', { each: true })
   chairIds?: string[];
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'DX-471: tipo de la cita. Un hueco reservado para ese tipo (DX-446), o ya liberado, cuenta como libre; sin tipo, el reservado ocupa hasta su liberación. 404 si no es de esta clínica.',
+  })
+  @IsOptional()
+  @IsUUID()
+  appointmentTypeId?: string;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      'DX-471: además, los huecos que empiezan en un reservado sin liberar, marcados `reserved: true` («Agendar igualmente» con motivo). Solo para ADMIN y DENTIST; para el resto no cambia nada. Por omisión, no.',
+  })
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true')
+  @IsBoolean()
+  includeReserved?: boolean;
 }
 
 export class OpeningDto {
@@ -110,6 +130,12 @@ export class OpeningDto {
       'DX-492: el sillón libre en todo el hueco. Solo si se pidió `chairIds`.',
   })
   chair?: ChairSummaryDto;
+
+  @ApiPropertyOptional({
+    description:
+      'DX-471: el hueco empieza en un reservado sin liberar (solo con `includeReserved`). Agendarlo pide `overrideReason`.',
+  })
+  reserved?: boolean;
 }
 
 /** DX-263-bis: un día del rango en que la sede está cerrada por festivo. */

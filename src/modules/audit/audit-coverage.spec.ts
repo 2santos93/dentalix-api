@@ -2089,6 +2089,22 @@ const EXPECTED: Record<string, AuditOptions> = {
     resource: 'SCHEDULE_BLOCK',
     resourceId: { param: 'id' },
   },
+  // DX-471: reservados recurrentes (el id de la auditoría es el de la serie).
+  'POST /schedule-blocks/series': {
+    action: 'CREATE',
+    resource: 'SCHEDULE_BLOCK',
+    resourceId: RES,
+  },
+  'PATCH /schedule-blocks/series/:seriesId': {
+    action: 'UPDATE',
+    resource: 'SCHEDULE_BLOCK',
+    resourceId: { param: 'seriesId' },
+  },
+  'DELETE /schedule-blocks/series/:seriesId': {
+    action: 'DELETE',
+    resource: 'SCHEDULE_BLOCK',
+    resourceId: { param: 'seriesId' },
+  },
 
   // DX-588: pantallas de sala de espera (sin paciente). No se borran: se
   // revocan. Las lecturas del televisor no se auditan.

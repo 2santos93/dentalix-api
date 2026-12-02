@@ -12,6 +12,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   Max,
   MaxLength,
   Min,
@@ -19,6 +20,7 @@ import {
 } from 'class-validator';
 import { BLOCK_NOTE_MAX_LENGTH } from '../../domain/schedule-block-rules';
 import { MAX_RESERVED_TYPES } from '../../domain/reserved-slot';
+import { MAX_SERIES_DAYS } from '../../domain/reserved-series';
 
 const KIND_DESCRIPTION =
   'VACATION (vacaciones), MEETING (reunión o congreso), LUNCH (almuerzo), OTHER, RESERVED (DX-446: hueco reservado para `reservedForTypeIds`; exige sede).';
@@ -110,6 +112,15 @@ export class ScheduleBlockDto {
     description: RELEASE_DESCRIPTION,
   })
   releaseAtMinute!: number | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'DX-471: serie de reservados recurrentes a la que pertenece este día (`/schedule-blocks/series/{seriesId}`). null = bloque suelto.',
+  })
+  seriesId!: string | null;
 
   @ApiProperty({ type: String, format: 'uuid', nullable: true })
   createdById!: string | null;
@@ -394,4 +405,189 @@ export class AffectedAppointmentsPageDto {
     description: 'Total de citas afectadas (puede ser mayor que items).',
   })
   total!: number;
+}
+
+const CIVIL_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const CIVIL_DATE_MESSAGE = 'La fecha tiene que tener el formato AAAA-MM-DD';
+
+/** DX-471: la regla de una serie de reservados (crear o editar). */
+export class ReservedSeriesRuleDto {
+  @ApiProperty({
+    example: '2027-03-01',
+    description:
+      'Primer día (zona de la sede), incluido. Al editar: «desde este día»; los días anteriores y el que ya empezó no se tocan.',
+  })
+  @Matches(CIVIL_DATE, { message: CIVIL_DATE_MESSAGE })
+  fromDate!: string;
+
+  @ApiProperty({
+    example: '2027-05-31',
+    description: `Último día, incluido. Como mucho ${MAX_SERIES_DAYS} días desde \`fromDate\`.`,
+  })
+  @Matches(CIVIL_DATE, { message: CIVIL_DATE_MESSAGE })
+  untilDate!: string;
+
+  @ApiProperty({
+    type: [Number],
+    example: [1, 3, 5],
+    description: 'Días de la semana (0 = domingo … 6 = sábado), sin repetir.',
+  })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(7)
+  @IsInt({ each: true })
+  @Min(0, { each: true })
+  @Max(6, { each: true })
+  weekdays!: number[];
+
+  @ApiProperty({
+    minimum: 0,
+    maximum: 1439,
+    example: 900,
+    description:
+      'Inicio, en minutos de pared de la SEDE (900 = 15:00): la misma hora todo el año, también tras el cambio de hora.',
+  })
+  @IsInt()
+  @Min(0)
+  @Max(1439)
+  startMinute!: number;
+
+  @ApiProperty({
+    minimum: 1,
+    maximum: 1440,
+    example: 930,
+    description: 'Fin, en minutos de pared de la sede; posterior al inicio.',
+  })
+  @IsInt()
+  @Min(1)
+  @Max(1440)
+  endMinute!: number;
+
+  @ApiProperty({
+    type: [String],
+    format: 'uuid',
+    maxItems: MAX_RESERVED_TYPES,
+    description: RESERVED_TYPES_DESCRIPTION,
+  })
+  @IsArray()
+  @ArrayMaxSize(MAX_RESERVED_TYPES)
+  @IsUUID('all', { each: true })
+  reservedForTypeIds!: string[];
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    minimum: 0,
+    maximum: 1439,
+    description: RELEASE_DESCRIPTION,
+  })
+  @IsOptional()
+  @ValidateIf((_o, value) => value !== null)
+  @IsInt()
+  @Min(0)
+  @Max(1439)
+  releaseAtMinute?: number | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: BLOCK_NOTE_MAX_LENGTH,
+  })
+  @IsOptional()
+  @ValidateIf((_o, value) => value !== null)
+  @IsString()
+  @MaxLength(BLOCK_NOTE_MAX_LENGTH)
+  note?: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Si hay citas dentro de algún día la API responde 409 (no las toca). Con true, se crea igualmente.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmAffected?: boolean;
+}
+
+export class CreateReservedSeriesDto extends ReservedSeriesRuleDto {
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Profesional. Sin él, el reservado es de toda la sede. Un odontólogo solo puede indicarse a sí mismo.',
+  })
+  @IsOptional()
+  @IsUUID()
+  providerId?: string;
+
+  @ApiProperty({
+    format: 'uuid',
+    description: 'Sede (obligatoria): su zona decide la hora de cada día.',
+  })
+  @IsUUID()
+  locationId!: string;
+}
+
+export class ReservedSeriesDto {
+  @ApiProperty({
+    format: 'uuid',
+    description: 'El de la serie (= `seriesId`).',
+  })
+  id!: string;
+
+  @ApiProperty({ format: 'uuid' })
+  seriesId!: string;
+
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  locationId!: string | null;
+
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  providerId!: string | null;
+
+  @ApiProperty({ example: 'America/Caracas' })
+  timeZone!: string;
+
+  @ApiProperty({
+    description:
+      'Primer día que queda por delante (o el primero, si ya pasaron todos).',
+  })
+  fromDate!: string;
+
+  @ApiProperty({ description: 'Último día de la serie.' })
+  untilDate!: string;
+
+  @ApiProperty({ type: [Number] })
+  weekdays!: number[];
+
+  @ApiProperty()
+  startMinute!: number;
+
+  @ApiProperty()
+  endMinute!: number;
+
+  @ApiProperty({ type: [String], format: 'uuid' })
+  reservedForTypeIds!: string[];
+
+  @ApiProperty({ type: Number, nullable: true })
+  releaseAtMinute!: number | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  note!: string | null;
+
+  @ApiProperty({ description: 'Días que aún no han empezado.' })
+  upcoming!: number;
+}
+
+export class DeleteReservedSeriesQueryDto {
+  @ApiPropertyOptional({
+    example: '2027-03-15',
+    description:
+      'Quitar desde este día (zona de la sede). Por omisión, todos los que aún no han empezado.',
+  })
+  @IsOptional()
+  @Matches(CIVIL_DATE, { message: CIVIL_DATE_MESSAGE })
+  fromDate?: string;
+}
+
+export class RetiredSeriesDto {
+  @ApiProperty({ description: 'Días retirados (borrado lógico).' })
+  retired!: number;
 }

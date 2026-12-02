@@ -2,8 +2,13 @@ import { NOT_ATTENDING_MESSAGE } from '../../../staff/domain/attending';
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
+import type {
+  ReservedOverrideRecord,
+  ReservedOverrideRepository,
+} from '../../../appointments/domain/ports/reserved-override-repository.port';
 import { WaitlistPriority } from '@prisma/client';
 import {
   CreateWaitlistEntryUseCase,
@@ -400,6 +405,147 @@ describe('pendientes por agendar (DX-122)', () => {
         ),
       ).rejects.toThrow(/bloqueada/);
       expect(waitlist.rows[0].status).toBe('OPEN');
+    });
+    describe('DX-471: hueco reservado (DX-446)', () => {
+      const reservedBlocks = () => {
+        const blocks = new InMemoryScheduleBlockRepository();
+        blocks.types.push({
+          id: 'urg',
+          name: 'Consulta de urgencia',
+          color: '#dc2626',
+          isUrgent: true,
+          active: true,
+        });
+        blocks.seed({
+          kind: 'RESERVED',
+          providerId: 'prov1',
+          locationId: 'loc1',
+          start: at('10:00'),
+          end: at('10:30'),
+          reservedForTypeIds: ['urg'],
+        });
+        return blocks;
+      };
+      const ADMIN_CTX: AuditRequestContext = {
+        ...CTX,
+        actor: { userId: 'u-admin', role: 'ADMIN' },
+      };
+
+      function withOverrides(blocks = reservedBlocks()) {
+        const recorded: ReservedOverrideRecord[] = [];
+        const overrides: ReservedOverrideRepository = {
+          record: (record) => {
+            recorded.push(record);
+            return Promise.resolve({ id: 'ovr-1' });
+          },
+        };
+        const { schedule, appointments } = useCase(blocks);
+        const withRepo = new ScheduleFromWaitlistUseCase(
+          waitlist,
+          types,
+          (
+            schedule as unknown as {
+              createAppointment: CreateAppointmentUseCase;
+            }
+          ).createAppointment,
+          audit(drafts),
+          new TenantContextService(),
+          entryLocations(),
+          overrides,
+        );
+        return { schedule: withRepo, appointments, recorded };
+      }
+
+      it('recepción: 409 RESERVED_SLOT sin poder saltárselo; la entrada sigue OPEN', async () => {
+        const entry = waitlist.seed({ locationId: 'loc1' });
+        const { schedule } = withOverrides();
+        const err = await schedule
+          .execute(entry.id, { providerId: 'prov1', start: at('10:00') }, CTX)
+          .catch((e: unknown) => e);
+        expect(err).toBeInstanceOf(ConflictException);
+        expect((err as ConflictException).getResponse()).toMatchObject({
+          code: 'RESERVED_SLOT',
+          canOverride: false,
+        });
+        await expect(
+          schedule.execute(
+            entry.id,
+            {
+              providerId: 'prov1',
+              start: at('10:00'),
+              overrideReason: 'Paciente con dolor',
+            },
+            CTX,
+          ),
+        ).rejects.toBeInstanceOf(ForbiddenException);
+        expect(waitlist.rows[0].status).toBe('OPEN');
+      });
+
+      it('ADMIN: 409 con canOverride y, con motivo, agenda y guarda el motivo aparte', async () => {
+        const entry = waitlist.seed({ locationId: 'loc1', patientId: 'p2' });
+        const { schedule, recorded } = withOverrides();
+        const err = await schedule
+          .execute(
+            entry.id,
+            { providerId: 'prov1', start: at('10:00') },
+            ADMIN_CTX,
+          )
+          .catch((e: unknown) => e);
+        expect((err as ConflictException).getResponse()).toMatchObject({
+          code: 'RESERVED_SLOT',
+          canOverride: true,
+        });
+        const created = await schedule.execute(
+          entry.id,
+          {
+            providerId: 'prov1',
+            start: at('10:00'),
+            overrideReason: ' Paciente con dolor ',
+          },
+          ADMIN_CTX,
+        );
+        expect(created.reservedOverride).toEqual({
+          blockIds: ['block-1'],
+          reason: 'Paciente con dolor',
+        });
+        expect(recorded).toEqual([
+          expect.objectContaining({
+            appointmentId: created.id,
+            patientId: 'p2',
+            blockIds: ['block-1'],
+            reason: 'Paciente con dolor',
+            action: 'CREATE',
+          }),
+        ]);
+        expect(waitlist.rows[0].status).toBe('SCHEDULED');
+      });
+
+      it('una entrada de urgencia cabe en el reservado sin motivo', async () => {
+        const urgent = types.seed({ name: 'Consulta de urgencia' });
+        const blocks = new InMemoryScheduleBlockRepository();
+        blocks.seed({
+          kind: 'RESERVED',
+          providerId: 'prov1',
+          locationId: 'loc1',
+          start: at('10:00'),
+          end: at('10:30'),
+          reservedForTypeIds: [urgent.id],
+        });
+        const entry = waitlist.seed({
+          locationId: 'loc1',
+          appointmentTypeId: urgent.id,
+          durationMinutes: 30,
+        });
+        const { schedule, recorded } = withOverrides(blocks);
+        await expect(
+          schedule.execute(
+            entry.id,
+            { providerId: 'prov1', start: at('10:00') },
+            CTX,
+          ),
+        ).resolves.toMatchObject({ appointmentTypeId: urgent.id });
+        expect(recorded).toEqual([]);
+      });
     });
   });
 });

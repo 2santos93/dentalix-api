@@ -193,7 +193,9 @@ export class PrismaSlotOfferRepository implements SlotOfferRepository {
                 appointmentType: { select: { id: true, active: true } },
               },
             },
-            appointment: { select: { start: true, end: true } },
+            appointment: {
+              select: { start: true, end: true, appointmentTypeId: true },
+            },
           },
         });
         if (!row) return null;
@@ -235,6 +237,11 @@ export class PrismaSlotOfferRepository implements SlotOfferRepository {
           hourCycle: row.location.hourCycle,
           currentAppointmentStart: row.appointment?.start ?? null,
           appointmentTypeId: type?.active ? type.id : null,
+          bookingTypeId: row.appointment
+            ? row.appointment.appointmentTypeId
+            : type?.active
+              ? type.id
+              : null,
         };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },

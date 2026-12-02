@@ -8,6 +8,8 @@ import type {
   AffectingBlocksQuery,
   AffectedAppointmentsPage,
   CreateScheduleBlockRepoInput,
+  CreateSeriesRepoInput,
+  ReplaceSeriesRepoInput,
   ListScheduleBlocksParams,
   ReservedContext,
   ScheduleBlockRepository,
@@ -47,6 +49,7 @@ export class InMemoryScheduleBlockRepository implements ScheduleBlockRepository 
       note: null,
       reservedForTypeIds: [],
       releaseAtMinute: null,
+      seriesId: null,
       createdById: 'u1',
       createdAt: new Date('2026-10-01T00:00:00.000Z'),
       updatedAt: new Date('2026-10-01T00:00:00.000Z'),
@@ -72,6 +75,7 @@ export class InMemoryScheduleBlockRepository implements ScheduleBlockRepository 
       note: row.note,
       reservedForTypeIds: [...row.reservedForTypeIds],
       releaseAtMinute: row.releaseAtMinute,
+      seriesId: row.seriesId,
       createdById: row.createdById,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
@@ -191,5 +195,92 @@ export class InMemoryScheduleBlockRepository implements ScheduleBlockRepository 
       .filter((a) => blockAffects(scope, a.providerId, a.locationId))
       .sort((a, b) => a.start.getTime() - b.start.getTime());
     return Promise.resolve({ items: all.slice(0, limit), total: all.length });
+  }
+  private affectedIn(
+    scope: ScheduleBlockScope,
+    ranges: readonly { start: Date; end: Date }[],
+  ): number {
+    return this.appointments
+      .filter((a) => a.status === 'SCHEDULED' || a.status === 'CONFIRMED')
+      .filter((a) => blockAffects(scope, a.providerId, a.locationId))
+      .filter((a) => ranges.some((r) => a.start < r.end && a.end > r.start))
+      .length;
+  }
+
+  countAffectedInRanges(
+    scope: ScheduleBlockScope,
+    ranges: readonly { start: Date; end: Date }[],
+  ): Promise<number> {
+    return Promise.resolve(this.affectedIn(scope, ranges));
+  }
+
+  private nextSeries = 1;
+
+  createSeries(input: CreateSeriesRepoInput): Promise<ScheduleBlock[]> {
+    const seriesId = `series-${this.nextSeries++}`;
+    return Promise.resolve(
+      input.ranges.map((r) =>
+        this.seed({
+          providerId: input.providerId,
+          locationId: input.locationId,
+          start: r.start,
+          end: r.end,
+          kind: 'RESERVED',
+          note: input.note,
+          reservedForTypeIds: [...input.reservedForTypeIds],
+          releaseAtMinute: input.releaseAtMinute,
+          seriesId,
+          createdById: input.createdById,
+        }),
+      ),
+    );
+  }
+
+  listSeries(seriesId: string): Promise<ScheduleBlock[]> {
+    return Promise.resolve(
+      this.live()
+        .filter((r) => r.seriesId === seriesId)
+        .sort((a, b) => a.start.getTime() - b.start.getTime())
+        .map((r) => this.toEntity(r)),
+    );
+  }
+
+  async replaceSeries(
+    seriesId: string,
+    input: ReplaceSeriesRepoInput,
+  ): Promise<ScheduleBlock[] | null> {
+    const anchor = this.live().find((r) => r.seriesId === seriesId);
+    if (!anchor) return null;
+    for (const row of this.live()) {
+      if (row.seriesId === seriesId && input.retireIds.includes(row.id)) {
+        row.deletedAt = new Date();
+      }
+    }
+    for (const r of input.ranges) {
+      this.seed({
+        providerId: anchor.providerId,
+        locationId: anchor.locationId,
+        start: r.start,
+        end: r.end,
+        kind: 'RESERVED',
+        note: input.note,
+        reservedForTypeIds: [...input.reservedForTypeIds],
+        releaseAtMinute: input.releaseAtMinute,
+        seriesId,
+        createdById: input.updatedById,
+      });
+    }
+    return this.listSeries(seriesId);
+  }
+
+  retireSeries(seriesId: string, ids: readonly string[]): Promise<number> {
+    let count = 0;
+    for (const row of this.live()) {
+      if (row.seriesId === seriesId && ids.includes(row.id)) {
+        row.deletedAt = new Date();
+        count++;
+      }
+    }
+    return Promise.resolve(count);
   }
 }

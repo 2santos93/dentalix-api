@@ -10,6 +10,7 @@ import type { ScheduleRange } from '../../src/modules/location-schedule/applicat
 import {
   DEMO_HOLIDAYS,
   DEMO_LOCATIONS,
+  DEMO_RESERVED_URGENCY,
   DEMO_ROTATION,
   type DemoLocationKey,
   type RotationSiteKey,
@@ -308,6 +309,25 @@ export function planAppointments(
   const groups = [patientIndexes.slice(0, half), patientIndexes.slice(half)];
   const cursor = [0, 0];
   const planned: PlannedAppointment[] = [];
+  // DX-471: los días del hueco «Urgencias» reservado (DX-446) de la
+  // dentista en la principal: ninguna cita de otro tipo cae dentro.
+  const reserved = DEMO_RESERVED_URGENCY;
+  const reservedOffsets = new Set(
+    upcomingWeekdayOffsets(now, reserved.days, zones.principal),
+  );
+  // En cualquier sede de la rotación (misma zona): el reservado es de la
+  // principal, pero si ese día atiende en la Norte, una cita allí a esa hora
+  // dejaría a la dentista en dos sitios a la vez.
+  const insideReserved = (
+    offset: number,
+    dentistIndex: number,
+    startMinute: number,
+    duration: number,
+  ) =>
+    reservedOffsets.has(offset) &&
+    dentistIndex === reserved.dentistIndex &&
+    startMinute < reserved.endMinute &&
+    startMinute + duration > reserved.startMinute;
 
   for (let offset = firstOffset; offset <= lastOffset; offset++) {
     const day = sedeDay(now, offset, zones.principal);
@@ -330,6 +350,7 @@ export function planAppointments(
 
       SLOT_TEMPLATES[location].forEach(([startMinute, duration], slot) => {
         if ((dayIndex * 3 + slot * 5 + dentistIndex * 2) % 7 >= 3) return;
+        if (insideReserved(offset, dentistIndex, startMinute, duration)) return;
         const start = at(day, startMinute, zones[location]);
         const end = at(day, startMinute + duration, zones[location]);
         if (!fits(location, start, end)) return;
