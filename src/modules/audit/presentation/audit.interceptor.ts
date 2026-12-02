@@ -48,7 +48,9 @@ function headerValue(req: AuditedRequest, name: string): string | null {
  *
  * No va en la misma transacción que el cambio: los casos de uso abren la suya
  * y meterlo dentro obligaría a tocarlos todos. La escritura del evento nunca
- * rompe la petición (ver RecordAuditEventUseCase).
+ * rompe la petición (ver RecordAuditEventUseCase). DX-112: la decisión, la
+ * tasa de pérdida aceptada y su conciliación están en
+ * docs/adr/0003-auditoria-tras-el-commit.md.
  *
  * Tenant, sede y request id se capturan al ENTRAR: el interceptor va a nivel
  * de método, así que corre dentro del contexto que abrió
