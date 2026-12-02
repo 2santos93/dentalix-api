@@ -115,22 +115,31 @@ describe('Nº de registro sanitario de la sede (DX-319, e2e)', () => {
       },
       orderBy: { occurredAt: 'asc' },
     });
+    // DX-512: en la transacción, en la propia sede, con lo que cambió.
+    expect(events.every((e) => e.locationId === location.id)).toBe(true);
     expect(events.map((e) => e.metadata)).toEqual([
       {
+        reason: 'LOCATION_UPDATED',
         changedFields: [
           'healthRegistrationNumber',
           'showHealthRegistrationNumber',
         ],
-        params: { id: location.id },
         healthRegistration: {
           before: { number: null, shown: false },
           after: { number: 'NRS 28/1234-AB', shown: true },
         },
       },
-      { changedFields: ['name'], params: { id: location.id } },
       {
+        reason: 'LOCATION_UPDATED',
+        changedFields: ['name'],
+        configChange: {
+          before: { name: 'Sede principal' },
+          after: { name: 'Sede Centro' },
+        },
+      },
+      {
+        reason: 'LOCATION_UPDATED',
         changedFields: ['healthRegistrationNumber'],
-        params: { id: location.id },
         healthRegistration: {
           before: { number: 'NRS 28/1234-AB', shown: true },
           after: { number: null, shown: true },

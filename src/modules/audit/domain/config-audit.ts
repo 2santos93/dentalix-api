@@ -15,7 +15,8 @@ export type ConfigSnapshot = Readonly<Record<string, AuditConfigValue>>;
 
 interface ConfigAuditBase {
   resourceType: AuditResourceType;
-  resourceId: string;
+  /** `null` si el cambio es de varios (DX-512: el orden de los sillones). */
+  resourceId: string | null;
   /** Código del evento, p. ej. `PAYER_UPDATED`. */
   reason: string;
   /**

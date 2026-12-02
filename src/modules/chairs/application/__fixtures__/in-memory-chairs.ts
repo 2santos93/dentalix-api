@@ -94,7 +94,16 @@ export class InMemoryChairRepository implements ChairRepository {
     );
   }
 
-  update(id: string, input: UpdateChairRepoInput): Promise<Chair> {
+  /** Motivo de cada edición, en orden (lo que el evento llevaría). */
+  readonly updateReasons: string[] = [];
+
+  update(
+    id: string,
+    input: UpdateChairRepoInput,
+    _audit?: unknown,
+    reason?: string,
+  ): Promise<Chair> {
+    if (reason) this.updateReasons.push(reason);
     const row = this.rows.find((r) => r.id === id)!;
     if (input.name !== undefined)
       this.assertUniqueName(row.locationId, input.name, id);

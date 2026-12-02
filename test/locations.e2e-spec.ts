@@ -827,16 +827,21 @@ describe('Locations / multi-sede (e2e)', () => {
       expect((await row(id)).defaultPhoneRegion).toBeNull();
     });
 
-    it('the PATCH audit lists defaultPhoneRegion among the changed fields without values', async () => {
+    it('the PATCH audit lists defaultPhoneRegion with its before and after (DX-512)', async () => {
       const id = idOf(await post(withoutRegion('Auditada', 'VE')).expect(201));
       await patch(id, { defaultPhoneRegion: 'ES' }).expect(200);
       const events = await raw.auditEvent.findMany({
         where: { tenantId, action: 'UPDATE', resourceId: id },
       });
       expect(events).toHaveLength(1);
+      expect(events[0].locationId).toBe(id);
       expect(events[0].metadata).toEqual({
+        reason: 'LOCATION_UPDATED',
         changedFields: ['defaultPhoneRegion'],
-        params: { id },
+        configChange: {
+          before: { defaultPhoneRegion: 'VE' },
+          after: { defaultPhoneRegion: 'ES' },
+        },
       });
     });
 

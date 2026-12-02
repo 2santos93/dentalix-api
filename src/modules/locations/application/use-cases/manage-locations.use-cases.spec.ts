@@ -17,6 +17,8 @@ import type {
 } from '../../domain/ports/location-repository.port';
 import type { DocumentTypeNames } from '../../../patients/domain/document-type-names';
 import type { AuditRequestContext } from '../../../audit/domain/audit-request-context';
+import type { AuditEventDraft } from '../../../audit/domain/audit-event';
+import { locationUpdatedAuditEvent } from '../../domain/location-audit';
 
 const AUDIT: AuditRequestContext = {
   tenantId: 't1',
@@ -111,8 +113,71 @@ const NEW_YORK = {
   hourCycle: 'h12',
 };
 
+/** DX-512: el evento que el repositorio real escribiría por cada sede devuelta. */
+const eventFor = new WeakMap<Location, AuditEventDraft | null>();
+
+/**
+ * Envuelve un repositorio en memoria como el de Prisma: el antes (copia de
+ * `findById`) y el después de cada edición dan el evento de
+ * `locationUpdatedAuditEvent`, con `reviewed` de lo que decidió el caso de uso.
+ */
+function audited(repo: LocationRepository): LocationRepository {
+  const copy = (l: Location): Location => ({
+    ...l,
+    docTypeNames: { ...l.docTypeNames },
+  });
+  const record = (
+    before: Location | null,
+    after: Location | null,
+    reviewed: boolean,
+    audit: AuditRequestContext,
+  ): Location | null => {
+    if (after && before) {
+      eventFor.set(
+        after,
+        locationUpdatedAuditEvent(audit, before, after, reviewed),
+      );
+    }
+    return after;
+  };
+  return {
+    ...repo,
+    update: async (id, patch, audit) => {
+      const found = await repo.findById(id);
+      const before = found && copy(found);
+      return record(before, await repo.update(id, patch, audit), false, audit);
+    },
+    updateRegional: async (id, patch, decide, audit) => {
+      const found = await repo.findById(id);
+      const before = found && copy(found);
+      let reviewed = false;
+      const after = await repo.updateRegional(
+        id,
+        patch,
+        async (ctx) => {
+          const write = await decide(ctx);
+          reviewed = write.reviewed;
+          return write;
+        },
+        audit,
+      );
+      return record(before, after, reviewed, audit);
+    },
+  };
+}
+
+/** Lo que el evento de esa edición lleva (null = no lo trae o no hay evento). */
+function auditOf(location: Location) {
+  const metadata = eventFor.get(location)?.metadata;
+  return {
+    healthRegistration: metadata?.healthRegistration ?? null,
+    regionalSettings: metadata?.regionalSettings ?? null,
+    docTypeNamesChange: metadata?.configChange ?? null,
+  };
+}
+
 function updateUseCase(repo: LocationRepository): UpdateLocationUseCase {
-  return new UpdateLocationUseCase(repo, CURRENCIES, COUNTRIES);
+  return new UpdateLocationUseCase(audited(repo), CURRENCIES, COUNTRIES);
 }
 
 /**
@@ -294,9 +359,9 @@ describe('UpdateLocationUseCase', () => {
     const uc = updateUseCase(
       makeRepo({ findById: () => Promise.resolve(null) }),
     );
-    await expect(uc.execute('nope', { name: 'X' })).rejects.toBeInstanceOf(
-      NotFoundException,
-    );
+    await expect(
+      uc.execute('nope', { name: 'X' }, AUDIT),
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it('NO deja desactivar la última sede activa', async () => {
@@ -306,9 +371,9 @@ describe('UpdateLocationUseCase', () => {
       makeRepo({ countActive: () => Promise.resolve(1) }),
     );
 
-    await expect(uc.execute('loc-1', { isActive: false })).rejects.toThrow(
-      new ConflictException(LAST_ACTIVE_LOCATION_MESSAGE),
-    );
+    await expect(
+      uc.execute('loc-1', { isActive: false }, AUDIT),
+    ).rejects.toThrow(new ConflictException(LAST_ACTIVE_LOCATION_MESSAGE));
   });
 
   it('sí deja desactivar una sede cuando quedan otras activas', async () => {
@@ -316,7 +381,7 @@ describe('UpdateLocationUseCase', () => {
       makeRepo({ countActive: () => Promise.resolve(2) }),
     );
 
-    const { location } = await uc.execute('loc-1', { isActive: false });
+    const location = await uc.execute('loc-1', { isActive: false }, AUDIT);
 
     expect(location.isActive).toBe(false);
   });
@@ -332,7 +397,7 @@ describe('UpdateLocationUseCase', () => {
     );
 
     await expect(
-      uc.execute('loc-1', { isActive: false, name: 'Sede vieja' }),
+      uc.execute('loc-1', { isActive: false, name: 'Sede vieja' }, AUDIT),
     ).resolves.toBeDefined();
   });
 });
@@ -384,14 +449,15 @@ describe('país de la sede (DX-312)', () => {
       Promise.resolve(makeLocation({ ...patch })),
     );
     const uc = updateUseCase(makeRepo({ update }));
-    await uc.execute('loc-1', { name: 'Otra' });
+    await uc.execute('loc-1', { name: 'Otra' }, AUDIT);
     expect(update).toHaveBeenLastCalledWith(
       'loc-1',
       expect.objectContaining({ country: undefined }),
+      AUDIT,
     );
     for (const country of [null, '', '  ']) {
       const error = await uc
-        .execute('loc-1', { country })
+        .execute('loc-1', { country }, AUDIT)
         .catch((e: unknown) => e);
       expect((error as BadRequestException).getResponse()).toMatchObject({
         message: 'Elige el país de la sede.',
@@ -399,7 +465,7 @@ describe('país de la sede (DX-312)', () => {
       });
     }
     const unknown = await uc
-      .execute('loc-1', { country: 'xx' })
+      .execute('loc-1', { country: 'xx' }, AUDIT)
       .catch((e: unknown) => e);
     expect((unknown as BadRequestException).getResponse()).toMatchObject({
       message: 'El país «XX» no está en la lista de países.',
@@ -435,10 +501,11 @@ describe('país de la sede (DX-013)', () => {
       Promise.resolve(makeLocation({ ...patch })),
     );
     const uc = updateUseCase(makeRepo({ update }));
-    const { location: updated } = await uc.execute('loc-1', { country: 'ES' });
+    const updated = await uc.execute('loc-1', { country: 'ES' }, AUDIT);
     expect(update).toHaveBeenCalledWith(
       'loc-1',
       expect.objectContaining({ country: 'ES' }),
+      AUDIT,
     );
     expect(updated.country).toBe('ES');
   });
@@ -453,16 +520,21 @@ describe('UpdateLocationUseCase · nº de registro sanitario (DX-319)', () => {
   it('guarda el texto recortado, sin validar formato ni país', async () => {
     const update = updateSpy();
     const uc = updateUseCase(makeRepo({ update }));
-    const { location } = await uc.execute('loc-1', {
-      healthRegistrationNumber: '  CS-28/1234 ',
-      showHealthRegistrationNumber: true,
-    });
+    const location = await uc.execute(
+      'loc-1',
+      {
+        healthRegistrationNumber: '  CS-28/1234 ',
+        showHealthRegistrationNumber: true,
+      },
+      AUDIT,
+    );
     expect(update).toHaveBeenCalledWith(
       'loc-1',
       expect.objectContaining({
         healthRegistrationNumber: 'CS-28/1234',
         showHealthRegistrationNumber: true,
       }),
+      AUDIT,
     );
     expect(location.healthRegistrationNumber).toBe('CS-28/1234');
     expect(location.showHealthRegistrationNumber).toBe(true);
@@ -471,9 +543,9 @@ describe('UpdateLocationUseCase · nº de registro sanitario (DX-319)', () => {
   it('vacío o null lo quitan; sin el campo no se toca', async () => {
     const update = updateSpy();
     const uc = updateUseCase(makeRepo({ update }));
-    await uc.execute('loc-1', { healthRegistrationNumber: '   ' });
-    await uc.execute('loc-1', { healthRegistrationNumber: null });
-    await uc.execute('loc-1', { name: 'Otra' });
+    await uc.execute('loc-1', { healthRegistrationNumber: '   ' }, AUDIT);
+    await uc.execute('loc-1', { healthRegistrationNumber: null }, AUDIT);
+    await uc.execute('loc-1', { name: 'Otra' }, AUDIT);
     expect(update.mock.calls.map(([, patch]) => patch)).toEqual([
       expect.objectContaining({ healthRegistrationNumber: null }),
       expect.objectContaining({ healthRegistrationNumber: null }),
@@ -502,21 +574,29 @@ describe('UpdateLocationUseCase · nº de registro sanitario (DX-319)', () => {
       }),
     );
 
-    const changed = await uc.execute('loc-1', {
-      healthRegistrationNumber: 'NRS-7',
-      showHealthRegistrationNumber: true,
-    });
-    expect(changed.healthRegistration).toEqual({
+    const changed = await uc.execute(
+      'loc-1',
+      {
+        healthRegistrationNumber: 'NRS-7',
+        showHealthRegistrationNumber: true,
+      },
+      AUDIT,
+    );
+    expect(auditOf(changed).healthRegistration).toEqual({
       before: { number: '110010123401', shown: false },
       after: { number: 'NRS-7', shown: true },
     });
 
-    const same = await uc.execute('loc-1', {
-      healthRegistrationNumber: ' 110010123401 ',
-    });
-    expect(same.healthRegistration).toBeNull();
-    const renamed = await uc.execute('loc-1', { name: 'Sede Centro' });
-    expect(renamed.healthRegistration).toBeNull();
+    const same = await uc.execute(
+      'loc-1',
+      {
+        healthRegistrationNumber: ' 110010123401 ',
+      },
+      AUDIT,
+    );
+    expect(auditOf(same).healthRegistration).toBeNull();
+    const renamed = await uc.execute('loc-1', { name: 'Sede Centro' }, AUDIT);
+    expect(auditOf(renamed).healthRegistration).toBeNull();
   });
 });
 
@@ -574,12 +654,16 @@ describe('teléfono de la sede (DX-222)', () => {
     );
     const uc = updateUseCase(makeRepo({ update }));
 
-    const { location: saved } = await uc.execute('loc-1', {
-      phone: ' +58 212 555 0101 ',
-    });
-    await uc.execute('loc-1', { phone: '' });
-    await uc.execute('loc-1', { phone: null });
-    await uc.execute('loc-1', { name: 'Otra' });
+    const saved = await uc.execute(
+      'loc-1',
+      {
+        phone: ' +58 212 555 0101 ',
+      },
+      AUDIT,
+    );
+    await uc.execute('loc-1', { phone: '' }, AUDIT);
+    await uc.execute('loc-1', { phone: null }, AUDIT);
+    await uc.execute('loc-1', { name: 'Otra' }, AUDIT);
 
     expect(saved.phone).toBe('+58 212 555 0101');
     expect(update.mock.calls.map(([, patch]) => patch)).toEqual([
@@ -607,15 +691,23 @@ describe('teléfono de la sede (DX-222)', () => {
       const uc = updateUseCase(regionalRepo({ openCash: true, history: true }));
       await expect(
         conflictCode(
-          uc.execute('loc-1', { currency: 'EUR', confirmRegionalChange: true }),
+          uc.execute(
+            'loc-1',
+            { currency: 'EUR', confirmRegionalChange: true },
+            AUDIT,
+          ),
         ),
       ).resolves.toBe('LOCATION_REGIONAL_CASH_OPEN');
       await expect(
         conflictCode(
-          uc.execute('loc-1', {
-            timeZone: 'Asia/Tokyo',
-            confirmRegionalChange: true,
-          }),
+          uc.execute(
+            'loc-1',
+            {
+              timeZone: 'Asia/Tokyo',
+              confirmRegionalChange: true,
+            },
+            AUDIT,
+          ),
         ),
       ).resolves.toBe('LOCATION_REGIONAL_CASH_OPEN');
     });
@@ -623,7 +715,7 @@ describe('teléfono de la sede (DX-222)', () => {
     it('con historial y sin confirmar pide confirmación, con el mensaje de cada campo', async () => {
       const uc = updateUseCase(regionalRepo({ history: true }));
       await expect(
-        uc.execute('loc-1', { currency: 'EUR' }),
+        uc.execute('loc-1', { currency: 'EUR' }, AUDIT),
       ).rejects.toMatchObject({
         response: {
           code: 'LOCATION_REGIONAL_CHANGE_UNCONFIRMED',
@@ -631,7 +723,7 @@ describe('teléfono de la sede (DX-222)', () => {
         },
       });
       await expect(
-        uc.execute('loc-1', { timeZone: 'Asia/Tokyo' }),
+        uc.execute('loc-1', { timeZone: 'Asia/Tokyo' }, AUDIT),
       ).rejects.toMatchObject({
         response: {
           code: 'LOCATION_REGIONAL_CHANGE_UNCONFIRMED',
@@ -645,7 +737,7 @@ describe('teléfono de la sede (DX-222)', () => {
     it('moneda y zona sin confirmar: un solo 409 con los dos avisos', async () => {
       const uc = updateUseCase(regionalRepo({ history: true }));
       await expect(
-        uc.execute('loc-1', { currency: 'EUR', timeZone: 'Asia/Tokyo' }),
+        uc.execute('loc-1', { currency: 'EUR', timeZone: 'Asia/Tokyo' }, AUDIT),
       ).rejects.toMatchObject({
         response: {
           message: expect.stringMatching(
@@ -658,14 +750,18 @@ describe('teléfono de la sede (DX-222)', () => {
     it('confirmado cambia la moneda, marca revisada y devuelve antes y después', async () => {
       const written: object[] = [];
       const uc = updateUseCase(regionalRepo({ history: true, written }));
-      const out = await uc.execute('loc-1', {
-        currency: 'jpy',
-        confirmRegionalChange: true,
-      });
+      const out = await uc.execute(
+        'loc-1',
+        {
+          currency: 'jpy',
+          confirmRegionalChange: true,
+        },
+        AUDIT,
+      );
       expect(written).toEqual([
         expect.objectContaining({ currency: 'JPY', reviewed: true }),
       ]);
-      expect(out.regionalSettings).toEqual({
+      expect(auditOf(out).regionalSettings).toEqual({
         before: {
           currency: 'VES',
           timeZone: 'America/Caracas',
@@ -695,7 +791,7 @@ describe('teléfono de la sede (DX-222)', () => {
         },
       });
       const uc = updateUseCase(repo);
-      await uc.execute('loc-1', { locale: 'ja-JP' });
+      await uc.execute('loc-1', { locale: 'ja-JP' }, AUDIT);
       expect(probe).not.toHaveBeenCalled();
     });
 
@@ -709,11 +805,15 @@ describe('teléfono de la sede (DX-222)', () => {
           written,
         }),
       );
-      await uc.execute('loc-1', {
-        currency: 'VES',
-        timeZone: 'America/Caracas',
-        locale: 'es-VE',
-      });
+      await uc.execute(
+        'loc-1',
+        {
+          currency: 'VES',
+          timeZone: 'America/Caracas',
+          locale: 'es-VE',
+        },
+        AUDIT,
+      );
       expect(written).toEqual([
         {
           currency: 'VES',
@@ -727,7 +827,7 @@ describe('teléfono de la sede (DX-222)', () => {
     it('confirmRegionalSettings sin cambios marca revisada y no escribe valores', async () => {
       const written: object[] = [];
       const uc = updateUseCase(regionalRepo({ written }));
-      await uc.execute('loc-1', { confirmRegionalSettings: true });
+      await uc.execute('loc-1', { confirmRegionalSettings: true }, AUDIT);
       expect(written).toEqual([
         {
           currency: undefined,
@@ -747,7 +847,7 @@ describe('teléfono de la sede (DX-222)', () => {
         }),
       );
       await expect(
-        uc.execute('loc-1', { confirmRegionalSettings: true }),
+        uc.execute('loc-1', { confirmRegionalSettings: true }, AUDIT),
       ).rejects.toMatchObject({
         response: {
           field: 'timeZone',
@@ -756,11 +856,15 @@ describe('teléfono de la sede (DX-222)', () => {
         },
       });
       // Rellenando lo que falta sí se confirma.
-      await uc.execute('loc-1', {
-        timeZone: 'Asia/Tokyo',
-        locale: 'ja-JP',
-        confirmRegionalSettings: true,
-      });
+      await uc.execute(
+        'loc-1',
+        {
+          timeZone: 'Asia/Tokyo',
+          locale: 'ja-JP',
+          confirmRegionalSettings: true,
+        },
+        AUDIT,
+      );
       expect(written).toEqual([
         expect.objectContaining({ timeZone: 'Asia/Tokyo', reviewed: true }),
       ]);
@@ -769,7 +873,7 @@ describe('teléfono de la sede (DX-222)', () => {
     it('null en un campo regional es 400 con su campo', async () => {
       const uc = updateUseCase(regionalRepo({}));
       await expect(
-        uc.execute('loc-1', { currency: null }),
+        uc.execute('loc-1', { currency: null }, AUDIT),
       ).rejects.toMatchObject({
         response: {
           field: 'currency',
@@ -784,7 +888,7 @@ describe('teléfono de la sede (DX-222)', () => {
       const uc = updateUseCase(
         regionalRepo({ openCash: true, history: true, written }),
       );
-      const out = await uc.execute('loc-1', { hourCycle: 'h12' });
+      const out = await uc.execute('loc-1', { hourCycle: 'h12' }, AUDIT);
       expect(written).toEqual([
         {
           currency: undefined,
@@ -794,7 +898,7 @@ describe('teléfono de la sede (DX-222)', () => {
           reviewed: true,
         },
       ]);
-      expect(out.regionalSettings).toEqual({
+      expect(auditOf(out).regionalSettings).toEqual({
         before: {
           currency: 'VES',
           timeZone: 'America/Caracas',
@@ -814,7 +918,7 @@ describe('teléfono de la sede (DX-222)', () => {
     it('el mismo reloj no es un cambio: no marca revisada ni lo escribe', async () => {
       const written: object[] = [];
       const uc = updateUseCase(regionalRepo({ written }));
-      await uc.execute('loc-1', { hourCycle: 'h23' });
+      await uc.execute('loc-1', { hourCycle: 'h23' }, AUDIT);
       expect(written).toEqual([
         expect.objectContaining({ hourCycle: undefined, reviewed: false }),
       ]);
@@ -831,11 +935,15 @@ describe('teléfono de la sede (DX-222)', () => {
           written,
         }),
       );
-      const out = await uc.execute('loc-1', { timeZone: 'ASIA/KOLKATA' });
+      const out = await uc.execute(
+        'loc-1',
+        { timeZone: 'ASIA/KOLKATA' },
+        AUDIT,
+      );
       expect(written).toEqual([
         expect.objectContaining({ timeZone: 'Asia/Kolkata', reviewed: false }),
       ]);
-      expect(out.regionalSettings).toBeNull();
+      expect(auditOf(out).regionalSettings).toBeNull();
     });
 
     it('mixed PATCH audits the case-only zone rewrite as no zone change', async () => {
@@ -843,11 +951,15 @@ describe('teléfono de la sede (DX-222)', () => {
       const uc = updateUseCase(
         regionalRepo({ current: { timeZone: 'asia/kolkata' } }),
       );
-      const out = await uc.execute('loc-1', {
-        timeZone: 'Asia/Kolkata',
-        locale: 'en-IN',
-      });
-      expect(out.regionalSettings).toMatchObject({
+      const out = await uc.execute(
+        'loc-1',
+        {
+          timeZone: 'Asia/Kolkata',
+          locale: 'en-IN',
+        },
+        AUDIT,
+      );
+      expect(auditOf(out).regionalSettings).toMatchObject({
         before: { timeZone: 'Asia/Kolkata', locale: 'es-VE' },
         after: { timeZone: 'Asia/Kolkata', locale: 'en-IN' },
         reviewed: true,
@@ -864,10 +976,14 @@ describe('teléfono de la sede (DX-222)', () => {
           written,
         }),
       );
-      const out = await uc.execute('loc-1', {
-        timeZone: '+05:00',
-        locale: 'en-IN',
-      });
+      const out = await uc.execute(
+        'loc-1',
+        {
+          timeZone: '+05:00',
+          locale: 'en-IN',
+        },
+        AUDIT,
+      );
       expect(written).toEqual([
         expect.objectContaining({
           timeZone: undefined,
@@ -875,7 +991,7 @@ describe('teléfono de la sede (DX-222)', () => {
           reviewed: true,
         }),
       ]);
-      expect(out.regionalSettings).toMatchObject({
+      expect(auditOf(out).regionalSettings).toMatchObject({
         before: { timeZone: '+05:00' },
         after: { timeZone: '+05:00', locale: 'en-IN' },
       });
@@ -884,7 +1000,7 @@ describe('teléfono de la sede (DX-222)', () => {
     it('a new zone outside the IANA list is still 400', async () => {
       const uc = updateUseCase(regionalRepo({}));
       await expect(
-        uc.execute('loc-1', { timeZone: '+05:00' }),
+        uc.execute('loc-1', { timeZone: '+05:00' }, AUDIT),
       ).rejects.toMatchObject({
         response: {
           field: 'timeZone',
@@ -910,7 +1026,7 @@ describe('teléfono de la sede (DX-222)', () => {
         }),
       );
       await expect(
-        uc.execute('loc-1', { timeZone: '+05:00' }),
+        uc.execute('loc-1', { timeZone: '+05:00' }, AUDIT),
       ).rejects.toMatchObject({
         response: {
           field: 'timeZone',
@@ -929,7 +1045,7 @@ describe('teléfono de la sede (DX-222)', () => {
           written,
         }),
       );
-      await uc.execute('loc-1', { hourCycle: 'h12' });
+      await uc.execute('loc-1', { hourCycle: 'h12' }, AUDIT);
       expect(written).toEqual([
         expect.objectContaining({ hourCycle: 'h12', reviewed: true }),
       ]);
@@ -942,7 +1058,7 @@ describe('teléfono de la sede (DX-222)', () => {
       const uc = updateUseCase(
         regionalRepo({ current: { hourCycle: null }, written }),
       );
-      await uc.execute('loc-1', { confirmRegionalSettings: true });
+      await uc.execute('loc-1', { confirmRegionalSettings: true }, AUDIT);
       expect(written).toEqual([
         expect.objectContaining({ hourCycle: undefined, reviewed: true }),
       ]);
@@ -951,7 +1067,7 @@ describe('teléfono de la sede (DX-222)', () => {
     it('null o inválido en el reloj es 400 con su campo', async () => {
       const uc = updateUseCase(regionalRepo({}));
       await expect(
-        uc.execute('loc-1', { hourCycle: null }),
+        uc.execute('loc-1', { hourCycle: null }, AUDIT),
       ).rejects.toMatchObject({
         response: {
           field: 'hourCycle',
@@ -960,7 +1076,7 @@ describe('teléfono de la sede (DX-222)', () => {
         },
       });
       await expect(
-        uc.execute('loc-1', { hourCycle: 'h24' }),
+        uc.execute('loc-1', { hourCycle: 'h24' }, AUDIT),
       ).rejects.toMatchObject({
         response: {
           field: 'hourCycle',
@@ -972,10 +1088,10 @@ describe('teléfono de la sede (DX-222)', () => {
     it('una moneda o zona inválida es 400 con el mensaje de la spec', async () => {
       const uc = updateUseCase(regionalRepo({}));
       await expect(
-        uc.execute('loc-1', { currency: 'XXX' }),
+        uc.execute('loc-1', { currency: 'XXX' }, AUDIT),
       ).rejects.toBeInstanceOf(BadRequestException);
       await expect(
-        uc.execute('loc-1', { timeZone: 'Nope/Zone' }),
+        uc.execute('loc-1', { timeZone: 'Nope/Zone' }, AUDIT),
       ).rejects.toMatchObject({
         response: { message: 'La zona horaria «Nope/Zone» no existe.' },
       });
@@ -1047,7 +1163,7 @@ describe('prefijo telefónico de la sede (DX-329)', () => {
         update,
       }),
     );
-    await uc.execute('loc-1', { country: 'ES' });
+    await uc.execute('loc-1', { country: 'ES' }, AUDIT);
     expect(
       (update.mock.calls[0][1] as { defaultPhoneRegion?: unknown })
         .defaultPhoneRegion,
@@ -1066,12 +1182,16 @@ describe('prefijo telefónico de la sede (DX-329)', () => {
       );
       const updateRegional = jest.fn();
       const uc = updateUseCase(makeRepo({ update, updateRegional }));
-      const result = await uc.execute('loc-1', { defaultPhoneRegion: raw });
+      const result = await uc.execute(
+        'loc-1',
+        { defaultPhoneRegion: raw },
+        AUDIT,
+      );
       expect(update.mock.calls[0][1]).toMatchObject({
         defaultPhoneRegion: expected,
       });
       expect(updateRegional).not.toHaveBeenCalled();
-      expect(result.regionalSettings).toBeNull();
+      expect(auditOf(result).regionalSettings).toBeNull();
     },
   );
 
@@ -1086,15 +1206,19 @@ describe('prefijo telefónico de la sede (DX-329)', () => {
         update,
       });
     const error = await updateUseCase(repo(null))
-      .execute('loc-1', { defaultPhoneRegion: 'AQ' })
+      .execute('loc-1', { defaultPhoneRegion: 'AQ' }, AUDIT)
       .catch((e: BadRequestException) => e);
     expect((error as BadRequestException).getResponse()).toMatchObject({
       field: 'defaultPhoneRegion',
       message: 'El prefijo telefónico «AQ» no está en la lista.',
     });
-    await updateUseCase(repo('AQ')).execute('loc-1', {
-      defaultPhoneRegion: 'AQ',
-    });
+    await updateUseCase(repo('AQ')).execute(
+      'loc-1',
+      {
+        defaultPhoneRegion: 'AQ',
+      },
+      AUDIT,
+    );
     expect(update.mock.calls[0][1]).toMatchObject({ defaultPhoneRegion: 'AQ' });
   });
 });
@@ -1122,9 +1246,13 @@ describe('UpdateLocationUseCase: nombres de documento de la sede (DX-524)', () =
 
   it('guarda solo los tipos enviados y deja los demás', async () => {
     const { repo, written } = namesRepo({ PASSPORT: 'Pasaporte sede' });
-    const { location } = await updateUseCase(repo).execute('loc-1', {
-      docTypeNames: { NATIONAL_ID: '  Cédula   de identidad ' },
-    });
+    const location = await updateUseCase(repo).execute(
+      'loc-1',
+      {
+        docTypeNames: { NATIONAL_ID: '  Cédula   de identidad ' },
+      },
+      AUDIT,
+    );
     expect(written).toEqual([
       expect.objectContaining({
         docTypeNames: { NATIONAL_ID: 'Cédula de identidad' },
@@ -1139,9 +1267,13 @@ describe('UpdateLocationUseCase: nombres de documento de la sede (DX-524)', () =
 
   it('null o vacío vuelve a heredar el de la clínica', async () => {
     const { repo, written } = namesRepo({ NATIONAL_ID: 'Cédula' });
-    await updateUseCase(repo).execute('loc-1', {
-      docTypeNames: { NATIONAL_ID: '   ' },
-    });
+    await updateUseCase(repo).execute(
+      'loc-1',
+      {
+        docTypeNames: { NATIONAL_ID: '   ' },
+      },
+      AUDIT,
+    );
     expect(written[0]).toEqual(
       expect.objectContaining({ docTypeNames: { NATIONAL_ID: null } }),
     );
@@ -1149,9 +1281,13 @@ describe('UpdateLocationUseCase: nombres de documento de la sede (DX-524)', () =
 
   it('una clave con undefined (el DTO declara las cinco) no se toca', async () => {
     const { repo, written } = namesRepo({ NATIONAL_ID: 'Cédula' });
-    await updateUseCase(repo).execute('loc-1', {
-      docTypeNames: { NATIONAL_ID: undefined, PASSPORT: 'Pasaporte sede' },
-    });
+    await updateUseCase(repo).execute(
+      'loc-1',
+      {
+        docTypeNames: { NATIONAL_ID: undefined, PASSPORT: 'Pasaporte sede' },
+      },
+      AUDIT,
+    );
     expect(written[0]).toEqual(
       expect.objectContaining({ docTypeNames: { PASSPORT: 'Pasaporte sede' } }),
     );
@@ -1159,31 +1295,47 @@ describe('UpdateLocationUseCase: nombres de documento de la sede (DX-524)', () =
 
   it('sin el campo no toca los nombres', async () => {
     const { repo, written } = namesRepo({ NATIONAL_ID: 'Cédula' });
-    const result = await updateUseCase(repo).execute('loc-1', { name: 'X' });
+    const result = await updateUseCase(repo).execute(
+      'loc-1',
+      { name: 'X' },
+      AUDIT,
+    );
     expect(written[0]).toEqual(
       expect.objectContaining({ docTypeNames: undefined }),
     );
-    expect(result.docTypeNamesChange).toBeNull();
+    expect(auditOf(result).docTypeNamesChange).toBeNull();
   });
 
   it('rechaza (400) un nombre repetido o el genérico de otro tipo, sin guardar', async () => {
     const { repo, written } = namesRepo({ PASSPORT: 'Documento sede' });
     const uc = updateUseCase(repo);
     await expect(
-      uc.execute('loc-1', { docTypeNames: { NATIONAL_ID: 'documento sede' } }),
+      uc.execute(
+        'loc-1',
+        { docTypeNames: { NATIONAL_ID: 'documento sede' } },
+        AUDIT,
+      ),
     ).rejects.toBeInstanceOf(BadRequestException);
     await expect(
-      uc.execute('loc-1', { docTypeNames: { NATIONAL_ID: 'a'.repeat(61) } }),
+      uc.execute(
+        'loc-1',
+        { docTypeNames: { NATIONAL_ID: 'a'.repeat(61) } },
+        AUDIT,
+      ),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(written).toEqual([]);
   });
 
   it('devuelve antes y después solo de los tipos que cambiaron (auditoría)', async () => {
     const { repo } = namesRepo({ NATIONAL_ID: 'Cédula', TAX_ID: 'RIF' });
-    const { docTypeNamesChange } = await updateUseCase(repo).execute('loc-1', {
-      docTypeNames: { NATIONAL_ID: 'Cédula de identidad', TAX_ID: 'RIF' },
-    });
-    expect(docTypeNamesChange).toEqual({
+    const namesResult = await updateUseCase(repo).execute(
+      'loc-1',
+      {
+        docTypeNames: { NATIONAL_ID: 'Cédula de identidad', TAX_ID: 'RIF' },
+      },
+      AUDIT,
+    );
+    expect(auditOf(namesResult).docTypeNamesChange).toEqual({
       before: { docTypeNameNationalId: 'Cédula' },
       after: { docTypeNameNationalId: 'Cédula de identidad' },
     });
@@ -1191,9 +1343,13 @@ describe('UpdateLocationUseCase: nombres de documento de la sede (DX-524)', () =
 
   it('enviar lo mismo que ya tiene no audita', async () => {
     const { repo } = namesRepo({ NATIONAL_ID: 'Cédula' });
-    const result = await updateUseCase(repo).execute('loc-1', {
-      docTypeNames: { NATIONAL_ID: 'Cédula' },
-    });
-    expect(result.docTypeNamesChange).toBeNull();
+    const result = await updateUseCase(repo).execute(
+      'loc-1',
+      {
+        docTypeNames: { NATIONAL_ID: 'Cédula' },
+      },
+      AUDIT,
+    );
+    expect(auditOf(result).docTypeNamesChange).toBeNull();
   });
 });

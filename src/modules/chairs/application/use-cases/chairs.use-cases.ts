@@ -29,6 +29,7 @@ import {
   NOT_ATTENDING_MESSAGE,
 } from '../../../schedule-blocks/domain/schedule-block-rules';
 import { TenantContextService } from '../../../../shared/tenancy/tenant-context.service';
+import type { AuditRequestContext } from '../../../audit/domain/audit-request-context';
 
 export const CHAIR_LOCATION_NOT_FOUND_MESSAGE = 'Sede no encontrada';
 export const CHAIR_ORDER_MISMATCH_MESSAGE =
@@ -143,7 +144,10 @@ export class CreateChairUseCase {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  async execute(input: CreateChairInput, actorId: string): Promise<Chair> {
+  async execute(
+    input: CreateChairInput,
+    audit: AuditRequestContext,
+  ): Promise<Chair> {
     this.tenantContext.assertLocationAllowed(input.locationId);
     await assertLocationExists(this.locations, input.locationId);
     assertValid(chairNameError(input.name));
@@ -165,13 +169,15 @@ export class CreateChairUseCase {
       includeInactive: true,
     });
     const last = existing.reduce((max, c) => Math.max(max, c.sortOrder), -1);
-    return this.repo.create({
-      locationId: input.locationId,
-      name,
-      sortOrder: input.sortOrder ?? Math.min(last + 1, CHAIR_SORT_ORDER_MAX),
-      defaultProviderId: input.defaultProviderId ?? null,
-      createdById: actorId,
-    });
+    return this.repo.create(
+      {
+        locationId: input.locationId,
+        name,
+        sortOrder: input.sortOrder ?? Math.min(last + 1, CHAIR_SORT_ORDER_MAX),
+        defaultProviderId: input.defaultProviderId ?? null,
+      },
+      audit,
+    );
   }
 }
 
@@ -190,7 +196,7 @@ export class UpdateChairUseCase {
   async execute(
     id: string,
     input: UpdateChairInput,
-    actorId: string,
+    audit: AuditRequestContext,
   ): Promise<Chair> {
     const chair = await loadChair(this.repo, this.tenantContext, id);
     let name: string | undefined;
@@ -214,12 +220,18 @@ export class UpdateChairUseCase {
         chair.locationId,
       );
     }
-    return this.repo.update(id, {
-      name,
-      sortOrder: input.sortOrder,
-      defaultProviderId: providerChanges ? input.defaultProviderId : undefined,
-      updatedById: actorId,
-    });
+    return this.repo.update(
+      id,
+      {
+        name,
+        sortOrder: input.sortOrder,
+        defaultProviderId: providerChanges
+          ? input.defaultProviderId
+          : undefined,
+      },
+      audit,
+      'CHAIR_UPDATED',
+    );
   }
 }
 
@@ -235,9 +247,18 @@ export class SetChairActiveUseCase {
    * nuevas y de salir como columna, pero sus citas (pasadas y futuras) lo
    * conservan y lo muestran con «(inactivo)».
    */
-  async execute(id: string, active: boolean, actorId: string): Promise<Chair> {
+  async execute(
+    id: string,
+    active: boolean,
+    audit: AuditRequestContext,
+  ): Promise<Chair> {
     await loadChair(this.repo, this.tenantContext, id);
-    return this.repo.update(id, { active, updatedById: actorId });
+    return this.repo.update(
+      id,
+      { active },
+      audit,
+      active ? 'CHAIR_REACTIVATED' : 'CHAIR_DEACTIVATED',
+    );
   }
 }
 
@@ -276,7 +297,7 @@ export class ReorderChairsUseCase {
    */
   async execute(
     input: { locationId: string; chairIds: string[] },
-    actorId: string,
+    audit: AuditRequestContext,
   ): Promise<Chair[]> {
     this.tenantContext.assertLocationAllowed(input.locationId);
     await assertLocationExists(this.locations, input.locationId);
@@ -292,6 +313,6 @@ export class ReorderChairsUseCase {
     ) {
       throw new BadRequestException(CHAIR_ORDER_MISMATCH_MESSAGE);
     }
-    return this.repo.reorder(input.locationId, input.chairIds, actorId);
+    return this.repo.reorder(input.locationId, input.chairIds, audit);
   }
 }

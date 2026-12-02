@@ -630,11 +630,6 @@ const EXPECTED: Record<string, AuditOptions> = {
     resource: 'AGREEMENT',
     resourceId: { param: 'id' },
   },
-  'PATCH /locations/:id': {
-    action: 'UPDATE',
-    resource: 'LOCATION',
-    resourceId: { param: 'id' },
-  },
 
   'POST /patients/:patientId/tooth-records': {
     action: 'CREATE',
@@ -2095,35 +2090,6 @@ const EXPECTED: Record<string, AuditOptions> = {
     resourceId: { param: 'id' },
   },
 
-  // DX-211: sillones de cada sede (sin paciente). No se borran: se desactivan.
-  'POST /chairs': {
-    action: 'CREATE',
-    resource: 'CHAIR',
-    resourceId: RES,
-  },
-  'PATCH /chairs/:id': {
-    action: 'UPDATE',
-    resource: 'CHAIR',
-    resourceId: { param: 'id' },
-  },
-  'PUT /chairs/order': {
-    action: 'UPDATE',
-    resource: 'CHAIR',
-    reason: 'CHAIR_ORDER',
-  },
-  'POST /chairs/:id/deactivate': {
-    action: 'UPDATE',
-    resource: 'CHAIR',
-    resourceId: { param: 'id' },
-    reason: 'CHAIR_DEACTIVATED',
-  },
-  'POST /chairs/:id/reactivate': {
-    action: 'UPDATE',
-    resource: 'CHAIR',
-    resourceId: { param: 'id' },
-    reason: 'CHAIR_REACTIVATED',
-  },
-
   // DX-588: pantallas de sala de espera (sin paciente). No se borran: se
   // revocan. Las lecturas del televisor no se auditan.
   'POST /waiting-room-screens': {
@@ -2744,6 +2710,21 @@ const AUDITED_IN_USE_CASE: Record<string, string> = {
   'PUT /locations/schedule':
     'location-schedule-audit.spec.ts y config-audit.e2e-spec.ts',
   'PUT /reminder-settings/:locationId': 'config-audit.e2e-spec.ts',
+  // DX-512: la edición de una sede (UPDATE LOCATION, LOCATION_UPDATED, en la
+  // propia sede) y los sillones (CHAIR_CREATED, CHAIR_UPDATED,
+  // CHAIR_DEACTIVATED, CHAIR_REACTIVATED y CHAIR_ORDER, en la sede del
+  // sillón), con antes y después, en la transacción del cambio: si el evento
+  // no se escribe, el cambio no se guarda.
+  'PATCH /locations/:id':
+    'location-audit.spec.ts, config-audit-tx.int-spec.ts y location-health-registration.e2e-spec.ts',
+  'POST /chairs':
+    'chair-audit.spec.ts, config-audit-tx.int-spec.ts y chairs.e2e-spec.ts',
+  'PATCH /chairs/:id':
+    'chair-audit.spec.ts, config-audit-tx.int-spec.ts y chairs.e2e-spec.ts',
+  'PUT /chairs/order': 'chair-audit.spec.ts y chairs.e2e-spec.ts',
+  'POST /chairs/:id/deactivate':
+    'chair-audit.spec.ts, config-audit-tx.int-spec.ts y chairs.e2e-spec.ts',
+  'POST /chairs/:id/reactivate': 'chair-audit.spec.ts y chairs.e2e-spec.ts',
   // Dominio: CREATE TENANT_DOMAIN sin el token; política: CREATE
   // PRIVACY_POLICY con versión y hash, sin los textos.
   'POST /domains': 'config-audit.e2e-spec.ts',

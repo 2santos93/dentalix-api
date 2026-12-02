@@ -5,6 +5,16 @@ import {
 } from '@nestjs/common';
 import { AppointmentStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../../../shared/prisma/prisma.service';
+import { lockRow } from '../../../../shared/prisma/lock-row';
+import type { AuditRequestContext } from '../../../audit/domain/audit-request-context';
+import { writeAuditEvent } from '../../../audit/infrastructure/prisma-audit-event.repository';
+import {
+  chairCreatedAuditEvent,
+  chairOrderAuditEvent,
+  chairUpdatedAuditEvent,
+  type ChairUpdateReason,
+} from '../../domain/chair-audit';
+import { CHAIR_NOT_FOUND_MESSAGE } from '../../domain/chair-rules';
 import { TenantContextService } from '../../../../shared/tenancy/tenant-context.service';
 import type { Chair } from '../../domain/entities/chair.entity';
 import { DUPLICATE_CHAIR_NAME_MESSAGE } from '../../domain/chair-rules';
@@ -127,11 +137,15 @@ export class PrismaChairRepository implements ChairRepository {
     });
   }
 
-  async create(input: CreateChairRepoInput): Promise<Chair> {
+  async create(
+    input: CreateChairRepoInput,
+    audit: AuditRequestContext,
+  ): Promise<Chair> {
     const tenantId = this.tenantContext.requireTenantId();
-    const row = await this.prisma
-      .runWithTenant(async (tx) =>
-        tx.chair.create({
+    const actorId = audit.actor.userId;
+    return this.prisma
+      .runWithTenant(async (tx) => {
+        const row = await tx.chair.create({
           data: {
             tenantId,
             locationId: input.locationId,
@@ -142,19 +156,35 @@ export class PrismaChairRepository implements ChairRepository {
               input.defaultProviderId !== null
                 ? await this.membershipOf(tx, input.defaultProviderId)
                 : null,
-            createdById: input.createdById,
-            updatedById: input.createdById,
+            createdById: actorId,
+            updatedById: actorId,
           },
-        }),
-      )
+        });
+        const created = mapToEntity(row);
+        // DX-512: el evento en la transacción del alta; si no se escribe,
+        // no hay sillón.
+        await writeAuditEvent(tx, chairCreatedAuditEvent(audit, created));
+        return created;
+      })
       .catch(rethrowDuplicateName);
-    return mapToEntity(row);
   }
 
-  /** Por `id` bajo RLS; el caso de uso ya comprobó que existe. */
-  async update(id: string, input: UpdateChairRepoInput): Promise<Chair> {
-    const row = await this.prisma
+  /**
+   * Por `id` bajo RLS. DX-512: el antes se lee con la fila bloqueada, así
+   * otra edición del mismo sillón espera y su antes es este después.
+   */
+  async update(
+    id: string,
+    input: UpdateChairRepoInput,
+    audit: AuditRequestContext,
+    reason: ChairUpdateReason,
+  ): Promise<Chair> {
+    return this.prisma
       .runWithTenant(async (tx) => {
+        if (!(await lockRow(tx, 'chairs', id))) {
+          throw new NotFoundException(CHAIR_NOT_FOUND_MESSAGE);
+        }
+        const current = await tx.chair.findUniqueOrThrow({ where: { id } });
         let provider: Prisma.ChairUncheckedUpdateInput = {};
         if (input.defaultProviderId === null) {
           provider = {
@@ -170,27 +200,47 @@ export class PrismaChairRepository implements ChairRepository {
             ),
           };
         }
-        return tx.chair.update({
+        const row = await tx.chair.update({
           where: { id },
           data: {
             name: input.name,
             sortOrder: input.sortOrder,
             active: input.active,
-            updatedById: input.updatedById,
+            updatedById: audit.actor.userId,
             ...provider,
           },
         });
+        const updated = mapToEntity(row);
+        const event = chairUpdatedAuditEvent(
+          audit,
+          reason,
+          mapToEntity(current),
+          updated,
+        );
+        if (event) await writeAuditEvent(tx, event);
+        return updated;
       })
       .catch(rethrowDuplicateName);
-    return mapToEntity(row);
   }
 
   reorder(
     locationId: string,
     chairIds: readonly string[],
-    updatedById: string,
+    audit: AuditRequestContext,
   ): Promise<Chair[]> {
+    const updatedById = audit.actor.userId;
     return this.prisma.runWithTenant(async (tx) => {
+      // DX-512: el orden de antes con las filas de la sede bloqueadas (en
+      // orden de id, el mismo para dos reordenaciones a la vez).
+      await tx.$queryRaw`
+        SELECT "id" FROM "chairs"
+         WHERE "locationId" = ${locationId}::uuid
+         ORDER BY "id"
+           FOR UPDATE`;
+      const before = await tx.chair.findMany({
+        where: { locationId },
+        orderBy: CHAIR_ORDER,
+      });
       for (const [index, id] of chairIds.entries()) {
         await tx.chair.updateMany({
           where: { id, locationId },
@@ -201,7 +251,15 @@ export class PrismaChairRepository implements ChairRepository {
         where: { locationId },
         orderBy: CHAIR_ORDER,
       });
-      return rows.map(mapToEntity);
+      const after = rows.map(mapToEntity);
+      const event = chairOrderAuditEvent(
+        audit,
+        locationId,
+        before.map(mapToEntity),
+        after,
+      );
+      if (event) await writeAuditEvent(tx, event);
+      return after;
     });
   }
 }

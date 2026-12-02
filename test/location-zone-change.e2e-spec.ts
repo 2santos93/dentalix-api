@@ -564,8 +564,9 @@ describe('Locations / cambio regional (e2e)', () => {
     const events = await raw.auditEvent.findMany({
       where: { resourceType: 'LOCATION', resourceId: id, action: 'UPDATE' },
     });
-    expect(events).toHaveLength(1);
-    expect(events[0].metadata ?? {}).not.toHaveProperty('regionalSettings');
+    // DX-512 (patrón de DX-360): canonicalizar la zona no es un cambio, así
+    // que no deja evento.
+    expect(events).toHaveLength(0);
   });
 
   // G1-B (pre-flight I4): una sede sin reloj solo falla donde se formatea;
