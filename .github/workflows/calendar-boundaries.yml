@@ -25,6 +25,7 @@ on:
       - .github/workflows/calendar-boundaries.yml
       - test/support/calendar-clock.ts
       - test/setup-calendar-clock.ts
+      - test/setup-int.ts
       - test/jest-int.json
   schedule:
     - cron: '17 6 * * *'
@@ -38,7 +39,8 @@ permissions:
   contents: read
 
 jobs:
-  # La unit fija SOLO el `Date` de jest (FAKE_NOW, en proceso). La integración
+  # La unit fija SOLO el `Date` de jest (FAKE_NOW, en proceso; desde DX-495-bis
+  # el único reloj de test: el de DX-460 se retiró). La integración
   # no puede: Postgres (`now()`, los DEFAULT) y el motor de Prisma leen el reloj
   # del sistema, y con el `Date` de jest adelantado y el de la BD no, salen
   # rojos que no existen (colas, recordatorios, CHECK de «no en el futuro»).
