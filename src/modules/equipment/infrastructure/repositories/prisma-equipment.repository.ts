@@ -406,7 +406,7 @@ export class PrismaEquipmentRepository implements EquipmentRepository {
     return this.prisma.runWithTenant(async (tx) => {
       const rows = await tx.equipmentMaintenance.findMany({
         where: { equipmentId },
-        include: maintenanceInclude(this.requireTenantId()),
+        include: maintenanceInclude(this.tenantContext.requireTenantId()),
         orderBy: [{ performedOn: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
       });
       return rows.map(mapMaintenance);
@@ -420,7 +420,7 @@ export class PrismaEquipmentRepository implements EquipmentRepository {
     return this.prisma.runWithTenant(async (tx) => {
       const row = await tx.equipmentMaintenance.findFirst({
         where: { id: maintenanceId, equipmentId },
-        include: maintenanceInclude(this.requireTenantId()),
+        include: maintenanceInclude(this.tenantContext.requireTenantId()),
       });
       return row ? mapMaintenance(row) : null;
     });
@@ -457,7 +457,7 @@ export class PrismaEquipmentRepository implements EquipmentRepository {
             nextDueOn: asDate(input.nextDueOn),
             createdById: input.createdById,
           },
-          include: maintenanceInclude(this.requireTenantId()),
+          include: maintenanceInclude(this.tenantContext.requireTenantId()),
         });
         return mapMaintenance(row);
       })
@@ -480,7 +480,7 @@ export class PrismaEquipmentRepository implements EquipmentRepository {
       if (count === 0) return null;
       const row = await tx.equipmentMaintenance.findFirstOrThrow({
         where: { id: maintenanceId },
-        include: maintenanceInclude(this.requireTenantId()),
+        include: maintenanceInclude(this.tenantContext.requireTenantId()),
       });
       return mapMaintenance(row);
     });

@@ -98,7 +98,7 @@ export class PrismaCancellationPolicyRepository implements CancellationPolicyRep
       const rows = await tx.cancellationPolicyVersion.findMany({
         where: { locationId },
         orderBy: { version: 'desc' },
-        select: versionSelect(this.requireTenantId()),
+        select: versionSelect(this.tenantContext.requireTenantId()),
       });
       return rows.map(toVersion);
     });
@@ -136,7 +136,7 @@ export class PrismaCancellationPolicyRepository implements CancellationPolicyRep
           receptionCanCharge: input.receptionCanCharge ?? false,
           createdById,
         },
-        select: versionSelect(this.requireTenantId()),
+        select: versionSelect(this.tenantContext.requireTenantId()),
       });
       return toVersion(created);
     });

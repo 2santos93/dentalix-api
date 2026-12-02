@@ -228,7 +228,11 @@ export class PrismaPatientCoverageRepository implements PatientCoverageRepositor
         include: COVERAGE_INCLUDE,
         orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }, { id: 'asc' }],
       });
-      const names = await verifierNames(tx, this.requireTenantId(), rows);
+      const names = await verifierNames(
+        tx,
+        this.tenantContext.requireTenantId(),
+        rows,
+      );
       return rows.map((r) => toEntity(r, names));
     });
   }
@@ -240,7 +244,12 @@ export class PrismaPatientCoverageRepository implements PatientCoverageRepositor
         include: COVERAGE_INCLUDE,
       });
       return row
-        ? toEntity(row, await verifierNames(tx, this.requireTenantId(), [row]))
+        ? toEntity(
+            row,
+            await verifierNames(tx, this.tenantContext.requireTenantId(), [
+              row,
+            ]),
+          )
         : null;
     });
   }
@@ -455,7 +464,10 @@ export class PrismaPatientCoverageRepository implements PatientCoverageRepositor
 
   private withNames(row: Row): Promise<PatientCoverage> {
     return this.prisma.runWithTenant(async (tx) =>
-      toEntity(row, await verifierNames(tx, this.requireTenantId(), [row])),
+      toEntity(
+        row,
+        await verifierNames(tx, this.tenantContext.requireTenantId(), [row]),
+      ),
     );
   }
 

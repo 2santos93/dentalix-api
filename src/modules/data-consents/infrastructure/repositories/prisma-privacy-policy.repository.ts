@@ -57,7 +57,7 @@ export class PrismaPrivacyPolicyRepository implements PrivacyPolicyRepository {
         // Tenant explícito además de la RLS (defensa en profundidad).
         where: { tenantId },
         orderBy: { version: 'desc' },
-        include: withPublisher(this.requireTenantId()),
+        include: withPublisher(this.tenantContext.requireTenantId()),
       }),
     );
     return rows.map(mapToEntity);
@@ -94,7 +94,7 @@ export class PrismaPrivacyPolicyRepository implements PrivacyPolicyRepository {
           contentHash: input.contentHash,
           publishedById: input.publishedById,
         },
-        include: withPublisher(this.requireTenantId()),
+        include: withPublisher(this.tenantContext.requireTenantId()),
       });
       await writeAuditEvent(
         tx,

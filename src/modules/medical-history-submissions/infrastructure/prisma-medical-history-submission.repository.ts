@@ -301,7 +301,7 @@ export class PrismaMedicalHistorySubmissionRepository implements MedicalHistoryS
       const row = await tx.medicalHistorySubmission.findFirst({
         where: { appointmentId },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        include: summaryInclude(this.requireTenantId()),
+        include: summaryInclude(this.tenantContext.requireTenantId()),
       });
       return row ? toSummary(row) : null;
     });
@@ -388,7 +388,7 @@ export class PrismaMedicalHistorySubmissionRepository implements MedicalHistoryS
         where: { patientId },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         take: limit,
-        include: summaryInclude(this.requireTenantId()),
+        include: summaryInclude(this.tenantContext.requireTenantId()),
       });
       return rows.map(toSummary);
     });
@@ -412,7 +412,7 @@ export class PrismaMedicalHistorySubmissionRepository implements MedicalHistoryS
             ? [{ submittedAt: 'asc' }, { id: 'asc' }]
             : [{ createdAt: 'desc' }, { id: 'desc' }],
         take: limit,
-        include: summaryInclude(this.requireTenantId()),
+        include: summaryInclude(this.tenantContext.requireTenantId()),
       });
       return rows.map(toSummary);
     });
@@ -434,7 +434,7 @@ export class PrismaMedicalHistorySubmissionRepository implements MedicalHistoryS
     return this.prisma.runWithTenant(async (tx) => {
       const row = await tx.medicalHistorySubmission.findFirst({
         where: { id, patient: { deletedAt: null } },
-        include: summaryInclude(this.requireTenantId()),
+        include: summaryInclude(this.tenantContext.requireTenantId()),
       });
       if (!row) return null;
       return { submission: toEntity(row), summary: toSummary(row) };

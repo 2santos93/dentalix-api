@@ -592,7 +592,7 @@ export class PrismaSignatureRequestRepository implements SignatureRequestReposit
         where: { patientId },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         take: limit,
-        include: listInclude(this.requireTenantId()),
+        include: listInclude(this.tenantContext.requireTenantId()),
         omit: LIST_OMIT,
       }),
     );
@@ -603,7 +603,7 @@ export class PrismaSignatureRequestRepository implements SignatureRequestReposit
     const row = await this.prisma.runWithTenant((tx) =>
       tx.signatureRequest.findFirst({
         where: { id },
-        include: listInclude(this.requireTenantId()),
+        include: listInclude(this.tenantContext.requireTenantId()),
         omit: LIST_OMIT,
       }),
     );

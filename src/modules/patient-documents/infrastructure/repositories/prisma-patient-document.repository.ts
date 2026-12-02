@@ -224,7 +224,7 @@ export class PrismaPatientDocumentRepository implements PatientDocumentRepositor
    * con su nombre visible en esta clínica (SEC-015-bis).
    */
   async userNames(ids: string[]): Promise<Map<string, string>> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const users = await this.prisma.runWithTenant((tx) =>
       tx.user.findMany({
         where: { id: { in: ids } },

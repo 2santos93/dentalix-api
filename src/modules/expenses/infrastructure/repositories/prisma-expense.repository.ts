@@ -224,7 +224,7 @@ export class PrismaExpenseRepository implements ExpenseRepository {
 
   async userNames(ids: string[]): Promise<Map<string, string>> {
     if (ids.length === 0) return new Map();
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const users = await this.prisma.runWithTenant((tx) =>
       tx.user.findMany({
         where: { id: { in: ids } },

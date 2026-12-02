@@ -58,7 +58,7 @@ export class PrismaDataConsentRepository implements DataConsentRepository {
         where: { tenantId, patientId },
         // DX-058: desempate por id en el mismo milisegundo (consent-state).
         orderBy: [{ recordedAt: 'desc' }, { id: 'desc' }],
-        include: withRefs(this.requireTenantId()),
+        include: withRefs(this.tenantContext.requireTenantId()),
       }),
     );
     return rows.map(mapToEntity);

@@ -122,7 +122,9 @@ export class PrismaCancellationFeeRepository implements CancellationFeeRepositor
                 currency: true,
               },
             },
-            cancellationFee: { select: feeSelect(this.requireTenantId()) },
+            cancellationFee: {
+              select: feeSelect(this.tenantContext.requireTenantId()),
+            },
           },
         });
         if (!appointment) return null;
@@ -321,7 +323,7 @@ export class PrismaCancellationFeeRepository implements CancellationFeeRepositor
             planItemId: item.id,
             createdById: input.createdById,
           },
-          select: feeSelect(this.requireTenantId()),
+          select: feeSelect(this.tenantContext.requireTenantId()),
         });
         return { outcome: 'OK', fee: toRecord(fee) };
       });
@@ -352,7 +354,7 @@ export class PrismaCancellationFeeRepository implements CancellationFeeRepositor
             waiveReason: input.reason,
             createdById: input.createdById,
           },
-          select: feeSelect(this.requireTenantId()),
+          select: feeSelect(this.tenantContext.requireTenantId()),
         });
         return { outcome: 'OK', fee: toRecord(fee) };
       });
@@ -419,7 +421,7 @@ export class PrismaCancellationFeeRepository implements CancellationFeeRepositor
         }
         const voided = await tx.cancellationFee.findUniqueOrThrow({
           where: { id: fee.id },
-          select: feeSelect(this.requireTenantId()),
+          select: feeSelect(this.tenantContext.requireTenantId()),
         });
         return { outcome: 'OK', fee: toRecord(voided) };
       });

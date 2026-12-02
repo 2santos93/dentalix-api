@@ -219,7 +219,7 @@ export class PrismaPatientImplantRepository implements PatientImplantRepository 
     const row = await this.prisma.runWithTenant((tx) =>
       tx.patientImplant.create({
         data: { ...rest, tenantId, placedOn: fromDateOnly(placedOn) },
-        include: implantInclude(this.requireTenantId()),
+        include: implantInclude(this.tenantContext.requireTenantId()),
       }),
     );
     return mapRow(row);
@@ -230,7 +230,7 @@ export class PrismaPatientImplantRepository implements PatientImplantRepository 
       tx.patientImplant.findMany({
         where: { patientId },
         orderBy: [{ placedOn: 'desc' }, { createdAt: 'desc' }],
-        include: implantInclude(this.requireTenantId()),
+        include: implantInclude(this.tenantContext.requireTenantId()),
       }),
     );
     return rows.map(mapRow);
@@ -244,7 +244,7 @@ export class PrismaPatientImplantRepository implements PatientImplantRepository 
       tx.patientImplant.findMany({
         where: { patientId, placedOn: fromDateOnly(placedOn) },
         orderBy: [{ createdAt: 'asc' }],
-        include: implantInclude(this.requireTenantId()),
+        include: implantInclude(this.tenantContext.requireTenantId()),
       }),
     );
     return rows.map(mapRow);
@@ -254,7 +254,7 @@ export class PrismaPatientImplantRepository implements PatientImplantRepository 
     const row = await this.prisma.runWithTenant((tx) =>
       tx.patientImplant.findFirst({
         where: { id },
-        include: implantInclude(this.requireTenantId()),
+        include: implantInclude(this.tenantContext.requireTenantId()),
       }),
     );
     return row ? mapRow(row) : null;
@@ -279,7 +279,7 @@ export class PrismaPatientImplantRepository implements PatientImplantRepository 
       });
       const row = await tx.patientImplant.findFirst({
         where: { id },
-        include: implantInclude(this.requireTenantId()),
+        include: implantInclude(this.tenantContext.requireTenantId()),
       });
       if (!row) return { kind: 'NOT_FOUND' };
       if (count === 0) return { kind: 'ALREADY_VOIDED' };

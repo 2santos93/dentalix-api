@@ -210,7 +210,7 @@ export class PrismaPerioExamRepository implements PerioExamRepository {
     const rows = await this.prisma.runWithTenant((tx) =>
       tx.perioExam.findMany({
         where: { id: { in: [...ids] }, patientId, deletedAt: null },
-        include: examInclude(this.requireTenantId()),
+        include: examInclude(this.tenantContext.requireTenantId()),
       }),
     );
     return rows.map(mapRow);
@@ -223,7 +223,7 @@ export class PrismaPerioExamRepository implements PerioExamRepository {
     const row = await this.prisma.runWithTenant((tx) =>
       tx.perioExam.findFirst({
         where: { id, patientId, deletedAt: null },
-        include: examInclude(this.requireTenantId()),
+        include: examInclude(this.tenantContext.requireTenantId()),
       }),
     );
     return row ? mapRow(row) : null;
@@ -234,7 +234,7 @@ export class PrismaPerioExamRepository implements PerioExamRepository {
       tx.perioExam.findFirst({
         where: { patientId, deletedAt: null },
         orderBy: [{ examDate: 'desc' }, { createdAt: 'desc' }],
-        include: examInclude(this.requireTenantId()),
+        include: examInclude(this.tenantContext.requireTenantId()),
       }),
     );
     return row ? mapRow(row) : null;
@@ -258,7 +258,7 @@ export class PrismaPerioExamRepository implements PerioExamRepository {
             })),
           },
         },
-        include: examInclude(this.requireTenantId()),
+        include: examInclude(this.tenantContext.requireTenantId()),
       }),
     );
     return mapRow(row);
