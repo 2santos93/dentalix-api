@@ -3,6 +3,7 @@ import {
   BadRequestException,
   ConflictException,
   GoneException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -21,6 +22,7 @@ import type {
 } from '../../domain/ports/registration-repository.port';
 import type { RegistrationNotifier } from '../../domain/ports/registration-notifier.port';
 import { hashRegistrationToken } from '../registration-token';
+import { waitFor } from '../../../../../test/support/wait-for';
 
 const createClinic = jest.fn();
 const FAKE_TX = {} as Prisma.TransactionClient;
@@ -391,6 +393,70 @@ describe('RegisterClinicUseCase (DX-029)', () => {
     });
   });
 
+  describe('fallo del registro en segundo plano (DX-195, TST-023)', () => {
+    const EMAIL = 'dra.rodriguez@clinica-altamira.test';
+    const PRISMA_MESSAGE = `Unique constraint failed on the fields: (\`email\`) value ${EMAIL}`;
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    /** Lanza `accept` con un fallo en segundo plano y devuelve lo registrado. */
+    async function failedLog(failure: unknown): Promise<unknown[]> {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const notifier = makeNotifier();
+      notifier.withinRecipientQuota.mockRejectedValue(failure);
+      const uc = newUseCase(
+        makeRepo(),
+        new InMemoryPending(),
+        notifier,
+        realPassword,
+      );
+      await expect(
+        uc.accept({ ...INPUT, email: ` ${EMAIL.toUpperCase()} ` }),
+      ).resolves.toBeUndefined();
+      await waitFor(
+        () => warn.mock.calls.length > 0,
+        'el fallo en segundo plano llega al log',
+      );
+      expect(notifier.withinRecipientQuota).toHaveBeenCalledWith(EMAIL);
+      return warn.mock.calls.map((call) => call[0] as unknown);
+    }
+
+    it('registra registration.request_failed solo con el tipo de error: ni el email ni el mensaje de Prisma', async () => {
+      const logged = await failedLog(
+        new Prisma.PrismaClientKnownRequestError(PRISMA_MESSAGE, {
+          code: 'P2002',
+          clientVersion: 'test',
+          meta: { target: ['email'], value: EMAIL },
+        }),
+      );
+
+      expect(logged).toEqual([
+        {
+          event: 'registration.request_failed',
+          error: 'PrismaClientKnownRequestError',
+        },
+      ]);
+      const serialized = JSON.stringify(logged).toLowerCase();
+      expect(serialized).not.toContain(EMAIL);
+      expect(serialized).not.toContain('clinica-altamira');
+      expect(serialized).not.toContain('unique constraint');
+      expect(serialized).not.toContain('p2002');
+    });
+
+    it('un rechazo que no es un Error registra solo su tipo (typeof), nunca su contenido', async () => {
+      const logged = await failedLog(`fallo con ${EMAIL}`);
+
+      expect(logged).toEqual([
+        { event: 'registration.request_failed', error: 'string' },
+      ]);
+      expect(JSON.stringify(logged)).not.toContain(EMAIL);
+    });
+  });
+
   it('subdominio ocupado: 409 en español (el subdominio es público)', async () => {
     const repo = makeRepo({
       findTenantBySubdomain: () => Promise.resolve({ id: 't0' }),
@@ -404,6 +470,32 @@ describe('RegisterClinicUseCase (DX-029)', () => {
     await expect(uc.accept(INPUT)).rejects.toThrow(
       'Ese subdominio ya está en uso. Elige otro.',
     );
+  });
+
+  it('DX-195: dirección de la plataforma (www): 409 SUBDOMAIN_RESERVED en accept y execute, sin hash ni pendiente', async () => {
+    const password = {
+      hash: jest.fn().mockResolvedValue('H'),
+      verify: jest.fn(),
+    };
+    const pending = new InMemoryPending();
+    const notifier = makeNotifier();
+    const uc = newUseCase(makeRepo(), pending, notifier, password);
+    for (const run of [
+      () => uc.accept({ ...INPUT, subdomain: 'WWW' }),
+      () => uc.execute({ ...INPUT, subdomain: 'www' }),
+    ]) {
+      await expect(run()).rejects.toMatchObject({
+        status: 409,
+        response: {
+          code: 'SUBDOMAIN_RESERVED',
+          message:
+            'Esa dirección está reservada para la plataforma. Elige otra.',
+        },
+      });
+    }
+    expect(password.hash).not.toHaveBeenCalled();
+    expect(notifier.withinRecipientQuota).not.toHaveBeenCalled();
+    expect(pending.rows).toHaveLength(0);
   });
 
   describe('verify', () => {
@@ -456,6 +548,18 @@ describe('RegisterClinicUseCase (DX-029)', () => {
       await expect(
         uc.verify('A'.repeat(43), INPUT.password, REQ),
       ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('DX-195: un pendiente cuya dirección pasó a ser de la plataforma -> 409 SUBDOMAIN_RESERVED, sin consumirlo ni crear nada', async () => {
+      const { pending, uc, token } = await pendingWithToken();
+      // Pendiente guardado antes de que la dirección se reservara.
+      pending.rows[0].subdomain = 'api';
+
+      await expect(uc.verify(token, INPUT.password, REQ)).rejects.toMatchObject(
+        { status: 409, response: { code: 'SUBDOMAIN_RESERVED' } },
+      );
+      expect(createClinic).not.toHaveBeenCalled();
+      expect(pending.rows).toHaveLength(1);
     });
 
     it('contraseña distinta de la del registro -> el MISMO 404 genérico que un enlace desconocido, y el enlace sigue sirviendo', async () => {
