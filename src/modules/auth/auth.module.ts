@@ -65,12 +65,18 @@ import { LoginMfaController } from './presentation/login-mfa.controller';
 import { SecurityPolicyController } from './presentation/security-policy.controller';
 import { COUNTRY_WHITELIST } from '../locations/domain/ports/country-whitelist.port';
 import { PrismaCountryWhitelist } from '../locations/infrastructure/adapters/prisma-country-whitelist.adapter';
-import { CURRENCY_WHITELIST } from '../treatment-plans/domain/ports/currency-whitelist.port';
-import { PrismaCurrencyWhitelist } from '../treatment-plans/infrastructure/adapters/prisma-currency-whitelist.adapter';
+import { CurrencyWhitelistModule } from '../treatment-plans/currency-whitelist.module';
 
 @Module({
   // LoginLockoutModule: bloqueo del login por fallos (DX-048).
-  imports: [JwtAuthModule, EmailModule, JobsModule, LoginLockoutModule],
+  imports: [
+    // G1: la moneda de la primera sede tiene que estar en `currencies` (CURRENCY_WHITELIST).
+    CurrencyWhitelistModule,
+    JwtAuthModule,
+    EmailModule,
+    JobsModule,
+    LoginLockoutModule,
+  ],
   controllers: [
     AuthController,
     PasswordResetController,
@@ -128,8 +134,6 @@ import { PrismaCurrencyWhitelist } from '../treatment-plans/infrastructure/adapt
       useClass: PrismaRegistrationRepository,
     },
     { provide: REGISTRATION_NOTIFIER, useClass: EmailRegistrationNotifier },
-    // G1: la moneda de la primera sede tiene que estar en `currencies`.
-    { provide: CURRENCY_WHITELIST, useClass: PrismaCurrencyWhitelist },
     { provide: COUNTRY_WHITELIST, useClass: PrismaCountryWhitelist },
     // Recuperar la contraseña por email (DX-010).
     RequestPasswordResetUseCase,

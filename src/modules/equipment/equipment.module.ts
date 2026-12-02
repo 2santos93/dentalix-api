@@ -4,8 +4,7 @@ import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { ChairsModule } from '../chairs/chairs.module';
 import { LocationsModule } from '../locations/locations.module';
-import { CURRENCY_WHITELIST } from '../treatment-plans/domain/ports/currency-whitelist.port';
-import { PrismaCurrencyWhitelist } from '../treatment-plans/infrastructure/adapters/prisma-currency-whitelist.adapter';
+import { CurrencyWhitelistModule } from '../treatment-plans/currency-whitelist.module';
 import {
   CreateEquipmentUseCase,
   GetEquipmentUseCase,
@@ -29,7 +28,12 @@ import { EquipmentController } from './presentation/equipment.controller';
  * del equipo?» y el de sedes para su zona («hoy» de la sede).
  */
 @Module({
-  imports: [JwtAuthModule, LocationsModule, ChairsModule],
+  imports: [
+    CurrencyWhitelistModule,
+    JwtAuthModule,
+    LocationsModule,
+    ChairsModule,
+  ],
   controllers: [EquipmentController],
   providers: [
     ListEquipmentUseCase,
@@ -44,7 +48,6 @@ import { EquipmentController } from './presentation/equipment.controller';
     TenantContextInterceptor,
     { provide: EQUIPMENT_REPOSITORY, useClass: PrismaEquipmentRepository },
     { provide: EQUIPMENT_CLOCK, useValue: () => new Date() },
-    { provide: CURRENCY_WHITELIST, useClass: PrismaCurrencyWhitelist },
   ],
 })
 export class EquipmentModule {}

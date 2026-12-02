@@ -11,6 +11,10 @@ import { join, relative, sep } from 'node:path';
  * - `AuthenticatedRequest` → `shared/auth/authenticated-request.ts`.
  * - «hoy en la zona» y «zona válida» → `shared/time/civil-day.ts`
  *   (`todayIn`, `isValidTimeZone`).
+ * - BE-010: el adaptador `PrismaCurrencyWhitelist` solo lo registra
+ *   treatment-plans (`CurrencyWhitelistModule`, reexportado por
+ *   `TreatmentPlansModule`), y el cableado de payments no importa
+ *   infraestructura de otro módulo.
  */
 const SRC = join(__dirname, '..');
 
@@ -85,5 +89,26 @@ describe('utilidades compartidas de auth, tenancy y día civil (DX-112)', () => 
       // Hora de pared (con horas y minutos), no el día civil.
       'modules/location-schedule/application/business-hours.ts',
     ]);
+  });
+
+  it('el adaptador de monedas solo se importa dentro de treatment-plans (BE-010)', () => {
+    expect(
+      offenders(
+        /infrastructure\/adapters\/prisma-currency-whitelist\.adapter'/,
+      ),
+    ).toEqual(['modules/treatment-plans/currency-whitelist.module.ts']);
+  });
+
+  it('los módulos de payments no importan infraestructura de otro módulo (BE-010)', () => {
+    const wiring = production.filter(({ path }) =>
+      /^modules\/payments\/[^/]+\.module\.ts$/.test(path),
+    );
+    expect(wiring.length).toBeGreaterThan(0);
+    for (const { path, code } of wiring) {
+      expect({
+        path,
+        foreign: code.match(/from '\.\.\/[^']*\/infrastructure\/[^']*'/g),
+      }).toEqual({ path, foreign: null });
+    }
   });
 });

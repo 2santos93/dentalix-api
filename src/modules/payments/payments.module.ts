@@ -58,8 +58,6 @@ import { CollectionsModule } from '../collections/collections.module';
 import { EmailModule } from '../notifications/email/email.module';
 import { ExchangeModule } from '../exchange/exchange.module';
 import { TreatmentPlansModule } from '../treatment-plans/treatment-plans.module';
-import { CURRENCY_WHITELIST } from '../treatment-plans/domain/ports/currency-whitelist.port';
-import { PrismaCurrencyWhitelist } from '../treatment-plans/infrastructure/adapters/prisma-currency-whitelist.adapter';
 import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { PaymentAllocationsModule } from './payment-allocations.module';
@@ -192,10 +190,7 @@ import { PrismaExternalInvoiceRepository } from './infrastructure/repositories/p
     // Reloj inyectable (mismo patrón que ACCOUNT_STATEMENT_CLOCK): la ventana
     // de anulación de recepción depende de "hoy".
     { provide: PAYMENT_CLOCK, useValue: () => new Date() },
-    {
-      provide: CURRENCY_WHITELIST,
-      useClass: PrismaCurrencyWhitelist,
-    },
+    // CURRENCY_WHITELIST llega exportado por TreatmentPlansModule (DX-112).
   ],
   // Exported (additive) so DashboardModule can inject GetPaymentsTotalsUseCase
   // by class — same pattern as SalesModule exporting GetSalesTotalsUseCase.

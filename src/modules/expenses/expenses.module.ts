@@ -3,8 +3,7 @@ import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { StorageModule } from '../../shared/storage/storage.module';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
-import { CURRENCY_WHITELIST } from '../treatment-plans/domain/ports/currency-whitelist.port';
-import { PrismaCurrencyWhitelist } from '../treatment-plans/infrastructure/adapters/prisma-currency-whitelist.adapter';
+import { CurrencyWhitelistModule } from '../treatment-plans/currency-whitelist.module';
 import { ExpenseCategoryResolver } from './application/expense-category-resolver';
 import { ExpenseReceiptUploads } from './application/expense-receipt-uploads';
 import {
@@ -59,7 +58,12 @@ import { ExpensesController } from './presentation/expenses.controller';
  * /cash-sessions/current/outflows` vive aquí (`CashOutflowsController`).
  */
 @Module({
-  imports: [JwtAuthModule, StorageModule, CashSessionsModule],
+  imports: [
+    CurrencyWhitelistModule,
+    JwtAuthModule,
+    StorageModule,
+    CashSessionsModule,
+  ],
   controllers: [
     ExpenseReportsController,
     ExpensesController,
@@ -94,7 +98,6 @@ import { ExpensesController } from './presentation/expenses.controller';
       provide: EXPENSE_RECEIPT_UPLOAD_TTL,
       useValue: RECEIPT_UPLOAD_TTL_SECONDS,
     },
-    { provide: CURRENCY_WHITELIST, useClass: PrismaCurrencyWhitelist },
     { provide: EXPENSE_REPOSITORY, useClass: PrismaExpenseRepository },
     {
       provide: EXPENSE_SUMMARY_REPOSITORY,
