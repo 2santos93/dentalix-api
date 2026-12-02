@@ -155,7 +155,7 @@ export class WaitlistController {
   })
   @ApiConflictResponse({
     description:
-      'La entrada ya no está abierta, el horario está bloqueado o se solapa con otra cita',
+      'La entrada ya no está abierta, el horario está bloqueado o se solapa con otra cita. DX-471: hueco reservado (DX-446) para otros tipos y sin liberar: `code: RESERVED_SLOT` con `canOverride` (ADMIN y DENTIST reintentan con `overrideReason`)',
   })
   @ApiUnprocessableEntityResponse({
     description: 'Fuera del horario de la sede de la entrada',
@@ -175,6 +175,7 @@ export class WaitlistController {
         chairId: dto.chairId,
         reason: dto.reason,
         notes: dto.notes,
+        overrideReason: dto.overrideReason,
       },
       this.ctx(req),
     );

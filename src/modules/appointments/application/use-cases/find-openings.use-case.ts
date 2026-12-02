@@ -3,7 +3,9 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
+import { ClinicRole, ScheduleBlockKind } from '@prisma/client';
 import { APPOINTMENT_REPOSITORY } from '../../domain/ports/appointment-repository.port';
 import type { AppointmentRepository } from '../../domain/ports/appointment-repository.port';
 import {
@@ -43,6 +45,17 @@ import {
 import { assertAttendsAt } from '../../../staff/domain/provider-location';
 import { TenantContextService } from '../../../../shared/tenancy/tenant-context.service';
 import { holidayOn } from '../../../location-calendar/domain/holiday-rules';
+import {
+  RESERVED_TYPE_NOT_FOUND_MESSAGE,
+  canOverrideReserved,
+  evaluateReservedBlock,
+  reservedOpeningsWithin,
+} from '../../../schedule-blocks/domain/reserved-slot';
+import {
+  SCHEDULE_BLOCK_CLOCK,
+  systemScheduleBlockClock,
+  type ScheduleBlockClock,
+} from '../../../schedule-blocks/application/schedule-block-clock';
 
 export interface FindOpeningsInput {
   providerId: string;
@@ -57,12 +70,30 @@ export interface FindOpeningsInput {
   excludeAppointmentId?: string;
   /** DX-492: el hueco tiene que tener libre alguno de estos sillones. */
   chairIds?: string[];
+  /**
+   * DX-471: tipo de la cita que se busca. Un hueco reservado (DX-446) para
+   * ese tipo, o ya liberado, no ocupa; sin tipo, ocupa hasta liberarse.
+   */
+  appointmentTypeId?: string;
+  /**
+   * DX-471: además, los huecos que empiezan en un reservado sin liberar
+   * (`reserved: true`), para agendar igualmente con motivo. Solo si
+   * `actorRole` puede saltarse la reserva (ADMIN, odontólogo); si no, se ignora.
+   */
+  includeReserved?: boolean;
+  /** DX-471: rol de quien busca (del token, nunca del cliente). */
+  actorRole?: ClinicRole | null;
+}
+
+/** DX-471: un hueco que empieza en un reservado sin liberar (agendar con motivo). */
+export interface ReservedFlag {
+  reserved?: boolean;
 }
 
 export interface OpeningsView {
   timeZone: string;
   durationMinutes: number;
-  openings: (Opening | ChairOpening<ChairSummary>)[];
+  openings: ((Opening | ChairOpening<ChairSummary>) & ReservedFlag)[];
   truncated: boolean;
   /**
    * DX-533: la sede no tiene horario y se buscó dentro del de alta
@@ -106,6 +137,10 @@ export class FindOpeningsUseCase {
     // DX-233: solo donde el profesional trabaja en esa sede.
     private readonly availability: ProviderAvailabilityService,
     private readonly chairs: ChairAssignmentService,
+    // DX-471: «¿ya se liberó el reservado?» con el mismo reloj que agendar.
+    @Optional()
+    @Inject(SCHEDULE_BLOCK_CLOCK)
+    private readonly clock: ScheduleBlockClock = systemScheduleBlockClock,
   ) {}
 
   async execute(input: FindOpeningsInput): Promise<OpeningsView> {
@@ -169,7 +204,45 @@ export class FindOpeningsUseCase {
     const ranges = defaultHours ? DEFAULT_BUSINESS_HOURS : hours.ranges;
     const range = civilRangeInZone(input.from, input.to, timeZone);
 
-    const busy: Interval[] = [
+    // DX-471: el reloj de agendar decide si un reservado ya se liberó.
+    const now = this.clock();
+    if (input.appointmentTypeId !== undefined) {
+      const { types } = await this.blocks.reservedContext(
+        [input.appointmentTypeId],
+        [],
+      );
+      if (types.length === 0) {
+        throw new NotFoundException(RESERVED_TYPE_NOT_FOUND_MESSAGE);
+      }
+    }
+    const affecting = (
+      await this.blocks.list({
+        from: range.start,
+        to: range.end,
+        locationId: input.locationId,
+      })
+    ).filter((b) => blockAffects(b, input.providerId, input.locationId));
+    // DX-471: un reservado deja pasar su tipo y, liberado, cualquiera (la
+    // misma regla que al agendar, DX-446); los demás bloqueos ocupan siempre.
+    const pendingReserved = affecting.filter(
+      (b) =>
+        b.kind === ScheduleBlockKind.RESERVED &&
+        evaluateReservedBlock(b, {
+          appointmentTypeId: input.appointmentTypeId ?? null,
+          now,
+          timeZone,
+        }) === 'RESERVED',
+    );
+    const blocking = affecting.filter(
+      (b) =>
+        b.kind !== ScheduleBlockKind.RESERVED || pendingReserved.includes(b),
+    );
+    const withReserved =
+      input.includeReserved === true &&
+      canOverrideReserved(input.actorRole ?? null) &&
+      pendingReserved.length > 0;
+
+    const busyBase: Interval[] = [
       ...(await this.appointments.findOverlapping(
         input.providerId,
         range.start,
@@ -184,14 +257,12 @@ export class FindOpeningsUseCase {
             input.excludeAppointmentId,
           )
         : []),
-      ...(
-        await this.blocks.list({
-          from: range.start,
-          to: range.end,
-          locationId: input.locationId,
-        })
-      ).filter((b) => blockAffects(b, input.providerId, input.locationId)),
+      ...blocking.filter((b) => !pendingReserved.includes(b)),
     ].map((i) => ({ start: i.start, end: i.end }));
+    const busy: Interval[] = [
+      ...busyBase,
+      ...pendingReserved.map((b) => ({ start: b.start, end: b.end })),
+    ];
 
     const providerRangesOn = await this.availability.rangesByDay(
       input.providerId,
@@ -213,30 +284,47 @@ export class FindOpeningsUseCase {
     }
     const closed = new Set(holidays.map((h) => h.date));
 
-    const now = new Date();
-    const openingsWith = (extraBusy: readonly Interval[]) =>
+    const openingsWith = (
+      extraBusy: readonly Interval[],
+      base: readonly Interval[] = busy,
+    ) =>
       findOpenings({
         fromDay: input.from,
         toDay: input.to,
         timeZone,
         ranges,
-        busy: [...busy, ...extraBusy],
+        busy: [...base, ...extraBusy],
         durationMinutes: input.durationMinutes,
         now,
         providerRangesOn,
         isClosedDay: (day) => closed.has(day),
       });
 
+    // DX-471: huecos que empiezan en un reservado sin liberar, con lo demás
+    // libre (sin la reserva como ocupado), para «Agendar igualmente».
+    const reservedFrom = (extraBusy: readonly Interval[]) =>
+      reservedOpeningsWithin(
+        openingsWith(extraBusy, busyBase).openings,
+        pendingReserved,
+        input.durationMinutes,
+        now,
+      );
+
     if (chairs.length === 0) {
+      const strict = openingsWith([]);
       return {
         timeZone,
         durationMinutes: input.durationMinutes,
         defaultHours,
         holidays,
-        ...openingsWith([]),
+        truncated: strict.truncated,
+        openings: withReserved
+          ? sortByStart([...strict.openings, ...reservedFrom([])])
+          : strict.openings,
       };
     }
     const perChair = [];
+    const reservedPerChair = [];
     for (const chair of chairs) {
       const occupied = await this.appointments.findOverlappingForChair(
         chair.id,
@@ -244,17 +332,33 @@ export class FindOpeningsUseCase {
         range.end,
         input.excludeAppointmentId,
       );
-      perChair.push({
-        chair: { id: chair.id, name: chair.name, active: chair.active },
-        result: openingsWith(occupied),
-      });
+      const summary = { id: chair.id, name: chair.name, active: chair.active };
+      perChair.push({ chair: summary, result: openingsWith(occupied) });
+      if (withReserved) {
+        for (const opening of reservedFrom(occupied)) {
+          reservedPerChair.push({ ...opening, chair: summary });
+        }
+      }
     }
+    const merged = mergeChairOpenings(perChair);
+    // Un reservado por hora: el primer sillón libre que lo cubre.
+    const seen = new Set<number>();
+    const reservedOpenings = reservedPerChair.filter((o) => {
+      if (seen.has(o.start.getTime())) return false;
+      seen.add(o.start.getTime());
+      return true;
+    });
     return {
       timeZone,
       durationMinutes: input.durationMinutes,
       defaultHours,
       holidays,
-      ...mergeChairOpenings(perChair),
+      truncated: merged.truncated,
+      openings: sortByStart([...merged.openings, ...reservedOpenings]),
     };
   }
+}
+
+function sortByStart<T extends Interval>(openings: T[]): T[] {
+  return openings.sort((a, b) => a.start.getTime() - b.start.getTime());
 }

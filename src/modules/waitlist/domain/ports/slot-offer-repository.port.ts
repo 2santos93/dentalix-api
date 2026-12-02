@@ -42,6 +42,11 @@ export interface PublicSlotOffer {
   currentAppointmentStart: Date | null;
   /** Tipo de la entrada de pendientes, si sigue activo (la cita nace con él). */
   appointmentTypeId: string | null;
+  /**
+   * DX-471: el tipo de la cita que ocuparía el hueco (el de la entrada o el de
+   * la cita que se adelanta): decide si cabe en un hueco reservado (DX-446).
+   */
+  bookingTypeId: string | null;
 }
 
 export interface ClinicBrandingRow {

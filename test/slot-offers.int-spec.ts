@@ -1232,4 +1232,104 @@ describe('oferta de hueco por enlace (int, DX-435)', () => {
       ).toBe(1);
     });
   });
+  describe('DX-471: hueco reservado (DX-446) al aceptar', () => {
+    // 15:00–15:30Z = 11:00–11:30 en Caracas; se libera a las 09:00 (13:00Z).
+    async function reservedSetup(releaseAtMinute: number | null) {
+      const urgent = await owner.appointmentType.create({
+        data: {
+          tenantId: a.tenantId,
+          name: `Urgencia ${randomUUID().slice(0, 6)}`,
+          durationMinutes: 30,
+          color: '#dc2626',
+          isUrgent: true,
+        },
+      });
+      const block = await owner.scheduleBlock.create({
+        data: {
+          tenantId: a.tenantId,
+          locationId: a.locationId,
+          providerId: DOCTOR,
+          start: at('15:00'),
+          end: at('15:30'),
+          kind: 'RESERVED',
+          reservedForTypeIds: [urgent.id],
+          releaseAtMinute,
+        },
+      });
+      return { urgent, block };
+    }
+    async function teardown(ids: { urgentId: string; blockId: string }) {
+      await owner.auditEvent.deleteMany({ where: { tenantId: a.tenantId } });
+      await owner.waitlistOffer.deleteMany({ where: { tenantId: a.tenantId } });
+      await owner.appointment.deleteMany({ where: { tenantId: a.tenantId } });
+      await owner.appointmentWaitlistEntry.deleteMany({
+        where: { tenantId: a.tenantId },
+      });
+      await owner.scheduleBlock.delete({ where: { id: ids.blockId } });
+      await owner.appointmentType.delete({ where: { id: ids.urgentId } });
+    }
+
+    it('una entrada de un tipo permitido acepta; otra sin ese tipo ve el hueco no disponible', async () => {
+      const { urgent, block } = await reservedSetup(null);
+      try {
+        const other = await offerToEntry(a, 1);
+        expect(
+          (await inClinic(a, () => acceptOffer.execute(other.token, META)))
+            .state,
+        ).toBe('UNAVAILABLE');
+        await owner.waitlistOffer.deleteMany({
+          where: { tenantId: a.tenantId },
+        });
+        const allowed = await offerToEntry(a, 0);
+        await owner.appointmentWaitlistEntry.update({
+          where: { id: allowed.entryId },
+          data: { appointmentTypeId: urgent.id },
+        });
+        expect(
+          (await inClinic(a, () => acceptOffer.execute(allowed.token, META)))
+            .state,
+        ).toBe('ACCEPTED');
+        const created = await owner.appointment.findFirstOrThrow({
+          where: { tenantId: a.tenantId, patientId: a.patientIds[0] },
+        });
+        expect(created).toMatchObject({
+          start: at('15:00'),
+          appointmentTypeId: urgent.id,
+        });
+      } finally {
+        await teardown({ urgentId: urgent.id, blockId: block.id });
+      }
+    });
+
+    it('ya liberado (hora de la sede), acepta cualquier tipo', async () => {
+      const { urgent, block } = await reservedSetup(9 * 60);
+      try {
+        const after = new AcceptSlotOfferUseCase(
+          repo,
+          noSchedule,
+          new PrismaScheduleBlockRepository(prisma, tenantContext),
+          availability,
+          () => at('14:00'),
+          tenantContext,
+        );
+        const before = new AcceptSlotOfferUseCase(
+          repo,
+          noSchedule,
+          new PrismaScheduleBlockRepository(prisma, tenantContext),
+          availability,
+          () => at('12:00'),
+          tenantContext,
+        );
+        const offer = await offerToEntry(a, 1);
+        expect(
+          (await inClinic(a, () => before.execute(offer.token, META))).state,
+        ).toBe('UNAVAILABLE');
+        expect(
+          (await inClinic(a, () => after.execute(offer.token, META))).state,
+        ).toBe('ACCEPTED');
+      } finally {
+        await teardown({ urgentId: urgent.id, blockId: block.id });
+      }
+    });
+  });
 });

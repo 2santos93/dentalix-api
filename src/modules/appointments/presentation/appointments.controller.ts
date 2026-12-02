@@ -456,7 +456,7 @@ export class AppointmentsController {
   @ApiOkResponse({
     type: OpeningsDto,
     description:
-      'DX-122 «Buscar hueco»: huecos del profesional dentro del horario de la sede (su zona horaria), fuera de bloqueos y sin solape con sus citas (ni con las del paciente, si se indica). Nunca en el pasado. DX-492: con `chairIds`, solo los huecos con alguno de esos sillones libre, y cada hueco lleva el suyo en `chair`.',
+      'DX-122 «Buscar hueco»: huecos del profesional dentro del horario de la sede (su zona horaria), fuera de bloqueos y sin solape con sus citas (ni con las del paciente, si se indica). Nunca en el pasado. DX-471: un hueco reservado (DX-446) cuenta como libre para su tipo (`appointmentTypeId`) o ya liberado; con `includeReserved`, ADMIN y DENTIST ven además los que empiezan en un reservado sin liberar (`reserved: true`). DX-492: con `chairIds`, solo los huecos con alguno de esos sillones libre, y cada hueco lleva el suyo en `chair`.',
   })
   @ApiBadRequestResponse({
     description:
@@ -464,9 +464,12 @@ export class AppointmentsController {
   })
   @ApiNotFoundResponse({
     description:
-      'Sede, profesional, paciente, cita a excluir o sillón de otra clínica',
+      'Sede, profesional, paciente, cita a excluir, sillón o tipo de cita (DX-471) de otra clínica',
   })
-  openings(@Query() query: OpeningsQueryDto): Promise<OpeningsView> {
+  openings(
+    @Query() query: OpeningsQueryDto,
+    @Req() req: AuthenticatedHttpRequest,
+  ): Promise<OpeningsView> {
     return this.findOpenings.execute({
       providerId: query.providerId,
       locationId: query.locationId,
@@ -476,6 +479,9 @@ export class AppointmentsController {
       patientId: query.patientId,
       excludeAppointmentId: query.excludeAppointmentId,
       chairIds: query.chairIds,
+      appointmentTypeId: query.appointmentTypeId,
+      includeReserved: query.includeReserved,
+      actorRole: this.auditContext(req)?.actor.role ?? null,
     });
   }
 
