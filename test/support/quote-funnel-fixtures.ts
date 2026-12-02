@@ -8,6 +8,7 @@ import {
   TreatmentPlanStatus,
 } from '@prisma/client';
 import { ReportSeeder } from './reports-fixtures';
+import { purgeTenants } from './tenant-purge';
 
 /**
  * DX-558: presupuestos fijos para el «Embudo de presupuestos», sembrados por
@@ -69,6 +70,9 @@ export interface FunnelClinic {
 }
 
 export function quoteFunnelSeeding(raw: PrismaClient) {
+  /** Clínicas sembradas por este `quoteFunnelSeeding`, para `purge()`. */
+  const tenantIds: string[] = [];
+
   function withoutTriggers<T>(
     fn: (tx: Prisma.TransactionClient) => Promise<T>,
   ): Promise<T> {
@@ -87,6 +91,7 @@ export function quoteFunnelSeeding(raw: PrismaClient) {
     const tenant = await raw.tenant.create({
       data: { name: subdomain, subdomain, catalogCurrency: 'USD' },
     });
+    tenantIds.push(tenant.id);
     const seed = new ReportSeeder(raw, tenant.id);
     const main = await seed.location('Sede principal');
     const norte = await seed.location('Sede Norte');
@@ -275,9 +280,30 @@ export function quoteFunnelSeeding(raw: PrismaClient) {
     return userId;
   }
 
+  /**
+   * DX-495-quater: borra al terminar la suite las clínicas sembradas aquí con
+   * todas sus filas (`purgeTenants`) y los usuarios de sus membresías (los
+   * crea `ReportSeeder`, uno por clínica y profesional). Sin esto, las filas
+   * —enlaces de baja, avisos, emails— quedan en la BD de test y estorban a
+   * las suites que cuentan filas globales.
+   */
+  async function purge(): Promise<void> {
+    if (tenantIds.length === 0) return;
+    const memberships = await raw.clinicMembership.findMany({
+      where: { tenantId: { in: tenantIds } },
+      select: { userId: true },
+    });
+    await purgeTenants(raw, tenantIds);
+    await raw.user.deleteMany({
+      where: { id: { in: memberships.map((m) => m.userId) } },
+    });
+    tenantIds.length = 0;
+  }
+
   return {
     withoutTriggers,
     clinic,
+    purge,
     plan,
     scheduleItem,
     allocate,

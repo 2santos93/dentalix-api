@@ -35,6 +35,7 @@ import {
 } from '../src/modules/reminders/application/plan-reminders';
 import { OptOutByMessageUseCase } from '../src/modules/reminders/application/use-cases/reminder-opt-out.use-cases';
 import { CapturingMailer } from './support/capture-mailer';
+import { purgeTenantsBySubdomain } from './support/tenant-purge';
 import { waitFor } from './support/wait-for';
 import {
   REGIONAL_CARACAS_FIXTURE,
@@ -103,35 +104,13 @@ async function seedClinic(subdomain: string): Promise<Clinic> {
   };
 }
 
+// DX-495-quater: la purga común (`purgeTenantsBySubdomain`) borra todas las
+// tablas de clínica; la lista a mano dejaba jobs y auditoría de la clínica.
 async function cleanup(): Promise<void> {
-  const tenants = await owner.tenant.findMany({
-    where: { subdomain: { in: SUBDOMAINS } },
-    select: { id: true },
-  });
-  const ids = tenants.map((t) => t.id);
-  const where = { tenantId: { in: ids } };
-  await owner.appointmentReminder.deleteMany({ where });
-  await owner.outboundMessage.deleteMany({ where });
-  await owner.emailOutbox.deleteMany({ where });
-  await owner.appointmentConfirmation.deleteMany({ where });
-  await owner.appointment.deleteMany({ where });
-  // DX-564: los tipos con indicaciones previas.
-  await owner.appointmentType.deleteMany({ where });
-  // DX-291: la versión de la política que llevó el recordatorio.
-  await owner.cancellationPolicyVersion.deleteMany({ where });
-  await owner.locationReminderSettings.deleteMany({ where });
-  await owner.patient.deleteMany({ where });
-  await owner.clinicMembership.deleteMany({ where });
-  // El spec arranca la app real con sus workers: el job de la agenda de
-  // contingencia (DX-339) puede dejar una foto de la sede mientras corre, y su
-  // FK impediría borrar la sede. Depende del reloj: por eso solo falla a veces.
-  await owner.contingencyAgendaSnapshot.deleteMany({ where });
-  await owner.location.deleteMany({ where });
-  await owner.job.deleteMany({ where });
+  await purgeTenantsBySubdomain(owner, SUBDOMAINS);
   await owner.user.deleteMany({
     where: { email: { in: SUBDOMAINS.map((s) => `doc@${s}.test`) } },
   });
-  await owner.tenant.deleteMany({ where: { id: { in: ids } } });
 }
 
 describe('DX-026 · recordatorios automáticos por email (int)', () => {
@@ -288,10 +267,11 @@ describe('DX-026 · recordatorios automáticos por email (int)', () => {
     b = await app();
   });
 
+  // Primero se cierran las apps: sus workers aún escriben jobs y auditoría.
   afterAll(async () => {
-    await cleanup();
     await a?.close();
     await b?.close();
+    await cleanup();
     await owner.$disconnect();
     Logger.overrideLogger(true);
   });
