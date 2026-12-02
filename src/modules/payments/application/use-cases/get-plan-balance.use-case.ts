@@ -275,8 +275,22 @@ export class GetPlanBalanceUseCase {
     // Throws NotFoundException when the plan is absent, soft-deleted, or
     // belongs to another tenant.
     const plan = await this.getTreatmentPlan.execute(treatmentPlanId);
-    const payments = await this.repo.listByPlan(treatmentPlanId);
-    return this.computeOne(plan, plan.items, payments);
+    // DX-044 (DB-007): UNA consulta de abonos: los de la moneda del plan ya
+    // sumados en la BD (no necesitan conversión) y los de otra moneda uno a
+    // uno; las tasas de sus días, en otra sola lectura (el calculador las
+    // precarga). Ninguna de las dos crece con el número de abonos.
+    const paid = await this.repo.balancePayments(
+      treatmentPlanId,
+      plan.currency,
+    );
+    const result = await this.computeOne(
+      plan,
+      plan.items,
+      paid.otherCurrency,
+      new Map(),
+      paid.paidInPlanCurrency,
+    );
+    return { ...result, paymentsCount: paid.count };
   }
 
   /**
@@ -324,12 +338,20 @@ export class GetPlanBalanceUseCase {
     planItems: PlanBalanceInput['items'],
     payments: PlanPayment[],
     baseOf: ReadonlyMap<string, number> = new Map(),
+    paidKnown?: number,
   ): Promise<GetPlanBalanceResult> {
     const creditMovements = this.credit
       ? await this.credit.netCredit(plan.id, plan.currency)
       : 0;
     const balances = await this.calculator.computeMany([
-      { plan, items: planItems, payments, baseOf, creditMovements },
+      {
+        plan,
+        items: planItems,
+        payments,
+        baseOf,
+        creditMovements,
+        ...(paidKnown !== undefined ? { paidKnown } : {}),
+      },
     ]);
     return balances.get(plan.id)!;
   }

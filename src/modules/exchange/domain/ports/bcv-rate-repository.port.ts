@@ -13,6 +13,15 @@ export interface BcvRateRepository {
    * siempre que no sea anterior a `oldest` (`null` si no hay ninguna así).
    */
   inForce(date: string, oldest: string): Promise<BcvRateSnapshot | null>;
+
+  /**
+   * DX-044 (DB-007): `inForce(día, bcvOldestValueDate(día))` de VARIOS días
+   * en una sola lectura, por día (sin tasa en su ventana, no aparece).
+   * Opcional: sin él, día a día.
+   */
+  inForceOnDays?(
+    dates: readonly string[],
+  ): Promise<Map<string, BcvRateSnapshot>>;
   /** La guardada con fecha valor <= `valueDate` más reciente (la de comparar). */
   latestUpTo(valueDate: string): Promise<BcvRateSnapshot | null>;
   /** La de fecha valor más reciente que se guardó, sea del día que sea. */

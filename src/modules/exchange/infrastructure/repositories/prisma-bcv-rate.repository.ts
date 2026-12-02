@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../../shared/prisma/prisma.service';
-import type { BcvRateSnapshot } from '../../domain/bcv-rate';
+import {
+  bcvOldestValueDate,
+  type BcvRateSnapshot,
+} from '../../domain/bcv-rate';
 import type { BcvRateRepository } from '../../domain/ports/bcv-rate-repository.port';
 
 type Row = Prisma.BcvRateSnapshotGetPayload<Record<string, never>>;
@@ -36,6 +39,37 @@ export class PrismaBcvRateRepository implements BcvRateRepository {
       orderBy: { valueDate: 'desc' },
     });
     return row ? toSnapshot(row) : null;
+  }
+
+  /**
+   * DX-044 (DB-007): `inForce` de varios días en UNA lectura: las tasas con
+   * fecha valor entre la ventana más antigua y el día más reciente, y por
+   * cada día la última con fecha valor ≤ él y dentro de SU ventana.
+   */
+  async inForceOnDays(
+    dates: readonly string[],
+  ): Promise<Map<string, BcvRateSnapshot>> {
+    const byDay = new Map<string, BcvRateSnapshot>();
+    if (dates.length === 0) return byDay;
+    const days = [...dates].sort();
+    const rows = await this.prisma.bcvRateSnapshot.findMany({
+      where: {
+        valueDate: {
+          gte: toDateColumn(bcvOldestValueDate(days[0])),
+          lte: toDateColumn(days[days.length - 1]),
+        },
+      },
+      orderBy: { valueDate: 'desc' },
+    });
+    const snapshots = rows.map(toSnapshot);
+    for (const day of days) {
+      const oldest = bcvOldestValueDate(day);
+      const found = snapshots.find(
+        (s) => s.valueDate <= day && s.valueDate >= oldest,
+      );
+      if (found) byDay.set(day, found);
+    }
+    return byDay;
   }
 
   async latestUpTo(valueDate: string): Promise<BcvRateSnapshot | null> {

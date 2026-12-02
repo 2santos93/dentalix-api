@@ -13,7 +13,12 @@ import {
   openLockOverride,
   recordLockOverride,
 } from '../../../financial-lock/infrastructure/financial-lock-tx';
-import { CashSessionStatus, Prisma, TreatmentPlanStatus } from '@prisma/client';
+import {
+  CashSessionStatus,
+  type ExchangeRateSource,
+  Prisma,
+  TreatmentPlanStatus,
+} from '@prisma/client';
 import {
   isPlanBillable,
   notBillableMessage,
@@ -64,6 +69,8 @@ import {
   PaymentVoidAudit,
   PaymentVoidTarget,
   ReceivedPayment,
+  ReceivedPaymentGroup,
+  PlanBalancePayments,
   ReferenceMatch,
   SplitPaymentRecord,
   ReceiptBalanceInTx,
@@ -169,6 +176,12 @@ interface InsertedLine {
 interface PeriodScope {
   where: Prisma.PaymentWhereInput;
   timeZoneOf: (locationId: string) => string;
+  /**
+   * DX-044: lo mismo que `where`, en SQL (para un agregado en `$queryRaw`):
+   * la condición sobre `p`, y la zona de cada sede del alcance.
+   */
+  sql: Prisma.Sql;
+  zones: ReadonlyMap<string, string>;
 }
 
 /**
@@ -465,9 +478,17 @@ export class PrismaPaymentRepository implements PaymentRepository {
       lt: b.end,
     });
 
+    const configured = zones.configured;
+    const paidAtSql = (b: { start: Date; end: Date }) =>
+      Prisma.sql`p."paidAt" >= ${b.start} AND p."paidAt" < ${b.end}`;
     if (branches.length === 0) {
       // Sin sedes visibles no puede haber abonos (FK a la sede): nada casa.
-      return { where: { id: { in: [] } }, timeZoneOf };
+      return {
+        where: { id: { in: [] } },
+        timeZoneOf,
+        sql: Prisma.sql`FALSE`,
+        zones: configured,
+      };
     }
     if (branches.length === 1) {
       // Una sola zona: un rango, acotado a las sedes del alcance si lo hay.
@@ -480,6 +501,11 @@ export class PrismaPaymentRepository implements PaymentRepository {
       return {
         where: { ...locationScope, paidAt: paidAtIn(branches[0]) },
         timeZoneOf,
+        sql:
+          scopeIds === undefined
+            ? paidAtSql(branches[0])
+            : Prisma.sql`p."locationId" = ANY(${scopeIds}::uuid[]) AND ${paidAtSql(branches[0])}`,
+        zones: configured,
       };
     }
     return {
@@ -490,6 +516,14 @@ export class PrismaPaymentRepository implements PaymentRepository {
         })),
       },
       timeZoneOf,
+      sql: Prisma.sql`(${Prisma.join(
+        branches.map(
+          (b) =>
+            Prisma.sql`(p."locationId" = ANY(${b.locationIds}::uuid[]) AND ${paidAtSql(b)})`,
+        ),
+        ' OR ',
+      )})`,
+      zones: configured,
     };
   }
 
@@ -1210,11 +1244,12 @@ export class PrismaPaymentRepository implements PaymentRepository {
   }
 
   async proofKeyInUse(key: string): Promise<boolean> {
-    const count = await this.prisma.runWithTenant((tx) =>
-      tx.paymentProof.count({
+    // DX-044 (DB-019): una sentencia, una ida y vuelta.
+    const [count] = await this.prisma.readWithTenant((db) => [
+      db.paymentProof.count({
         where: { tenantId: this.requireTenantId(), key },
       }),
-    );
+    ]);
     return count > 0;
   }
 
@@ -1328,6 +1363,73 @@ export class PrismaPaymentRepository implements PaymentRepository {
     });
   }
 
+  async balancePayments(
+    treatmentPlanId: string,
+    planCurrency: string,
+  ): Promise<PlanBalancePayments> {
+    return this.prisma.runWithTenant(async (tx) => {
+      // Una sentencia: la fila resumen (id NULL) con la suma y el conteo de
+      // los abonos en la moneda del plan, y los de otra moneda uno a uno.
+      const rows = await tx.$queryRaw<
+        {
+          id: string | null;
+          amount: Prisma.Decimal | null;
+          count: number;
+          currency: string;
+          locationId: string | null;
+          paidAt: Date | null;
+          exchangeRateCurrency: string | null;
+          exchangeRateFrom: Prisma.Decimal | null;
+          exchangeRateTo: Prisma.Decimal | null;
+          exchangeRateSource: ExchangeRateSource | null;
+          exchangeRateDate: Date | null;
+        }[]
+      >`
+        (SELECT NULL::uuid AS "id", sum(p."amount") AS "amount",
+                count(*)::int AS "count", ${planCurrency}::text AS "currency",
+                NULL::uuid AS "locationId", NULL::timestamp AS "paidAt",
+                NULL::text AS "exchangeRateCurrency",
+                NULL::numeric AS "exchangeRateFrom", NULL::numeric AS "exchangeRateTo",
+                NULL::"ExchangeRateSource" AS "exchangeRateSource",
+                NULL::date AS "exchangeRateDate"
+           FROM "payments" p
+          WHERE p."treatmentPlanId" = ${treatmentPlanId}::uuid
+            AND p."deletedAt" IS NULL
+            AND p."currency" = ${planCurrency})
+        UNION ALL
+        (SELECT p."id", p."amount", 1, p."currency", p."locationId", p."paidAt",
+                p."exchangeRateCurrency", p."exchangeRateFrom", p."exchangeRateTo",
+                p."exchangeRateSource", p."exchangeRateDate"
+           FROM "payments" p
+          WHERE p."treatmentPlanId" = ${treatmentPlanId}::uuid
+            AND p."deletedAt" IS NULL
+            AND p."currency" <> ${planCurrency}
+          ORDER BY p."paidAt" DESC, p."createdAt" DESC, p."id" DESC)`;
+      const summary = rows.find((r) => r.id === null);
+      const others = rows.filter((r) => r.id !== null);
+      const zoneOf =
+        others.length === 0
+          ? () => 'UTC'
+          : await resolveLocationTimeZones(
+              tx,
+              this.requireTenantId(),
+              others.map((r) => r.locationId!),
+            );
+      return {
+        count: (summary?.count ?? 0) + others.length,
+        paidInPlanCurrency: summary?.amount?.toNumber() ?? 0,
+        otherCurrency: others.map((r) => ({
+          id: r.id!,
+          amount: r.amount!.toNumber(),
+          currency: r.currency,
+          paidOn: civilDateIn(r.paidAt!, zoneOf(r.locationId!)),
+          exchangeRateCurrency: r.exchangeRateCurrency,
+          frozenRate: frozenRateOf(r),
+        })),
+      };
+    });
+  }
+
   findReferenceMatches(params: {
     paymentMethodId: string;
     referenceNormalized: string;
@@ -1335,36 +1437,40 @@ export class PrismaPaymentRepository implements PaymentRepository {
     to: Date;
   }): Promise<ReferenceMatch[]> {
     // payments_tenant_method_reference_idx (tenantId por RLS y el filtro).
-    return this.prisma.runWithTenant(async (tx) => {
-      const rows = await tx.payment.findMany({
-        where: {
-          tenantId: this.requireTenantId(),
-          paymentMethodId: params.paymentMethodId,
-          referenceNormalized: params.referenceNormalized,
-          paidAt: { gte: params.from, lte: params.to },
-          deletedAt: null,
-        },
-        select: {
-          id: true,
-          paidAt: true,
-          amount: true,
-          currency: true,
-          receipt: RECEIPT_NUMBER_SELECT,
-          splitHead: { select: { receipt: RECEIPT_NUMBER_SELECT } },
-        },
-        orderBy: [{ paidAt: 'desc' }, { id: 'desc' }],
-        take: 5,
-      });
-      return rows.map((row) => ({
-        id: row.id,
-        paidAt: row.paidAt,
-        amount: row.amount.toNumber(),
-        currency: row.currency,
-        receiptNumber: receiptNumberOf(
-          row.receipt ?? row.splitHead?.receipt ?? null,
-        ),
-      }));
-    });
+    // DX-044 (DB-019): una sentencia, una ida y vuelta.
+    return this.prisma
+      .readWithTenant((db) => [
+        db.payment.findMany({
+          where: {
+            tenantId: this.requireTenantId(),
+            paymentMethodId: params.paymentMethodId,
+            referenceNormalized: params.referenceNormalized,
+            paidAt: { gte: params.from, lte: params.to },
+            deletedAt: null,
+          },
+          select: {
+            id: true,
+            paidAt: true,
+            amount: true,
+            currency: true,
+            receipt: RECEIPT_NUMBER_SELECT,
+            splitHead: { select: { receipt: RECEIPT_NUMBER_SELECT } },
+          },
+          orderBy: [{ paidAt: 'desc' }, { id: 'desc' }],
+          take: 5,
+        }),
+      ])
+      .then(([rows]) =>
+        rows.map((row) => ({
+          id: row.id,
+          paidAt: row.paidAt,
+          amount: row.amount.toNumber(),
+          currency: row.currency,
+          receiptNumber: receiptNumberOf(
+            row.receipt ?? row.splitHead?.receipt ?? null,
+          ),
+        })),
+      );
   }
 
   async findOpeningBalance(id: string): Promise<OpeningBalanceTarget | null> {
@@ -1650,6 +1756,66 @@ export class PrismaPaymentRepository implements PaymentRepository {
         return payments.map((payment) =>
           mapToEntity(payment, scope.timeZoneOf(payment.locationId)),
         );
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
+  }
+
+  /**
+   * DX-044 (DB-007): `listReceivedInRange` agregado en la BD. El día civil de
+   * cada abono se calcula en SQL con la zona de SU sede (la misma que
+   * `periodScope` leyó, pasada como tabla `unnest`), y se agrupa por lo que
+   * decide su conversión: día, moneda, importe y tasa congelada. Una
+   * consulta de abonos (más la de zonas de `periodScope`), sin filas
+   * completas ni includes.
+   */
+  async aggregateReceivedInRange(
+    params: ListPaymentsReceivedInRangeParams,
+  ): Promise<ReceivedPaymentGroup[]> {
+    return this.prisma.runWithTenant(
+      async (tx) => {
+        const scope = await this.periodScope(tx, params);
+        if (scope.zones.size === 0) return [];
+        const ids = [...scope.zones.keys()];
+        const zones = ids.map((id) => scope.zones.get(id)!);
+        const rows = await tx.$queryRaw<
+          {
+            currency: string;
+            paidOn: string;
+            amount: Prisma.Decimal;
+            exchangeRateCurrency: string | null;
+            exchangeRateFrom: Prisma.Decimal | null;
+            exchangeRateTo: Prisma.Decimal | null;
+            exchangeRateSource: ExchangeRateSource | null;
+            exchangeRateDate: Date | null;
+            count: number;
+          }[]
+        >`
+          SELECT p."currency",
+                 to_char((p."paidAt" AT TIME ZONE 'UTC') AT TIME ZONE z."zone", 'YYYY-MM-DD') AS "paidOn",
+                 p."amount",
+                 p."exchangeRateCurrency",
+                 p."exchangeRateFrom",
+                 p."exchangeRateTo",
+                 p."exchangeRateSource",
+                 p."exchangeRateDate",
+                 count(*)::int AS "count"
+            FROM "payments" p
+            JOIN unnest(${ids}::uuid[], ${zones}::text[]) AS z("locationId", "zone")
+              ON z."locationId" = p."locationId"
+           WHERE p."tenantId" = ${this.requireTenantId()}::uuid
+             AND p."deletedAt" IS NULL
+             AND ${scope.sql}
+           GROUP BY 1, 2, 3, 4, 5, 6, 7, 8
+           ORDER BY 2, 1, 3`;
+        return rows.map((row) => ({
+          currency: row.currency,
+          paidOn: row.paidOn,
+          amount: row.amount.toNumber(),
+          exchangeRateCurrency: row.exchangeRateCurrency,
+          frozenRate: frozenRateOf(row),
+          count: row.count,
+        }));
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );

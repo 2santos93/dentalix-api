@@ -163,7 +163,12 @@ describe('ListInventoryItemsUseCase', () => {
 
       // El argumento capturado prueba que el filtrado lo hace el repo, no
       // un `.filter()` sobre `items` dentro del caso de uso.
-      expect(repo.lastListItemsParams).toEqual({ query: 'gasas' });
+      // DX-044: también «bajo mínimo» y la página van al repo (a la BD).
+      expect(repo.lastListItemsParams).toEqual({
+        query: 'gasas',
+        lowStockOnly: false,
+        page: { skip: 0, take: 20 },
+      });
       // El fake SÍ filtra (misma convención que el repo real), así que esto
       // también confirma que el resultado del repo llega intacto.
       expect(result.items).toHaveLength(1);

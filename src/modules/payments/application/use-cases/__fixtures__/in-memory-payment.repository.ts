@@ -19,6 +19,8 @@ import {
   PaymentVoidAudit,
   PaymentVoidTarget,
   ReceivedPayment,
+  ReceivedPaymentGroup,
+  PlanBalancePayments,
   ReferenceMatch,
   SplitPaymentRecord,
   PaymentProofRecord,
@@ -27,7 +29,7 @@ import { civilDateIn, civilNoonIn } from '../../../../../shared/time/civil-day';
 import type { RegionalFormat } from '../../../../../shared/format/regional-format';
 import type { CurrencyTexts } from '../../../../../shared/format/currency-text';
 import { requireLocationFormat } from '../../../../../shared/locations/location-regional';
-import { toCents } from '../../../../../shared/money/money';
+import { fromCents, toCents } from '../../../../../shared/money/money';
 
 // `Payment` (the API-facing entity) deliberately has no `deletedAt` field —
 // same convention as Sale/TreatmentPlan. The fake still has to honour
@@ -423,6 +425,32 @@ export class InMemoryPaymentRepository implements PaymentRepository {
     );
   }
 
+  /** DX-044: como el de Prisma (suma en la moneda del plan, el resto uno a uno). */
+  async balancePayments(
+    treatmentPlanId: string,
+    planCurrency: string,
+  ): Promise<PlanBalancePayments> {
+    const live = await this.listByPlan(treatmentPlanId);
+    let cents = 0;
+    for (const p of live) {
+      if (p.currency === planCurrency) cents += toCents(p.amount);
+    }
+    return {
+      count: live.length,
+      paidInPlanCurrency: fromCents(cents),
+      otherCurrency: live
+        .filter((p) => p.currency !== planCurrency)
+        .map((p) => ({
+          id: p.id,
+          amount: p.amount,
+          currency: p.currency,
+          paidOn: p.paidOn,
+          exchangeRateCurrency: p.exchangeRateCurrency,
+          frozenRate: p.frozenRate,
+        })),
+    };
+  }
+
   listByPlan(treatmentPlanId: string): Promise<Payment[]> {
     const rows = this.payments
       .filter(
@@ -491,6 +519,36 @@ export class InMemoryPaymentRepository implements PaymentRepository {
       .map((p) => this.toEntity(p))
       .filter((p) => p.paidOn >= params.from && p.paidOn <= params.to);
     return Promise.resolve(rows);
+  }
+
+  /** DX-044: como el de Prisma, agrupando lo que decide la conversión. */
+  async aggregateReceivedInRange(
+    params: ListPaymentsReceivedInRangeParams,
+  ): Promise<ReceivedPaymentGroup[]> {
+    const groups = new Map<string, ReceivedPaymentGroup>();
+    for (const p of await this.listReceivedInRange(params)) {
+      const key = JSON.stringify([
+        p.paidOn,
+        p.currency,
+        p.amount,
+        p.exchangeRateCurrency,
+        p.frozenRate?.currency ?? null,
+        p.frozenRate?.fromPerBase ?? null,
+        p.frozenRate?.toPerBase ?? null,
+      ]);
+      const group = groups.get(key);
+      if (group) group.count += 1;
+      else
+        groups.set(key, {
+          paidOn: p.paidOn,
+          currency: p.currency,
+          amount: p.amount,
+          exchangeRateCurrency: p.exchangeRateCurrency,
+          frozenRate: p.frozenRate,
+          count: 1,
+        });
+    }
+    return [...groups.values()];
   }
 
   // La caja une paciente, plan y sede, que este fake no modela: ningún caso de

@@ -35,14 +35,21 @@ export interface InventoryItem {
 }
 
 /**
- * Returned by `ListInventoryItemsUseCase` and as the base of
- * `InventoryItemDetail`. `stock` is Σ signed movements (see
- * `signedQuantity`), computed on every read, NEVER persisted on the item
- * row — same "computed, never stored" convention as
- * `TreatmentPlanDetail.total`. `lowStock` is `stock <= minStock`.
+ * DX-044: el insumo leído con su stock materializado (columna
+ * `inventory_items.stock` = Σ con signo de sus movimientos, ver
+ * `signedQuantity`; la mantiene un trigger en la transacción del movimiento,
+ * la app nunca la escribe). Lo devuelven las lecturas del repositorio; las
+ * escrituras (alta, edición) devuelven `InventoryItem`, sin stock.
  */
-export interface InventoryItemWithStock extends InventoryItem {
+export interface StockedInventoryItem extends InventoryItem {
   stock: number;
+}
+
+/**
+ * Returned by `ListInventoryItemsUseCase` and as the base of
+ * `InventoryItemDetail`. `lowStock` is `stock <= minStock`.
+ */
+export interface InventoryItemWithStock extends StockedInventoryItem {
   lowStock: boolean;
   /** DX-078: semáforo (sin stock / bajo mínimo / suficiente). */
   stockStatus: StockStatus;

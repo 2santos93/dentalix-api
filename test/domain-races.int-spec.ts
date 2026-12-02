@@ -20,6 +20,11 @@ import {
   locationData,
 } from './support/location-fixtures';
 import { purgeTenants } from './support/tenant-purge';
+import {
+  backendPid,
+  settle,
+  waitForLockWaiters,
+} from './support/postgres-concurrency';
 
 // DX-042: carreras que la base y los repositorios cierran ahora en UNA
 // transacción (DB-012 último ADMIN, DB-013 espejo DONE → odontograma, DB-014
@@ -168,7 +173,10 @@ describe('Carreras cerradas en una transacción (DX-042, int)', () => {
         ]);
 
         expect(await activeAdmins()).toBe(1);
-        expect(results.filter((r) => r.status === 'rejected')).toHaveLength(1);
+        const rejected = results.filter((r) => r.status === 'rejected');
+        expect(rejected).toHaveLength(1);
+        // DX-044: la perdedora es un 409 (Conflict), no un 500.
+        expect(rejected[0].reason).toBeInstanceOf(ConflictException);
       }
     });
 
@@ -279,6 +287,45 @@ describe('Carreras cerradas en una transacción (DX-042, int)', () => {
         expect(
           await raw.payment.count({ where: { idempotencyKey: key } }),
         ).toBe(1);
+      }
+    });
+
+    it('DX-044: un abono contra un plan que se anula EN PARALELO se rechaza (404) y no queda insertado', async () => {
+      for (let round = 0; round < ROUNDS; round++) {
+        const plan = await raw.treatmentPlan.create({
+          data: {
+            tenantId: s.tenantId,
+            patientId: s.patientId,
+            currency: 'USD',
+          },
+        });
+        const key = randomUUID();
+        // La anulación toma la fila del plan; el abono llega mientras tanto,
+        // se pone en cola en el FOR NO KEY UPDATE del plan (pg_locks) y, al
+        // confirmarse la anulación, ya no lo ve vivo.
+        const voided = raw.$transaction(async (tx) => {
+          // FORCE RLS: también el owner ve solo la clínica del GUC.
+          await tx.$executeRaw`SELECT set_config('app.current_tenant', ${s.tenantId}, true)`;
+          const updated = await tx.$executeRaw`
+            UPDATE "treatment_plans" SET "deletedAt" = now()
+             WHERE "id" = ${plan.id}::uuid`;
+          expect(updated).toBe(1);
+          const pid = await backendPid(tx);
+          const payment = settle(record(key, plan.id));
+          await waitForLockWaiters(raw, [pid]);
+          // En un objeto: devolver la promesa la haría esperar ANTES del
+          // COMMIT (y el abono espera a este COMMIT).
+          return { payment };
+        });
+        const outcome = await (await voided).payment;
+
+        expect(outcome.status).toBe('rejected');
+        expect(
+          outcome.status === 'rejected' ? outcome.reason : null,
+        ).toBeInstanceOf(NotFoundException);
+        expect(
+          await raw.payment.count({ where: { treatmentPlanId: plan.id } }),
+        ).toBe(0);
       }
     });
 

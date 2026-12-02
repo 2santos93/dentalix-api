@@ -16,6 +16,15 @@ export interface ExchangeRateRepository {
   findByDate(date: string): Promise<ExchangeRateSnapshot[]>;
 
   /**
+   * DX-044 (DB-007): los snapshots de VARIOS días en una sola lectura
+   * (`date IN (…)`), por día. Un día sin filas no aparece. Opcional: sin él,
+   * el lookup memoizado lee día a día.
+   */
+  findByDates?(
+    dates: readonly string[],
+  ): Promise<Map<string, ExchangeRateSnapshot[]>>;
+
+  /**
    * Idempotent upsert of one row per (date, currency) pair in `rates`.
    * Re-running with the same date/rates updates the existing rows (rate +
    * fetchedAt) instead of duplicating them, per the `@@unique([date,

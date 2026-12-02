@@ -52,6 +52,7 @@ import {
   BCV_RATE_REPOSITORY,
   type BcvRateRepository,
 } from '../../domain/ports/bcv-rate-repository.port';
+import type { BcvRateSnapshot } from '../../domain/bcv-rate';
 
 /**
  * Un día civil YYYY-MM-DD que EXISTE (`2026-02-30` y `2026-13-01` no; BE-049).
@@ -250,6 +251,32 @@ export interface RatesForOptions {
 }
 
 /** DX-402: la lectura del reintento de los abonos sin tasa. */
+/**
+ * DX-044 (DB-007): un `RatesLookup` memoizado que además sabe precargar los
+ * días que va a necesitar en UNA lectura por fuente (`IN` de fechas), en vez
+ * de una lectura por día distinto.
+ */
+export type MemoizedRatesLookup = RatesLookup & {
+  /**
+   * Lee de una vez lo GUARDADO de esos días (snapshot del proveedor, tasas
+   * manuales o del BCV, según la fuente de la clínica) y lo deja en la caché
+   * de este lookup. No llama al proveedor: un día sin snapshot guardado sigue
+   * su camino de siempre cuando se pida. Si el repositorio no sabe leer por
+   * lotes, no hace nada (el lookup lee día a día, como antes).
+   */
+  prefetch(dates: Iterable<string>): Promise<void>;
+};
+
+/** DX-044: lo precargado por `prefetch` (solo lectura de lo guardado). */
+interface PrimedRates {
+  /** Snapshot del proveedor por día (vacío = no hay guardado). */
+  stored: Map<string, Record<string, number>>;
+  /** Tasas manuales vigentes por día, con `asOf` = cuando se precargó. */
+  manual: Map<string, Record<string, ManualRateInForce>>;
+  /** Tasa del BCV vigente por día (`null` = ninguna en su ventana). */
+  bcv: Map<string, BcvRateSnapshot | null>;
+}
+
 export interface RatesLookupOptions {
   /**
    * Con MANUAL, un día anterior a `manualSince` sin tasa del proveedor
@@ -454,14 +481,20 @@ export class GetRatesForDateUseCase {
    * lectura de `tenants` y una transacción por abono. Mismo resultado que
    * `execute` (un fallo de un día también se repite para ese día).
    */
-  memoized(options: RatesLookupOptions = {}): RatesLookup {
+  memoized(options: RatesLookupOptions = {}): MemoizedRatesLookup {
     let settings: Promise<ClinicExchangeSettings | null> | undefined;
     const byDate = new Map<string, Promise<RatesForDate>>();
     const clinicSettings = () => (settings ??= this.clinicSettings());
-    return (date, lookup = {}) => {
-      const manualBackup = options.manualBackup === true && !lookup.noBackup;
-      const currencies = lookup.currencies;
-      const asOf = lookup.asOf;
+    const primed: PrimedRates = {
+      stored: new Map(),
+      manual: new Map(),
+      bcv: new Map(),
+    };
+    const lookup: RatesLookup = (date, lookupOptions = {}) => {
+      const manualBackup =
+        options.manualBackup === true && !lookupOptions.noBackup;
+      const currencies = lookupOptions.currencies;
+      const asOf = lookupOptions.asOf;
       const key = `${date}|${manualBackup}|${[...new Set(currencies ?? [])].sort().join(',')}|${asOf?.toISOString() ?? ''}`;
       let rates = byDate.get(key);
       if (!rates) {
@@ -472,11 +505,77 @@ export class GetRatesForDateUseCase {
           manualBackup,
           currencies,
           asOf,
+          primed,
         );
         byDate.set(key, rates);
       }
       return rates;
     };
+    return Object.assign(lookup, {
+      prefetch: (dates: Iterable<string>) =>
+        this.prefetchInto(primed, dates, clinicSettings),
+    });
+  }
+
+  /**
+   * DX-044 (DB-007): lo guardado de todos esos días en UNA lectura por fuente
+   * (la de la clínica: AUTOMATIC → `exchange_rate_snapshots`, MANUAL →
+   * `manual_exchange_rates`, BCV → `bcv_rate_snapshots` y, para las monedas
+   * que el BCV no publica, el snapshot del proveedor). Los días ya
+   * precargados no se vuelven a leer.
+   */
+  private async prefetchInto(
+    primed: PrimedRates,
+    dates: Iterable<string>,
+    clinicSettings: () => Promise<ClinicExchangeSettings | null>,
+  ): Promise<void> {
+    const days = [...new Set(dates)].filter(isValidRateDate).sort();
+    if (days.length === 0) return;
+    const settings = await clinicSettings();
+    const manualDays =
+      settings?.source === 'MANUAL'
+        ? days.filter(
+            (d) => settings.manualSince === null || d >= settings.manualSince,
+          )
+        : [];
+    const manualSet = new Set(manualDays);
+    const automaticDays =
+      settings?.source === 'BCV' ? days : days.filter((d) => !manualSet.has(d));
+    const reads: Promise<void>[] = [];
+
+    const manualToRead = manualDays.filter((d) => !primed.manual.has(d));
+    if (manualToRead.length > 0 && this.manual.ratesOnDays) {
+      const asOf = this.now();
+      reads.push(
+        this.manual.ratesOnDays(manualToRead, asOf).then((byDay) => {
+          for (const day of manualToRead) {
+            primed.manual.set(day, byDay.get(day) ?? {});
+          }
+        }),
+      );
+    }
+    const bcvToRead =
+      settings?.source === 'BCV' ? days.filter((d) => !primed.bcv.has(d)) : [];
+    if (bcvToRead.length > 0 && this.bcv?.inForceOnDays) {
+      reads.push(
+        this.bcv.inForceOnDays(bcvToRead).then((byDay) => {
+          for (const day of bcvToRead) {
+            primed.bcv.set(day, byDay.get(day) ?? null);
+          }
+        }),
+      );
+    }
+    const storedToRead = automaticDays.filter((d) => !primed.stored.has(d));
+    if (storedToRead.length > 0 && this.repo.findByDates) {
+      reads.push(
+        this.repo.findByDates(storedToRead).then((byDay) => {
+          for (const day of storedToRead) {
+            primed.stored.set(day, toRatesRecord(byDay.get(day) ?? []));
+          }
+        }),
+      );
+    }
+    await Promise.all(reads);
   }
 
   private clinicSettings(): Promise<ClinicExchangeSettings | null> {
@@ -492,6 +591,7 @@ export class GetRatesForDateUseCase {
     manualBackup = false,
     currencies?: readonly string[],
     asOf?: Date,
+    primed?: PrimedRates,
   ): Promise<RatesForDate> {
     if (!isValidRateDate(date)) throw invalidRateDate();
     const settings = await clinicSettings();
@@ -505,10 +605,12 @@ export class GetRatesForDateUseCase {
         settings.manualSince,
         currencies,
         asOf ?? this.now(),
+        // Lo precargado vale para «ahora» (sin `asOf` explícito).
+        asOf === undefined ? primed?.manual.get(date) : undefined,
       );
     }
     if (settings?.source === 'BCV') {
-      return this.bcvRates(date, beforeProviderCall, currencies);
+      return this.bcvRates(date, beforeProviderCall, currencies, primed);
     }
     if (manualBackup && settings?.source === 'MANUAL' && settings.manualSince) {
       const backup = await this.backupRates(
@@ -525,6 +627,7 @@ export class GetRatesForDateUseCase {
         date,
         this.callerInContext(),
         beforeProviderCall,
+        primed,
       ),
       rateDate: date,
     };
@@ -543,8 +646,9 @@ export class GetRatesForDateUseCase {
     manualSince: string | null,
     currencies: readonly string[] | undefined,
     asOf: Date,
+    primedExact?: Record<string, ManualRateInForce>,
   ): Promise<RatesForDate> {
-    const exact = await this.manual.ratesOn(date, asOf);
+    const exact = primedExact ?? (await this.manual.ratesOn(date, asOf));
     const wanted = (currencies ?? []).filter((c) => c !== BASE_CURRENCY);
     const complete = wanted.every((c) => exact[c] !== undefined);
     if (maxAgeDays > 0 && wanted.length > 0 && !complete) {
@@ -598,14 +702,22 @@ export class GetRatesForDateUseCase {
     date: string,
     beforeProviderCall?: BeforeProviderCall,
     currencies?: readonly string[],
+    primed?: PrimedRates,
   ): Promise<RatesForDate> {
     const wanted = currencies?.filter((c) => c !== BASE_CURRENCY);
     const needsProvider =
       wanted === undefined || wanted.some((c) => !BCV_CURRENCIES.includes(c));
     const [snapshot, provider] = await Promise.all([
-      this.bcv?.inForce(date, bcvOldestValueDate(date)) ?? null,
+      primed?.bcv.has(date)
+        ? (primed.bcv.get(date) ?? null)
+        : (this.bcv?.inForce(date, bcvOldestValueDate(date)) ?? null),
       needsProvider
-        ? this.cachedOrFetched(date, this.callerInContext(), beforeProviderCall)
+        ? this.cachedOrFetched(
+            date,
+            this.callerInContext(),
+            beforeProviderCall,
+            primed,
+          )
         : Promise.resolve({} as Record<string, number>),
     ]);
     const rates: Record<string, number> = {};
@@ -719,10 +831,20 @@ export class GetRatesForDateUseCase {
     date: string,
     caller: ProviderRatesCaller,
     beforeProviderCall?: BeforeProviderCall,
+    primed?: PrimedRates,
   ): Promise<Record<string, number>> {
-    const cached = await this.repo.findByDate(date);
-    if (cached.length > 0) {
-      return toRatesRecord(cached);
+    // DX-044: un día precargado no se vuelve a leer; si no tenía snapshot,
+    // va directo al proveedor (que antes de gastar cupo vuelve a mirar lo
+    // guardado, por si otra petición lo trajo entre medias).
+    const preloaded = primed?.stored.get(date);
+    if (preloaded !== undefined && Object.keys(preloaded).length > 0) {
+      return preloaded;
+    }
+    if (preloaded === undefined) {
+      const cached = await this.repo.findByDate(date);
+      if (cached.length > 0) {
+        return toRatesRecord(cached);
+      }
     }
     await beforeProviderCall?.(date);
     return this.gate.fetch(

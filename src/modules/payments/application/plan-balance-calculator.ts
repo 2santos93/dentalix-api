@@ -9,7 +9,7 @@ import {
   ExchangeRateBudgetExceededError,
   ExchangeRateProviderNotRespondingError,
 } from '../../exchange/domain/ports/exchange-rate-provider.port';
-import { paymentAmountIn } from './payment-exchange-rate';
+import { paymentAmountIn, prefetchDayRates } from './payment-exchange-rate';
 import {
   CONVERSION_TIMED_OUT,
   conversionDeadline,
@@ -27,6 +27,8 @@ import type {
 interface ConversionRun {
   convert: AmountConverter;
   deadline: ConversionDeadline;
+  /** DX-044: precarga las tasas de los días de esos abonos (sin red). */
+  prefetch(payments: Parameters<typeof prefetchDayRates>[1]): Promise<void>;
 }
 
 /** DX-472-bis (revisión M1): opciones de `computeMany`. */
@@ -100,6 +102,15 @@ export class PlanBalanceCalculator {
     const run = this.conversionRun(offline);
     const balances = new Map<string, GetPlanBalanceResult>();
     try {
+      // DX-044 (DB-007): las tasas de TODOS los días que se van a convertir
+      // (de todos los planes) en una sola lectura, no una por día.
+      await run.prefetch(
+        inputs.flatMap((input) =>
+          input.payments
+            .filter((p) => !input.baseOf.has(p.id))
+            .map((p) => ({ ...p, target: input.plan.currency })),
+        ),
+      );
       for (const input of inputs) {
         balances.set(input.plan.id, await this.compute(input, run));
       }
@@ -146,6 +157,10 @@ export class PlanBalanceCalculator {
     };
     return {
       deadline,
+      // Solo lee lo guardado en la BD (nunca al proveedor): no pasa por el
+      // plazo. Sin red (`offline`) no hay nada que precargar.
+      prefetch: (payments) =>
+        offline ? Promise.resolve() : prefetchDayRates(memoized, payments),
       convert: {
         execute: (input) => guarded(() => memoized.execute(input)),
         quote: (input) => guarded(() => memoized.quote(input)),

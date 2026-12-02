@@ -134,6 +134,52 @@ export class PrismaManualExchangeRateRepository implements ManualExchangeRateRep
     return rates;
   }
 
+  /**
+   * DX-044 (DB-007): `ratesOn` de varios días en UNA lectura (`date IN
+   * (…)`): por día y moneda, la de mayor `effectiveFrom` ≤ `asOf`.
+   */
+  async ratesOnDays(
+    dates: readonly string[],
+    asOf: Date,
+  ): Promise<Map<string, Record<string, ManualRateInForce>>> {
+    const byDay = new Map<string, Record<string, ManualRateInForce>>();
+    if (dates.length === 0) return byDay;
+    const tenantId = this.tenantId();
+    const [rows] = await this.prisma.readWithTenant((db) => [
+      db.manualExchangeRate.findMany({
+        where: {
+          tenantId,
+          date: { in: dates.map(toDateColumn) },
+          effectiveFrom: { lte: asOf },
+        },
+        orderBy: [
+          { date: 'asc' },
+          { currency: 'asc' },
+          { effectiveFrom: 'asc' },
+        ],
+        select: {
+          id: true,
+          date: true,
+          currency: true,
+          rate: true,
+          effectiveFrom: true,
+        },
+      }),
+    ]);
+    // Ordenadas por hora: la última de cada moneda del día es la que rige.
+    for (const row of rows) {
+      const day = row.date.toISOString().slice(0, 10);
+      const rates = byDay.get(day) ?? {};
+      rates[row.currency] = {
+        id: row.id,
+        rate: row.rate.toNumber(),
+        effectiveFrom: row.effectiveFrom,
+      };
+      byDay.set(day, rates);
+    }
+    return byDay;
+  }
+
   async ratesBetween(
     from: string,
     to: string,

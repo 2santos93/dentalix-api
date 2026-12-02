@@ -3,7 +3,10 @@ import type { SiteToday } from '../paid-at-window';
 import type { LockActor } from '../../../financial-lock/domain/financial-lock';
 import type { IdempotentPayment } from '../idempotency';
 import type { CurrencyTexts } from '../../../../shared/format/currency-text';
-import type { FrozenExchangeRate } from '../payment-exchange-rate';
+import type {
+  FrozenExchangeRate,
+  PaymentRateState,
+} from '../payment-exchange-rate';
 import {
   ClinicRole,
   PaymentAdjustmentType,
@@ -253,6 +256,30 @@ export type ListPaymentsReceivedInRangeParams = CivilPeriod;
 
 /** Abono del período (ya trae `paidOn`, su día civil en la zona de su sede). */
 export type ReceivedPayment = Payment;
+
+/** DX-044: ver `PaymentRepository.balancePayments`. */
+export interface PlanBalancePayments {
+  count: number;
+  paidInPlanCurrency: number;
+  otherCurrency: (PaymentRateState & {
+    id: string;
+    amount: number;
+    paidOn: string;
+  })[];
+}
+
+/**
+ * DX-044 (DB-007): los abonos activos del período AGREGADOS en la BD por lo
+ * único que decide su conversión: (día civil en la zona de su sede, moneda,
+ * importe, estado de su tasa congelada). `count` abonos iguales en todo eso
+ * se convierten igual, céntimo a céntimo, que uno a uno.
+ */
+export interface ReceivedPaymentGroup extends PaymentRateState {
+  paidOn: string;
+  /** El importe de CADA abono del grupo (no la suma). */
+  amount: number;
+  count: number;
+}
 
 /** DX-515: filtro de la caja por nº de factura externa. */
 export const EXTERNAL_INVOICE_FILTERS = ['WITH', 'WITHOUT'] as const;
@@ -506,6 +533,18 @@ export interface PaymentRepository {
    */
   listByPlan(treatmentPlanId: string): Promise<Payment[]>;
 
+  /**
+   * DX-044 (DB-007): lo que el saldo del plan necesita de sus abonos vivos, en
+   * UNA consulta de abonos: los que están en la moneda del plan, SUMADOS en
+   * la BD (`paidInPlanCurrency`, exacto en NUMERIC); los de otra moneda, uno
+   * a uno (cada uno se convierte por su importe y puede quedar «sin tasa»),
+   * en el orden de `listByPlan`. `count` = todos los abonos vivos.
+   */
+  balancePayments(
+    treatmentPlanId: string,
+    planCurrency: string,
+  ): Promise<PlanBalancePayments>;
+
   /** Active payments (`deletedAt: null`) for a patient, ordered by `paidAt` DESC. */
   listByPatient(patientId: string): Promise<Payment[]>;
 
@@ -543,6 +582,15 @@ export interface PaymentRepository {
   listReceivedInRange(
     params: ListPaymentsReceivedInRangeParams,
   ): Promise<ReceivedPayment[]>;
+
+  /**
+   * DX-044 (DB-007): lo mismo que `listReceivedInRange`, agregado en la BD
+   * (ver `ReceivedPaymentGroup`): UNA consulta de abonos cuyas filas no
+   * crecen con el número de abonos repetidos, sin traer las filas completas.
+   */
+  aggregateReceivedInRange(
+    params: ListPaymentsReceivedInRangeParams,
+  ): Promise<ReceivedPaymentGroup[]>;
 
   /**
    * La CAJA: una página de abonos activos del período (de la sede activa, o

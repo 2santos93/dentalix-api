@@ -60,7 +60,9 @@ describe('«Por pedir» (DX-078)', () => {
     repo.seedItem({ name: 'Fresas', minStock: 1 }); // stock 3 > mínimo
     repo.seedMovement({ itemId: guantes.id, quantity: 4 });
     repo.seedMovement({ itemId: algodon.id, quantity: 1 });
-    const fresas = (await repo.listItems()).find((i) => i.name === 'Fresas')!;
+    const fresas = (await repo.listItems()).items.find(
+      (i) => i.name === 'Fresas',
+    )!;
     repo.seedMovement({ itemId: fresas.id, quantity: 3 });
     repo.seedMovement({
       itemId: resina.id,

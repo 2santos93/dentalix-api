@@ -1,6 +1,7 @@
 import {
   convertWithQuote,
   type AmountConverter,
+  type PrefetchingConverter,
 } from '../../exchange/application/use-cases/convert-amount.use-case';
 import { BASE_CURRENCY } from '../../exchange/domain/exchange-rate-source';
 import {
@@ -55,6 +56,43 @@ export async function paymentAmountIn(
     planCurrency: target,
     paidOn: payment.paidOn,
   });
+}
+
+/**
+ * DX-044 (DB-007): ¿`paymentAmountIn` necesitará la tasa del día del abono
+ * para llevarlo a `target`? (las mismas ramas, en el mismo orden). Es lo que
+ * se precarga en UNA lectura antes de convertir.
+ */
+export function needsDayRate(
+  payment: PaymentRateState,
+  target: string,
+): boolean {
+  if (payment.currency === target) return false;
+  const frozen = payment.frozenRate;
+  if (frozen && (frozen.currency === target || target === BASE_CURRENCY)) {
+    return false;
+  }
+  return !(
+    exchangeRateStatus(payment) === 'MISSING' &&
+    payment.exchangeRateCurrency === target
+  );
+}
+
+/**
+ * DX-044: precarga en UNA lectura las tasas de los días que `paymentAmountIn`
+ * va a pedir para estos abonos (no hace nada si el convertidor no sabe).
+ */
+export async function prefetchDayRates(
+  convert: AmountConverter,
+  payments: Iterable<PaymentWithRate & { target: string }>,
+): Promise<void> {
+  const prefetch = (convert as Partial<PrefetchingConverter>).prefetchRates;
+  if (!prefetch) return;
+  const days = new Set<string>();
+  for (const p of payments) {
+    if (needsDayRate(p, p.target)) days.add(p.paidOn);
+  }
+  if (days.size > 0) await prefetch(days);
 }
 
 /**

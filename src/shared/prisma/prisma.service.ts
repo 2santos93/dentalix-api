@@ -123,4 +123,43 @@ export class PrismaService
       }, options),
     );
   }
+
+  /**
+   * DX-044 (DB-019): LECTURAS de una sola sentencia (o unas pocas que no
+   * dependen unas de otras: página + conteo) en UNA ida y vuelta al motor de
+   * Prisma, con la forma batch de `$transaction`: `[set_config, …consultas]`.
+   * Misma RLS que `runWithTenant` (el `set_config(…, true)` es local a ESA
+   * transacción y va primero en el lote) y mismo presupuesto de
+   * transacciones; lo que cambia es que no abre una transacción interactiva
+   * (BEGIN, set_config, consulta y COMMIT en idas y vueltas separadas).
+   *
+   * Solo para lecturas sin lógica entre medias: si una consulta necesita el
+   * resultado de otra, o hay escrituras, `runWithTenant`. `build` recibe el
+   * cliente (con la guarda de borrados físicos) y devuelve las consultas SIN
+   * `await`: son PrismaPromise perezosas que el lote ejecuta en orden. Con
+   * varias consultas que deben ver la misma foto, `RepeatableRead`.
+   */
+  async readWithTenant<
+    const Q extends readonly Prisma.PrismaPromise<unknown>[],
+  >(
+    build: (db: Prisma.TransactionClient) => Q,
+    options?: Pick<RunWithTenantOptions, 'isolationLevel'>,
+  ): Promise<{ -readonly [K in keyof Q]: Awaited<Q[K]> }> {
+    const tenantId = this.tenantContext.getTenantId();
+    if (!tenantId) {
+      throw new Error('No tenant in context');
+    }
+    const queries = build(guardHardDeletes(this));
+    return withinTransactionBudget(async () => {
+      const [, ...results] = await this.$transaction(
+        [
+          this
+            .$executeRaw`SELECT set_config('app.current_tenant', ${tenantId}, true)`,
+          ...queries,
+        ],
+        options,
+      );
+      return results as unknown as { -readonly [K in keyof Q]: Awaited<Q[K]> };
+    });
+  }
 }

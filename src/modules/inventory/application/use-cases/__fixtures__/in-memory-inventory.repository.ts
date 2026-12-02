@@ -1,5 +1,8 @@
 import { InventoryMovementType } from '@prisma/client';
-import { InventoryItem } from '../../../domain/entities/inventory-item.entity';
+import type {
+  InventoryItem,
+  StockedInventoryItem,
+} from '../../../domain/entities/inventory-item.entity';
 import { InventoryMovement } from '../../../domain/entities/inventory-movement.entity';
 import type { InventoryLot } from '../../../domain/entities/inventory-lot.entity';
 import type { InventorySupplier } from '../../../domain/entities/inventory-supplier.entity';
@@ -9,6 +12,7 @@ import {
   CreateInventorySupplierRepoInput,
   InventoryLocationInfo,
   InventoryRepository,
+  ListedInventoryItems,
   ListInventoryItemsRepoParams,
   ScopedLotRow,
   UpdateInventoryItemRepoInput,
@@ -162,14 +166,28 @@ export class InMemoryInventoryRepository
     return Promise.resolve(this.toItemEntity(row));
   }
 
-  findItemById(id: string): Promise<InventoryItem | null> {
-    const row = this.items.find((i) => i.id === id && i.deletedAt === null);
-    return Promise.resolve(row ? this.toItemEntity(row) : null);
+  /** DX-044: el stock que la BD materializa (Σ con signo de los movimientos). */
+  private stockOf(itemId: string): number {
+    return this.movements
+      .filter((m) => m.itemId === itemId)
+      .reduce((sum, m) => sum + signedQuantity(m.type, m.quantity), 0);
   }
 
-  listItems(params?: ListInventoryItemsRepoParams): Promise<InventoryItem[]> {
+  private toStocked(row: StoredItem): StockedInventoryItem {
+    return { ...this.toItemEntity(row), stock: this.stockOf(row.id) };
+  }
+
+  findItemById(id: string): Promise<StockedInventoryItem | null> {
+    const row = this.items.find((i) => i.id === id && i.deletedAt === null);
+    return Promise.resolve(row ? this.toStocked(row) : null);
+  }
+
+  /** Como el de Prisma: texto, «bajo mínimo» y página sobre el stock. */
+  listItems(
+    params: ListInventoryItemsRepoParams = {},
+  ): Promise<ListedInventoryItems> {
     this.lastListItemsParams = params;
-    const query = params?.query?.toLowerCase();
+    const query = params.query?.toLowerCase();
     const rows = this.items
       .filter((i) => i.deletedAt === null)
       .filter(
@@ -179,8 +197,12 @@ export class InMemoryInventoryRepository
           (i.sku?.toLowerCase().includes(query) ?? false),
       )
       .sort((a, b) => a.name.localeCompare(b.name))
-      .map((i) => this.toItemEntity(i));
-    return Promise.resolve(rows);
+      .map((i) => this.toStocked(i))
+      .filter((i) => !params.lowStockOnly || i.stock <= i.minStock);
+    const items = params.page
+      ? rows.slice(params.page.skip, params.page.skip + params.page.take)
+      : rows;
+    return Promise.resolve({ items, total: rows.length });
   }
 
   updateItem(
@@ -255,23 +277,10 @@ export class InMemoryInventoryRepository
   // `signedQuantity` helper the Prisma repo's `groupBy` path uses, so a spec
   // that drives stock through this fake genuinely exercises the sign
   // convention rather than a stand-in.
+  /** Test helper: el stock del ítem (Σ con signo de sus movimientos). */
   sumSignedQuantity(itemId: string): Promise<number> {
-    const total = this.movements
-      .filter((m) => m.itemId === itemId)
-      .reduce((sum, m) => sum + signedQuantity(m.type, m.quantity), 0);
-    return Promise.resolve(total);
+    return Promise.resolve(this.stockOf(itemId));
   }
-
-  sumSignedQuantityAll(): Promise<Record<string, number>> {
-    const totals: Record<string, number> = {};
-    for (const m of this.movements) {
-      totals[m.itemId] =
-        (totals[m.itemId] ?? 0) + signedQuantity(m.type, m.quantity);
-    }
-    return Promise.resolve(totals);
-  }
-
-  // ---- DX-078 ----------------------------------------------------------
 
   listLots(itemId: string, includeEmpty: boolean): Promise<InventoryLot[]> {
     return Promise.resolve(

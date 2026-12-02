@@ -175,7 +175,12 @@ async function documents(currency: string, lines: Line[]) {
     findPlanById: () => Promise.resolve(plan),
   } as unknown as TreatmentPlanRepository);
   const balance = new GetPlanBalanceUseCase(
-    { listByPlan: () => Promise.resolve([]) } as unknown as PaymentRepository,
+    {
+      listByPlan: () => Promise.resolve([]),
+      // DX-044: el saldo lee sus abonos ya resumidos (aquí, ninguno).
+      balancePayments: () =>
+        Promise.resolve({ count: 0, paidInPlanCurrency: 0, otherCurrency: [] }),
+    } as unknown as PaymentRepository,
     getPlan,
     // Sin abonos no se convierte nada: el convertidor no se llama.
     { memoized: () => ({}) } as unknown as ConvertAmountUseCase,

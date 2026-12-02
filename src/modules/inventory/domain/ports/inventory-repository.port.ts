@@ -1,5 +1,5 @@
 import { InventoryMovementType } from '@prisma/client';
-import { InventoryItem } from '../entities/inventory-item.entity';
+import type { StockedInventoryItem } from '../entities/inventory-item.entity';
 import { InventoryMovement } from '../entities/inventory-movement.entity';
 import type { InventoryLot } from '../entities/inventory-lot.entity';
 import type { InventorySupplier } from '../entities/inventory-supplier.entity';
@@ -103,6 +103,16 @@ export const INVENTORY_REPOSITORY = Symbol('INVENTORY_REPOSITORY');
 export interface ListInventoryItemsRepoParams {
   /** Texto libre: nombre o SKU, sin distinguir mayúsculas. */
   query?: string;
+  /** DX-044: solo los bajo mínimo (`stock <= minStock`), filtrado en la BD. */
+  lowStockOnly?: boolean;
+  /** DX-044: página en la BD; sin ella, todas las filas que casan. */
+  page?: { skip: number; take: number };
+}
+
+/** DX-044: una página de insumos con su stock y el total que casa. */
+export interface ListedInventoryItems {
+  items: StockedInventoryItem[];
+  total: number;
 }
 
 /**
@@ -110,18 +120,22 @@ export interface ListInventoryItemsRepoParams {
  * `InventoryAuditedWrites` (DX-360).
  */
 export interface InventoryRepository {
-  /** A single active (non-deleted) item, or `null` if absent/soft-deleted/
-   * another tenant (RLS makes those indistinguishable from "absent"). */
-  findItemById(id: string): Promise<InventoryItem | null>;
+  /** A single active (non-deleted) item with its materialized `stock`
+   * (DX-044), or `null` if absent/soft-deleted/another tenant (RLS makes
+   * those indistinguishable from "absent"). */
+  findItemById(id: string): Promise<StockedInventoryItem | null>;
 
-  /** Active items only (`deletedAt: null`), no `stock`/`lowStock` attached —
-   * computing those (and any `lowStockOnly` filter/pagination over them) is
-   * `ListInventoryItemsUseCase`'s job, using `sumSignedQuantityAll` to avoid
-   * an N+1. `params.query`, when present, is a case-insensitive match on
-   * name OR sku — text filtering IS the repo's job (unlike stock, it needs
-   * no cross-item aggregation, so there is no reason to pull every row and
-   * filter in memory). Omitting `params` preserves today's behaviour. */
-  listItems(params?: ListInventoryItemsRepoParams): Promise<InventoryItem[]>;
+  /**
+   * DX-044 (DB-009): insumos vivos del ámbito de sedes con su `stock`
+   * materializado (columna `inventory_items.stock`, que mantiene el trigger
+   * de los movimientos). El texto (`query`, nombre o SKU sin distinguir
+   * mayúsculas), «bajo mínimo» (`lowStockOnly`: `stock <= minStock`) y la
+   * página se resuelven en la BD; nunca lee `inventory_movements`. `total`
+   * cuenta todo lo que casa con los filtros, no solo la página.
+   */
+  listItems(
+    params?: ListInventoryItemsRepoParams,
+  ): Promise<ListedInventoryItems>;
 
   /**
    * All movements for one item, ordered by `occurredAt` DESC (ties by id).
@@ -129,22 +143,6 @@ export interface InventoryRepository {
    * stock, que suma todos los movimientos; acotarla exige paginar con aviso.
    */
   listMovements(itemId: string): Promise<InventoryMovement[]>;
-
-  /**
-   * Current stock for ONE item = Σ signed(movement) — see `signedQuantity`
-   * in `../stock-signing`. Returns `0` for an item with no movements.
-   */
-  sumSignedQuantity(itemId: string): Promise<number>;
-
-  /**
-   * Current stock for ALL items in a single aggregation query, keyed by
-   * `itemId` — this is what lets `ListInventoryItemsUseCase` compute
-   * stock/lowStock for every item without an N+1 (one query for the items,
-   * one query for every item's stock, regardless of how many items there
-   * are). An item with no movements is simply absent from the map; callers
-   * default the lookup to `0`.
-   */
-  sumSignedQuantityAll(): Promise<Record<string, number>>;
 
   // ---- DX-078 ----------------------------------------------------------
 

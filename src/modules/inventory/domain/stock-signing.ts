@@ -1,13 +1,11 @@
 import { InventoryMovementType } from '@prisma/client';
 
 /**
- * Signed contribution of ONE movement to an item's stock. This is the
- * SINGLE place that encodes the IN/OUT/ADJUSTMENT sign convention — both
- * `PrismaInventoryRepository`'s DB-side aggregation
- * (`sumSignedQuantity`/`sumSignedQuantityAll`) and
- * `InMemoryInventoryRepository`'s in-memory aggregation call this exact
- * function, so the rule can never drift between the two implementations of
- * the port.
+ * Signed contribution of ONE movement to an item's stock: the IN/OUT/
+ * ADJUSTMENT sign convention in TypeScript. Its SQL twin is the trigger
+ * function `dx_inventory_lot_quantity_refresh()` (DX-078 lot quantity and,
+ * since DX-044, the materialized `inventory_items.stock`); the in-memory
+ * repository uses this one, and the int specs check both agree.
  *
  *   - `IN`         → `+quantity` (quantity is always > 0, enforced by
  *                    `RecordInventoryMovementUseCase` before it reaches here)
