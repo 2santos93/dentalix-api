@@ -100,6 +100,18 @@ export interface JobRepository {
     lastError: string,
   ): Promise<boolean>;
   fail(id: string, attempts: number, lastError: string): Promise<boolean>;
+  /**
+   * DX-195-ter: el apagado cortó el intento (gracia agotada). Vuelve a
+   * PENDING para ya, con fencing, y NO gasta un intento: sube `maxAttempts`
+   * en uno (tope MAX_ATTEMPTS_LIMIT, el CHECK de la tabla) en vez de bajar
+   * `attempts`, que es el token de fencing y nunca retrocede. Con despliegues
+   * seguidos un trabajo largo no agota sus intentos sin haber fallado.
+   */
+  releaseInterrupted(
+    id: string,
+    attempts: number,
+    lastError: string,
+  ): Promise<boolean>;
   /** Crea las tareas que falten y reprograma las que cambiaron de cron. */
   syncSchedules(schedules: ScheduleSync[]): Promise<void>;
   /**

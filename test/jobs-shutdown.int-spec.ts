@@ -7,6 +7,7 @@ import { JobQueue } from '../src/modules/jobs/application/job-queue.service';
 import { JobWorker } from '../src/modules/jobs/application/job-worker.service';
 import { JOBS_CONFIG } from '../src/modules/jobs/infrastructure/jobs-config';
 import type { JobsConfig } from '../src/modules/jobs/infrastructure/jobs-config';
+import { PrismaJobRepository } from '../src/modules/jobs/infrastructure/prisma-job.repository';
 import { PrismaService } from '../src/shared/prisma/prisma.service';
 import { deferred, waitFor } from './support/wait-for';
 
@@ -160,11 +161,13 @@ describe('DX-085 · apagado ordenado del worker (int)', () => {
       expect(aLateFinish.settled()).toBe(false);
       expect(logged('jobs.shutdown_grace_expired')).toBe(true);
       const released = await owner.job.findUniqueOrThrow({ where: { id } });
-      // El intento interrumpido cuenta (attempts se conserva: el siguiente
-      // reclamo lo sube) y queda listo para ya, sin esperar a la reserva.
+      // attempts se conserva (es el token de fencing: el siguiente reclamo lo
+      // sube) y queda listo para ya, sin esperar a la reserva. DX-195-ter: el
+      // intento interrumpido no gasta, maxAttempts sube en uno (3 → 4).
       expect(released).toMatchObject({
         state: 'PENDING',
         attempts: 1,
+        maxAttempts: 4,
         lockedBy: null,
         lastError: 'ShutdownInterrupted',
         finishedAt: null,
@@ -225,6 +228,7 @@ describe('DX-085 · apagado ordenado del worker (int)', () => {
       ).toMatchObject({
         state: 'COMPLETED',
         attempts: 2,
+        maxAttempts: 4,
         lockedBy: null,
         lastError: null,
       });
@@ -235,5 +239,54 @@ describe('DX-085 · apagado ordenado del worker (int)', () => {
       if (!aClosed) await a.close();
       await b?.close();
     }
+  });
+
+  // DX-195-ter: con despliegues seguidos, un trabajo largo cortado en cada
+  // apagado no agota sus intentos sin haber fallado nunca.
+  it('DX-195-ter: el intento cortado por el apagado no gasta de maxAttempts (tope 25) y respeta el fencing', async () => {
+    const repo = new PrismaJobRepository(owner as unknown as PrismaService);
+    const lone = await owner.job.create({
+      data: { name: STUCK, payload: {}, maxAttempts: 1 },
+    });
+    const capped = await owner.job.create({
+      data: { name: STUCK, payload: {}, maxAttempts: 25 },
+    });
+    const claimed = await repo.claim([STUCK], 10, 300, 'int:shutdown:cccccccc');
+    expect(claimed.map((j) => j.id).sort()).toEqual(
+      [lone.id, capped.id].sort(),
+    );
+
+    // Fencing: con otro intento no toca la fila.
+    expect(
+      await repo.releaseInterrupted(lone.id, 2, 'ShutdownInterrupted'),
+    ).toBe(false);
+    expect(
+      await repo.releaseInterrupted(lone.id, 1, 'ShutdownInterrupted'),
+    ).toBe(true);
+    expect(
+      await repo.releaseInterrupted(capped.id, 1, 'ShutdownInterrupted'),
+    ).toBe(true);
+    expect(
+      await owner.job.findUniqueOrThrow({ where: { id: lone.id } }),
+    ).toMatchObject({
+      state: 'PENDING',
+      attempts: 1,
+      maxAttempts: 2,
+      lockedBy: null,
+      lastError: 'ShutdownInterrupted',
+    });
+    // El tope es el CHECK de la tabla (MAX_ATTEMPTS_LIMIT).
+    expect(
+      await owner.job.findUniqueOrThrow({ where: { id: capped.id } }),
+    ).toMatchObject({ state: 'PENDING', attempts: 1, maxAttempts: 25 });
+
+    // Con maxAttempts 1 el trabajo se ejecuta otra vez (antes de DX-195-ter
+    // el reclamo lo dejaba en 2 de 1 y se cerraba LeaseExpired sin correr).
+    const again = await repo.claim([STUCK], 10, 300, 'int:shutdown:cccccccc');
+    expect(again.find((j) => j.id === lone.id)).toMatchObject({
+      attempts: 2,
+      maxAttempts: 2,
+    });
+    await owner.job.deleteMany({ where: { id: { in: [lone.id, capped.id] } } });
   });
 });

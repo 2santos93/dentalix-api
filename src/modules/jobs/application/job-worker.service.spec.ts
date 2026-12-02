@@ -45,6 +45,12 @@ function fakeRepo(queue: ClaimedJob[]) {
         return Promise.resolve(true);
       },
     ),
+    releaseInterrupted: jest.fn(
+      (id: string, attempts: number, error: string) => {
+        calls.push(`releaseInterrupted ${id} ${attempts} ${error}`);
+        return Promise.resolve(true);
+      },
+    ),
     heartbeat: jest.fn(() => Promise.resolve(true)),
     fail: jest.fn((id: string, attempts: number, error: string) => {
       calls.push(`fail ${id} ${attempts} ${error}`);

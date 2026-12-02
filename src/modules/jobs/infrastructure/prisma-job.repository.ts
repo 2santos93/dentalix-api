@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import {
+  MAX_ATTEMPTS_LIMIT,
   WORKER_ALIVE_SECONDS,
   type ClaimedJob,
   type EnqueueResult,
@@ -177,6 +178,21 @@ export class PrismaJobRepository implements JobRepository {
       UPDATE "jobs"
          SET "state" = 'PENDING',
              "runAt" = ${NOW} + make_interval(secs => ${delayMs / 1000}::double precision),
+             "lastError" = left(${lastError}, 200), "lockedBy" = NULL,
+             "updatedAt" = ${NOW}
+       WHERE "id" = ${id}::uuid AND "state" = 'RUNNING' AND "attempts" = ${attempts}`;
+    return n > 0;
+  }
+
+  async releaseInterrupted(
+    id: string,
+    attempts: number,
+    lastError: string,
+  ): Promise<boolean> {
+    const n = await this.prisma.$executeRaw`
+      UPDATE "jobs"
+         SET "state" = 'PENDING', "runAt" = ${NOW},
+             "maxAttempts" = LEAST("maxAttempts" + 1, ${MAX_ATTEMPTS_LIMIT}::int),
              "lastError" = left(${lastError}, 200), "lockedBy" = NULL,
              "updatedAt" = ${NOW}
        WHERE "id" = ${id}::uuid AND "state" = 'RUNNING' AND "attempts" = ${attempts}`;
