@@ -170,7 +170,8 @@ export class JobWorker implements OnApplicationBootstrap, OnModuleDestroy {
     clearTimeout(grace);
     if (!finished) {
       // Lo que quede vuelve a PENDING ya (con fencing), sin esperar a que
-      // venza la reserva; su handler recibe abort y su cierre no cuenta.
+      // venza la reserva; su handler recibe abort y su cierre no cuenta. El
+      // intento cortado no gasta de maxAttempts (DX-195-ter).
       this.logger.warn({
         event: 'jobs.shutdown_grace_expired',
         workerId: this.config.workerId,
@@ -182,10 +183,9 @@ export class JobWorker implements OnApplicationBootstrap, OnModuleDestroy {
           attempt.lost = true;
           attempt.abort.abort();
           try {
-            await this.repo.reschedule(
+            await this.repo.releaseInterrupted(
               id,
               attempt.attempts,
-              0,
               'ShutdownInterrupted',
             );
           } catch (err) {

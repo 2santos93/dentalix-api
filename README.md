@@ -2692,7 +2692,8 @@ de esquemas propios de una librería).
   trabajo y cada tick los ejecuta uno solo). Con `SIGTERM` el worker deja de
   reclamar y espera a los trabajos en curso (`JOBS_SHUTDOWN_GRACE_MS`, 20 s,
   siempre menor que la reserva); lo que no termine vuelve a la cola al
-  momento (su handler recibe `signal` abortada). El periodo de gracia del
+  momento (su handler recibe `signal` abortada) y ese intento cortado no
+  gasta de `maxAttempts` (DX-195-ter: se le suma uno, con tope 25). El periodo de gracia del
   orquestador (`terminationGracePeriodSeconds` en Kubernetes, 30 s por
   defecto) tiene que ser mayor que `JOBS_SHUTDOWN_GRACE_MS` más unos segundos
   de cierre. Sin worker

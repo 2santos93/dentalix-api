@@ -25,6 +25,7 @@ const hungRepository: JobRepository = {
   failExhausted: never,
   complete: never,
   reschedule: never,
+  releaseInterrupted: never,
   fail: never,
   syncSchedules: never,
   fireDueSchedules: never,
