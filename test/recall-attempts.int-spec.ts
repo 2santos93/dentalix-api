@@ -351,7 +351,13 @@ describe('recall: ciclo de intentos en la BD (int, DX-465)', () => {
   });
 
   it('un vencimiento nuevo (se fijó otro control) empieza el ciclo de cero sin tocar la fila', async () => {
-    const r = await seedRecall(a);
+    // Vencido hace ~1 semana: el vencimiento siguiente de la serie (y con él
+    // el fin del ciclo) queda a ~6 meses de hoy, lejos del «día + 30» que se
+    // mira abajo. Con un lastDoneAt fijo (2025-01-01) la serie cae en enero y
+    // julio, y en diciembre y junio el día + 30 ya era el ciclo siguiente.
+    const r = await seedRecall(a, {
+      lastDoneAt: addCivilDays(civilDateIn(new Date(), ZONE), -190),
+    });
     for (let i = 0; i < 3; i += 1) {
       await record(a, r.recallId, { channel: 'CALL', outcome: 'NO_ANSWER' });
     }

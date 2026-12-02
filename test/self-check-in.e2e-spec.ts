@@ -12,7 +12,7 @@ import {
   seedMember,
 } from './support/e2e-fixtures';
 import { locationBody } from './support/location-fixtures';
-import { sedeTodayFixture } from './support/sede-clock';
+import { minutesIntoDay, sedeTodayFixture } from './support/sede-clock';
 
 // DX-265 en HTTP real: «Ya llegué». Desde el enlace de la cita (DX-005) y con
 // el QR de la sede (documento + fecha de nacimiento, solo citas de hoy en esa
@@ -90,6 +90,7 @@ describe('«Ya llegué» (e2e, DX-265)', () => {
   let chacao: string;
   let altamira: string;
   let patientN = 0;
+  let sedeZone: string;
 
   const api = () => request(app.getHttpServer());
   const as = (
@@ -156,7 +157,18 @@ describe('«Ya llegué» (e2e, DX-265)', () => {
     offsetMin: number,
   ): Promise<{ id: string; token: string }> {
     patientN++;
-    const later = new Date(Date.now() + 3 * DAY_MS + patientN * 45 * MIN);
+    // Hueco provisional dentro de 3 días, desde la 01:00 de la sede y de 45 en
+    // 45 min: las ~13 citas del spec acaban antes de las 11:00 y ninguna cruza
+    // la medianoche de la sede (antes era «ahora + N × 45 min»: por la tarde
+    // la undécima caía a las 23:56 y el horario 0–1440 la rechazaba con 422).
+    const now = Date.now();
+    const later = new Date(
+      now +
+        3 * DAY_MS -
+        minutesIntoDay(new Date(now), sedeZone) * MIN +
+        60 * MIN +
+        patientN * 45 * MIN,
+    );
     const res = await as(
       api().post('/api/v1/appointments'),
       reception.token,
@@ -215,6 +227,7 @@ describe('«Ya llegué» (e2e, DX-265)', () => {
       token: await loginAs(app, clinic.host, r.email),
     };
     const fixture = sedeTodayFixture();
+    sedeZone = fixture.timeZone;
     const createLocation = async (name: string) =>
       (
         (
