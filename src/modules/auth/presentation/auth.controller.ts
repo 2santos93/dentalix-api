@@ -261,6 +261,14 @@ export class AuthController {
     // el token de plataforma (sin tenant ni rol) sale tras él. Para cualquier otro usuario `executePlatform` lanza el mismo
     // 'Correo o contraseña incorrectos.', así que no se filtra si el email existe ni si es
     // superadmin.
+    // DX-221: la contraseña era correcta. Lo que falle después (el paso del
+    // break-glass, un código erróneo, un 429 del código) no es un fallo de
+    // contraseña: el intento cobrado a la cuenta se devuelve y la IP no suma.
+    let passwordVerified = false;
+    const onPasswordVerified = async (): Promise<void> => {
+      passwordVerified = true;
+      await this.lockout.recordSuccess(dto.email);
+    };
     let result: LoginResult;
     try {
       result = tenantId
@@ -273,14 +281,16 @@ export class AuthController {
             trustedDeviceToken: this.cookie.readTrustedDevice(req),
             ip: req.ip ?? null,
             userAgent: userAgentOf(req),
+            onPasswordVerified,
           })
         : await this.login.executePlatform({
             email: dto.email,
             password: dto.password,
             ip: req.ip ?? null,
+            onPasswordVerified,
           });
     } catch (err) {
-      if (err instanceof UnauthorizedException) {
+      if (err instanceof UnauthorizedException && !passwordVerified) {
         await this.lockout.recordFailure(dto.email, req.ip);
       }
       // SEC-008: el código MFA del break-glass tiene su propio bloqueo.

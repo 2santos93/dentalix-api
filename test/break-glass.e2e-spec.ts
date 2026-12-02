@@ -555,6 +555,108 @@ describe('Break-glass del superadmin (e2e, SEC-008)', () => {
       expect((res.body as Body).message).toMatch(/Demasiados intentos/);
       expect(await raw.platformAccessAudit.count()).toBe(before);
     });
+
+    // DX-221: la contraseña CORRECTA de un superadmin ya no suma al bloqueo
+    // de la cuenta. Antes, «Volver» y reenviar unas pocas veces dejaban al
+    // soporte legítimo un minuto fuera (5 fallos gratis con la política real).
+    it('10 envíos seguidos con la contraseña correcta y sin código no bloquean la cuenta (DX-221)', async () => {
+      for (let i = 0; i < 10; i++) {
+        const res = await strictLogin(clinic.host, {
+          email: SUPER_EMAIL,
+          password: SEEDED_PASSWORD,
+        });
+        expect(res.status).toBe(401);
+        expect((res.body as Body).code).toBe('BREAK_GLASS_REQUIRED');
+      }
+      expect(await raw.loginThrottle.count()).toBe(0);
+      await raw.user.update({
+        where: { id: superId },
+        data: { mfaLastUsedStep: null },
+      });
+      const ok = await strictLogin(clinic.host, {
+        email: SUPER_EMAIL,
+        password: SEEDED_PASSWORD,
+        mfaCode: codeAt(secret),
+        breakGlassReason: REASON,
+      }).expect(201);
+      expect((ok.body as Body).breakGlass).toBe(true);
+    });
+
+    it('lo mismo con MFA_NOT_ENROLLED: un superadmin sin MFA puede reintentar sin quedar bloqueado (DX-221)', async () => {
+      const email = 'soporte-sin-mfa@platform.test';
+      await raw.user.create({
+        data: {
+          email,
+          passwordHash: await passwordService.hash(SEEDED_PASSWORD),
+          fullName: 'Soporte sin MFA',
+          isPlatformAdmin: true,
+        },
+      });
+      for (let i = 0; i < 10; i++) {
+        const res = await strictLogin(clinic.host, {
+          email,
+          password: SEEDED_PASSWORD,
+        });
+        expect(res.status).toBe(401);
+        expect((res.body as Body).code).toBe('MFA_NOT_ENROLLED');
+      }
+      expect(await raw.loginThrottle.count()).toBe(0);
+    });
+
+    it('la contraseña errónea sigue sumando como antes: tras 5, ni la buena pasa (429) (DX-221)', async () => {
+      for (let i = 0; i < 5; i++) {
+        await strictLogin(clinic.host, {
+          email: SUPER_EMAIL,
+          password: 'la-que-no-es',
+        }).expect(401);
+      }
+      const res = await strictLogin(clinic.host, {
+        email: SUPER_EMAIL,
+        password: SEEDED_PASSWORD,
+      }).expect(429);
+      expect(Number(res.headers['retry-after'])).toBeGreaterThan(0);
+      expect((res.body as Body).message).toMatch(/Demasiados intentos/);
+    });
+
+    it('los códigos MFA erróneos bloquean por su propio contador (429), sin bloquear la cuenta (DX-221)', async () => {
+      await raw.user.update({
+        where: { id: superId },
+        data: { mfaLastUsedStep: null },
+      });
+      const valid = new Set([-1, 0, 1, 2].map((o) => codeAt(secret, o)));
+      const wrongs = [
+        '123456',
+        '654321',
+        '000001',
+        '111111',
+        '222222',
+        '333333',
+      ]
+        .filter((c) => !valid.has(c))
+        .slice(0, 5);
+      for (const mfaCode of wrongs) {
+        await strictLogin(clinic.host, {
+          email: SUPER_EMAIL,
+          password: SEEDED_PASSWORD,
+          mfaCode,
+          breakGlassReason: REASON,
+        }).expect(401);
+      }
+      // La cuenta no está en espera: sin código, el paso de siempre.
+      const step = await strictLogin(clinic.host, {
+        email: SUPER_EMAIL,
+        password: SEEDED_PASSWORD,
+      }).expect(401);
+      expect((step.body as Body).code).toBe('BREAK_GLASS_REQUIRED');
+      // El código, sí: ni el bueno entra.
+      const res = await strictLogin(clinic.host, {
+        email: SUPER_EMAIL,
+        password: SEEDED_PASSWORD,
+        mfaCode: codeAt(secret),
+        breakGlassReason: REASON,
+      }).expect(429);
+      expect(Number(res.headers['retry-after'])).toBeGreaterThan(0);
+    });
   });
 
   describe('regresión: login normal con membresía', () => {

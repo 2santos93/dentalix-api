@@ -416,6 +416,134 @@ describe('LoginUseCase', () => {
     ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
+  // DX-221: el controlador devuelve el intento cobrado a la cuenta cuando la
+  // contraseña es correcta; el aviso sale SOLO en ese caso.
+  describe('onPasswordVerified (DX-221)', () => {
+    const SUPER = {
+      id: 'su1',
+      isPlatformAdmin: true,
+      tokenVersion: 0,
+    };
+    function superUseCase(hash: string, breakGlass: unknown) {
+      const repo = makeRepo(null);
+      repo.findUserForAuth = () =>
+        Promise.resolve({ ...SUPER, passwordHash: hash });
+      return new LoginUseCase(
+        repo,
+        password,
+        tokens,
+        breakGlass as never,
+        noMfa,
+        unusedChallenges,
+        {} as never,
+        sessionsStub,
+      );
+    }
+    const challenge = new UnauthorizedException({
+      code: 'BREAK_GLASS_REQUIRED',
+    });
+
+    it('superadmin con la contraseña correcta: avisa ANTES del paso del break-glass', async () => {
+      const order: string[] = [];
+      const uc = superUseCase(await password.hash('Clave-buena'), {
+        open: () => {
+          order.push('breakGlass');
+          return Promise.reject(challenge);
+        },
+      });
+      const onPasswordVerified = jest.fn(() => {
+        order.push('verified');
+        return Promise.resolve();
+      });
+      await expect(
+        uc.execute({
+          tenantId: 't1',
+          email: 'soporte@plataforma.test',
+          password: 'Clave-buena',
+          onPasswordVerified,
+        }),
+      ).rejects.toBe(challenge);
+      expect(onPasswordVerified).toHaveBeenCalledTimes(1);
+      expect(order).toEqual(['verified', 'breakGlass']);
+    });
+
+    it('superadmin con la contraseña mala: no avisa ni llega al break-glass', async () => {
+      const open = jest.fn();
+      const uc = superUseCase(await password.hash('Clave-buena'), { open });
+      const onPasswordVerified = jest.fn();
+      await expect(
+        uc.execute({
+          tenantId: 't1',
+          email: 'soporte@plataforma.test',
+          password: 'Clave-mala',
+          onPasswordVerified,
+        }),
+      ).rejects.toThrow('Correo o contraseña incorrectos.');
+      expect(onPasswordVerified).not.toHaveBeenCalled();
+      expect(open).not.toHaveBeenCalled();
+    });
+
+    it('email sin cuenta: no avisa', async () => {
+      const uc = new LoginUseCase(
+        makeRepo(null),
+        password,
+        tokens,
+        unusedBreakGlass,
+        noMfa,
+        unusedChallenges,
+        {} as never,
+        sessionsStub,
+      );
+      const onPasswordVerified = jest.fn();
+      await expect(
+        uc.execute({
+          tenantId: 't1',
+          email: 'nadie@x.com',
+          password: 'pw',
+          onPasswordVerified,
+        }),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+      expect(onPasswordVerified).not.toHaveBeenCalled();
+    });
+
+    it('miembro: avisa con la correcta y no con la mala', async () => {
+      const repo = makeRepo({
+        userId: 'u1',
+        passwordHash: await password.hash('right'),
+        role: ClinicRole.ADMIN,
+        tokenVersion: 0,
+        allowedLocationIds: null,
+      });
+      const uc = new LoginUseCase(
+        repo,
+        password,
+        tokens,
+        unusedBreakGlass,
+        noMfa,
+        unusedChallenges,
+        {} as never,
+        sessionsStub,
+      );
+      const onPasswordVerified = jest.fn().mockResolvedValue(undefined);
+      await expect(
+        uc.execute({
+          tenantId: 't1',
+          email: 'a@b.com',
+          password: 'wrong',
+          onPasswordVerified,
+        }),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+      expect(onPasswordVerified).not.toHaveBeenCalled();
+      await uc.execute({
+        tenantId: 't1',
+        email: 'a@b.com',
+        password: 'right',
+        onPasswordVerified,
+      });
+      expect(onPasswordVerified).toHaveBeenCalledTimes(1);
+    });
+  });
+
   // SEC-017: sin usuario/membresía no se responde antes que con un usuario
   // real. Se verifica contra un hash ficticio constante para que el coste de
   // argon2 sea el mismo y el tiempo de respuesta no delate el email.
