@@ -37,6 +37,8 @@
  * DX-045: `JWT_ISSUER` / `JWT_AUDIENCE` (`iss`/`aud` de los JWT; defaults de
  * desarrollo, obligatorias en producción) y, en producción, `CORS_ORIGINS`
  * no vacío y solo con orígenes https.
+ * DX-087: `SENTRY_DSN` (servicio de errores; sin él, apagado) y
+ * `SENTRY_ENVIRONMENT`.
  */
 
 import {
@@ -67,6 +69,7 @@ import { parseMfaEncryptionKey } from '../shared/crypto/mfa-secret-cipher';
 import { loadShutdownConfig, shutdownConfigProblems } from './shutdown-config';
 import { planQuoteComposeV4Problems } from '../modules/treatment-plans/application/plan-quote-composition.config';
 import { httpServerTimeoutProblems } from './http-server-timeouts';
+import { errorReportingProblems } from '../shared/observability/error-reporting/error-reporter';
 import { transactionConfigProblems } from '../shared/prisma/transaction-config';
 import { providerRatesLimitsProblems } from '../modules/exchange/application/provider-rates-limits';
 import {
@@ -878,6 +881,7 @@ export function validateEnv(env: Env): Env {
   const get = (key: string) => str(env, key);
   problems.push(...shutdownConfigProblems(get));
   problems.push(...httpServerTimeoutProblems(get, isProd));
+  problems.push(...errorReportingProblems(get));
   problems.push(
     ...transactionConfigProblems(get, loadShutdownConfig(get).timeoutMs),
   );

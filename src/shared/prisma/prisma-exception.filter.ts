@@ -7,6 +7,14 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { currentRequestId } from '../observability/request-context';
+import {
+  isErrorReportingEnabled,
+  reportServerError,
+} from '../observability/error-reporting/error-reporter';
+import {
+  ObservedRequest,
+  routeTemplate,
+} from '../observability/request-observability.middleware';
 import { stackWithoutMessage } from '../observability/safe-stack';
 
 /**
@@ -495,6 +503,17 @@ export class PrismaExceptionFilter implements ExceptionFilter {
       redactedPrismaStack(exception),
     );
     const requestId = currentRequestId();
+    // DX-087: al servicio de errores (sin DSN no hace nada), sin el mensaje.
+    if (isErrorReportingEnabled()) {
+      const req = host.switchToHttp().getRequest<ObservedRequest>();
+      reportServerError(exception, {
+        requestId,
+        tenantId: req.tenantHost?.tenantId ?? null,
+        route: routeTemplate(req),
+        method: req.method,
+        status: HttpStatus.INTERNAL_SERVER_ERROR,
+      });
+    }
     send(requestId ? { ...INTERNAL_ERROR, requestId } : INTERNAL_ERROR);
   }
 }

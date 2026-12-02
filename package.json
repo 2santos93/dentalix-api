@@ -59,6 +59,7 @@
     "@nestjs/swagger": "^11.4.7",
     "@nestjs/throttler": "6.7.1",
     "@prisma/client": "^6.19.3",
+    "@sentry/node": "10.78.0",
     "@smithy/node-http-handler": "4.12.1",
     "argon2": "^0.45.1",
     "class-transformer": "^0.5.1",

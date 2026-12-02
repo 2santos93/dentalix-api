@@ -7,7 +7,7 @@ export const REDACTED = '[REDACTED]';
  * SEC-049: y el nº de afiliado de una cobertura, que es un dato personal.
  * DX-470: y el triaje de una urgencia (señales y nota), que es de salud.
  */
-const SENSITIVE_KEY =
+export const SENSITIVE_KEY =
   /^(authorization|proxy-authorization|cookie|set-cookie)$|password|token|secret|recovery[-_]?code|mfa[-_]?code|api[-_]?key|member[-_]?number|triage/i;
 
 /** Copia de `value` con los valores sensibles reemplazados por `[REDACTED]`. */

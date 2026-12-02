@@ -12,6 +12,7 @@ import {
 } from '../http/framework-messages';
 import { PrismaExceptionFilter } from '../prisma/prisma-exception.filter';
 import { AppLogger } from './app-logger';
+import { reportServerError } from './error-reporting/error-reporter';
 import { currentRequestId } from './request-context';
 import { stackWithoutMessage } from './safe-stack';
 import {
@@ -72,6 +73,10 @@ function isHttpishError(value: unknown): value is HttpishError {
  *   nombre del status) salen en español (`shared/http/framework-messages.ts`).
  *   Los del parser del cuerpo nunca salen tal cual: son inglés técnico y
  *   pueden citar el cuerpo.
+ * - DX-087: el error no controlado (y el 500 de Prisma) también va al
+ *   servicio de errores (`error-reporting/`, apagado sin `SENTRY_DSN`), con
+ *   el request id, el tenant id y la ruta plantilla; nunca un 4xx ni un 5xx
+ *   previsto.
  * - Prisma Known/Unknown: lo resuelve PrismaExceptionFilter (409/400 o un 500
  *   con el mensaje sin el DETAIL de Postgres), que también añade el request
  *   id a sus 500.
@@ -181,5 +186,14 @@ export class AppExceptionFilter implements ExceptionFilter {
       { ...fields, error: error?.name ?? 'NonError' },
       error ? stackWithoutMessage(error) : undefined,
     );
+    // DX-087: solo el error no controlado va al servicio de errores (sin
+    // DSN no hace nada); el mensaje lo quita su scrubber, como aquí el log.
+    reportServerError(exception, {
+      requestId: currentRequestId(),
+      tenantId: req.tenantHost?.tenantId ?? null,
+      route,
+      method: req.method,
+      status,
+    });
   }
 }

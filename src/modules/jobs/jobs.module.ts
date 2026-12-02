@@ -5,6 +5,7 @@ import { JobQueue } from './application/job-queue.service';
 import { JobWorker } from './application/job-worker.service';
 import { JobsAdmin } from './application/jobs-admin.service';
 import { JobsMaintenance } from './application/jobs-maintenance';
+import { JobsWatchdog } from './application/jobs-watchdog';
 import { JOB_REPOSITORY } from './domain/job-repository.port';
 import { JOBS_CONFIG, loadJobsConfig } from './infrastructure/jobs-config';
 import type { JobsConfig } from './infrastructure/jobs-config';
@@ -38,6 +39,8 @@ import { JobsHealthServer } from './infrastructure/jobs-health-server';
     JobsAdmin,
     JobsMaintenance,
     JobsHealthServer,
+    // DX-087: avisos de la cola al servicio de errores (solo con SENTRY_DSN).
+    JobsWatchdog,
   ],
   exports: [JobRegistry, JobQueue, JobWorker, JobsAdmin, JOBS_CONFIG],
 })
