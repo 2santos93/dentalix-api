@@ -472,6 +472,32 @@ describe('RegisterClinicUseCase (DX-029)', () => {
     );
   });
 
+  it('DX-195: dirección de la plataforma (www): 409 SUBDOMAIN_RESERVED en accept y execute, sin hash ni pendiente', async () => {
+    const password = {
+      hash: jest.fn().mockResolvedValue('H'),
+      verify: jest.fn(),
+    };
+    const pending = new InMemoryPending();
+    const notifier = makeNotifier();
+    const uc = newUseCase(makeRepo(), pending, notifier, password);
+    for (const run of [
+      () => uc.accept({ ...INPUT, subdomain: 'WWW' }),
+      () => uc.execute({ ...INPUT, subdomain: 'www' }),
+    ]) {
+      await expect(run()).rejects.toMatchObject({
+        status: 409,
+        response: {
+          code: 'SUBDOMAIN_RESERVED',
+          message:
+            'Esa dirección está reservada para la plataforma. Elige otra.',
+        },
+      });
+    }
+    expect(password.hash).not.toHaveBeenCalled();
+    expect(notifier.withinRecipientQuota).not.toHaveBeenCalled();
+    expect(pending.rows).toHaveLength(0);
+  });
+
   describe('verify', () => {
     async function pendingWithToken() {
       const repo = makeRepo();
@@ -522,6 +548,18 @@ describe('RegisterClinicUseCase (DX-029)', () => {
       await expect(
         uc.verify('A'.repeat(43), INPUT.password, REQ),
       ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('DX-195: un pendiente cuya dirección pasó a ser de la plataforma -> 409 SUBDOMAIN_RESERVED, sin consumirlo ni crear nada', async () => {
+      const { pending, uc, token } = await pendingWithToken();
+      // Pendiente guardado antes de que la dirección se reservara.
+      pending.rows[0].subdomain = 'api';
+
+      await expect(uc.verify(token, INPUT.password, REQ)).rejects.toMatchObject(
+        { status: 409, response: { code: 'SUBDOMAIN_RESERVED' } },
+      );
+      expect(createClinic).not.toHaveBeenCalled();
+      expect(pending.rows).toHaveLength(1);
     });
 
     it('contraseña distinta de la del registro -> el MISMO 404 genérico que un enlace desconocido, y el enlace sigue sirviendo', async () => {
