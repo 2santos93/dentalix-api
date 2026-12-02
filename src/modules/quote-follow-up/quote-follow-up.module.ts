@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { JobQueue } from '../jobs/application/job-queue.service';
 import { JobsModule } from '../jobs/jobs.module';
@@ -34,12 +34,7 @@ import { QuoteFollowUpSettingsController } from './presentation/quote-follow-up-
  * efectividad.
  */
 @Module({
-  imports: [
-    JwtModule.register({}),
-    JobsModule,
-    EmailModule,
-    SignatureRequestsModule,
-  ],
+  imports: [JwtAuthModule, JobsModule, EmailModule, SignatureRequestsModule],
   controllers: [
     QuoteFollowUpSettingsController,
     QuoteFollowUpPauseController,

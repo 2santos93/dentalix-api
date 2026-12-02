@@ -31,14 +31,10 @@ import {
 } from '../../auth/presentation/guards/roles.guard';
 import { Roles } from '../../auth/presentation/guards/roles.decorator';
 import { CLINICAL_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
-import {
-  isTenantPayload,
-  type JwtPayload,
-} from '../../../shared/crypto/token.service';
+import { isTenantPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { DrainAllocationRebalancesInterceptor } from '../../payments/presentation/drain-allocation-rebalances.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
-import type { AuditableRequest } from '../../audit/presentation/audit-request-context';
 import { lineCents } from '../../../shared/money/line-rounding';
 import { fromCents, toCents } from '../../../shared/money/money';
 import {
@@ -54,14 +50,9 @@ import {
   RepricingPreviewDto,
   type RepricingPriceDto,
 } from './dto/plan-repricing.dto';
+import type { AuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
 
-interface AuthenticatedRequest extends AuditableRequest {
-  user: JwtPayload;
-  auditMetadata?: Record<string, unknown>;
-  skipAudit?: boolean;
-}
-
-function actorOf(req: AuthenticatedRequest) {
+function actorOf(req: AuthenticatedHttpRequest) {
   if (!isTenantPayload(req.user)) {
     throw new ForbiddenException(ROLES_DENIED_DEFAULT_MESSAGE);
   }
@@ -198,7 +189,7 @@ export class PlanRepricingController {
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Param('planId', ParseUUIDPipe) planId: string,
     @Body() dto: RepricePlanDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
   ): Promise<RepricingPreviewDto> {
     const repricing = await this.previewRepricing.execute(
       patientId,
@@ -257,7 +248,7 @@ export class PlanRepricingController {
     @Param('planId', ParseUUIDPipe) planId: string,
     @Body() dto: ApplyRepricingDto,
     @Headers('idempotency-key') idempotencyKey: string | undefined,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
   ): Promise<AppliedRepricingDto> {
     const { record, replayed } = await this.applyRepricing.execute(
       patientId,

@@ -36,12 +36,6 @@ export class PrismaExpenseSummaryRepository implements ExpenseSummaryRepository 
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   /** Las sedes del resumen: las visibles, acotadas a la pedida; `[]` = ninguna. */
   private scopeOf(requested: string | undefined): string[] | undefined {
     const visible = this.tenantContext.scopeLocationIds();
@@ -51,7 +45,7 @@ export class PrismaExpenseSummaryRepository implements ExpenseSummaryRepository 
   }
 
   async summarize(query: ExpenseSummaryQuery): Promise<ExpenseSummaryData> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const scope = this.scopeOf(query.locationId);
     if (scope?.length === 0) return EMPTY;
     return this.prisma.runWithTenant(

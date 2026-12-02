@@ -333,16 +333,10 @@ export class PrismaSignatureRequestRepository implements SignatureRequestReposit
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   loadRecipientContext(
     patientId: string,
   ): Promise<SignatureRecipientContext | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const patient = await tx.patient.findFirst({
         where: { id: patientId, deletedAt: null },
@@ -423,7 +417,7 @@ export class PrismaSignatureRequestRepository implements SignatureRequestReposit
   async findProfessional(
     userId: string,
   ): Promise<SignatureProfessional | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const membership = await this.prisma.runWithTenant((tx) =>
       tx.clinicMembership.findFirst({
         where: {
@@ -440,7 +434,7 @@ export class PrismaSignatureRequestRepository implements SignatureRequestReposit
   }
 
   async listProfessionals(): Promise<SignatureProfessional[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const rows = await this.prisma.runWithTenant((tx) =>
       tx.clinicMembership.findMany({
         where: {
@@ -520,7 +514,7 @@ export class PrismaSignatureRequestRepository implements SignatureRequestReposit
       | undefined,
     options: CreateSignatureRequestOptions,
   ): Promise<{ id: string; supersededIds: string[] }> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       // DX-476: primero el paciente vivo (el orden de archivar), 409 si ya
       // está archivado: nunca un enlace vivo ni un mensaje a un archivado.
@@ -641,7 +635,7 @@ export class PrismaSignatureRequestRepository implements SignatureRequestReposit
     planId: string,
     locationId?: string,
   ): Promise<BudgetSource | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(
       async (tx) => {
         const at = locationId ?? (await this.tenantContext.writeLocationId(tx));
@@ -661,7 +655,7 @@ export class PrismaSignatureRequestRepository implements SignatureRequestReposit
   async findByTokenHash(
     tokenHash: string,
   ): Promise<PublicSignatureContext | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const row = await tx.signatureRequest.findFirst({
         // DX-461: el enlace de un paciente archivado no existe para la ruta
@@ -706,7 +700,7 @@ export class PrismaSignatureRequestRepository implements SignatureRequestReposit
       result: T;
     },
   ): Promise<T | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       // Serializa los pasos sobre un mismo enlace (códigos a la vez, doble
       // firma): el siguiente espera aquí y decide con lo ya confirmado.

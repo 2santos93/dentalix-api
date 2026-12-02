@@ -33,20 +33,13 @@ import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
 import { Roles } from '../../auth/presentation/guards/roles.decorator';
 import { STAFF_WRITE_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import { JwtPayload } from '../../../shared/crypto/token.service';
 import { invitationStatus } from '../application/invitation-token';
 import { RateLimit } from '../../../shared/security/rate-limit.decorator';
-import type { TenantHostRequest } from '../../../shared/tenancy/tenant-host-request';
 import { TenantLinkBaseService } from '../../../shared/tenancy/tenant-link-base.service';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import {
-  auditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+import { auditRequestContext } from '../../audit/presentation/audit-request-context';
 import type { AuditRequestContext } from '../../audit/domain/audit-request-context';
-
-type AuthenticatedRequest = TenantHostRequest &
-  AuditableRequest & { user: JwtPayload };
+import type { AuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
 
 // Managing staff invitations is gestión-only, same as staff.controller.ts's
 // STAFF_WRITE_ROLES routes — no per-method @Roles override needed since
@@ -71,7 +64,7 @@ export class StaffInvitationsController {
    * DX-359: quién gestiona la invitación. El repositorio escribe el evento en
    * la transacción de cada escritura (sin token, hash ni email).
    */
-  private auditCtx(req: AuthenticatedRequest): AuditRequestContext {
+  private auditCtx(req: AuthenticatedHttpRequest): AuditRequestContext {
     const ctx = auditRequestContext(req, this.tenantContext);
     if (!ctx) throw new Error('Sin sesión de clínica detrás del RolesGuard');
     return ctx;
@@ -85,7 +78,7 @@ export class StaffInvitationsController {
    * dominio personalizado de la clínica (DNS de un tercero),
    * `<subdominio>.<dominio base>`. Se resuelve ANTES de tocar nada.
    */
-  private async linkBase(req: AuthenticatedRequest): Promise<string> {
+  private async linkBase(req: AuthenticatedHttpRequest): Promise<string> {
     // El del host: TenantContextInterceptor ya exigió que sea el del JWT.
     const tenantId = req.tenantHost?.tenantId;
     const linkBase = tenantId
@@ -119,7 +112,7 @@ export class StaffInvitationsController {
   @ApiCreatedResponse({ type: CreatedInvitationDto })
   async create(
     @Body() dto: CreateInvitationDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
   ): Promise<CreatedInvitationDto> {
     const linkBase = await this.linkBase(req);
     const result = await this.createInvitation.execute(
@@ -144,7 +137,7 @@ export class StaffInvitationsController {
   })
   async resend(
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
   ): Promise<CreatedInvitationDto> {
     const linkBase = await this.linkBase(req);
     const result = await this.resendInvitation.execute(
@@ -173,7 +166,7 @@ export class StaffInvitationsController {
   })
   async remove(
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
   ): Promise<void> {
     await this.revokeInvitation.execute(id, this.auditCtx(req));
   }

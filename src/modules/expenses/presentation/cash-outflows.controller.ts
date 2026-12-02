@@ -22,7 +22,6 @@ import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
 import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
 import { Roles } from '../../auth/presentation/guards/roles.decorator';
 import { EXPENSE_CAPTURE_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
-import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import type { ExpenseDetailView } from '../application/expense-view';
@@ -30,12 +29,7 @@ import { CreateCashOutflowUseCase } from '../application/use-cases/create-cash-o
 import { CreateCashOutflowDto } from './dto/expense-requests.dto';
 import { ExpenseDetailDto } from './dto/expense.dto';
 import type { IdempotencySignals } from '../application/idempotency-guard';
-
-interface AuthenticatedRequest {
-  user: TenantJwtPayload;
-  /** La repetición de una petición idempotente no escribe: no se audita. */
-  skipAudit?: boolean;
-}
+import type { TenantAuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 
 // Salida de caja menor (DX-274, R8): la registra quien tiene la caja abierta
 // (ADMIN o recepción), siempre desde SU caja. Vive en el módulo de gastos
@@ -89,7 +83,7 @@ export class CashOutflowsController {
   async create(
     @Body() dto: CreateCashOutflowDto,
     @Headers('idempotency-key') idempotencyKey: string | undefined,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<ExpenseDetailView> {
     const signals: IdempotencySignals = {};
     const created = await this.createOutflow.execute(

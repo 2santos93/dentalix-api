@@ -66,15 +66,6 @@ export class PrismaAppointmentTypeRepository implements AppointmentTypeRepositor
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  /** El INSERT necesita el tenant explícito (sin default desde la GUC). */
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) {
-      throw new Error('No tenant in context');
-    }
-    return tenantId;
-  }
-
   list(params: { includeInactive: boolean }): Promise<AppointmentType[]> {
     return this.prisma.runWithTenant(async (tx) => {
       const rows = await tx.appointmentType.findMany({
@@ -108,7 +99,7 @@ export class PrismaAppointmentTypeRepository implements AppointmentTypeRepositor
     input: CreateAppointmentTypeRepoInput,
     audit: AuditRequestContext,
   ): Promise<AppointmentType> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma
       .runWithTenant(async (tx) => {
         const created = mapToEntity(
@@ -214,7 +205,7 @@ export class PrismaAppointmentTypeRepository implements AppointmentTypeRepositor
 
   async patientLanguages(): Promise<string[]> {
     const tenant = await this.prisma.tenant.findUniqueOrThrow({
-      where: { id: this.requireTenantId() },
+      where: { id: this.tenantContext.requireTenantId() },
       select: { patientLanguages: true },
     });
     return tenant.patientLanguages;

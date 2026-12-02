@@ -91,13 +91,6 @@ export class PrismaPostOpTemplateRepository implements PostOpTemplateRepository 
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  /** El INSERT necesita el tenant explícito (sin default desde la GUC). */
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   /**
    * Resuelve código y nombre de los procedimientos vinculados en UNA consulta.
    * Sin filtrar `deletedAt`: un procedimiento retirado sigue saliendo para que
@@ -231,7 +224,7 @@ export class PrismaPostOpTemplateRepository implements PostOpTemplateRepository 
   }
 
   create(input: CreatePostOpTemplateRepoInput): Promise<PostOpTemplateView> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma
       .runWithTenant(async (tx) => {
         const row = await this.insertOne(tx, tenantId, input);
@@ -243,7 +236,7 @@ export class PrismaPostOpTemplateRepository implements PostOpTemplateRepository 
   createMany(
     inputs: CreatePostOpTemplateRepoInput[],
   ): Promise<PostOpTemplateView[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma
       .runWithTenant(async (tx) => {
         const rows: PrismaTemplate[] = [];
@@ -265,7 +258,7 @@ export class PrismaPostOpTemplateRepository implements PostOpTemplateRepository 
     id: string,
     input: UpdatePostOpTemplateRepoInput,
   ): Promise<PostOpTemplateView> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma
       .runWithTenant(async (tx) => {
         await tx.postOpInstructionTemplate.update({

@@ -32,7 +32,6 @@ import {
   AGREEMENT_ROLES,
   AGREEMENT_WRITE_ROLES,
 } from '../../auth/presentation/guards/clinic-role-sets';
-import { JwtPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import {
@@ -48,10 +47,7 @@ import {
   ListAgreementsQueryDto,
   UpdateAgreementDto,
 } from './dto/agreement.dto';
-
-interface AuthenticatedRequest {
-  user: JwtPayload;
-}
+import type { AuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 
 // Convenios (DX-105). Leerlos: los 4 roles (selector de la ficha y del plan).
 // Crear, editar y retirar: solo ADMIN.

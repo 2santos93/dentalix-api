@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { MedicalHistoryController } from './presentation/medical-history.controller';
 import {
   AnamnesisSettingsController,
@@ -28,12 +28,12 @@ import { PatientsModule } from '../patients/patients.module';
 import { LocationsModule } from '../locations/locations.module';
 
 @Module({
-  // JwtModule.register({}) mirrors PatientsModule/DentalCatalogModule:
+  // JwtAuthModule mirrors PatientsModule/DentalCatalogModule:
   // JwtAuthGuard depends on TokenService, which depends on JwtService — must
   // be available here since the guard is applied on this module's controller.
   // PatientsModule exporta PATIENT_REPOSITORY: el use-case de alta valida que el
   // paciente de la ruta sea de esta clínica antes de insertar (SEC-004).
-  imports: [JwtModule.register({}), PatientsModule, LocationsModule],
+  imports: [JwtAuthModule, PatientsModule, LocationsModule],
   controllers: [
     MedicalHistoryController,
     // DX-247: banderas del paciente y vigencia de la anamnesis.

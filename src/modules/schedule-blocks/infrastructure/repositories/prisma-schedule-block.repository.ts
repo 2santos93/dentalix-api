@@ -137,13 +137,6 @@ export class PrismaScheduleBlockRepository implements ScheduleBlockRepository {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  /** El INSERT necesita el tenant explícito (sin default desde la GUC). */
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   list(params: ListScheduleBlocksParams): Promise<ScheduleBlock[]> {
     // Sede explícita (ya permitida) > la del request > las permitidas (DX-089)
     // > vista consolidada (sin filtro).
@@ -180,7 +173,7 @@ export class PrismaScheduleBlockRepository implements ScheduleBlockRepository {
   }
 
   async create(input: CreateScheduleBlockRepoInput): Promise<ScheduleBlock> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const row = await this.prisma.runWithTenant(async (tx) => {
       // DX-149: con el candado de la agenda, una cita creada a la vez ya se ve.
       await lockAgenda(tx, tenantId, blockLockScope(input));
@@ -216,7 +209,7 @@ export class PrismaScheduleBlockRepository implements ScheduleBlockRepository {
     id: string,
     patch: UpdateScheduleBlockRepoInput,
   ): Promise<ScheduleBlock | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const row = await this.prisma.runWithTenant(async (tx) => {
       const current = await tx.scheduleBlock.findFirst({
         where: { id, deletedAt: null },
@@ -270,7 +263,7 @@ export class PrismaScheduleBlockRepository implements ScheduleBlockRepository {
   }
 
   findAffecting(query: AffectingBlocksQuery): Promise<AffectingBlocks> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       // La misma resolución de sede que usa el alta de la cita (sede del
       // request o la de escritura de la sesión): validar contra los bloqueos de
@@ -364,7 +357,7 @@ export class PrismaScheduleBlockRepository implements ScheduleBlockRepository {
     typeIds: readonly string[],
     locationIds: readonly string[],
   ): Promise<ReservedContext> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const zones = await loadLocationZones(tx, tenantId, locationIds);
       return {

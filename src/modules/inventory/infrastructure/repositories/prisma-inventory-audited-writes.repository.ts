@@ -95,13 +95,6 @@ export class PrismaInventoryAuditedWritesRepository implements InventoryAuditedW
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  /** El INSERT necesita el tenant explícito; sale del contexto del request. */
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   private async liveItem(
     tx: Prisma.TransactionClient,
     id: string,
@@ -133,7 +126,7 @@ export class PrismaInventoryAuditedWritesRepository implements InventoryAuditedW
     input: Omit<CreateInventoryItemRepoInput, 'createdById'>,
     audit: AuditRequestContext,
   ): Promise<InventoryItem> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       await this.assertLiveSupplier(tx, input.supplierId);
       const row = await tx.inventoryItem.create({
@@ -243,7 +236,7 @@ export class PrismaInventoryAuditedWritesRepository implements InventoryAuditedW
     input: Omit<CreateInventoryMovementRepoInput, 'createdById'>,
     audit: AuditRequestContext,
   ): Promise<InventoryMovement[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       await lockRow(tx, 'inventory_items', input.itemId);
       const item = await tx.inventoryItem.findFirst({
@@ -505,7 +498,7 @@ export class PrismaInventoryAuditedWritesRepository implements InventoryAuditedW
     input: CreateInventorySupplierRepoInput,
     audit: AuditRequestContext,
   ): Promise<InventorySupplier> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const row = await tx.inventorySupplier.create({
         data: {

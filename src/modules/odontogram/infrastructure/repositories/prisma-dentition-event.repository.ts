@@ -36,14 +36,6 @@ export class PrismaDentitionEventRepository implements DentitionEventRepository 
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) {
-      throw new Error('No tenant in context');
-    }
-    return tenantId;
-  }
-
   async listByPatient(patientId: string): Promise<DentitionEvent[]> {
     const rows = await this.prisma.runWithTenant((tx) =>
       tx.patientDentitionEvent.findMany({
@@ -64,7 +56,7 @@ export class PrismaDentitionEventRepository implements DentitionEventRepository 
     items: readonly CreateDentitionEventItem[],
     performedById: string,
   ): Promise<DentitionEvent[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const recordedAt = new Date();
     const rows = await this.prisma.runWithTenant(async (tx) => {
       const created: PrismaDentitionEvent[] = [];

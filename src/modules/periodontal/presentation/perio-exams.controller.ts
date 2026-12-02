@@ -43,7 +43,6 @@ import {
   auditRequestContext,
   type AuditableRequest,
 } from '../../audit/presentation/audit-request-context';
-import { JwtPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import {
   ComparePerioExamsUseCase,
@@ -78,10 +77,7 @@ import {
 } from './dto/perio-settings.dto';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import { PERIO_LIST_MAX } from '../domain/perio-measures';
-
-interface AuthenticatedRequest {
-  user: JwtPayload;
-}
+import type { AuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 
 const NOT_FOUND = 'Paciente o examen no encontrado en esta clínica';
 const FINAL = 'El examen está finalizado (inmutable)';

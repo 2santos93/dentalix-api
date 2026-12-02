@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { PrivacyPoliciesController } from './presentation/privacy-policies.controller';
 import { PatientDataConsentsController } from './presentation/patient-data-consents.controller';
 import { GetPrivacyPoliciesUseCase } from './application/use-cases/get-privacy-policies.use-case';
@@ -19,7 +19,7 @@ import { PatientsModule } from '../patients/patients.module';
 // que MedicalHistoryModule. PatientsModule exporta PATIENT_REPOSITORY para
 // validar que el paciente de la ruta sea de esta clínica (SEC-004).
 @Module({
-  imports: [JwtModule.register({}), PatientsModule],
+  imports: [JwtAuthModule, PatientsModule],
   controllers: [PrivacyPoliciesController, PatientDataConsentsController],
   providers: [
     GetPrivacyPoliciesUseCase,

@@ -27,7 +27,6 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import type { Response } from 'express';
-import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 import { contentDispositionHeader } from '../../../shared/storage/file-storage.port';
 import {
   resolvePublicWebProtocol,
@@ -35,12 +34,8 @@ import {
 } from '../../../shared/tenancy/public-link';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import type { TenantHostRequest } from '../../../shared/tenancy/tenant-host-request';
 import { Audit } from '../../audit/presentation/audit.decorator';
-import {
-  requireAuditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+import { requireAuditRequestContext } from '../../audit/presentation/audit-request-context';
 import { COMMISSION_WRITE_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
 import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
 import {
@@ -65,10 +60,7 @@ import {
   PayCommissionSettlementDto,
   VoidCommissionPaymentDto,
 } from './dto/commission-payment.dto';
-
-interface AuthenticatedRequest extends AuditableRequest, TenantHostRequest {
-  user: TenantJwtPayload;
-}
+import type { TenantAuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
 
 export const COMMISSION_PAYMENT_FORBIDDEN_MESSAGE =
   'Solo administración paga las liquidaciones de honorarios.';
@@ -81,7 +73,7 @@ const PAYMENT_PARAM = {
   description: 'El pago de la liquidación.',
 } as const;
 
-const actorOf = (req: AuthenticatedRequest): CommissionActor => ({
+const actorOf = (req: TenantAuthenticatedHttpRequest): CommissionActor => ({
   userId: req.user.sub,
   role: req.user.role,
 });
@@ -146,7 +138,7 @@ export class CommissionPaymentsController {
   pay(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: PayCommissionSettlementDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<CommissionPaymentView> {
     return this.payments.pay(
       actorOf(req),
@@ -185,7 +177,7 @@ export class CommissionPaymentsController {
   void(
     @Param('paymentId', ParseUUIDPipe) paymentId: string,
     @Body() dto: VoidCommissionPaymentDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<CommissionPaymentView> {
     return this.payments.void(
       actorOf(req),
@@ -213,7 +205,7 @@ export class CommissionPaymentsController {
   @ApiNotFoundResponse({ description: COMMISSION_MESSAGES.settlementNotFound })
   async settlementPdf(
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
     @Res({ passthrough: true }) res: Response,
   ): Promise<StreamableFile> {
     return sendPdf(res, await this.payments.settlementPdf(actorOf(req), id));
@@ -239,7 +231,7 @@ export class CommissionPaymentsController {
   })
   async receiptPdf(
     @Param('paymentId', ParseUUIDPipe) paymentId: string,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
     @Res({ passthrough: true }) res: Response,
   ): Promise<StreamableFile> {
     return sendPdf(
@@ -269,7 +261,7 @@ export class CommissionPaymentsController {
   })
   requestReceipt(
     @Param('paymentId', ParseUUIDPipe) paymentId: string,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<CommissionReceiptLink> {
     return this.payments.requestReceipt(
       actorOf(req),

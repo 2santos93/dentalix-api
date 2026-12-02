@@ -88,16 +88,10 @@ export class PrismaCancellationFeeRepository implements CancellationFeeRepositor
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   async loadContext(
     appointmentId: string,
   ): Promise<CancellationFeeContext | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(
       async (tx) => {
         const appointment = await tx.appointment.findFirst({
@@ -267,7 +261,7 @@ export class PrismaCancellationFeeRepository implements CancellationFeeRepositor
   }
 
   async charge(input: ChargeFeeInput): Promise<FeeWriteOutcome> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     try {
       return await this.prisma.runWithTenant(async (tx) => {
         const appointment = await this.lockAppointment(tx, input.appointmentId);
@@ -334,7 +328,7 @@ export class PrismaCancellationFeeRepository implements CancellationFeeRepositor
   }
 
   async waive(input: WaiveFeeInput): Promise<FeeWriteOutcome> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     try {
       return await this.prisma.runWithTenant(async (tx) => {
         const appointment = await this.lockAppointment(tx, input.appointmentId);
@@ -364,7 +358,7 @@ export class PrismaCancellationFeeRepository implements CancellationFeeRepositor
   }
 
   async voidFee(input: VoidFeeInput): Promise<FeeVoidOutcome> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     try {
       return await this.prisma.runWithTenant(async (tx) => {
         const appointment = await this.lockAppointment(tx, input.appointmentId);

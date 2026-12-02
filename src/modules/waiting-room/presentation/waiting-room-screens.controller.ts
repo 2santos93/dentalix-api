@@ -30,7 +30,6 @@ import {
   RolesDeniedMessage,
 } from '../../auth/presentation/guards/roles.decorator';
 import { WAITING_ROOM_SCREEN_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
-import type { JwtPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import {
@@ -46,10 +45,7 @@ import {
   UpdateWaitingRoomScreenDto,
   WaitingRoomScreenDto,
 } from './dto/waiting-room.dto';
-
-interface AuthenticatedRequest {
-  user: JwtPayload;
-}
+import type { AuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 
 const FORBIDDEN = `${WAITING_ROOM_WRITE_FORBIDDEN_MESSAGE} (o sede no permitida)`;
 

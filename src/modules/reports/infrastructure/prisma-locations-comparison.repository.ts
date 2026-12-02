@@ -150,16 +150,10 @@ export class PrismaLocationsComparisonRepository implements LocationsComparisonR
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   async listLocations(
     allowed: AllowedLocations,
   ): Promise<ComparisonLocation[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const rows = await tx.location.findMany({
         where: {
@@ -188,7 +182,7 @@ export class PrismaLocationsComparisonRepository implements LocationsComparisonR
     locations: readonly ComparisonLocation[],
     currency?: string,
   ): Promise<PeriodAggregation> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     if (locations.length === 0) {
       return { byLocation: new Map(), attendedPatients: 0 };
     }
@@ -445,7 +439,7 @@ export class PrismaLocationsComparisonRepository implements LocationsComparisonR
    * (parcial sobre DONE vivos, con la sede en el INCLUDE) lo sirve.
    */
   async productionAttribution(): Promise<ProductionAttribution> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const [row] = await tx.$queryRaw<
         { attributedSince: Date; hasUnattributed: boolean }[]

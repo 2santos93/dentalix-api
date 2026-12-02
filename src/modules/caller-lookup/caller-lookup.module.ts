@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { CollectionsModule } from '../collections/collections.module';
@@ -17,9 +17,9 @@ import { CallerLookupController } from './presentation/caller-lookup.controller'
  * puede importar las banderas médicas (ciclo).
  */
 @Module({
-  // JwtModule.register({}): JwtAuthGuard depende de TokenService (como PatientsModule).
+  // JwtAuthModule: JwtAuthGuard depende de TokenService (como PatientsModule).
   imports: [
-    JwtModule.register({}),
+    JwtAuthModule,
     CollectionsModule,
     MedicalHistoryModule,
     // DX-556: los prospectos con ese número.

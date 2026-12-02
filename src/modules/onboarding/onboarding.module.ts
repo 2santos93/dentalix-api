@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import {
@@ -12,7 +12,7 @@ import { OnboardingController } from './presentation/onboarding.controller';
 
 /** DX-020: tarjeta «Pon en marcha tu clínica» del panel del ADMIN. */
 @Module({
-  imports: [JwtModule.register({})],
+  imports: [JwtAuthModule],
   controllers: [OnboardingController],
   providers: [
     GetOnboardingStatusUseCase,

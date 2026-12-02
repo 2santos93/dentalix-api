@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { PlatformController } from './presentation/platform.controller';
 import { PlatformAdminGuard } from './presentation/guards/platform-admin.guard';
 import { ListTenantsUseCase } from './application/use-cases/list-tenants.use-case';
@@ -14,11 +14,11 @@ import { PlatformMfaUseCase } from './application/use-cases/platform-mfa.use-cas
 import { PLATFORM_MFA_REPOSITORY } from './domain/ports/platform-mfa-repository.port';
 import { PrismaPlatformMfaRepository } from './infrastructure/repositories/prisma-platform-mfa.repository';
 
-// JwtModule.register({}) igual que los demás módulos: JwtAuthGuard depende de
+// JwtAuthModule igual que los demás módulos: JwtAuthGuard depende de
 // TokenService, que depende de JwtService.
 @Module({
   // JobsModule: cola de fallidos (DX-085).
-  imports: [JwtModule.register({}), JobsModule, AuthModule],
+  imports: [JwtAuthModule, JobsModule, AuthModule],
   controllers: [
     PlatformController,
     PlatformJobsController,

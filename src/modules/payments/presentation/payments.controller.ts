@@ -86,14 +86,10 @@ import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
 import { Roles } from '../../auth/presentation/guards/roles.decorator';
 import { AllowPermissions } from '../../auth/presentation/guards/permissions.decorator';
 import { PAYMENT_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
-import { TenantJwtPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { DrainAllocationRebalancesInterceptor } from './drain-allocation-rebalances.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
-import {
-  auditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+import { auditRequestContext } from '../../audit/presentation/audit-request-context';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import { SettlePaymentPromises } from '../../collections/application/settle-payment-promises';
 import { SetExternalInvoiceNumberUseCase } from '../application/use-cases/set-external-invoice-number.use-case';
@@ -103,16 +99,11 @@ import {
   ExternalInvoiceNumberResultDto,
 } from './dto/receipt-settings.dto';
 import { requireAuditRequestContext } from '../../audit/presentation/audit-request-context';
-
-// RolesGuard (a nivel de clase) ya rechazó cualquier token sin rol de clínica
-// (los de plataforma), así que aquí `user` es siempre un token de clínica.
-interface AuthenticatedRequest extends AuditableRequest {
-  user: TenantJwtPayload;
-}
+import type { TenantAuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
 
 /** DX-091: quién registra (del token) y su motivo para un período cerrado. */
 function lockActorOf(
-  req: AuthenticatedRequest,
+  req: TenantAuthenticatedHttpRequest,
   overrideReason: string | undefined,
 ): LockActor {
   return {
@@ -187,7 +178,7 @@ export class PaymentsController {
   @ApiForbiddenResponse({ description: 'Solo ADMIN y recepción' })
   proofUploadUrl(
     @Body() dto: CreatePaymentProofUploadDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<PaymentProofUploadDto> {
     return this.createProofUpload.execute(dto, req.user.sub);
   }
@@ -209,7 +200,7 @@ export class PaymentsController {
   proofUrl(
     @Param('id', ParseUUIDPipe) id: string,
     @Query() query: PaymentProofUrlQueryDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<PaymentProofUrlDto> {
     return this.proofUrlOf.execute(
       id,
@@ -243,7 +234,7 @@ export class PaymentsController {
   @ApiForbiddenResponse({ description: 'Rol sin acceso a pagos' })
   listCash(
     @Query() query: ListCashPaymentsQueryDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<ListCashPaymentsOutput> {
     return this.listCashPayments.execute(
       {
@@ -297,7 +288,7 @@ export class PaymentsController {
   @ApiForbiddenResponse({ description: 'Rol sin acceso a pagos' })
   async listCashCsv(
     @Query() query: ExportCashPaymentsQueryDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
     @Res({ passthrough: true }) res: Response,
   ): Promise<string> {
     const { items, from, to } = await this.listCashPayments.exportAll(
@@ -363,7 +354,7 @@ export class PaymentsController {
     // body), like tenant/createdById. A replay of the same key returns the
     // EXISTING payment instead of creating a second row.
     @Headers('idempotency-key') idempotencyKey: string | undefined,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<Payment> {
     // `createdById` comes from the authenticated user (req.user.sub), never
     // from the client body -- same convention as
@@ -480,7 +471,7 @@ export class PaymentsController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: RecordSplitPaymentDto,
     @Headers('idempotency-key') idempotencyKey: string | undefined,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<SplitPaymentResult> {
     const split = await this.recordSplitPayment.execute(
       id,
@@ -541,7 +532,7 @@ export class PaymentsController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: RecordOpeningBalancePaymentDto,
     @Headers('idempotency-key') idempotencyKey: string | undefined,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<Payment> {
     const payment = await this.recordOpeningBalancePayment.execute(
       id,
@@ -631,7 +622,7 @@ export class PaymentsController {
   updateExternalInvoiceNumber(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ExternalInvoiceNumberDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<ExternalInvoiceNumberResult> {
     return this.setExternalInvoice.execute(
       id,
@@ -686,7 +677,7 @@ export class PaymentsController {
   async remove(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: VoidPaymentDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<void> {
     // DX-215: la sede, el request id, la IP y el user agent van al evento del
     // compromiso de pago que se reabre al anular el abono que lo cumplía.

@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { PatientSourcesUseCases } from './application/patient-sources.use-cases';
@@ -18,7 +18,7 @@ import {
  * en Reportes.
  */
 @Module({
-  imports: [JwtModule.register({})],
+  imports: [JwtAuthModule],
   controllers: [PatientSourcesController, PatientAcquisitionController],
   providers: [
     PatientSourcesUseCases,

@@ -63,6 +63,21 @@ export class TenantContextService {
     return this.als.getStore()?.tenantId;
   }
 
+  /**
+   * DX-112 (BE-009): la clínica del contexto, o un error de programación si
+   * no hay (una ruta de clínica siempre corre dentro de `run`). Es la única
+   * definición: los repositorios la usan para el `tenantId` de sus INSERT,
+   * que la base exige explícito (no hay DEFAULT desde la GUC y la RLS solo
+   * lo comprueba con WITH CHECK). Nunca sale del cliente: es el mismo
+   * contexto con el que `runWithTenant` fija `app.current_tenant`, así que el
+   * valor escrito coincide siempre con el que valida la política.
+   */
+  requireTenantId(): string {
+    const tenantId = this.getTenantId();
+    if (!tenantId) throw new Error('No tenant in context');
+    return tenantId;
+  }
+
   /** Sede activa, o `undefined` si el request pidió la vista consolidada. */
   getLocationId(): string | undefined {
     return this.als.getStore()?.locationId;

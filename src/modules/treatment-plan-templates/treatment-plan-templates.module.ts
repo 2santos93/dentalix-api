@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { TreatmentPlanTemplatesController } from './presentation/treatment-plan-templates.controller';
@@ -18,7 +18,7 @@ import { PrismaTreatmentPlanTemplateRepository } from './infrastructure/reposito
  * (`POST /treatment-plans/:id/apply-template`).
  */
 @Module({
-  imports: [JwtModule.register({})],
+  imports: [JwtAuthModule],
   controllers: [TreatmentPlanTemplatesController],
   providers: [
     ListPlanTemplatesUseCase,

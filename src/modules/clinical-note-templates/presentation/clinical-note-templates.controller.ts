@@ -29,7 +29,6 @@ import {
   CLINICAL_NOTE_TEMPLATE_WRITE_ROLES,
   CLINICAL_ROLES,
 } from '../../auth/presentation/guards/clinic-role-sets';
-import { JwtPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import {
@@ -45,10 +44,7 @@ import {
   ListClinicalNoteTemplatesQueryDto,
   UpdateClinicalNoteTemplateDto,
 } from './dto/clinical-note-template.dto';
-
-interface AuthenticatedRequest {
-  user: JwtPayload;
-}
+import type { AuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 
 // Plantillas de evolución (DX-170). Leerlas: quien documenta evoluciones
 // (CLINICAL_ROLES, sin recepción). Crear, editar, desactivar y cargar las de

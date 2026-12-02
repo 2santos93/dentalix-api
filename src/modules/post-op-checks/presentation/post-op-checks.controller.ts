@@ -33,11 +33,7 @@ import {
   POST_OP_CHECK_LIST_ROLES,
 } from '../../auth/presentation/guards/clinic-role-sets';
 import { Audit } from '../../audit/presentation/audit.decorator';
-import {
-  requireAuditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
-import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
+import { requireAuditRequestContext } from '../../audit/presentation/audit-request-context';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import {
@@ -55,10 +51,7 @@ import {
   PostOpChecksQueryDto,
   RecordPostOpAttemptDto,
 } from './dto/post-op-checks.dto';
-
-interface AuthenticatedRequest extends AuditableRequest {
-  user: TenantJwtPayload;
-}
+import type { TenantAuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
 
 const SCOPE =
   'Controles postoperatorios PENDIENTES cuyo día de llamada ya llegó en la zona de su sede (por defecto hoy y los vencidos), de pacientes no archivados, ' +
@@ -101,7 +94,7 @@ export class PostOpChecksController {
   @ApiForbiddenResponse({ description: LOCATION_FORBIDDEN })
   list(
     @Query() dto: PostOpChecksQueryDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<PostOpCheckList> {
     return this.postOpChecks.list({
       locationId: dto.locationId,
@@ -155,7 +148,7 @@ export class PostOpChecksController {
   recordAttempt(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: RecordPostOpAttemptDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<PostOpCheckView> {
     return this.postOpChecks.recordAttempt(
       id,

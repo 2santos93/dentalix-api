@@ -50,14 +50,6 @@ export class PrismaLocationScheduleRepository implements LocationScheduleReposit
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) {
-      throw new Error('No tenant in context');
-    }
-    return tenantId;
-  }
-
   /** Zona de la sede (`Location.timeZone`) o 409 `LOCATION_TIMEZONE_REQUIRED`. */
   private async locationTimeZone(
     tx: Prisma.TransactionClient,
@@ -90,14 +82,14 @@ export class PrismaLocationScheduleRepository implements LocationScheduleReposit
   }
 
   async findByLocation(locationId: string): Promise<BusinessHours | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) =>
       this.scheduleOf(tx, tenantId, locationId),
     );
   }
 
   async findForCurrentLocation(): Promise<BusinessHours | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       // DX-089: la sede del request o la de escritura de la sesión (la
       // principal sin restricción): la misma en la que se agenda.
@@ -107,7 +99,7 @@ export class PrismaLocationScheduleRepository implements LocationScheduleReposit
   }
 
   async formatSourceOf(locationId?: string): Promise<LocationFormatSource> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const id = locationId ?? (await this.tenantContext.writeLocationId(tx));
       const location = await tx.location.findFirst({
@@ -120,7 +112,7 @@ export class PrismaLocationScheduleRepository implements LocationScheduleReposit
   }
 
   async holidaysOf(locationId?: string): Promise<LocationHolidays> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const id = locationId ?? (await this.tenantContext.writeLocationId(tx));
       const rows = await tx.locationHoliday.findMany({
@@ -144,7 +136,7 @@ export class PrismaLocationScheduleRepository implements LocationScheduleReposit
     input: ReplaceScheduleInput,
     audit: AuditRequestContext,
   ): Promise<BusinessHours> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       // DX-089: la sede del request o la de escritura de la sesión (la
       // principal sin restricción): la misma en la que se agenda.

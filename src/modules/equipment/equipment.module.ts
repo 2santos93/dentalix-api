@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { ChairsModule } from '../chairs/chairs.module';
@@ -29,7 +29,7 @@ import { EquipmentController } from './presentation/equipment.controller';
  * del equipo?» y el de sedes para su zona («hoy» de la sede).
  */
 @Module({
-  imports: [JwtModule.register({}), LocationsModule, ChairsModule],
+  imports: [JwtAuthModule, LocationsModule, ChairsModule],
   controllers: [EquipmentController],
   providers: [
     ListEquipmentUseCase,

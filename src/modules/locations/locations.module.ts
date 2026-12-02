@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { LocationsController } from './presentation/locations.controller';
 import {
   CreateLocationUseCase,
@@ -19,7 +19,7 @@ import { LocationRegionalBackfillJob } from './infrastructure/jobs/location-regi
 
 @Module({
   // JobsModule: barrido de sedes sin configurar de fase 1 (GLOBAL-G1 §2.3).
-  imports: [JwtModule.register({}), JobsModule],
+  imports: [JwtAuthModule, JobsModule],
   controllers: [LocationsController],
   providers: [
     ListLocationsUseCase,

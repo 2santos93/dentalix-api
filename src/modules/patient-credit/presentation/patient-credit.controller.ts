@@ -37,7 +37,6 @@ import {
   PATIENT_CREDIT_ROLES,
 } from '../../auth/presentation/guards/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import {
   requireAuditRequestContext,
@@ -70,10 +69,7 @@ import {
   TransferCreditDto,
   UpdateCreditPolicyDto,
 } from './dto/patient-credit.dto';
-
-interface AuthenticatedRequest {
-  user: TenantJwtPayload;
-}
+import type { TenantAuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 
 const IDEMPOTENCY_HEADER = {
   name: 'Idempotency-Key',
@@ -193,7 +189,7 @@ export class PatientCreditController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: TransferCreditDto,
     @Headers('idempotency-key') key: string | undefined,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<CreditTransferResultDto> {
     const result = await this.transferCredit.execute(
       id,
@@ -241,7 +237,7 @@ export class PatientCreditController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: RefundCreditDto,
     @Headers('idempotency-key') key: string | undefined,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<CreditRefundDto> {
     return publicRefund(
       await this.refundCredit.execute(

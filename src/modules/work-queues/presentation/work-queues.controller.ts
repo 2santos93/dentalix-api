@@ -18,7 +18,6 @@ import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
 import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
 import { Roles } from '../../auth/presentation/guards/roles.decorator';
 import { APPOINTMENT_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
-import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { GetWorkQueuesSummaryUseCase } from '../application/work-queues-summary.use-case';
 import type { WorkQueuesSummary } from '../domain/work-queues';
@@ -26,11 +25,7 @@ import {
   WorkQueuesSummaryDto,
   WorkQueuesSummaryQueryDto,
 } from './dto/work-queues.dto';
-
-interface AuthenticatedRequest {
-  // RolesGuard ya exige un token de clínica (con rol).
-  user: TenantJwtPayload;
-}
+import type { TenantAuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 
 /**
  * «Mi día» (DX-503): los recuentos de las listas de trabajo del rol. Abierto a
@@ -66,7 +61,7 @@ export class WorkQueuesController {
   @ApiBadRequestResponse({ description: 'Una clave de lista desconocida' })
   get(
     @Query() query: WorkQueuesSummaryQueryDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<WorkQueuesSummary> {
     return this.summary.execute(
       { userId: req.user.sub, role: req.user.role },

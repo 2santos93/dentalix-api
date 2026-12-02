@@ -30,7 +30,6 @@ import {
   EXPENSE_CAPTURE_ROLES,
   EXPENSE_ROLES,
 } from '../../auth/presentation/guards/clinic-role-sets';
-import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import {
@@ -41,10 +40,7 @@ import {
 } from '../application/use-cases/expense-categories.use-cases';
 import { CreateExpenseCategoryDto } from './dto/expense-requests.dto';
 import { ExpenseCategoryDto } from './dto/expense.dto';
-
-interface AuthenticatedRequest {
-  user: TenantJwtPayload;
-}
+import type { TenantAuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 
 // Categorías de gastos (DX-274). Leerlas para el selector: ADMIN y recepción
 // (la salida de caja las usa). Crear y retirar las propias: solo ADMIN, auditado
@@ -89,7 +85,7 @@ export class ExpenseCategoriesController {
   @ApiForbiddenResponse({ description: 'Solo ADMIN' })
   create(
     @Body() dto: CreateExpenseCategoryDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<ExpenseCategoryView> {
     return this.createCategory.execute(dto.name, req.user.sub);
   }

@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { PayersController } from './presentation/payers.controller';
@@ -18,7 +18,7 @@ import { PrismaPayerRepository } from './infrastructure/repositories/prisma-paye
  * está activo?» sin re-implementarlo.
  */
 @Module({
-  imports: [JwtModule.register({})],
+  imports: [JwtAuthModule],
   controllers: [PayersController],
   providers: [
     ListPayersUseCase,

@@ -34,11 +34,7 @@ import {
   LAB_CATALOG_READ_ROLES,
   LAB_CATALOG_WRITE_ROLES,
 } from '../../auth/presentation/guards/clinic-role-sets';
-import {
-  requireAuditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
-import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
+import { requireAuditRequestContext } from '../../audit/presentation/audit-request-context';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import { LabCatalogUseCases } from '../application/lab-catalog.use-cases';
@@ -52,10 +48,7 @@ import {
   UpdateDentalLabDto,
   UpdateDentalLabServiceDto,
 } from './dto/lab-catalog.dto';
-
-interface AuthenticatedRequest extends AuditableRequest {
-  user: TenantJwtPayload;
-}
+import type { TenantAuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
 
 export const LAB_CATALOG_FORBIDDEN_MESSAGE =
   'Solo un administrador da de alta y cambia los laboratorios dentales y sus servicios.';
@@ -84,7 +77,7 @@ export class DentalLabsController {
   @ApiOkResponse({ type: [DentalLabDto] })
   list(
     @Query() query: ListDentalLabsQueryDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<DentalLabView[]> {
     return this.catalog.list(query.includeInactive === true, req.user.role);
   }
@@ -102,7 +95,7 @@ export class DentalLabsController {
   @ApiForbiddenResponse({ description: LAB_CATALOG_FORBIDDEN_MESSAGE })
   create(
     @Body() dto: CreateDentalLabDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<DentalLabView> {
     return this.catalog.createLab(
       {
@@ -134,7 +127,7 @@ export class DentalLabsController {
   update(
     @Param('labId', ParseUUIDPipe) labId: string,
     @Body() dto: UpdateDentalLabDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<DentalLabView> {
     return this.catalog.updateLab(
       labId,
@@ -173,7 +166,7 @@ export class DentalLabsController {
   createService(
     @Param('labId', ParseUUIDPipe) labId: string,
     @Body() dto: CreateDentalLabServiceDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<DentalLabServiceView> {
     return this.catalog.createService(
       labId,
@@ -210,7 +203,7 @@ export class DentalLabsController {
     @Param('labId', ParseUUIDPipe) labId: string,
     @Param('serviceId', ParseUUIDPipe) serviceId: string,
     @Body() dto: UpdateDentalLabServiceDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<DentalLabServiceView> {
     return this.catalog.updateService(
       labId,

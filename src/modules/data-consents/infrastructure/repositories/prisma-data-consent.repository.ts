@@ -41,16 +41,8 @@ export class PrismaDataConsentRepository implements DataConsentRepository {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) {
-      throw new Error('No tenant in context');
-    }
-    return tenantId;
-  }
-
   async listForPatient(patientId: string): Promise<DataConsentRecord[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const rows = await this.prisma.runWithTenant((tx) =>
       tx.dataProcessingConsent.findMany({
         // Tenant explícito además de la RLS (defensa en profundidad).
@@ -64,7 +56,7 @@ export class PrismaDataConsentRepository implements DataConsentRepository {
   }
 
   async record(command: RecordConsentsCommand): Promise<void> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     await this.prisma.runWithTenant((tx) =>
       recordConsentsInTx(tx, { tenantId, ...command }),
     );

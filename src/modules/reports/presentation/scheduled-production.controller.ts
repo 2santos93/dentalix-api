@@ -17,10 +17,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import {
-  RolesGuard,
-  type PermissionAwareRequest,
-} from '../../auth/presentation/guards/roles.guard';
+import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
 import {
   Roles,
   RolesDeniedMessage,
@@ -28,7 +25,6 @@ import {
 import { AllowPermissions } from '../../auth/presentation/guards/permissions.decorator';
 import { SCHEDULED_PRODUCTION_REPORT_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
 import { Audit } from '../../audit/presentation/audit.decorator';
-import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import {
@@ -48,11 +44,7 @@ import {
   ScheduledProductionUnlinkedDto,
   ScheduledProductionUnlinkedQueryDto,
 } from './dto/scheduled-production.dto';
-
-interface AuthenticatedRequest extends PermissionAwareRequest {
-  // RolesGuard ya exige un token de clínica (con rol).
-  user: TenantJwtPayload;
-}
+import type { TenantAuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 
 const SCOPE =
   'Lo agendado del período: procedimientos ACEPTADOS o ya REALIZADOS de un presupuesto ligados a citas que cuentan (vivas, ni canceladas ni inasistencias), por día civil de la cita (zona de su sede) y por profesional de la cita. Un procedimiento ligado a varias citas cuenta una vez, en la de inicio más reciente. ' +
@@ -83,7 +75,7 @@ export class ScheduledProductionController {
 
   private input(
     query: ScheduledProductionQueryDto,
-    req: AuthenticatedRequest,
+    req: TenantAuthenticatedRequest,
   ): ScheduledProductionInput {
     return {
       from: query.from,
@@ -112,7 +104,7 @@ export class ScheduledProductionController {
   @ApiConflictResponse({ description: CONFLICT })
   get(
     @Query() query: ScheduledProductionQueryDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<ScheduledProductionReport> {
     return this.scheduled.execute(this.input(query, req));
   }
@@ -134,7 +126,7 @@ export class ScheduledProductionController {
   @ApiConflictResponse({ description: CONFLICT })
   unlinked(
     @Query() query: ScheduledProductionUnlinkedQueryDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<ScheduledProductionUnlinked> {
     return this.scheduled.unlinked({
       ...this.input(query, req),

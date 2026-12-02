@@ -53,7 +53,10 @@ function fakeRepository() {
   const prisma = {
     runWithTenant: <T>(work: (client: typeof tx) => Promise<T>) => work(tx),
   };
-  const tenantContext = { getTenantId: () => 'tenant-1' };
+  const tenantContext = {
+    getTenantId: () => 'tenant-1',
+    requireTenantId: () => 'tenant-1',
+  };
   const repo = new PrismaPayerRepository(
     prisma as never,
     tenantContext as never,
@@ -117,7 +120,10 @@ describe('PrismaPayerRepository (DX-326)', () => {
       {
         runWithTenant: <T>(work: (client: typeof tx) => Promise<T>) => work(tx),
       } as never,
-      { getTenantId: () => 'tenant-1' } as never,
+      {
+        getTenantId: () => 'tenant-1',
+        requireTenantId: () => 'tenant-1',
+      } as never,
     );
     await expect(
       repo.update('payer-1', { name: 'Surco' }, TEST_AUDIT),

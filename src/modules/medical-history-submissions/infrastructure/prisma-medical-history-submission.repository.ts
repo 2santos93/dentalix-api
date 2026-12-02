@@ -149,14 +149,8 @@ export class PrismaMedicalHistorySubmissionRepository implements MedicalHistoryS
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   loadRequestContext(patientId: string): Promise<RequestContext | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const patient = await tx.patient.findFirst({
         where: { id: patientId, deletedAt: null },
@@ -194,7 +188,7 @@ export class PrismaMedicalHistorySubmissionRepository implements MedicalHistoryS
     locationId: string,
     now: Date,
   ): Promise<ReminderAnamnesisFacts | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       // Bajo RLS: un paciente de otra clínica no existe. Se leen también los
       // archivados, para decir por qué no llevan enlace.
@@ -323,7 +317,7 @@ export class PrismaMedicalHistorySubmissionRepository implements MedicalHistoryS
   }
 
   issue(input: IssueRequestInput): Promise<IssuedRequest> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       // DX-476: primero el paciente vivo (el orden de archivar), 409 si ya
       // está archivado: nunca un enlace vivo de un paciente archivado.
@@ -442,7 +436,7 @@ export class PrismaMedicalHistorySubmissionRepository implements MedicalHistoryS
   }
 
   findByTokenHash(tokenHash: string): Promise<PublicSubmissionView | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const row = await tx.medicalHistorySubmission.findFirst({
         where: { tokenHash },
@@ -499,7 +493,7 @@ export class PrismaMedicalHistorySubmissionRepository implements MedicalHistoryS
   }
 
   submit(input: SubmitInput): Promise<SubmitOutcome> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       // DX-461: primero el paciente vivo (FOR KEY SHARE), en el orden de
       // archivar (paciente → envíos). Si no, este UPDATE bloquea el envío,
@@ -597,7 +591,7 @@ export class PrismaMedicalHistorySubmissionRepository implements MedicalHistoryS
   }
 
   async accept(input: AcceptInput): Promise<ReviewOutcome> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     try {
       return await this.prisma.runWithTenant(async (tx) => {
         const locked = await this.lockSubmission(tx, input.id);

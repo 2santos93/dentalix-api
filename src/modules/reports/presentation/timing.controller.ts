@@ -27,7 +27,6 @@ import {
 } from '../../auth/presentation/guards/roles.decorator';
 import { TIMING_REPORT_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
 import { Audit } from '../../audit/presentation/audit.decorator';
-import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 import { CSV_RESPONSE, sendCsv } from '../../../shared/csv/csv-response';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
@@ -43,11 +42,7 @@ import {
 } from '../application/use-cases/get-timing.use-case';
 import { toTimingCsv } from '../application/timing-csv';
 import { TimingQueryDto, TimingReportDto } from './dto/timing.dto';
-
-interface AuthenticatedRequest {
-  // RolesGuard ya exige un token de clínica (con rol).
-  user: TenantJwtPayload;
-}
+import type { TenantAuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 
 const SCOPE =
   'Para el período, la sede y el profesional: espera en sala (sillón − máx(llegada, hora programada)), retraso de inicio (sillón − hora programada) y duración real (listo para cobrar − sillón) frente a la programada (fin − inicio), con media y p90, por profesional, por tipo de cita (con el aviso de los tipos que se exceden > 20 % en ≥ 10 citas) y por semana; y la ocupación histórica por profesional y semana (atendidas ÷ disponibles, con citadas, atendidas, no-show y libres; disponibles = horario DX-233 − festivos − bloqueos DX-122). ' +
@@ -75,7 +70,10 @@ export class TimingController {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private input(query: TimingQueryDto, req: AuthenticatedRequest): TimingInput {
+  private input(
+    query: TimingQueryDto,
+    req: TenantAuthenticatedRequest,
+  ): TimingInput {
     return {
       from: query.from,
       to: query.to,
@@ -99,7 +97,7 @@ export class TimingController {
   @ApiConflictResponse({ description: CONFLICT })
   get(
     @Query() query: TimingQueryDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<TimingReport> {
     return this.timing.execute(this.input(query, req));
   }
@@ -118,7 +116,7 @@ export class TimingController {
   @ApiConflictResponse({ description: CONFLICT })
   async csv(
     @Query() query: TimingQueryDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
     @Res({ passthrough: true }) res: Response,
   ): Promise<string> {
     const report = await this.timing.execute(this.input(query, req));

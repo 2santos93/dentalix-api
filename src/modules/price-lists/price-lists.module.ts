@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { DentalCatalogModule } from '../dental-catalog/dental-catalog.module';
@@ -24,7 +24,7 @@ import { PrismaPriceListRepository } from './infrastructure/repositories/prisma-
  * (`priceFor`, `activeListForLocation`) lo usen sin re-implementarlo.
  */
 @Module({
-  imports: [JwtModule.register({}), DentalCatalogModule, LocationsModule],
+  imports: [JwtAuthModule, DentalCatalogModule, LocationsModule],
   controllers: [PriceListsController],
   providers: [
     ListPriceListsUseCase,

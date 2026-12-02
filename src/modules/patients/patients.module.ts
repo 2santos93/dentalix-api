@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { CollectionsModule } from '../collections/collections.module';
 import { PatientsController } from './presentation/patients.controller';
 import { PatientCommunicationController } from './presentation/patient-communication.controller';
@@ -80,14 +80,14 @@ import { PatientCoveragesModule } from '../patient-coverages/patient-coverages.m
 import { PatientAgreementsModule } from '../patient-agreements/patient-agreements.module';
 
 @Module({
-  // JwtModule.register({}) mirrors AuthModule: JwtAuthGuard depends on
+  // JwtAuthModule mirrors AuthModule: JwtAuthGuard depends on
   // TokenService, which depends on JwtService — must be available here since
   // the guard is applied on this module's controller.
   // DX-105: PatientAgreementsModule da el resumen `agreement` de la ficha.
   // DX-153: PatientCoveragesModule da el resumen `coverage` de la ficha y el listado.
   // DX-150: CollectionsModule da la marca «Saldo vencido» de la ficha.
   imports: [
-    JwtModule.register({}),
+    JwtAuthModule,
     // DX-224: trabajo que rellena `phoneE164` (barrido horario + al arrancar).
     JobsModule,
     CollectionsModule,

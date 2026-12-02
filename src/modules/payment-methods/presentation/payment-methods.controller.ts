@@ -38,7 +38,6 @@ import {
   PAYMENT_METHOD_WRITE_ROLES,
   PAYMENT_ROLES,
 } from '../../auth/presentation/guards/clinic-role-sets';
-import { TenantJwtPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
@@ -79,10 +78,7 @@ import {
   UpdatePaymentAdjustmentDto,
   UpdatePaymentMethodDto,
 } from './dto/payment-method.dto';
-
-interface AuthenticatedRequest {
-  user: TenantJwtPayload;
-}
+import type { TenantAuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 
 // Medios de pago de la clínica (DX-377). Leerlos: quien cobra (PAYMENT_ROLES,
 // el selector del modal de abono). Crear y editar (también desactivar): solo
@@ -131,7 +127,7 @@ export class PaymentMethodsController {
   @ApiForbiddenResponse({ description: 'Solo ADMIN' })
   create(
     @Body() dto: CreatePaymentMethodDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<ClinicPaymentMethodEntity> {
     return this.createMethod.execute(
       {
@@ -165,7 +161,7 @@ export class PaymentMethodsController {
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdatePaymentMethodDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<ClinicPaymentMethodEntity> {
     return this.updateMethod.execute(
       id,

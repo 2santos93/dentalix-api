@@ -22,16 +22,12 @@ import {
   ApiTags,
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
-import {
-  type JwtPayload,
-  isTenantPayload,
-} from '../../../shared/crypto/token.service';
+import { isTenantPayload } from '../../../shared/crypto/token.service';
 import {
   resolvePublicWebProtocol,
   safeLinkHost,
 } from '../../../shared/tenancy/public-link';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import type { TenantHostRequest } from '../../../shared/tenancy/tenant-host-request';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import {
   ANAMNESIS_REQUEST_ROLES,
@@ -49,8 +45,7 @@ import {
   AnamnesisSubmissionSummaryDto,
   CreateAnamnesisRequestDto,
 } from './dto/anamnesis-requests.dto';
-
-type AuthenticatedRequest = TenantHostRequest & { user: JwtPayload };
+import type { AuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
 
 // Anamnesis por enlace desde la ficha y la cita (DX-099). Los cuatro roles:
 // recepción manda el enlace. La lista de la ficha no lleva respuestas, solo
@@ -103,7 +98,7 @@ export class PatientAnamnesisRequestsController {
   create(
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Body() dto: CreateAnamnesisRequestDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
   ): Promise<AnamnesisRequestCreatedDto> {
     return this.createRequest.execute(
       patientId,
@@ -122,7 +117,7 @@ export class PatientAnamnesisRequestsController {
   @ApiOkResponse({ type: [AnamnesisSubmissionSummaryDto] })
   list(
     @Param('patientId', ParseUUIDPipe) patientId: string,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
   ): Promise<AnamnesisSubmissionSummaryDto[]> {
     const clinical =
       isTenantPayload(req.user) && CLINICAL_ROLES.includes(req.user.role);

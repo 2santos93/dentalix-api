@@ -25,7 +25,6 @@ import {
   CLINIC_SETTINGS_WRITE_ROLES,
   CLINICAL_ROLES,
 } from '../../auth/presentation/guards/clinic-role-sets';
-import type { JwtPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import {
@@ -43,13 +42,10 @@ import {
   ClinicalEntrySettingsDto,
   ClinicalEntrySigningDto,
 } from './dto/clinical-entry-settings.dto';
+import type { AuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 
 export const CLINICAL_ENTRY_SETTINGS_FORBIDDEN_MESSAGE =
   'Solo un administrador puede cambiar los ajustes de las evoluciones.';
-
-interface AuthenticatedRequest {
-  user: JwtPayload;
-}
 
 /**
  * DX-540: aviso de registro profesional al firmar una evolución. Ajuste de la

@@ -420,27 +420,10 @@ export class PrismaPatientRepository implements PatientRepository {
     private readonly retention: ClinicalRetentionConfig,
   ) {}
 
-  /**
-   * `tenantId` is NOT NULL at the DB level with no column default that
-   * autofills from the RLS GUC, so — unlike a plain SELECT/UPDATE/DELETE,
-   * which RLS filters transparently — an INSERT still needs the app to
-   * supply it explicitly. We never take it from the input (never from the
-   * client); we read it from the same request-scoped context that
-   * `runWithTenant(fn)` uses to set `app.current_tenant`, so the value
-   * written always matches the GUC the WITH CHECK policy validates against.
-   */
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) {
-      throw new Error('No tenant in context');
-    }
-    return tenantId;
-  }
-
   private termInTx(tx: TxClient): Promise<RetentionTerm> {
     return retentionTermInTx(
       tx,
-      this.requireTenantId(),
+      this.tenantContext.requireTenantId(),
       this.retention.platformMinYears,
     );
   }
@@ -452,7 +435,7 @@ export class PrismaPatientRepository implements PatientRepository {
   ): Promise<PatientRetentionState> {
     return lockRetentionContext(
       tx,
-      this.requireTenantId(),
+      this.tenantContext.requireTenantId(),
       id,
       this.retention.platformMinYears,
       withFormat,
@@ -460,7 +443,7 @@ export class PrismaPatientRepository implements PatientRepository {
   }
 
   async create(input: CreatePatientRepoInput): Promise<Patient> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const { patient, term } = await this.prisma.runWithTenant(async (tx) => {
       // DX-128: el paciente nace con el canal por defecto de su clínica.
       const created = await insertPatientRowInTx(
@@ -636,7 +619,7 @@ export class PrismaPatientRepository implements PatientRepository {
                 JOIN "patients" t
                   ON t."tenantId" = p."tenantId" AND t."id" = p."mergedIntoId"
                  AND t."deletedAt" IS NULL
-               WHERE p."tenantId" = ${this.requireTenantId()}::uuid
+               WHERE p."tenantId" = ${this.tenantContext.requireTenantId()}::uuid
                  AND p."mergedIntoId" IS NOT NULL
                  AND p.search_text LIKE '%' || replace(replace(replace(
                        dx_search_normalize(${query}), '\\', '\\\\'), '%', '\\%'), '_', '\\_') || '%'
@@ -674,7 +657,7 @@ export class PrismaPatientRepository implements PatientRepository {
     patch: UpdatePatientRepoInput,
     audit?: AuditRequestContext,
   ): Promise<Patient> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const { sourceId, referredByPatientId, referredByName, ...fields } = patch;
     const acquisitionInput = { sourceId, referredByPatientId, referredByName };
     return this.prisma.runWithTenant(async (tx) => {
@@ -752,7 +735,7 @@ export class PrismaPatientRepository implements PatientRepository {
     assertCanArchive: (state: PatientArchiveState) => void,
     revocation: ArchiveRevocation,
   ): Promise<void> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     await this.prisma.runWithTenant(async (tx) => {
       const retention = await this.lockRetention(tx, id, true);
       // Todas las sedes: el paciente es de la clínica, no de una sede.
@@ -848,7 +831,7 @@ export class PrismaPatientRepository implements PatientRepository {
     id: string,
     input: { value: RetentionExtension; reason: string; actorId: string },
   ): Promise<Patient> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const state = await this.lockRetention(tx, id);
       await tx.patientRetentionAction.create({
@@ -878,7 +861,7 @@ export class PrismaPatientRepository implements PatientRepository {
       assertAllowed: (state: PatientRetentionState) => void;
     },
   ): Promise<Patient> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const state = await this.lockRetention(tx, id);
       input.assertAllowed(state);

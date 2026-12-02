@@ -139,18 +139,12 @@ export class PrismaExpenseRepository implements ExpenseRepository {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   // --- Sede, ajustes y nombres ----------------------------------------------
   resolveLocation(
     requested: string | undefined,
     now: Date,
   ): Promise<ResolvedExpenseLocation> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       let locationId: string;
       if (requested) {
@@ -188,14 +182,14 @@ export class PrismaExpenseRepository implements ExpenseRepository {
     tx: Prisma.TransactionClient,
   ): Promise<CurrencyTexts> {
     const tenant = await tx.tenant.findUnique({
-      where: { id: this.requireTenantId() },
+      where: { id: this.tenantContext.requireTenantId() },
       select: { currencyTexts: true },
     });
     return tenant ? readCurrencyTexts(tenant.currencyTexts) : NO_CURRENCY_TEXTS;
   }
 
   locationToday(locationId: string, now: Date): Promise<string> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const zoneOf = await resolveLocationTimeZones(tx, tenantId, [locationId]);
       return civilDateIn(now, zoneOf(locationId));
@@ -203,7 +197,7 @@ export class PrismaExpenseRepository implements ExpenseRepository {
   }
 
   async cashRequiresOpenSession(): Promise<boolean> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const tenant = await this.prisma.runWithTenant((tx) =>
       tx.tenant.findUnique({
         where: { id: tenantId },
@@ -214,7 +208,7 @@ export class PrismaExpenseRepository implements ExpenseRepository {
   }
 
   async locationNames(): Promise<Map<string, string>> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const locations = await this.prisma.runWithTenant((tx) =>
       tx.location.findMany({
         where: { tenantId },
@@ -241,7 +235,7 @@ export class PrismaExpenseRepository implements ExpenseRepository {
     now: Date,
     withTotal = true,
   ): Promise<ExpenseList> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const scope = this.tenantContext.scopeLocationIds();
     // Una sede pedida fuera de las visibles no devuelve nada (ni la delata).
     if (
@@ -301,16 +295,18 @@ export class PrismaExpenseRepository implements ExpenseRepository {
   ): Promise<ExpenseDetail | null> {
     const row = await tx.expense.findFirst({
       where: {
-        tenantId: this.requireTenantId(),
+        tenantId: this.tenantContext.requireTenantId(),
         id,
         ...this.tenantContext.locationScope(),
       },
       include: { payments: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } },
     });
     if (!row) return null;
-    const zoneOf = await resolveLocationTimeZones(tx, this.requireTenantId(), [
-      row.locationId,
-    ]);
+    const zoneOf = await resolveLocationTimeZones(
+      tx,
+      this.tenantContext.requireTenantId(),
+      [row.locationId],
+    );
     return mapDetail(row, civilDateIn(now, zoneOf(row.locationId)));
   }
 
@@ -332,7 +328,10 @@ export class PrismaExpenseRepository implements ExpenseRepository {
       // Por clínica, no por sede: la clave ya usada con otra sede no puede
       // llegar a un INSERT que chocaría con el único (500).
       const row = await tx.expense.findFirst({
-        where: { tenantId: this.requireTenantId(), idempotencyKey: key },
+        where: {
+          tenantId: this.tenantContext.requireTenantId(),
+          idempotencyKey: key,
+        },
         select: { id: true, idempotencyFingerprint: true },
       });
       if (!row) return null;
@@ -350,7 +349,7 @@ export class PrismaExpenseRepository implements ExpenseRepository {
     tx: Prisma.TransactionClient,
     key: string,
   ): Promise<{ expenseId: string; fingerprint: string | null } | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const row = await tx.expensePayment.findFirst({
       where: { tenantId, idempotencyKey: key },
       select: { expenseId: true, idempotencyFingerprint: true },
@@ -392,7 +391,7 @@ export class PrismaExpenseRepository implements ExpenseRepository {
   }
 
   async suppliers(query: string, limit: number): Promise<SupplierSuggestion[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const scope = this.tenantContext.scopeLocationIds();
     const scopeSql =
       scope === undefined
@@ -424,7 +423,10 @@ export class PrismaExpenseRepository implements ExpenseRepository {
   async attachmentKeyInUse(key: string): Promise<boolean> {
     const count = await this.prisma.runWithTenant((tx) =>
       tx.expense.count({
-        where: { tenantId: this.requireTenantId(), attachmentKey: key },
+        where: {
+          tenantId: this.tenantContext.requireTenantId(),
+          attachmentKey: key,
+        },
       }),
     );
     return count > 0;
@@ -440,7 +442,7 @@ export class PrismaExpenseRepository implements ExpenseRepository {
     tx: Prisma.TransactionClient,
     id: string,
   ): Promise<LockedExpense> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const scope = this.tenantContext.scopeLocationIds();
     const scopeSql =
       scope === undefined
@@ -497,7 +499,7 @@ export class PrismaExpenseRepository implements ExpenseRepository {
       SELECT COALESCE(SUM(ROUND("amount" * 100)) FILTER (WHERE "voidedAt" IS NULL), 0)::bigint AS "live",
              COUNT(*)::bigint AS "total"
         FROM "expense_payments"
-       WHERE "tenantId" = ${this.requireTenantId()}::uuid
+       WHERE "tenantId" = ${this.tenantContext.requireTenantId()}::uuid
          AND "expenseId" = ${id}::uuid`;
     return {
       liveCents: Number(row?.live ?? 0),
@@ -510,7 +512,7 @@ export class PrismaExpenseRepository implements ExpenseRepository {
     expense: { id: string; locationId: string; currency: string },
     input: CreateExpensePaymentRepoInput,
   ): Promise<void> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const cashSessionId = input.cashLink
       ? await input.cashLink.attachToOpenSession(tx, {
           tenantId,
@@ -550,7 +552,7 @@ export class PrismaExpenseRepository implements ExpenseRepository {
       return await this.prisma.runWithTenant(async (tx) => {
         const row = await tx.expense.create({
           data: {
-            tenantId: this.requireTenantId(),
+            tenantId: this.tenantContext.requireTenantId(),
             locationId: input.locationId,
             category: input.category,
             supplier: input.supplier,
@@ -606,7 +608,7 @@ export class PrismaExpenseRepository implements ExpenseRepository {
     return this.prisma.runWithTenant(async (tx) => {
       const locked = await this.lockExpense(tx, id);
       denyCommissionLinked(locked);
-      const tenantId = this.requireTenantId();
+      const tenantId = this.tenantContext.requireTenantId();
       const current = await tx.expense.findUniqueOrThrow({
         where: { id, tenantId },
       });
@@ -682,7 +684,10 @@ export class PrismaExpenseRepository implements ExpenseRepository {
   ): Promise<ExpensePayment> {
     const voided = mapPayment(
       await tx.expensePayment.update({
-        where: { id: paymentId, tenantId: this.requireTenantId() },
+        where: {
+          id: paymentId,
+          tenantId: this.tenantContext.requireTenantId(),
+        },
         // La BD fija la hora del servidor (trigger); `now` es solo el valor
         // que exige el CHECK de anulación completa.
         data: { voidedAt: now, voidedById: by, voidReason: reason },
@@ -711,7 +716,7 @@ export class PrismaExpenseRepository implements ExpenseRepository {
       const locked = await this.lockExpense(tx, id);
       if (locked.voidedAt) throw conflict(EXPENSE_ALREADY_VOIDED_MESSAGE);
       if (!within) denyCommissionLinked(locked);
-      const tenantId = this.requireTenantId();
+      const tenantId = this.tenantContext.requireTenantId();
       const live = await tx.expensePayment.findMany({
         where: { tenantId, expenseId: id, voidedAt: null },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -784,7 +789,11 @@ export class PrismaExpenseRepository implements ExpenseRepository {
     return this.prisma.runWithTenant(async (tx) => {
       denyCommissionLinked(await this.lockExpense(tx, expenseId));
       const payment = await tx.expensePayment.findFirst({
-        where: { tenantId: this.requireTenantId(), id: paymentId, expenseId },
+        where: {
+          tenantId: this.tenantContext.requireTenantId(),
+          id: paymentId,
+          expenseId,
+        },
         select: { id: true, voidedAt: true },
       });
       if (!payment) {
@@ -807,7 +816,11 @@ export class PrismaExpenseRepository implements ExpenseRepository {
       // La fila está bloqueada: o no tiene soporte y lo fija esta petición, o
       // lo tiene (otra se adelantó) y es un 409. El trigger de la BD es la red.
       const { count } = await tx.expense.updateMany({
-        where: { tenantId: this.requireTenantId(), id, attachmentKey: null },
+        where: {
+          tenantId: this.tenantContext.requireTenantId(),
+          id,
+          attachmentKey: null,
+        },
         data: {
           attachmentKey: attachment.key,
           attachmentMime: attachment.mime,

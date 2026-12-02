@@ -2,7 +2,7 @@ import { SelfCheckInModule } from '../self-check-in/self-check-in.module';
 import { Module } from '@nestjs/common';
 import { OrthodonticsModule } from '../orthodontics/orthodontics.module';
 import { ProviderScheduleModule } from '../provider-schedule/provider-schedule.module';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { AppointmentsController } from './presentation/appointments.controller';
 import { CreateAppointmentUseCase } from './application/use-cases/create-appointment.use-case';
 import { ListAppointmentsUseCase } from './application/use-cases/list-appointments.use-case';
@@ -48,14 +48,14 @@ import { APPOINTMENT_SERIES_REPOSITORY } from './domain/ports/appointment-series
 import { PrismaAppointmentSeriesRepository } from './infrastructure/repositories/prisma-appointment-series.repository';
 
 @Module({
-  // JwtModule.register({}) mirrors PatientsModule/OdontogramModule:
+  // JwtAuthModule mirrors PatientsModule/OdontogramModule:
   // JwtAuthGuard depends on TokenService, which depends on JwtService — must
   // be available here since the guard is applied on this module's controller.
   // PatientsModule/StaffModule se importan (no se re-implementan) para que
   // CreateAppointmentUseCase valide que paciente y profesional pertenezcan a la
   // clínica; ambos exportan su repositorio para exactamente este caso.
   imports: [
-    JwtModule.register({}),
+    JwtAuthModule,
     PatientsModule,
     StaffModule,
     LocationScheduleModule,

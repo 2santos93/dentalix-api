@@ -22,7 +22,7 @@ import { PrismaPlanQuoteZones } from './infrastructure/adapters/prisma-plan-quot
 import { PlanVisitsService } from './application/plan-visits.service';
 import { PlanVisitsController } from './presentation/plan-visits.controller';
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TreatmentPlansController } from './presentation/treatment-plans.controller';
 import { PlanFollowUpController } from './presentation/plan-follow-up.controller';
 import { PresentTreatmentPlanUseCase } from './application/use-cases/present-treatment-plan.use-case';
@@ -82,7 +82,7 @@ import { ApplyPlanTemplateUseCase } from './application/use-cases/apply-plan-tem
 import { PlanTemplateApplyController } from './presentation/plan-template-apply.controller';
 
 @Module({
-  // JwtModule.register({}) mirrors AppointmentsModule/OdontogramModule:
+  // JwtAuthModule mirrors AppointmentsModule/OdontogramModule:
   // JwtAuthGuard depends on TokenService, which depends on JwtService — must
   // be available here since the guard is applied on this module's controller.
   // DentalCatalogModule is imported (not re-implemented) so
@@ -98,7 +98,7 @@ import { PlanTemplateApplyController } from './presentation/plan-template-apply.
   // DX-105: listas de precios, convenios y asignaciones exportan sus
   // repositorios para la resolución del precio de un ítem nuevo (PricingSource).
   imports: [
-    JwtModule.register({}),
+    JwtAuthModule,
     DentalCatalogModule,
     PatientsModule,
     DocumentTypeNamesModule,

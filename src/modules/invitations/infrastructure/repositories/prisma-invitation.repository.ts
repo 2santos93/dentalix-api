@@ -54,23 +54,6 @@ export class PrismaInvitationRepository implements InvitationRepository {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  /**
-   * `tenantId` is NOT NULL at the DB level with no column default that
-   * autofills from the RLS GUC, so — unlike a plain SELECT/UPDATE, which RLS
-   * filters transparently — an INSERT still needs the app to supply it
-   * explicitly. We never take it from the input (never from the client); we
-   * read it from the same request-scoped context that `runWithTenant(fn)`
-   * uses to set `app.current_tenant` (same convention as
-   * `PrismaMedicalHistoryRepository`/`PrismaStaffRepository`).
-   */
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) {
-      throw new Error('No tenant in context');
-    }
-    return tenantId;
-  }
-
   async listPending(): Promise<ClinicInvitation[]> {
     const rows = await this.prisma.runWithTenant(async (tx) => {
       return tx.clinicInvitation.findMany({
@@ -125,7 +108,11 @@ export class PrismaInvitationRepository implements InvitationRepository {
   }
 
   async hasOtherActiveMemberships(userId: string): Promise<boolean> {
-    return otherActiveMemberships(this.prisma, userId, this.requireTenantId());
+    return otherActiveMemberships(
+      this.prisma,
+      userId,
+      this.tenantContext.requireTenantId(),
+    );
   }
 
   async countCreatedSince(since: Date): Promise<number> {
@@ -218,7 +205,7 @@ export class PrismaInvitationRepository implements InvitationRepository {
   async findTenantName(): Promise<string | null> {
     // `tenants` has no RLS on itself (same as `TenantResolverService`) — a
     // plain lookup by the id already in context, no `runWithTenant` needed.
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const tenant = await this.prisma.tenant.findUnique({
       where: { id: tenantId },
       select: { name: true },
@@ -242,7 +229,7 @@ export class PrismaInvitationRepository implements InvitationRepository {
       revokedIds: string[],
     ) => Promise<void>,
   ): Promise<ClinicInvitation> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const row = await this.prisma.runWithTenant(async (tx) => {
       // DX-149-bis: revocar la anterior, crear la nueva y encolar su email en
       // UNA transacción. Con dos altas a la vez, el INSERT de la segunda
@@ -284,7 +271,7 @@ export class PrismaInvitationRepository implements InvitationRepository {
       allowedLocationIds: string[] | null;
     }
   > {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       // 1. Usuario (tabla global, sin RLS). El enlace llegó al email, así que
       // en los tres casos el email queda verificado (DX-029).

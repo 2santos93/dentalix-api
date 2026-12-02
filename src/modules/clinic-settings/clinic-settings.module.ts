@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { StorageModule } from '../../shared/storage/storage.module';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
@@ -17,7 +17,7 @@ import { ClinicSettingsController } from './presentation/clinic-settings.control
 
 /** DX-019: Ajustes › Datos de la clínica. */
 @Module({
-  imports: [JwtModule.register({}), StorageModule],
+  imports: [JwtAuthModule, StorageModule],
   controllers: [ClinicSettingsController],
   providers: [
     GetClinicSettingsUseCase,

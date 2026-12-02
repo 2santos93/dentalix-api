@@ -59,12 +59,6 @@ export class PrismaExpensePayablesRepository implements ExpensePayablesRepositor
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   /** Las sedes de la consulta: las visibles, acotadas a la pedida; `[]` = ninguna. */
   private scopeOf(requested: string | undefined): string[] | undefined {
     const visible = this.tenantContext.scopeLocationIds();
@@ -100,7 +94,7 @@ export class PrismaExpensePayablesRepository implements ExpensePayablesRepositor
     query: PayablesQuery,
     now: Date,
   ): Promise<PayableSupplierRow[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const scope = this.scopeOf(query.locationId);
     if (scope?.length === 0) return [];
     const onlyScope =
@@ -185,7 +179,7 @@ export class PrismaExpensePayablesRepository implements ExpensePayablesRepositor
     query: PayableExpensesQuery,
     now: Date,
   ): Promise<PayableExpenses> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const scope = this.scopeOf(query.locationId);
     if (scope?.length === 0) return { items: [], total: 0 };
     return this.prisma.runWithTenant(async (tx) => {

@@ -33,7 +33,6 @@ import {
   PRICE_LIST_READ_ROLES,
   PRICE_LIST_WRITE_ROLES,
 } from '../../auth/presentation/guards/clinic-role-sets';
-import { JwtPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import {
@@ -57,10 +56,7 @@ import {
   ReplacePriceListItemsResultDto,
   UpdatePriceListDto,
 } from './dto/price-list.dto';
-
-interface AuthenticatedRequest {
-  user: JwtPayload;
-}
+import type { AuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 
 // Listas de precios (DX-105). Leerlas: ADMIN, DENTIST y ASSISTANT (quien arma
 // el plan). Crear, editar, retirar y cargar precios: solo ADMIN.

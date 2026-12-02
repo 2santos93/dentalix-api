@@ -140,12 +140,7 @@ import {
   RESERVED_OVERRIDE_REPOSITORY,
   type ReservedOverrideRepository,
 } from '../domain/ports/reserved-override-repository.port';
-
-interface AuthenticatedRequest {
-  user: JwtPayload;
-  ip?: string;
-  headers: Record<string, string | string[] | undefined>;
-}
+import type { AuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
 
 // Agenda de citas (Fase 3): los 5 roles, INCLUYENDO recepción — a diferencia
 // de los datos clínicos, la agenda es trabajo de recepción (ver
@@ -189,7 +184,7 @@ export class AppointmentsController {
 
   /** Quién escribe, para los `audit_event` de los casos de uso (DX-121/122). */
   private auditContext(
-    req: AuthenticatedRequest,
+    req: AuthenticatedHttpRequest,
   ): AppointmentAuditContext | undefined {
     return auditRequestContext(req, this.tenantContext);
   }
@@ -274,7 +269,7 @@ export class AppointmentsController {
   })
   async create(
     @Body() dto: CreateAppointmentDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
   ): Promise<AppointmentWriteResult> {
     const ctx = this.auditContext(req);
     if (dto.wantsEarlier && !canChangeWantsEarlier(ctx?.actor.role ?? null)) {
@@ -435,7 +430,7 @@ export class AppointmentsController {
   })
   async walkIn(
     @Body() dto: CreateWalkInDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
     @Headers('idempotency-key') idempotencyKey: string | undefined,
   ): Promise<WalkInResult> {
     const ctx = this.auditContext(req);
@@ -678,7 +673,7 @@ export class AppointmentsController {
   async update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateAppointmentDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
   ): Promise<AppointmentWriteResult> {
     const ctx = this.auditContext(req);
     const updated = await this.updateAppointment.execute(
@@ -763,7 +758,7 @@ export class AppointmentsController {
   claimPlanItem(
     @Param('id', ParseUUIDPipe) id: string,
     @Param('planItemId', ParseUUIDPipe) planItemId: string,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
   ): Promise<AppointmentWriteResult> {
     const ctx = this.auditContext(req);
     if (!ctx) throw new Error('Sin sesión de clínica detrás del RolesGuard');
@@ -790,7 +785,7 @@ export class AppointmentsController {
   undoArrival(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UndoArrivalDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
   ): Promise<AppointmentWriteResult> {
     const ctx = this.auditContext(req);
     if (!ctx) throw new Error('Sin sesión de clínica detrás del RolesGuard');
@@ -826,7 +821,7 @@ export class AppointmentsController {
   moveToOpening(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: MoveToOpeningDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
   ): Promise<AppointmentWriteResult> {
     const ctx = this.auditContext(req);
     if (!ctx) throw new Error('Sin sesión de clínica detrás del RolesGuard');

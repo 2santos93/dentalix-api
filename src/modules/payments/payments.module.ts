@@ -23,7 +23,7 @@ import {
 import { CreatePaymentProofUploadUseCase } from './application/use-cases/create-payment-proof-upload.use-case';
 import { GetPaymentProofUrlUseCase } from './application/use-cases/get-payment-proof-url.use-case';
 import { DocumentTypeNamesModule } from '../document-type-names/document-type-names.module';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { StorageModule } from '../../shared/storage/storage.module';
 import { RecordPaymentUseCase } from './application/use-cases/record-payment.use-case';
 import { ListPaymentsUseCase } from './application/use-cases/list-payments.use-case';
@@ -86,12 +86,12 @@ import { PrismaExternalInvoiceRepository } from './infrastructure/repositories/p
 // RecordPayment/GetPlanBalance can inject GetTreatmentPlanUseCase — same
 // cross-module DI pattern SalesModule used for ExchangeModule.
 @Module({
-  // JwtModule.register({}) mirrors AppointmentsModule/DashboardModule:
+  // JwtAuthModule mirrors AppointmentsModule/DashboardModule:
   // JwtAuthGuard depends on TokenService, which depends on JwtService — must
   // be available here since the guard is applied on PaymentsController.
   // EmailModule (DX-136): el recibo se envía por el outbox de DX-088.
   imports: [
-    JwtModule.register({}),
+    JwtAuthModule,
     // DX-389: el almacén privado de los comprobantes.
     StorageModule,
     JobsModule,

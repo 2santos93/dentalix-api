@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { InventoryController } from './presentation/inventory.controller';
 import { InventoryReportsController } from './presentation/inventory-reports.controller';
 import { InventorySuppliersController } from './presentation/inventory-suppliers.controller';
@@ -24,13 +24,13 @@ import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 
 @Module({
-  // JwtModule.register({}) mirrors SalesModule/TreatmentPlansModule:
+  // JwtAuthModule mirrors SalesModule/TreatmentPlansModule:
   // JwtAuthGuard depends on TokenService, which depends on JwtService --
   // must be available here since the guard is applied on this module's
   // controller. PrismaService/TenantContextService are @Global (see
   // PrismaModule/TenantContextModule in app.module.ts), so PrismaInventoryRepository
   // resolves them without an explicit import here.
-  imports: [JwtModule.register({})],
+  imports: [JwtAuthModule],
   // DX-078: informes (/inventory/expiring, to-order, valuation) y proveedores.
   controllers: [
     InventoryController,

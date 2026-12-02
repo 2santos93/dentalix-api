@@ -116,15 +116,6 @@ export class PrismaPriceListRepository implements PriceListRepository {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  /** El INSERT necesita el tenant explícito (sin default desde la GUC). */
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) {
-      throw new Error('No tenant in context');
-    }
-    return tenantId;
-  }
-
   list(params: { includeInactive: boolean }): Promise<PriceList[]> {
     return this.prisma.runWithTenant(async (tx) => {
       const rows = await tx.priceList.findMany({
@@ -192,7 +183,7 @@ export class PrismaPriceListRepository implements PriceListRepository {
   }
 
   async create(input: CreatePriceListRepoInput): Promise<PriceList> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const row = await this.prisma
       .runWithTenant((tx) =>
         tx.priceList.create({
@@ -349,7 +340,7 @@ export class PrismaPriceListRepository implements PriceListRepository {
     id: string,
     rows: PriceListItemInput[],
   ): Promise<ReplacePriceListItemsResult> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const toSet = rows.filter(
       (r): r is { catalogItemId: string; price: number } => r.price !== null,
     );

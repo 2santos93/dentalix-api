@@ -24,16 +24,12 @@ import {
   ApiTags,
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
-import {
-  type JwtPayload,
-  isTenantPayload,
-} from '../../../shared/crypto/token.service';
+import { isTenantPayload } from '../../../shared/crypto/token.service';
 import {
   resolvePublicWebProtocol,
   safeLinkHost,
 } from '../../../shared/tenancy/public-link';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import type { TenantHostRequest } from '../../../shared/tenancy/tenant-host-request';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import {
   CLINICAL_ROLES,
@@ -56,10 +52,9 @@ import {
   SignatureRequestDto,
   SignatureRequestOptionsDto,
 } from './dto/signature-request.dto';
+import type { AuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
 
-type AuthenticatedRequest = TenantHostRequest & { user: JwtPayload };
-
-function actorOf(req: AuthenticatedRequest): SignatureActor {
+function actorOf(req: AuthenticatedHttpRequest): SignatureActor {
   return {
     userId: req.user.sub,
     clinical:
@@ -104,7 +99,7 @@ export class PatientSignatureRequestsController {
   @ApiOkResponse({ type: SignatureRequestOptionsDto })
   options(
     @Param('patientId', ParseUUIDPipe) patientId: string,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
   ): Promise<SignatureRequestOptionsDto> {
     return this.getOptions.execute(patientId, actorOf(req));
   }
@@ -156,7 +151,7 @@ export class PatientSignatureRequestsController {
   create(
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Body() dto: CreateSignatureRequestDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
   ): Promise<SignatureRequestCreatedDto> {
     return this.createRequest.execute(
       patientId,
@@ -197,7 +192,7 @@ export class PatientSignatureRequestsController {
   revoke(
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
   ): Promise<SignatureRequestDto> {
     return this.revokeRequest.execute(patientId, id, req.user.sub);
   }

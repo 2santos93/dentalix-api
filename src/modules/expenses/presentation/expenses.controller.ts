@@ -38,7 +38,6 @@ import {
   EXPENSE_CAPTURE_ROLES,
   EXPENSE_ROLES,
 } from '../../auth/presentation/guards/clinic-role-sets';
-import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 import { RateLimit } from '../../../shared/security/rate-limit.decorator';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
@@ -85,14 +84,7 @@ import {
   PayableExpensesDto,
 } from './dto/expense.dto';
 import { CSV_RESPONSE, sendCsv } from '../../../shared/csv/csv-response';
-
-interface AuthenticatedRequest {
-  user: TenantJwtPayload;
-  /** La repetición de una petición idempotente no escribe: no se audita. */
-  skipAudit?: boolean;
-  ip?: string;
-  headers: Record<string, string | string[] | undefined>;
-}
+import type { TenantAuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
 
 const LOCATION_HEADER = {
   name: 'X-Location-Id',
@@ -155,7 +147,7 @@ export class ExpensesController {
   @ApiForbiddenResponse({ description: 'Solo ADMIN y recepción' })
   uploadUrl(
     @Body() dto: CreateExpenseUploadDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<ExpenseReceiptUploadDto> {
     return this.createUpload.execute(dto, req.user.sub);
   }
@@ -312,7 +304,7 @@ export class ExpensesController {
   async create(
     @Body() dto: CreateExpenseDto,
     @Headers('idempotency-key') idempotencyKey: string | undefined,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<ExpenseDetailView> {
     const signals: IdempotencySignals = {};
     const created = await this.createExpense.execute(
@@ -373,7 +365,7 @@ export class ExpensesController {
   void(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: VoidExpenseDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<ExpenseDetailView> {
     return this.voidExpense.execute(id, dto.reason, req.user.sub);
   }
@@ -405,7 +397,7 @@ export class ExpensesController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: AddExpensePaymentDto,
     @Headers('idempotency-key') idempotencyKey: string | undefined,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<ExpenseDetailView> {
     const signals: IdempotencySignals = {};
     const paid = await this.addPayment.execute(
@@ -436,7 +428,7 @@ export class ExpensesController {
     @Param('id', ParseUUIDPipe) id: string,
     @Param('paymentId', ParseUUIDPipe) paymentId: string,
     @Body() dto: VoidExpenseDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<ExpenseDetailView> {
     return this.voidPayment.execute(id, paymentId, dto.reason, req.user.sub);
   }
@@ -463,7 +455,7 @@ export class ExpensesController {
   attachment(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: AttachExpenseReceiptDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<ExpenseDetailView> {
     return this.attachReceipt.execute(id, dto.uploadId, req.user.sub);
   }
@@ -480,7 +472,7 @@ export class ExpensesController {
   attachmentUrl(
     @Param('id', ParseUUIDPipe) id: string,
     @Query() query: ReceiptUrlQueryDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): ReturnType<GetExpenseReceiptUrlUseCase['execute']> {
     return this.receiptUrl.execute(
       id,

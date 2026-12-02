@@ -40,7 +40,6 @@ import {
   RolesDeniedMessage,
 } from '../../auth/presentation/guards/roles.decorator';
 import { BANK_RECONCILIATION_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
-import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import { RateLimit } from '../../../shared/security/rate-limit.decorator';
@@ -85,10 +84,7 @@ import {
   ReconciliationSummaryDto,
   UpdateBankAccountDto,
 } from './dto/bank-reconciliation.dto';
-
-interface AuthenticatedRequest {
-  user: TenantJwtPayload;
-}
+import type { TenantAuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 
 export const BANK_RECONCILIATION_FORBIDDEN_MESSAGE =
   'Solo un administrador de la clínica puede conciliar con el extracto del banco.';
@@ -189,7 +185,7 @@ export class BankReconciliationController {
   })
   createAccount(
     @Body() dto: CreateBankAccountDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ) {
     return this.service.createAccount(
       {
@@ -361,7 +357,7 @@ export class BankReconciliationController {
     @Param('id', ParseUUIDPipe) id: string,
     @UploadedFile() file: Express.Multer.File | undefined,
     @Body() dto: ConfirmStatementDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ) {
     return this.service.confirm(
       id,
@@ -431,7 +427,7 @@ export class BankReconciliationController {
   autoMatch(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: AutoMatchDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ) {
     return this.service.autoMatch(id, dto.from, dto.to, req.user.sub);
   }
@@ -468,7 +464,10 @@ export class BankReconciliationController {
     description:
       'BANK_MOVEMENT_ALREADY_MATCHED, BANK_PAYMENT_ALREADY_MATCHED o BANK_PAYMENT_NOT_IN_ACCOUNT',
   })
-  match(@Body() dto: CreateBankMatchDto, @Req() req: AuthenticatedRequest) {
+  match(
+    @Body() dto: CreateBankMatchDto,
+    @Req() req: TenantAuthenticatedRequest,
+  ) {
     return this.service.match(dto.movementId, dto.paymentId, req.user.sub);
   }
 
@@ -488,7 +487,7 @@ export class BankReconciliationController {
   @ApiConflictResponse({ description: 'BANK_MATCH_ALREADY_ENDED' })
   unmatch(
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ) {
     return this.service.unmatch(id, req.user.sub);
   }

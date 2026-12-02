@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { AuthController } from './presentation/auth.controller';
 import { PublicSubdomainsController } from './presentation/public-subdomains.controller';
 import { CheckSubdomainAvailabilityUseCase } from './application/use-cases/check-subdomain-availability.use-case';
@@ -70,12 +70,7 @@ import { PrismaCurrencyWhitelist } from '../treatment-plans/infrastructure/adapt
 
 @Module({
   // LoginLockoutModule: bloqueo del login por fallos (DX-048).
-  imports: [
-    JwtModule.register({}),
-    EmailModule,
-    JobsModule,
-    LoginLockoutModule,
-  ],
+  imports: [JwtAuthModule, EmailModule, JobsModule, LoginLockoutModule],
   controllers: [
     AuthController,
     PasswordResetController,

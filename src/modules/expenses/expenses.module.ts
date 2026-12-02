@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { StorageModule } from '../../shared/storage/storage.module';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
@@ -59,7 +59,7 @@ import { ExpensesController } from './presentation/expenses.controller';
  * /cash-sessions/current/outflows` vive aquí (`CashOutflowsController`).
  */
 @Module({
-  imports: [JwtModule.register({}), StorageModule, CashSessionsModule],
+  imports: [JwtAuthModule, StorageModule, CashSessionsModule],
   controllers: [
     ExpenseReportsController,
     ExpensesController,

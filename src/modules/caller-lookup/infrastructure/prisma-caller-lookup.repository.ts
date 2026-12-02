@@ -28,12 +28,6 @@ export class PrismaCallerLookupRepository implements CallerLookupRepository {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   defaultPhoneRegion(): Promise<PhoneRegion | null> {
     return this.prisma.runWithTenant((tx) =>
       defaultPhoneRegionIn(tx, this.tenantContext.getLocationId()),
@@ -51,7 +45,7 @@ export class PrismaCallerLookupRepository implements CallerLookupRepository {
   findByPhoneE164(
     e164s: readonly string[],
   ): Promise<{ matches: CallerMatch[]; truncated: boolean }> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const list = [...e164s];
     return this.prisma.runWithTenant(async (tx) => {
       const rows = await tx.$queryRaw<
@@ -123,7 +117,7 @@ export class PrismaCallerLookupRepository implements CallerLookupRepository {
   ): Promise<Map<string, VisitRow & CallerVisitRef>> {
     const out = new Map<string, VisitRow & CallerVisitRef>();
     if (patientIds.length === 0) return out;
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const ids = [...patientIds];
     return this.prisma.runWithTenant(async (tx) => {
       const rows = await tx.$queryRaw<VisitRow[]>(
@@ -152,7 +146,7 @@ export class PrismaCallerLookupRepository implements CallerLookupRepository {
                a."locationId", l."name" AS "locationName"
           FROM "appointments" a
           JOIN "locations" l ON l."id" = a."locationId"
-         WHERE a."tenantId" = ${this.requireTenantId()}::uuid
+         WHERE a."tenantId" = ${this.tenantContext.requireTenantId()}::uuid
            AND a."patientId" = ANY(${ids}::uuid[])
            AND a."status" IN ('SCHEDULED', 'CONFIRMED')
            AND a."deletedAt" IS NULL
@@ -186,7 +180,7 @@ export class PrismaCallerLookupRepository implements CallerLookupRepository {
                a."locationId", l."name" AS "locationName"
           FROM "appointments" a
           JOIN "locations" l ON l."id" = a."locationId"
-         WHERE a."tenantId" = ${this.requireTenantId()}::uuid
+         WHERE a."tenantId" = ${this.tenantContext.requireTenantId()}::uuid
            AND a."patientId" = ANY(${ids}::uuid[])
            AND a."status" = 'COMPLETED'
            AND a."deletedAt" IS NULL

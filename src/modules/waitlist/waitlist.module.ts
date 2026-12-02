@@ -2,7 +2,7 @@ import { MessageTemplatesModule } from '../message-templates/message-templates.m
 import { Module } from '@nestjs/common';
 import { ProviderScheduleModule } from '../provider-schedule/provider-schedule.module';
 import { ConfigService } from '@nestjs/config';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { AppointmentsModule } from '../appointments/appointments.module';
@@ -74,7 +74,7 @@ import { PrismaWaitlistRepository } from './infrastructure/repositories/prisma-w
  */
 @Module({
   imports: [
-    JwtModule.register({}),
+    JwtAuthModule,
     AppointmentsModule,
     AppointmentTypesModule,
     LocationsModule,

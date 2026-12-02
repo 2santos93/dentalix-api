@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { CreatePaymentPlanUseCase } from './application/use-cases/create-payment-plan.use-case';
 import {
   GetPaymentPlanUseCase,
@@ -21,7 +21,7 @@ import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.in
 // TreatmentPlansModule (para GetTreatmentPlanUseCase) — mismo patrón de DI
 // cross-módulo que PaymentsModule.
 @Module({
-  imports: [JwtModule.register({}), PaymentsModule, TreatmentPlansModule],
+  imports: [JwtAuthModule, PaymentsModule, TreatmentPlansModule],
   controllers: [PaymentPlansController, InstallmentSimulationController],
   providers: [
     CreatePaymentPlanUseCase,

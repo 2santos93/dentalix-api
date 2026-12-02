@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { DentalCatalogController } from './presentation/dental-catalog.controller';
 import { CatalogPriceChangesController } from './presentation/catalog-price-changes.controller';
 import {
@@ -25,10 +25,10 @@ import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 
 @Module({
-  // JwtModule.register({}) mirrors PatientsModule: JwtAuthGuard depends on
+  // JwtAuthModule mirrors PatientsModule: JwtAuthGuard depends on
   // TokenService, which depends on JwtService — must be available here since
   // the guard is applied on this module's controller.
-  imports: [JwtModule.register({})],
+  imports: [JwtAuthModule],
   controllers: [DentalCatalogController, CatalogPriceChangesController],
   providers: [
     CreateCatalogItemUseCase,

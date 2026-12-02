@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { ExpensesModule } from '../expenses/expenses.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
@@ -29,7 +29,7 @@ import { CommissionsController } from './presentation/commissions.controller';
  * sus PDF y la conformidad del profesional por enlace público.
  */
 @Module({
-  imports: [JwtModule.register({}), ExpensesModule],
+  imports: [JwtAuthModule, ExpensesModule],
   controllers: [
     CommissionsController,
     CommissionPaymentsController,

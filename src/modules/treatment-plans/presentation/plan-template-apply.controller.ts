@@ -30,10 +30,7 @@ import {
 } from '../../auth/presentation/guards/roles.guard';
 import { Roles } from '../../auth/presentation/guards/roles.decorator';
 import { CLINICAL_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
-import {
-  isTenantPayload,
-  type JwtPayload,
-} from '../../../shared/crypto/token.service';
+import { isTenantPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import {
@@ -42,10 +39,7 @@ import {
   type CurrencyDigitsCatalog,
 } from '../../../shared/money/currency-digits';
 import { DrainAllocationRebalancesInterceptor } from '../../payments/presentation/drain-allocation-rebalances.interceptor';
-import {
-  requireAuditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+import { requireAuditRequestContext } from '../../audit/presentation/audit-request-context';
 import {
   ApplyPlanTemplateUseCase,
   type TemplateApplication,
@@ -61,10 +55,7 @@ import {
   TemplateApplicationDto,
   TemplatePreviewDto,
 } from './dto/apply-plan-template.dto';
-
-interface AuthenticatedRequest extends AuditableRequest {
-  user: JwtPayload;
-}
+import type { AuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
 
 const NOT_FOUND =
   'Plan o plantilla inexistente o de otra clínica (también una plantilla de otra clínica: el mismo 404)';
@@ -72,7 +63,7 @@ const CONFLICT =
   '`code` PLAN_TEMPLATE_PLAN_NOT_EDITABLE: el plan no está en borrador ni presentado, o está firmado (también ACEPTADO sin firma; el mensaje nombra el estado y el cuerpo lleva `status`); PLAN_TEMPLATE_INACTIVE: la plantilla está desactivada; PLAN_TEMPLATE_VISIT_OVERFLOW: una visita o un intervalo desplazado pasaría de 1000';
 
 /** El usuario y el rol del token (TenantContextInterceptor ya exige uno de clínica). */
-function actorOf(req: AuthenticatedRequest): DiscountActor {
+function actorOf(req: AuthenticatedHttpRequest): DiscountActor {
   if (!isTenantPayload(req.user)) {
     throw new ForbiddenException(ROLES_DENIED_DEFAULT_MESSAGE);
   }
@@ -114,7 +105,7 @@ export class PlanTemplateApplyController {
   preview(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: PreviewPlanTemplateDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
   ): Promise<TemplatePreview> {
     return this.applyTemplate.preview(id, dto.templateId, actorOf(req));
   }
@@ -140,7 +131,7 @@ export class PlanTemplateApplyController {
   async apply(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ApplyPlanTemplateDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
   ): Promise<
     TemplateApplication & {
       plan: TreatmentPlanDetail & {

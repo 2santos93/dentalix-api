@@ -34,14 +34,6 @@ export class PrismaPaymentBaseRetryRepository implements PaymentBaseRetryReposit
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) {
-      throw new Error('No tenant in context');
-    }
-    return tenantId;
-  }
-
   async dueTenantIds(): Promise<string[]> {
     // Fuera de una transacción de la app: el set_config local de la función
     // muere con la transacción implícita de la sentencia.
@@ -51,7 +43,7 @@ export class PrismaPaymentBaseRetryRepository implements PaymentBaseRetryReposit
   }
 
   async due(limit: number): Promise<PaymentBaseRetryCandidate[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       // El orden es el del índice payment_base_retries_due_idx.
       const rows = await tx.$queryRaw<
@@ -116,7 +108,7 @@ export class PrismaPaymentBaseRetryRepository implements PaymentBaseRetryReposit
   }
 
   async resolve(paymentId: string): Promise<void> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     // Borrado duro legítimo: la fila es estado operativo del reintento, no
     // dato de negocio (el abono y su base quedan).
     await this.prisma.runWithTenant(
@@ -131,7 +123,7 @@ export class PrismaPaymentBaseRetryRepository implements PaymentBaseRetryReposit
     paymentId: string,
     failure: PaymentBaseRetryFailure,
   ): Promise<PostponeResult> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     // DX-413: condicional. Si `wake()` despertó la fila durante el intento
     // ("wakeCount" cambió), no se pisa: el reintento queda adelantado. Con la
     // fila bloqueada por un wake en curso, Postgres reevalúa el WHERE al
@@ -157,7 +149,7 @@ export class PrismaPaymentBaseRetryRepository implements PaymentBaseRetryReposit
   }
 
   async wake(): Promise<number> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     // Todas las filas de la clínica anotan el despertar; solo las aplazadas
     // se adelantan (LEAST no retrasa a las vencidas). `later` cuenta las que
     // estaban aplazadas.
@@ -182,7 +174,7 @@ export class PrismaPaymentBaseRetryRepository implements PaymentBaseRetryReposit
   }
 
   async backlog(olderThanHours: number): Promise<PaymentBaseBacklog> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const [row] = await this.prisma.runWithTenant(
       (tx) => tx.$queryRaw<{ count: number; oldestSince: Date | null }[]>`
         SELECT count(*)::int AS "count", min(r."createdAt") AS "oldestSince"
@@ -200,7 +192,7 @@ export class PrismaPaymentBaseRetryRepository implements PaymentBaseRetryReposit
     date: string,
     currency: string,
   ): Promise<PaymentRatePendingDay> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const day = parseCivilDate(date);
     if (day === null) return pendingOnDayOf([], currency, new Set(), false);
     // El día civil de una sede cae entre las 14:00 UTC del anterior y las

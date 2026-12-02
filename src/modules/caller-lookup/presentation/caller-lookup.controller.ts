@@ -22,12 +22,8 @@ import { PATIENT_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { RateLimit } from '../../../shared/security/rate-limit.decorator';
 import { Audit } from '../../audit/presentation/audit.decorator';
-import {
-  requireAuditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+import { requireAuditRequestContext } from '../../audit/presentation/audit-request-context';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 import {
   CALLER_PHONE_TOO_SHORT_MESSAGE,
   CallerLookupUseCase,
@@ -37,10 +33,7 @@ import {
   CallerLookupDto,
   CallerLookupResponseDto,
 } from './dto/caller-lookup.dto';
-
-interface AuthenticatedRequest extends AuditableRequest {
-  user: TenantJwtPayload;
-}
+import type { TenantAuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
 
 const iso = (d: Date) => d.toISOString();
 
@@ -123,7 +116,10 @@ export class CallerLookupController {
     description: `Menos de 7 dígitos: \`CALLER_PHONE_TOO_SHORT\`, «${CALLER_PHONE_TOO_SHORT_MESSAGE}».`,
   })
   @ApiForbiddenResponse({ description: 'Rol sin acceso a pacientes' })
-  async find(@Body() dto: CallerLookupDto, @Req() req: AuthenticatedRequest) {
+  async find(
+    @Body() dto: CallerLookupDto,
+    @Req() req: TenantAuthenticatedHttpRequest,
+  ) {
     return present(
       await this.lookup.execute(
         dto.phone,

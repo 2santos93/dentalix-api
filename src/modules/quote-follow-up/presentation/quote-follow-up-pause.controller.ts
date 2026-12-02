@@ -22,7 +22,6 @@ import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
 import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
 import { Roles } from '../../auth/presentation/guards/roles.decorator';
 import { TREATMENT_PLAN_FOLLOW_UP_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
-import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import {
@@ -33,10 +32,7 @@ import {
   SetQuoteFollowUpPausedUseCase,
 } from '../application/quote-follow-up-pause.use-cases';
 import { QuoteFollowUpPauseDto } from './dto/quote-follow-up.dto';
-
-interface AuthenticatedRequest {
-  user: TenantJwtPayload;
-}
+import type { TenantAuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 
 /** Motivos de la auditoría (UPDATE TREATMENT_PLAN). */
 export const QUOTE_FOLLOW_UP_PAUSED_REASON = 'QUOTE_FOLLOW_UP_PAUSED';
@@ -86,7 +82,7 @@ export class QuoteFollowUpPauseController {
   })
   pauseFollowUp(
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<QuoteFollowUpPauseDto> {
     return this.pause.execute(id, true, req.user.sub);
   }
@@ -118,7 +114,7 @@ export class QuoteFollowUpPauseController {
   @ApiConflictResponse({ description: FOLLOW_UP_NOT_PAUSED_MESSAGE })
   resumeFollowUp(
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<QuoteFollowUpPauseDto> {
     return this.pause.execute(id, false, req.user.sub);
   }

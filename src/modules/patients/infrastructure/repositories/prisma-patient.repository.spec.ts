@@ -180,7 +180,10 @@ describe('PrismaPatientRepository (DX-327)', () => {
       const prisma = {
         runWithTenant: <T>(work: (client: typeof tx) => Promise<T>) => work(tx),
       };
-      const tenantContext = { getTenantId: () => 't1' };
+      const tenantContext = {
+        getTenantId: () => 't1',
+        requireTenantId: () => 't1',
+      };
       const repo = new PrismaPatientRepository(
         prisma as never,
         tenantContext as never,

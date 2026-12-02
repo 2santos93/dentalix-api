@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { StorageModule } from '../../shared/storage/storage.module';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
@@ -46,7 +46,7 @@ import { PublicPaymentLinksController } from './presentation/public-payment-link
  */
 @Module({
   imports: [
-    JwtModule.register({}),
+    JwtAuthModule,
     StorageModule,
     EmailModule,
     ExchangeModule,

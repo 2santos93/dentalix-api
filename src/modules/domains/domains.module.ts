@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { JobsModule } from '../jobs/jobs.module';
 import { DomainsController } from './presentation/domains.controller';
 import { RegisterDomainUseCase } from './application/use-cases/register-domain.use-case';
@@ -34,7 +34,7 @@ import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.in
  * los VERIFIED y desactiva los que pierden su TXT.
  */
 @Module({
-  imports: [JwtModule.register({}), JobsModule],
+  imports: [JwtAuthModule, JobsModule],
   controllers: [DomainsController],
   providers: [
     RegisterDomainUseCase,

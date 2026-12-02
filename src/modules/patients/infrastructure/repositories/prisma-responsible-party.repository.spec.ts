@@ -108,6 +108,7 @@ describe('PrismaResponsiblePartyRepository (DX-327, fase 1)', () => {
     };
     const tenantContext = {
       getTenantId: () => 't1',
+      requireTenantId: () => 't1',
       getLocationId: () => undefined,
     };
     const repo = new PrismaResponsiblePartyRepository(

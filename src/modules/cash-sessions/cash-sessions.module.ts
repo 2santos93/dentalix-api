@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { CASH_SESSIONS_CLOCK } from './application/cash-sessions-clock';
@@ -31,7 +31,7 @@ import { CashSessionsController } from './presentation/cash-sessions.controller'
  * `ExpensesModule`, nunca al revés.
  */
 @Module({
-  imports: [JwtModule.register({})],
+  imports: [JwtAuthModule],
   controllers: [CashSessionsController],
   providers: [
     GetCashSettingsUseCase,

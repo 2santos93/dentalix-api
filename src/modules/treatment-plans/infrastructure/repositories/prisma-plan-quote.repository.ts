@@ -155,19 +155,11 @@ export class PrismaPlanQuoteRepository implements PlanQuoteRepository {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) {
-      throw new Error('No tenant in context');
-    }
-    return tenantId;
-  }
-
   loadSource(
     patientId: string,
     planId: string,
   ): Promise<PlanQuoteSource | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(
       async (tx) =>
         readPlanQuoteSource(
@@ -194,7 +186,7 @@ export class PrismaPlanQuoteRepository implements PlanQuoteRepository {
     partial?: AcceptPartial,
     installments?: AcceptInstallments,
   ): Promise<AcceptPlanOutcome> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     try {
       return await this.prisma.runWithTenant(async (tx) => {
         // El plan tiene que ser de ESTE paciente; si no, 404 sin bloquear.
@@ -363,7 +355,7 @@ export class PrismaPlanQuoteRepository implements PlanQuoteRepository {
     patientId: string,
     planId: string,
   ): Promise<PartialAcceptanceRead | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(
       async (tx) => {
         const source = await readPlanQuoteSource(
@@ -388,7 +380,7 @@ export class PrismaPlanQuoteRepository implements PlanQuoteRepository {
     planId: string,
     reprice: AcceptReprice,
   ): Promise<RepricedPreview | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     try {
       await this.prisma.runWithTenant(async (tx) => {
         // Lo mismo que `accept` con `reprice`, hasta releer el presupuesto
@@ -444,7 +436,7 @@ export class PrismaPlanQuoteRepository implements PlanQuoteRepository {
     planId: string,
     decide: (source: PlanQuoteSource) => QuoteValidity | null,
   ): Promise<PlanQuoteSource | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     // M-2: primero SIN bloquear. La mayoría de impresiones son reimpresiones
     // (fechas ya guardadas, plan firmado o cerrado) y no escriben nada: no
     // toman el FOR UPDATE del grupo, que haría esperar a los abonos, ítems y

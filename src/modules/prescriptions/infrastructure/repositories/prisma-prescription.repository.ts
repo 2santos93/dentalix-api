@@ -259,14 +259,6 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) {
-      throw new Error('No tenant in context');
-    }
-    return tenantId;
-  }
-
   /**
    * Sede del request (X-Location-Id, ya validada contra esta clínica) o, en
    * la vista consolidada, la de escritura de la sesión (la principal, o la
@@ -276,7 +268,7 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
    * perfil del miembro.
    */
   loadIssuer(professionalUserId: string): Promise<PrescriptionIssuer> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const locationId = await this.tenantContext.writeLocationId(tx);
       const [location, tenant, user, membership, zoneOf] = await Promise.all([
@@ -410,7 +402,7 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
     verificationCode: string,
     idempotency: IdempotencyRequest | undefined,
   ): Promise<Prescription> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const {
       items,
       allergyMatches,
@@ -467,7 +459,7 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
   async findByIdempotencyKey(
     key: string,
   ): Promise<IdempotentRecord<Prescription> | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const row = await this.prisma.runWithTenant((tx) =>
       tx.prescription.findFirst({
         where: { tenantId, idempotencyKey: key },
@@ -512,7 +504,7 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
   async recordPublicVerification(
     input: RecordPublicVerificationInput,
   ): Promise<void> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     await this.prisma.runWithTenant((tx) =>
       writeAuditEvent(tx, {
         tenantId,
@@ -533,7 +525,7 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
   private async findStored(
     where: Prisma.PrescriptionWhereInput,
   ): Promise<StoredPrescription | null> {
-    this.requireTenantId();
+    this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const row = await tx.prescription.findFirst({
         where,

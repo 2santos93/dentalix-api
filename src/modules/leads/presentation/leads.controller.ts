@@ -33,11 +33,7 @@ import {
   LEAD_ROLES,
 } from '../../auth/presentation/guards/clinic-role-sets';
 import { Audit } from '../../audit/presentation/audit.decorator';
-import {
-  requireAuditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
-import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
+import { requireAuditRequestContext } from '../../audit/presentation/audit-request-context';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import {
@@ -73,10 +69,7 @@ import {
   UpdateLeadDto,
   UpdateLeadSettingsDto,
 } from './dto/leads.dto';
-
-interface AuthenticatedRequest extends AuditableRequest {
-  user: TenantJwtPayload;
-}
+import type { TenantAuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
 
 const LOCATION_FORBIDDEN =
   'Sede fuera de las del usuario (o prospecto de una de ellas)';
@@ -246,7 +239,7 @@ export class LeadsController {
   @ApiConflictResponse({ description: LEAD_MESSAGES.phoneTaken })
   create(
     @Body() dto: CreateLeadDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<LeadView> {
     return this.leads.create(
       {
@@ -300,7 +293,7 @@ export class LeadsController {
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateLeadDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<LeadView> {
     return this.leads.update(
       id,
@@ -335,7 +328,7 @@ export class LeadsController {
   changeStage(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ChangeLeadStageDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<LeadView> {
     return this.leads.changeStage(
       id,
@@ -361,7 +354,7 @@ export class LeadsController {
   addNote(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: AddLeadNoteDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<LeadNoteRow> {
     return this.leads.addNote(
       id,
@@ -388,7 +381,7 @@ export class LeadsController {
   convert(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ConvertLeadDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<ConvertLeadView> {
     return this.leads.convert(
       id,

@@ -122,14 +122,8 @@ export class PrismaLocationCalendarRepository implements LocationCalendarReposit
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   get(locationId: string): Promise<LocationCalendarView> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(tenantId, async (tx) => {
       const location = await tx.location.findFirst({
         where: { id: locationId, tenantId, deletedAt: null },
@@ -144,7 +138,7 @@ export class PrismaLocationCalendarRepository implements LocationCalendarReposit
     locationId: string,
     fn: (tx: Prisma.TransactionClient, tenantId: string) => Promise<T>,
   ): Promise<T> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(tenantId, async (tx) => {
       // La fila 1:1 serializa crear, editar, retirar e importar festivos y
       // fijar los días de ESTA sede: el segundo escritor espera aquí y luego
@@ -313,7 +307,7 @@ export class PrismaLocationCalendarRepository implements LocationCalendarReposit
     location: LocationFormatSource;
     holidays: HolidayView[];
   }> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(tenantId, async (tx) => {
       const location = await tx.location.findFirst({
         where: { id: locationId, tenantId, deletedAt: null },
@@ -451,7 +445,7 @@ export class PrismaLocationCalendarRepository implements LocationCalendarReposit
     excludeId?: string,
   ): Promise<unknown> {
     if (!isUniqueViolation(error) || !candidate) return error;
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const live = await this.prisma.runWithTenant(tenantId, (tx) =>
       this.liveHolidays(tx, tenantId, locationId),
     );

@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { PublicTenantContextInterceptor } from '../../shared/tenancy/public-tenant-context.interceptor';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
@@ -47,7 +47,7 @@ import { PublicPostOpInstructionsController } from './presentation/public-post-o
  * paciente abre sin sesión en `public/post-op-instructions/:token`.
  */
 @Module({
-  imports: [JwtModule.register({}), PatientsModule, EmailModule],
+  imports: [JwtAuthModule, PatientsModule, EmailModule],
   controllers: [
     PostOpTemplatesController,
     AppointmentPostOpController,
