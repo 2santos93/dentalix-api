@@ -155,73 +155,78 @@ describe('DX-149-bis · topes de email sin carrera (int)', () => {
     process.env.DATABASE_URL = ORIGINAL_DATABASE_URL;
   });
 
-  it(`${N} reenvíos a la vez de una invitación: un solo email (enfriamiento), los demás 429 y el enlace del email es el vigente`, async () => {
-    const tenantId = await newTenant('reenvio');
-    const outbox = outboxWith({
-      tenantDaily: 50,
-      recipientDaily: 5,
-      recipientCooldownSeconds: 60,
-    });
-    const invitations = new PrismaInvitationRepository(prisma, tenantContext);
-    const resend = new ResendInvitationUseCase(
-      invitations,
-      new EmailInvitationNotifier(outbox, tenantContext),
-    );
-    const to = recipient('invitada');
-    const audit: AuditRequestContext = {
-      tenantId,
-      locationId: null,
-      actor: { userId: randomUUID(), role: ClinicRole.ADMIN },
-      requestId: null,
-      ip: null,
-      userAgent: null,
-    };
-    const invitation = await tenantContext.run(tenantId, () =>
-      invitations.createReplacingPending(
-        {
-          id: randomUUID(),
-          email: to,
-          fullName: 'María Rodríguez',
-          role: ClinicRole.ASSISTANT,
-          tokenHash: hashInvitationToken(generateInvitationToken()),
-          expiresAt: new Date(Date.now() + 86_400_000),
-        },
-        audit,
-      ),
-    );
-
-    const outcomes = await raceBehindFirstInsert(N, () =>
-      tenantContext.run(tenantId, () =>
-        resend.execute(
-          { id: invitation.id, linkBase: 'https://altamira.dentalix.app' },
+  // DX-112 (BE-021 b): el caso exacto del criterio (dos reenvíos: un email con
+  // el token vigente y un 429) y el de N a la vez.
+  it.each([2, N])(
+    '%i reenvíos a la vez de una invitación: un solo email (enfriamiento), los demás 429 y el enlace del email es el vigente',
+    async (n) => {
+      const tenantId = await newTenant(`reenvio-${n}`);
+      const outbox = outboxWith({
+        tenantDaily: 50,
+        recipientDaily: 5,
+        recipientCooldownSeconds: 60,
+      });
+      const invitations = new PrismaInvitationRepository(prisma, tenantContext);
+      const resend = new ResendInvitationUseCase(
+        invitations,
+        new EmailInvitationNotifier(outbox, tenantContext),
+      );
+      const to = recipient('invitada');
+      const audit: AuditRequestContext = {
+        tenantId,
+        locationId: null,
+        actor: { userId: randomUUID(), role: ClinicRole.ADMIN },
+        requestId: null,
+        ip: null,
+        userAgent: null,
+      };
+      const invitation = await tenantContext.run(tenantId, () =>
+        invitations.createReplacingPending(
+          {
+            id: randomUUID(),
+            email: to,
+            fullName: 'María Rodríguez',
+            role: ClinicRole.ASSISTANT,
+            tokenHash: hashInvitationToken(generateInvitationToken()),
+            expiresAt: new Date(Date.now() + 86_400_000),
+          },
           audit,
         ),
-      ),
-    );
-
-    const won = outcomes.filter((o) => o.status === 'fulfilled');
-    expect(won).toHaveLength(1);
-    const winner = (
-      won[0] as { value: { token: string; emailDelivery: unknown } }
-    ).value;
-    expect(winner.emailDelivery).toBe('PENDING');
-    const errors = rejected(outcomes);
-    expect(errors).toHaveLength(N - 1);
-    for (const error of errors) {
-      expect(error).toBeInstanceOf(HttpException);
-      expect((error as HttpException).getStatus()).toBe(
-        HttpStatus.TOO_MANY_REQUESTS,
       );
-    }
-    expect(await rowsTo(tenantId, to)).toBe(1);
-    // El email que salió lleva el token que quedó guardado: los 429 no
-    // regeneraron nada.
-    const stored = await raw.clinicInvitation.findUniqueOrThrow({
-      where: { id: invitation.id },
-      select: { tokenHash: true },
-    });
-    expect(stored.tokenHash).toBe(hashInvitationToken(winner.token));
-  });
+
+      const outcomes = await raceBehindFirstInsert(n, () =>
+        tenantContext.run(tenantId, () =>
+          resend.execute(
+            { id: invitation.id, linkBase: 'https://altamira.dentalix.app' },
+            audit,
+          ),
+        ),
+      );
+
+      const won = outcomes.filter((o) => o.status === 'fulfilled');
+      expect(won).toHaveLength(1);
+      const winner = (
+        won[0] as { value: { token: string; emailDelivery: unknown } }
+      ).value;
+      expect(winner.emailDelivery).toBe('PENDING');
+      const errors = rejected(outcomes);
+      expect(errors).toHaveLength(n - 1);
+      for (const error of errors) {
+        expect(error).toBeInstanceOf(HttpException);
+        expect((error as HttpException).getStatus()).toBe(
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+      expect(await rowsTo(tenantId, to)).toBe(1);
+      // El email que salió lleva el token que quedó guardado: los 429 no
+      // regeneraron nada.
+      const stored = await raw.clinicInvitation.findUniqueOrThrow({
+        where: { id: invitation.id },
+        select: { tokenHash: true },
+      });
+      expect(stored.tokenHash).toBe(hashInvitationToken(winner.token));
+    },
+  );
 
   it('dos altas a la vez de la misma invitación: queda UNA viva con su email encolado y el otro alta es un error de negocio', async () => {
     const tenantId = await newTenant('alta-doble');
