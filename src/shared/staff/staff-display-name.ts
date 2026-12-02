@@ -68,6 +68,8 @@ export function membershipDisplayName(m: MembershipNameRow | null | undefined): 
  * `u."id"`) en la clínica `tenantId`. Subconsulta escalar por la clave única
  * `(tenantId, userId)` de `clinic_memberships`, dentro de la misma consulta.
  * `fullNameRef` es la columna del nombre de cuenta (p. ej. `u."fullName"`).
+ * `tenant` es el id de la clínica (parámetro) o una columna de la fila
+ * (p. ej. `a."tenantId"`), para fragmentos SQL constantes.
  *
  * Mismo orden que `staffNameSelect`: la membresía viva y, si no, la baja más
  * reciente.
@@ -75,11 +77,13 @@ export function membershipDisplayName(m: MembershipNameRow | null | undefined): 
 export function staffDisplayNameSql(
   userIdRef: Prisma.Sql,
   fullNameRef: Prisma.Sql,
-  tenantId: string,
+  tenant: string | Prisma.Sql,
 ): Prisma.Sql {
+  const tenantRef =
+    typeof tenant === 'string' ? Prisma.sql`${tenant}::uuid` : tenant;
   return Prisma.sql`COALESCE((
     SELECT cm."displayName" FROM clinic_memberships cm
-     WHERE cm."tenantId" = ${tenantId}::uuid AND cm."userId" = ${userIdRef}
+     WHERE cm."tenantId" = ${tenantRef} AND cm."userId" = ${userIdRef}
      ORDER BY cm."deletedAt" DESC NULLS FIRST
      LIMIT 1
   ), ${fullNameRef})`;

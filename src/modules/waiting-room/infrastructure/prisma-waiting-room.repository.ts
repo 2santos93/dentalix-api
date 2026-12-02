@@ -10,6 +10,7 @@ import type {
   WaitingRoomRepository,
   WaitingRoomScreen,
 } from '../domain/ports/waiting-room-repository.port';
+import { membershipNameSelect, membershipDisplayName } from '../../../shared/staff/staff-display-name';
 
 /** Columnas de la pantalla que salen de la BD: NUNCA `tokenHash`. */
 const SCREEN_SELECT = {
@@ -211,11 +212,11 @@ export class PrismaWaitingRoomRepository implements WaitingRoomRepository {
           : await tx.clinicMembership.findMany({
               where: { userId: { in: providerIds } },
               orderBy: { createdAt: 'desc' },
-              select: { userId: true, user: { select: { fullName: true } } },
+              select: { userId: true, ...membershipNameSelect },
             });
       const names = new Map<string, string>();
       for (const m of memberships) {
-        if (!names.has(m.userId)) names.set(m.userId, m.user.fullName);
+        if (!names.has(m.userId)) names.set(m.userId, membershipDisplayName(m));
       }
       return rows.map((r) => ({
         appointmentId: r.id,

@@ -54,4 +54,10 @@ describe('SEC-015-bis · nombre visible del miembro en la clínica', () => {
     expect(sql.sql).toContain('u."fullName")');
     expect(sql.values).toEqual([TENANT]);
   });
+
+  it('staffDisplayNameSql acepta la columna tenantId de la fila para fragmentos constantes', () => {
+    const sql = staffDisplayNameSql(Prisma.sql`u."id"`, Prisma.sql`u."fullName"`, Prisma.sql`a."tenantId"`);
+    expect(sql.sql).toContain('cm."tenantId" = a."tenantId"');
+    expect(sql.values).toEqual([]);
+  });
 });

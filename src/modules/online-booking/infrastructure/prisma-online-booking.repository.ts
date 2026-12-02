@@ -6,6 +6,10 @@ import {
   Prisma,
   Sex,
 } from '@prisma/client';
+import {
+  staffDisplayName,
+  staffNameSelect,
+} from '../../../shared/staff/staff-display-name';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import { writeAuditEvent } from '../../audit/infrastructure/prisma-audit-event.repository';
@@ -73,15 +77,18 @@ function toSettings(row: SettingsRow | null): OnlineBookingSettings {
   return row ? { ...row } : { ...DEFAULT_ONLINE_BOOKING_SETTINGS };
 }
 
-const REQUEST_INCLUDE = {
-  location: { select: { id: true, name: true, timeZone: true } },
-  provider: { select: { id: true, fullName: true } },
-  appointmentType: { select: { id: true, name: true, color: true } },
-  patient: { select: { id: true, firstName: true, lastName: true } },
-} satisfies Prisma.OnlineBookingRequestInclude;
+// SEC-015-bis: el profesional, con su nombre visible en esta clínica.
+function requestInclude(tenantId: string) {
+  return {
+    location: { select: { id: true, name: true, timeZone: true } },
+    provider: { select: { id: true, ...staffNameSelect(tenantId) } },
+    appointmentType: { select: { id: true, name: true, color: true } },
+    patient: { select: { id: true, firstName: true, lastName: true } },
+  } satisfies Prisma.OnlineBookingRequestInclude;
+}
 
 type RequestRow = Prisma.OnlineBookingRequestGetPayload<{
-  include: typeof REQUEST_INCLUDE;
+  include: ReturnType<typeof requestInclude>;
 }>;
 
 function toRequestView(row: RequestRow): OnlineRequestView {
@@ -99,7 +106,10 @@ function toRequestView(row: RequestRow): OnlineRequestView {
     contactPhone: row.contactPhone,
     appointmentId: row.appointmentId,
     location: row.location,
-    provider: row.provider,
+    provider: {
+      id: row.provider.id,
+      fullName: staffDisplayName(row.provider),
+    },
     appointmentType: row.appointmentType,
     patient: {
       id: row.patient.id,
@@ -816,7 +826,7 @@ export class PrismaOnlineBookingRepository implements OnlineBookingRepository {
         const [rows, total] = await Promise.all([
           tx.onlineBookingRequest.findMany({
             where,
-            include: REQUEST_INCLUDE,
+            include: requestInclude(this.tenantId()),
             orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
             skip: (query.page - 1) * query.pageSize,
             take: query.pageSize,
@@ -841,7 +851,7 @@ export class PrismaOnlineBookingRepository implements OnlineBookingRepository {
     const row = await this.prisma.runWithTenant((tx) =>
       tx.onlineBookingRequest.findFirst({
         where: { id },
-        include: REQUEST_INCLUDE,
+        include: requestInclude(this.tenantId()),
       }),
     );
     return row ? toRequestView(row) : null;

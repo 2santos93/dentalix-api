@@ -41,6 +41,7 @@ import {
   ClinicBranding,
   ConfirmationAppointment,
 } from '../../domain/entities/appointment-confirmation.entity';
+import { membershipNameSelect, membershipDisplayName } from '../../../../shared/staff/staff-display-name';
 
 /** Solo lo que el flujo necesita: nada clínico (ni motivo ni notas). */
 const APPOINTMENT_SELECT = {
@@ -174,7 +175,7 @@ export class PrismaAppointmentConfirmationRepository implements AppointmentConfi
     const membership = await tx.clinicMembership.findFirst({
       where: { userId: a.providerId },
       orderBy: { createdAt: 'desc' },
-      select: { user: { select: { fullName: true } } },
+      select: membershipNameSelect,
     });
     return {
       id: a.id,
@@ -190,7 +191,7 @@ export class PrismaAppointmentConfirmationRepository implements AppointmentConfi
       patientFirstName: a.patient.firstName,
       patientPhone: a.patient.phone,
       patientPreferredLanguage: a.patient.preferredLanguage,
-      providerName: membership?.user.fullName ?? null,
+      providerName: membershipDisplayName(membership),
       locationId: a.locationId,
       locationName: a.location.name,
       locationAddress: a.location.address,
