@@ -320,6 +320,9 @@ export class PrismaLocationsComparisonRepository implements LocationsComparisonR
              AND b."deletedAt" IS NULL
              AND b."providerId" IS NULL
              AND b."allowsBooking" = false
+             -- DX-471: un hueco reservado (DX-446) es capacidad disponible
+             -- para urgencias (y libre tras liberarse), no capacidad bloqueada.
+             AND b."kind" <> 'RESERVED'
              AND b."locationId" = ANY(${ids}::uuid[])
              AND b."end" > ${windowStart}
              AND b."start" < ${windowEnd}`;
@@ -336,6 +339,9 @@ export class PrismaLocationsComparisonRepository implements LocationsComparisonR
              AND b."deletedAt" IS NULL
              AND b."providerId" = ANY(${providerIds}::uuid[])
              AND b."allowsBooking" = false
+             -- DX-471: un hueco reservado (DX-446) es capacidad disponible
+             -- para urgencias (y libre tras liberarse), no capacidad bloqueada.
+             AND b."kind" <> 'RESERVED'
              AND (b."locationId" IS NULL OR b."locationId" = ANY(${ids}::uuid[]))
              AND b."end" > ${windowStart}
              AND b."start" < ${windowEnd}`;

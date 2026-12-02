@@ -76,6 +76,30 @@ async function seedClinic(
       allowsBooking: true,
     },
   });
+  // DX-471: un hueco reservado para urgencias (de la sede y de la
+  // profesional) es capacidad disponible, no bloqueada: no resta.
+  const urgent = await raw.appointmentType.create({
+    data: {
+      tenantId: tenant.id,
+      name: 'Consulta de urgencia',
+      durationMinutes: 30,
+      color: '#DC2626',
+      isUrgent: true,
+    },
+  });
+  for (const providerScope of [providerId, null]) {
+    await raw.scheduleBlock.create({
+      data: {
+        tenantId: tenant.id,
+        locationId,
+        providerId: providerScope,
+        start: new Date('2026-10-21T14:00:00Z'),
+        end: new Date('2026-10-21T15:00:00Z'),
+        kind: 'RESERVED',
+        reservedForTypeIds: [urgent.id],
+      },
+    });
+  }
   const patientId = await seed.patient(subdomain);
   const planId = await seed.plan({
     patientId,
@@ -156,7 +180,7 @@ describe('Comparar sedes en la BD (DX-014, int)', () => {
       newPatients: 1,
       completedMinutes: 90,
       // 22 días de lunes a viernes × 240 de su horario − 120 del cierre de
-      // la sede del 19/10.
+      // la sede del 19/10 (los reservados del 21/10 no restan, DX-471).
       capacityMinutes: 22 * 240 - 120,
     });
     expect([...(sums?.production ?? [])]).toEqual([['USD', 100_000]]);
