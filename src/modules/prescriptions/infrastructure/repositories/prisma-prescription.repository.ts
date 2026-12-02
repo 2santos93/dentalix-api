@@ -43,17 +43,26 @@ import type {
   VoidPrescriptionOutcome,
   VoidPrescriptionRepoInput,
 } from '../../domain/ports/prescription-repository.port';
+import {
+  staffDisplayName,
+  staffNameSelect,
+} from '../../../../shared/staff/staff-display-name';
 import type {
   IdempotencyRequest,
   IdempotentRecord,
 } from '../../../../shared/validation/idempotent-create';
 
-const INCLUDE = {
-  items: { orderBy: { position: 'asc' } },
-  voidedBy: { select: { fullName: true } },
-} satisfies Prisma.PrescriptionInclude;
+/** SEC-015-bis: quien anuló, con su nombre visible en esta clínica. */
+function includeFor(tenantId: string) {
+  return {
+    items: { orderBy: { position: 'asc' } },
+    voidedBy: { select: staffNameSelect(tenantId) },
+  } satisfies Prisma.PrescriptionInclude;
+}
 
-type Row = Prisma.PrescriptionGetPayload<{ include: typeof INCLUDE }>;
+type Row = Prisma.PrescriptionGetPayload<{
+  include: ReturnType<typeof includeFor>;
+}>;
 
 const UNKNOWN_PROFESSIONAL = 'Profesional';
 
@@ -226,7 +235,7 @@ function mapRow(row: Row): Prescription {
     verificationCode: row.verificationCode,
     voidedAt: row.voidedAt,
     voidedById: row.voidedById,
-    voidedByName: row.voidedBy?.fullName ?? null,
+    voidedByName: staffDisplayName(row.voidedBy),
     voidReason: row.voidReason,
     items: row.items.map((item) => ({
       id: item.id,
@@ -322,7 +331,7 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
         }),
         tx.user.findFirst({
           where: { id: professionalUserId },
-          select: { fullName: true, email: true },
+          select: { email: true, ...staffNameSelect(tenantId) },
         }),
         tx.clinicMembership.findFirst({
           where: { userId: professionalUserId, deletedAt: null },
@@ -347,7 +356,8 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
         },
         professional: {
           id: professionalUserId,
-          name: user?.fullName ?? UNKNOWN_PROFESSIONAL,
+          // SEC-015-bis: la receta congela el nombre visible en la clínica.
+          name: staffDisplayName(user) ?? UNKNOWN_PROFESSIONAL,
           email: user?.email ?? null,
           license: membership?.professionalLicense ?? null,
           specialty: membership?.professionalSpecialty ?? null,
@@ -478,7 +488,7 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
           safetyAlerts: safetyAlerts as unknown as Prisma.InputJsonValue,
           items: { create: items },
         },
-        include: INCLUDE,
+        include: includeFor(this.tenantContext.requireTenantId()),
       });
     });
     return mapRow(row);
@@ -491,7 +501,7 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
     const row = await this.prisma.runWithTenant((tx) =>
       tx.prescription.findFirst({
         where: { tenantId, idempotencyKey: key },
-        include: INCLUDE,
+        include: includeFor(this.tenantContext.requireTenantId()),
       }),
     );
     return row
@@ -504,7 +514,7 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
       tx.prescription.findMany({
         where: { patientId },
         orderBy: [{ issuedAt: 'desc' }, { id: 'desc' }],
-        include: INCLUDE,
+        include: includeFor(this.tenantContext.requireTenantId()),
       }),
     );
     return rows.map(mapRow);
@@ -557,7 +567,7 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
     return this.prisma.runWithTenant(async (tx) => {
       const row = await tx.prescription.findFirst({
         where,
-        include: INCLUDE,
+        include: includeFor(this.tenantContext.requireTenantId()),
       });
       if (!row) return null;
       const location = await tx.location.findFirst({
@@ -600,7 +610,7 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
       });
       const row = await tx.prescription.findFirst({
         where: { id },
-        include: INCLUDE,
+        include: includeFor(this.tenantContext.requireTenantId()),
       });
       if (!row) return { kind: 'NOT_FOUND' };
       if (count === 0) return { kind: 'ALREADY_VOIDED' };

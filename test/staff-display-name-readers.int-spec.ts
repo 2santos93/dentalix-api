@@ -10,6 +10,8 @@ import { PrismaPatientDocumentRepository } from '../src/modules/patient-document
 import { PrismaCommissionRepository } from '../src/modules/commissions/infrastructure/prisma-commission.repository';
 import { PrismaExpenseRepository } from '../src/modules/expenses/infrastructure/repositories/prisma-expense.repository';
 import { PrismaLeadRepository } from '../src/modules/leads/infrastructure/prisma-lead.repository';
+import { PrismaPrescriptionRepository } from '../src/modules/prescriptions/infrastructure/repositories/prisma-prescription.repository';
+import { PrismaAuditEventRepository } from '../src/modules/audit/infrastructure/prisma-audit-event.repository';
 import { purgeTenants } from './support/tenant-purge';
 import {
   REGIONAL_CARACAS_FIXTURE,
@@ -240,6 +242,49 @@ describe('SEC-015-bis · el personal sale con su nombre visible en la clínica (
       );
       expect(names.get(maria)).toBe(MARIA_IN_B);
       expect(names.get(luis)).toBe(LUIS_IN_B);
+    });
+  });
+
+  describe('recetas y auditoría (tras DX-112)', () => {
+    it('receta: el profesional que se congela al emitir es el visible o el de la cuenta', async () => {
+      const repo = new PrismaPrescriptionRepository(prisma, tenantContext);
+      const forMaria = await inA(() => repo.loadIssuer(maria));
+      const forLuis = await inA(() => repo.loadIssuer(luis));
+      expect(forMaria.professional.name).toBe(MARIA_IN_A);
+      expect(forLuis.professional.name).toBe(LUIS_ACCOUNT);
+    });
+
+    it('auditoría: el actor sale con su nombre visible en la clínica del registro', async () => {
+      const repo = new PrismaAuditEventRepository(prisma);
+      const occurred = new Date();
+      for (const userId of [maria, luis]) {
+        await repo.insert({
+          tenantId: tenantA,
+          locationId: null,
+          actor: { kind: 'user', userId, role: ClinicRole.DENTIST },
+          action: 'VIEW',
+          resourceType: 'PATIENT',
+          resourceId: patientA,
+          patient: null,
+          requestId: null,
+          ip: null,
+          userAgent: null,
+          metadata: {},
+        });
+      }
+      const events = await repo.list(
+        tenantA,
+        {
+          from: new Date(occurred.getTime() - 60 * MIN),
+          to: new Date(occurred.getTime() + 60 * MIN),
+        },
+        null,
+        50,
+      );
+      const nameOf = (id: string) =>
+        events.find((e) => e.actor?.id === id)?.actor?.fullName;
+      expect(nameOf(maria)).toBe(MARIA_IN_A);
+      expect(nameOf(luis)).toBe(LUIS_ACCOUNT);
     });
   });
 

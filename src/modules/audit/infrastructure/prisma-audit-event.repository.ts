@@ -1,4 +1,8 @@
 import { Injectable } from '@nestjs/common';
+import {
+  membershipDisplayName,
+  membershipNameSelect,
+} from '../../../shared/staff/staff-display-name';
 import { ClinicRole, Prisma } from '@prisma/client';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { resolveLocationTimeZones } from '../../../shared/locations/location-time-zone';
@@ -226,9 +230,12 @@ export class PrismaAuditEventRepository implements AuditEventRepository {
       const patientIds = [
         ...new Set(rows.flatMap((r) => (r.patientId ? [r.patientId] : []))),
       ];
+      // SEC-015-bis: con el nombre visible en esta clínica. La membresía viva
+      // primero; de un ex miembro, su baja más reciente.
       const members = await tx.clinicMembership.findMany({
-        where: { userId: { in: actorIds } },
-        select: { userId: true, user: { select: { fullName: true } } },
+        where: { tenantId, userId: { in: actorIds } },
+        select: { userId: true, ...membershipNameSelect },
+        orderBy: { deletedAt: { sort: 'desc', nulls: 'first' } },
       });
       const patients = await tx.patient.findMany({
         where: { id: { in: patientIds } },
@@ -237,7 +244,10 @@ export class PrismaAuditEventRepository implements AuditEventRepository {
       // Cada evento en la zona de su sede; sin sede (login, ajustes de la
       // clínica), en la de la principal (R6).
       const zoneOf = await loadTenantZones(tx, tenantId);
-      const names = new Map(members.map((m) => [m.userId, m.user.fullName]));
+      const names = new Map<string, string>();
+      for (const m of members) {
+        if (!names.has(m.userId)) names.set(m.userId, membershipDisplayName(m));
+      }
       // El superadmin que entra a la clínica (LoginUseCase) no es miembro; su
       // nombre sí se enseña: es personal de Dentalix, no de otra clínica.
       const unresolved = actorIds.filter((id) => !names.has(id));
