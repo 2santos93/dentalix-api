@@ -16,7 +16,9 @@ import { REDACTED, SENSITIVE_KEY } from '../redact';
  * - el mensaje de las excepciones (como el log, DX-023: el de Prisma
  *   reproduce la query con sus argumentos y uno propio puede llevar lo que el
  *   código interpoló); quedan el tipo y los marcos del stack, sin variables
- *   locales ni líneas de código;
+ *   locales ni líneas de código, y solo los marcos con ruta real, línea y
+ *   columna (una línea del mensaje que empiece por «at» no pasa), con
+ *   función, módulo y fichero redactados;
  * - de `extra` y de los contextos propios: cualquier clave de la lista del
  *   log (DX-023: contraseñas, tokens, secretos, nº de afiliado, triaje) o de
  *   un dato del paciente (nombres, documento, teléfono, email, nacimiento,
@@ -132,6 +134,35 @@ function scrubRecord(
   return scrubValue(value) as Record<string, unknown>;
 }
 
+type Frame = NonNullable<
+  NonNullable<
+    NonNullable<
+      NonNullable<ErrorEvent['exception']>['values']
+    >[number]['stacktrace']
+  >['frames']
+>[number];
+
+/** Ruta de un fichero real: absoluta, `node:`, `file://`, `webpack` o `app:///`. */
+const REAL_FILENAME = /^(?:\/|node:|file:\/\/|webpack|app:\/\/\/|[A-Za-z]:\\)/;
+
+/**
+ * Defensa extra (DX-087): un marco que el SDK sacó de una línea del mensaje
+ * («at Juan Pérez (V-12345678)») no tiene ruta real ni línea y columna; se
+ * descarta.
+ */
+function isRealFrame(frame: Frame): boolean {
+  return (
+    typeof frame.filename === 'string' &&
+    REAL_FILENAME.test(frame.filename) &&
+    typeof frame.lineno === 'number' &&
+    typeof frame.colno === 'number'
+  );
+}
+
+function redactOptional(text: string | undefined): string | undefined {
+  return text === undefined ? undefined : redactText(text);
+}
+
 /** `beforeSend`: el evento sin datos personales ni de la petición. */
 export function scrubEvent(event: ErrorEvent): ErrorEvent {
   const out: ErrorEvent = { ...event };
@@ -168,14 +199,16 @@ export function scrubEvent(event: ErrorEvent): ErrorEvent {
           : undefined,
         stacktrace: value.stacktrace
           ? {
-              frames: value.stacktrace.frames?.map((frame) => ({
-                filename: frame.filename,
-                module: frame.module,
-                function: frame.function,
-                lineno: frame.lineno,
-                colno: frame.colno,
-                in_app: frame.in_app,
-              })),
+              frames: value.stacktrace.frames
+                ?.filter(isRealFrame)
+                .map((frame) => ({
+                  filename: redactOptional(frame.filename),
+                  module: redactOptional(frame.module),
+                  function: redactOptional(frame.function),
+                  lineno: frame.lineno,
+                  colno: frame.colno,
+                  in_app: frame.in_app,
+                })),
             }
           : undefined,
       })),

@@ -163,6 +163,27 @@ describe('scrubEvent (DX-087)', () => {
     });
   });
 
+  it('descarta los marcos sin ruta real, línea y columna (líneas del mensaje con «at») y redacta los demás', () => {
+    const event = dirtyEvent();
+    event.exception!.values![0].stacktrace!.frames!.push(
+      { function: 'Juan Pérez', filename: 'V-12345678', in_app: true },
+      { function: 'Juan', filename: 'V-12345678', lineno: 1, colno: 2 },
+      {
+        function: 'save',
+        module: 'pacientes',
+        filename: `/app/dist/${PATIENT_ID}/x.js`,
+        lineno: 3,
+        colno: 4,
+      },
+    );
+    const frames = scrubEvent(event).exception!.values![0].stacktrace!.frames!;
+    expect(frames.map((f) => f.filename)).toEqual([
+      '/app/dist/patients.js',
+      '/app/dist/:id/x.js',
+    ]);
+    expect(JSON.stringify(frames)).not.toContain('Juan');
+  });
+
   it('etiquetas por lista cerrada: request id y tenant id sí, nombres no', () => {
     expect(scrubEvent(dirtyEvent()).tags).toEqual({
       request_id: 'req-1',

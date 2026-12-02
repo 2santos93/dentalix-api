@@ -1,4 +1,5 @@
 import type { NodeOptions } from '@sentry/node';
+import { reportableError } from '../safe-stack';
 import { scrubBreadcrumb, scrubEvent } from './scrub-event';
 
 /**
@@ -163,7 +164,9 @@ export function reportServerError(
       scope.setTransactionName(
         `${context.method ?? ''} ${context.route}`.trim(),
       );
-    Sentry.captureException(error);
+    // Una copia sin el mensaje ni sus líneas (tampoco en `cause`): una línea
+    // del mensaje que empiece por «at» la leería el SDK como un marco.
+    Sentry.captureException(reportableError(error));
   });
 }
 

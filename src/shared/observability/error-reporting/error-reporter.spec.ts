@@ -155,6 +155,62 @@ describe('servicio de errores de la API (DX-087)', () => {
       expect(exception.value).toBeUndefined();
     });
 
+    it('un mensaje de varias líneas con «at …» no llega ni al valor ni a los marcos, tampoco en la causa (revisión de seguridad)', async () => {
+      const capture = captureTransport();
+      await initErrorReporting(
+        { dsn: TEST_DSN, environment: 'test', appRole: 'api' },
+        { transport: capture.transport },
+      );
+      const cause = new Error(
+        'Invalid `prisma.patient.update()` invocation:\n    at Juan Pérez (V-12345678)\n  at Maria.Gomez (/tmp/04145551234:1:2)',
+      );
+      const error = new Error(
+        'No se pudo guardar:\n    at Juan Pérez (V-12345678)\n    at Ana Lopez (ana@correo.com)',
+        { cause },
+      );
+      reportServerError(error, { status: 500, requestId: 'req-dx087-0002' });
+      await closeErrorReporting();
+
+      const text = capture.raw.join('\n');
+      for (const leaked of [
+        'Juan',
+        'Pérez',
+        '12345678',
+        'Maria',
+        'Gomez',
+        '04145551234',
+        'Ana Lopez',
+        'ana@correo.com',
+        'prisma.patient',
+      ]) {
+        expect({ leaked, found: text.includes(leaked) }).toEqual({
+          leaked,
+          found: false,
+        });
+      }
+      const [event] = capture.events();
+      const values = (
+        event.exception as {
+          values: {
+            type: string;
+            value?: string;
+            stacktrace?: { frames?: { filename?: string }[] };
+          }[];
+        }
+      ).values;
+      // La causa también sale (linkedErrors), sin mensaje.
+      expect(values).toHaveLength(2);
+      for (const value of values) {
+        expect(value.type).toBe('Error');
+        expect(value.value).toBeUndefined();
+        for (const frame of value.stacktrace?.frames ?? []) {
+          expect(frame.filename).toMatch(/^(\/|node:)/);
+        }
+      }
+      // Los marcos reales del test sí llegan.
+      expect(text).toContain('error-reporter.spec');
+    });
+
     it('un aviso de operación agrupa por evento y lleva sus campos técnicos', async () => {
       const capture = captureTransport();
       await initErrorReporting(
