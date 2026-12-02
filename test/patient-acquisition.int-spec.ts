@@ -571,6 +571,14 @@ describe('DX-172 · plan del informe (invariantes, sin cronómetro)', () => {
              timestamp '2025-01-01 16:00' + (g % 730) * interval '1 day',
              now()
         FROM generate_series(1, ${HISTORY}) AS g`;
+    // DX-495-bis: cada tanda se analiza antes de usarla en la siguiente. Sin
+    // estadísticas (o con las de un autovacuum que corrió cuando la tabla
+    // estaba vacía) Postgres estima 1 fila por clínica y une pacientes y
+    // planes con un bucle anidado de 12 000 × 12 000 (144 M de filas): el
+    // INSERT de abonos pasaba de ~1 s a 30–200 s según cuándo hubiera
+    // pasado el autovacuum, y en «Fronteras de calendario» (reloj del
+    // runner movido, autovacuum a otro ritmo) agotaba los 180 s del hook.
+    await raw.$executeRaw`ANALYZE "patients"`;
     await raw.$executeRaw`
       INSERT INTO "appointments" ("id", "tenantId", "locationId", "patientId", "providerId", "start", "end", "updatedAt")
       SELECT gen_random_uuid(), x."tenantId", ${c.main}::uuid, x."id", ${c.providerId}::uuid,
@@ -582,6 +590,7 @@ describe('DX-172 · plan del informe (invariantes, sin cronómetro)', () => {
       INSERT INTO "treatment_plans" ("id", "tenantId", "patientId", "currency", "updatedAt")
       SELECT gen_random_uuid(), p."tenantId", p."id", 'VES', now()
         FROM "patients" p WHERE p."tenantId" = ${c.tenantId}::uuid`;
+    await raw.$executeRaw`ANALYZE "treatment_plans"`;
     await raw.$executeRaw`
       INSERT INTO "payments" ("id", "tenantId", "locationId", "treatmentPlanId", "patientId", "amount", "currency", "paidAt", "method", "updatedAt")
       SELECT gen_random_uuid(), p."tenantId", ${c.main}::uuid, tp."id", p."id", 100, 'VES',

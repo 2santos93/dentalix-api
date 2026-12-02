@@ -334,7 +334,10 @@ describe('JobWorker (unit)', () => {
   });
 
   describe('DX-220: fila envenenada, latido y liveness', () => {
-    afterEach(() => jest.useRealTimers());
+    afterEach(() => {
+      jest.useRealTimers();
+      jest.restoreAllMocks();
+    });
 
     it('cada vuelta cierra los RUNNING agotados (failExhausted) ANTES de reclamar', async () => {
       const { repo } = fakeRepo([]);
@@ -438,6 +441,55 @@ describe('JobWorker (unit)', () => {
         alive: true,
         stopping: true,
       });
+    });
+
+    it('DX-195: si no se puede leer el statement_timeout, avisa solo con el tipo de error y el umbral se queda sin ese margen', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const { repo } = fakeRepo([]);
+      (repo.statementTimeoutMs as jest.Mock).mockRejectedValue(
+        new TypeError('conexión a dra.rodriguez@clinica-altamira.test'),
+      );
+      const worker = new JobWorker(
+        new JobRegistry(),
+        repo,
+        new TenantContextService(),
+        config,
+      );
+      worker.start();
+      await new Promise((r) => setImmediate(r));
+      await worker.stop();
+      expect(warn).toHaveBeenCalledWith({
+        event: 'jobs.statement_timeout_unknown',
+        error: 'TypeError',
+      });
+      expect(worker.liveness.staleAfterMs).toBe(3 * config.pollIntervalMs);
+    });
+
+    it('DX-195: una vuelta que rechaza (fallo fuera de su try) no para el bucle: la siguiente va a JOBS_POLL_INTERVAL_MS', async () => {
+      jest.useFakeTimers();
+      const { repo } = fakeRepo([]);
+      const claim = jest.fn(() => Promise.resolve([] as ClaimedJob[]));
+      repo.claim = claim;
+      const worker = new JobWorker(
+        new JobRegistry(),
+        repo,
+        new TenantContextService(),
+        config,
+      );
+      // El `finally` de la vuelta es lo único que queda fuera de su catch.
+      jest.spyOn(worker.liveness, 'loopFinished').mockImplementationOnce(() => {
+        throw new Error('liveness rota');
+      });
+      worker.start();
+      await jest.advanceTimersByTimeAsync(0);
+      expect(claim).toHaveBeenCalledTimes(1);
+      await jest.advanceTimersByTimeAsync(config.pollIntervalMs - 1);
+      expect(claim).toHaveBeenCalledTimes(1);
+      await jest.advanceTimersByTimeAsync(1);
+      expect(claim).toHaveBeenCalledTimes(2);
+      await worker.stop();
     });
 
     it('el umbral suma el statement_timeout de la conexión', async () => {

@@ -19,7 +19,7 @@ import { EmailPayloadCipher } from '../src/modules/notifications/email/infrastru
 import { EmailDispatcher } from '../src/modules/notifications/email/application/email-dispatcher.service';
 import { SendAppointmentReminder } from '../src/modules/reminders/application/send-appointment-reminder';
 import { hashConfirmationToken } from '../src/modules/appointment-confirmations/application/confirmation-token';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AppointmentStatus, Prisma, PrismaClient } from '@prisma/client';
@@ -59,6 +59,8 @@ const owner = new PrismaClient<Prisma.PrismaClientOptions>({
 const SUBDOMAINS = ['dx026-int-a', 'dx026-int-b'];
 const HOUR = 3_600_000;
 const MIN = 60_000;
+/** Tope de la espera del despachador: generoso, por debajo de los 30 s de jest. */
+const DELIVERY_TIMEOUT_MS = 20_000;
 
 class TestClock extends ReminderClock {
   current = new Date();
@@ -140,12 +142,23 @@ describe('DX-026 · recordatorios automáticos por email (int)', () => {
   let clinicA: Clinic;
   let clinicB: Clinic;
 
+  // DX-495-bis: las dos apps son dos réplicas y, como en producción, cifran
+  // el registro de envíos con la MISMA clave. Sin MAIL_ENCRYPTION_KEY cada una
+  // generaba la suya al arrancar: si el despachador de B reclamaba una fila
+  // que cifró A (los dos reclaman de la misma tabla), la marcaba FAILED con
+  // `DecryptError` y el email no salía nunca: pasaba cuando las dos tandas
+  // coincidían (más probable con la laptop cargada) y es seguro desde que
+  // `delivered` despierta a los dos despachadores.
+  const cipher = new EmailPayloadCipher(randomBytes(32));
+
   async function app(): Promise<TestingModule> {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(ReminderClock)
       .useValue(clock)
       .overrideProvider(MAILER)
       .useValue(mailer)
+      .overrideProvider(EmailPayloadCipher)
+      .useValue(cipher)
       .compile();
     await moduleRef.init();
     return moduleRef;
@@ -154,6 +167,31 @@ describe('DX-026 · recordatorios automáticos por email (int)', () => {
   /** Los dos workers a la vez hasta que no quede nada vencido. */
   const drainBoth = () =>
     Promise.all([a.get(JobWorker).drain(), b.get(JobWorker).drain()]);
+
+  /**
+   * DX-495-bis: espera a que el despachador entregue (la condición), no un
+   * tiempo. Antes era un `waitFor` con los 4 s por defecto, a la espera del
+   * `kick()` que sigue al commit. Ahora cada vuelta despierta a los
+   * despachadores de las dos apps y espera a que acaben su tanda
+   * (`whenIdle`): la espera la marca el trabajo hecho, y el tope solo es la
+   * red para que el error diga qué faltó antes del testTimeout de jest.
+   */
+  async function delivered(
+    condition: () => boolean,
+    what: string,
+  ): Promise<void> {
+    const dispatchers = [a, b].map((m) => m.get(EmailDispatcher));
+    await waitFor(
+      async () => {
+        if (condition()) return true;
+        for (const d of dispatchers) d.kick();
+        await Promise.all(dispatchers.map((d) => d.whenIdle()));
+        return condition();
+      },
+      what,
+      { timeoutMs: DELIVERY_TIMEOUT_MS, intervalMs: 25 },
+    );
+  }
 
   /** Un tick del barrido programado, disputado por los dos workers. */
   async function sweep(): Promise<void> {
@@ -292,7 +330,10 @@ describe('DX-026 · recordatorios automáticos por email (int)', () => {
       );
       await sweep();
       await releaseDue(clinicA.tenantId);
-      await waitFor(() => mailer.sent.length === 1, 'el despachador entrega 1');
+      await delivered(
+        () => mailer.sent.length === 1,
+        'el despachador entrega 1',
+      );
       const [outbound] = await owner.outboundMessage.findMany({
         where: { appointmentId: id },
       });
@@ -407,7 +448,10 @@ describe('DX-026 · recordatorios automáticos por email (int)', () => {
       );
       await sweep();
       await releaseDue(clinicA.tenantId);
-      await waitFor(() => mailer.sent.length === 1, 'el despachador entrega 1');
+      await delivered(
+        () => mailer.sent.length === 1,
+        'el despachador entrega 1',
+      );
       const outbound = await owner.outboundMessage.findFirstOrThrow({
         where: { appointmentId: id },
       });
@@ -487,7 +531,7 @@ describe('DX-026 · recordatorios automáticos por email (int)', () => {
         data: { nextAttemptAt: new Date(Date.now() - MIN) },
       });
       await a.get(EmailDispatcher).dispatchBatch();
-      await waitFor(() => mailer.sent.length === 1, 'el reintento entrega 1');
+      await delivered(() => mailer.sent.length === 1, 'el reintento entrega 1');
       expect(mailer.sent[0].text).toContain(
         'Antes de tu cita:\nTexto al encolar.',
       );
@@ -544,7 +588,7 @@ describe('DX-026 · recordatorios automáticos por email (int)', () => {
 
     // El email: fecha y hora en la zona de la sede, sede, profesional
     // y el enlace de confirmación de DX-005; nada clínico.
-    await waitFor(() => mailer.sent.length === 2, 'el despachador entrega 2');
+    await delivered(() => mailer.sent.length === 2, 'el despachador entrega 2');
     const text = mailer.sent[1].text;
     expect(mailer.sent[1].subject).toBe(
       `Recordatorio de tu cita en Clínica ${SUBDOMAINS[0]}`,
@@ -949,7 +993,7 @@ describe('DX-026 · recordatorios automáticos por email (int)', () => {
         await stalled;
         expect(await reminderEmails(clinicA.tenantId)).toBe(1);
         expect((await records(id)).map((r) => r.status)).toEqual(['SENT']);
-        await waitFor(() => mailer.sent.length === 1, 'sale un solo email');
+        await delivered(() => mailer.sent.length === 1, 'sale un solo email');
       } finally {
         enqueue.mockRestore();
       }
@@ -1650,7 +1694,7 @@ describe('DX-026 · recordatorios automáticos por email (int)', () => {
     }
 
     const mailTo = async (to: string) => {
-      await waitFor(
+      await delivered(
         () => mailer.sent.some((m) => m.to === to),
         `el despachador entrega a ${to}`,
       );

@@ -519,9 +519,26 @@ describe('lista de recall en la BD: equivalencia y aislamiento (int, DX-547)', (
     a = await seedClinic(SUBDOMAINS[0], 450, 547);
     b = await seedClinic(SUBDOMAINS[1], 120, 79);
     f = await seedFixed(SUBDOMAINS[2]);
-    await raw.$executeRawUnsafe('ANALYZE "appointments"');
-    await raw.$executeRawUnsafe('ANALYZE "patient_recalls"');
-    await raw.$executeRawUnsafe('ANALYZE "patients"');
+    // DX-495-bis: el plan que se comprueba abajo no puede depender de lo que
+    // dejaron las suites anteriores ni de cuándo pasó el autovacuum. Con la
+    // tabla casi vacía y sin mapa de visibilidad, la sonda por
+    // appointments_tenant_patient_upcoming_idx (solo índice) y la de
+    // "appointments_tenantId_patientId_idx" costaban casi lo mismo y ganaba
+    // una u otra (en «Fronteras de calendario», donde esta suite corre de
+    // las primeras, casi siempre la segunda). VACUUM deja el mapa de
+    // visibilidad como el autovacuum en producción, y se analizan TODAS las
+    // tablas de la consulta.
+    await raw.$executeRawUnsafe('VACUUM (ANALYZE) "appointments"');
+    for (const table of [
+      'patient_recalls',
+      'patients',
+      'locations',
+      'location_recall_settings',
+      'recall_types',
+      'recall_contacts',
+    ]) {
+      await raw.$executeRawUnsafe(`ANALYZE "${table}"`);
+    }
   }, 120_000);
 
   afterAll(async () => {

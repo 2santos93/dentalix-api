@@ -13,11 +13,12 @@ import {
 import type { AuditRequestContext } from '../src/modules/audit/domain/audit-request-context';
 import { addCivilDays, civilDateIn } from '../src/shared/time/civil-day';
 import { nextDueAfter } from '../src/modules/recall/domain/recall-cycle';
+import { addCivilMonths } from '../src/modules/recall/domain/recall-rules';
 import {
   REGIONAL_CARACAS_FIXTURE,
   locationData,
 } from './support/location-fixtures';
-import { SEDE_FIXTURE_ZONE, fixedSedeDay } from './support/sede-clock';
+import { SEDE_FIXTURE_ZONE } from './support/sede-clock';
 import { purgeTenantsBySubdomain } from './support/tenant-purge';
 import { waitFor } from './support/wait-for';
 import { seedDefaultRecallTypes } from './support/recall-types';
@@ -27,6 +28,14 @@ import { seedDefaultRecallTypes } from './support/recall-types';
 // del intento es la del servidor de BD (trigger); el «hoy» de la lista se
 // inyecta como el mediodía de un día civil de la sede calculado desde el día
 // del intento (invariante DX-449: nunca «ahora + N»).
+//
+// DX-495-bis: «hoy» (TODAY) es el de la sede según el reloj de la BD, el
+// mismo que sella los intentos, y no el `Date` de Node (que FAKE_NOW puede
+// mover sin que la BD lo vea). Y los recalls se siembran relativos a ese hoy
+// (`lastDoneFor`), no con un lastDoneAt fijo: con 2025-01-01 la serie de
+// 6 meses vencía cada 1 de enero y de julio, y en diciembre o junio (fin de
+// mes, fin de año) el «día + 7/19/30» de los tests ya caía en el ciclo
+// siguiente, con el contador a 0 y la ocultación perdida.
 const raw = new PrismaClient<Prisma.PrismaClientOptions>({
   datasources: { db: { url: process.env.DIRECT_URL } },
 });
@@ -38,6 +47,23 @@ const SUBDOMAINS = ['dx465-int-a', 'dx465-int-b'];
 const ZONE = SEDE_FIXTURE_ZONE;
 const noonOf = (day: string) => new Date(`${day}T12:00:00-04:00`);
 const DAY = (d: string) => new Date(`${d}T00:00:00.000Z`);
+
+/** Hoy en la sede según el reloj de la BD (se fija en beforeAll). */
+let TODAY: string;
+
+async function dbSedeToday(): Promise<string> {
+  const [{ now }] = await raw.$queryRaw<{ now: Date }[]>`SELECT now() AS "now"`;
+  return civilDateIn(now, ZONE);
+}
+
+/**
+ * lastDoneAt (día civil) de un recall de `months` meses que venció hace
+ * `overdueDays` días respecto de TODAY. Con los valores de los tests (7 y
+ * 217 con 6 meses), el vencimiento siguiente de la serie queda a más de
+ * 30 días de hoy: los «día + N» no cruzan nunca a otro ciclo.
+ */
+const lastDoneFor = (months: number, overdueDays: number): string =>
+  addCivilMonths(addCivilDays(TODAY, -overdueDays), -months);
 
 interface Clinic {
   tenantId: string;
@@ -101,7 +127,7 @@ async function seedClinic(subdomain: string): Promise<Clinic> {
   };
 }
 
-/** Paciente con un recall de higiene vencido (6 meses desde el 01/01/2025). */
+/** Paciente con un recall de higiene de 6 meses vencido hace una semana. */
 async function seedRecall(
   c: Clinic,
   over: { lastDoneAt?: string; phone?: string; typeId?: string } = {},
@@ -120,7 +146,7 @@ async function seedRecall(
       patientId: patient.id,
       recallTypeId: over.typeId ?? c.hygieneTypeId,
       intervalMonths: 6,
-      lastDoneAt: DAY(over.lastDoneAt ?? '2025-01-01'),
+      lastDoneAt: DAY(over.lastDoneAt ?? lastDoneFor(6, 7)),
       locationId: c.locationId,
       createdById: c.authorId,
       updatedById: c.authorId,
@@ -139,7 +165,7 @@ async function appointmentOf(
   patientId: string,
   typeId: string | null,
 ): Promise<string> {
-  const start = noonOf(addCivilDays(fixedSedeDay().day, 30));
+  const start = noonOf(addCivilDays(TODAY, 30));
   const row = await raw.appointment.create({
     data: {
       tenantId: c.tenantId,
@@ -162,7 +188,7 @@ function record(
   c: Clinic,
   recallId: string,
   input: Parameters<CreateRecallContactUseCase['execute']>[1],
-  now = fixedSedeDay(0).at,
+  now = noonOf(TODAY),
 ) {
   const useCase = new CreateRecallContactUseCase(
     repository,
@@ -216,6 +242,7 @@ describe('recall: ciclo de intentos en la BD (int, DX-465)', () => {
     await purgeTenantsBySubdomain(raw, SUBDOMAINS);
     a = await seedClinic(SUBDOMAINS[0]);
     b = await seedClinic(SUBDOMAINS[1]);
+    TODAY = await dbSedeToday();
   }, 120_000);
 
   afterAll(async () => {
@@ -260,7 +287,7 @@ describe('recall: ciclo de intentos en la BD (int, DX-465)', () => {
   });
 
   it('los ajustes de la sede se aplican al leer: 2 días y tope de 2', async () => {
-    const r = await seedRecall(a, { lastDoneAt: '2025-02-01' });
+    const r = await seedRecall(a);
     await raw.locationRecallSettings.create({
       data: {
         tenantId: a.tenantId,
@@ -310,7 +337,7 @@ describe('recall: ciclo de intentos en la BD (int, DX-465)', () => {
 
   it('«Llamar luego» con fecha: oculto hasta esa fecha; guardada en el contacto', async () => {
     const r = await seedRecall(a);
-    const today = civilDateIn(new Date(), ZONE);
+    const today = TODAY;
     const callbackOn = addCivilDays(today, 20);
     const { contact } = await record(
       a,
@@ -329,35 +356,34 @@ describe('recall: ciclo de intentos en la BD (int, DX-465)', () => {
   });
 
   it('«Rechaza»: contador a 0, no sale hasta el vencimiento siguiente; no toca la pausa clínica', async () => {
-    const r = await seedRecall(a, { lastDoneAt: '2026-01-15' });
+    const r = await seedRecall(a);
     await record(a, r.recallId, { channel: 'CALL', outcome: 'NO_ANSWER' });
     await record(a, r.recallId, { channel: 'CALL', outcome: 'DECLINED' });
+    // El vencimiento de la serie siguiente al día del «Rechaza».
+    const next = nextDueAfter(r.dueAt, 6, await contactDay(r.recallId));
     const state = await raw.patientRecall.findUniqueOrThrow({
       where: { id: r.recallId },
     });
     expect(state).toMatchObject({
       attemptCount: 0,
-      skipUntil: DAY('2027-01-15'),
+      skipUntil: DAY(next),
       disabledUntil: null,
       disabledReason: null,
     });
-    expect((await listIds(a, noonOf('2027-01-14'))).has(r.recallId)).toBe(
-      false,
-    );
-    expect((await listIds(a, noonOf('2027-01-15'))).get(r.recallId)).toEqual({
+    expect(
+      (await listIds(a, noonOf(addCivilDays(next, -1)))).has(r.recallId),
+    ).toBe(false);
+    expect((await listIds(a, noonOf(next))).get(r.recallId)).toEqual({
       attempts: 0,
       hiddenUntil: null,
     });
   });
 
   it('un vencimiento nuevo (se fijó otro control) empieza el ciclo de cero sin tocar la fila', async () => {
-    // Vencido hace ~1 semana: el vencimiento siguiente de la serie (y con él
-    // el fin del ciclo) queda a ~6 meses de hoy, lejos del «día + 30» que se
-    // mira abajo. Con un lastDoneAt fijo (2025-01-01) la serie cae en enero y
-    // julio, y en diciembre y junio el día + 30 ya era el ciclo siguiente.
-    const r = await seedRecall(a, {
-      lastDoneAt: addCivilDays(civilDateIn(new Date(), ZONE), -190),
-    });
+    // Vencido hace una semana (seedRecall): el vencimiento siguiente de la
+    // serie (y con él el fin del ciclo) queda a ~6 meses de hoy, lejos del
+    // «día + 30» que se mira abajo.
+    const r = await seedRecall(a);
     for (let i = 0; i < 3; i += 1) {
       await record(a, r.recallId, { channel: 'CALL', outcome: 'NO_ANSWER' });
     }
@@ -369,7 +395,10 @@ describe('recall: ciclo de intentos en la BD (int, DX-465)', () => {
     ).toBe(true);
     await raw.patientRecall.update({
       where: { id: r.recallId },
-      data: { manualDoneAt: DAY('2025-03-01'), lastDoneAt: DAY('2025-03-01') },
+      data: {
+        manualDoneAt: DAY(lastDoneFor(6, 40)),
+        lastDoneAt: DAY(lastDoneFor(6, 40)),
+      },
     });
     expect(
       (await listIds(a, noonOf(addCivilDays(day, 30)))).get(r.recallId),
@@ -393,7 +422,7 @@ describe('recall: ciclo de intentos en la BD (int, DX-465)', () => {
       }),
     ).resolves.toEqual({ phoneReviewFlaggedAt: flagged.phoneReviewFlaggedAt });
     const recalls = await inClinic(a, () =>
-      repository.patientRecalls(r.patientId, new Date()),
+      repository.patientRecalls(r.patientId, noonOf(TODAY)),
     );
     expect(recalls.phoneReview).toEqual({
       flaggedAt: flagged.phoneReviewFlaggedAt,
@@ -401,7 +430,7 @@ describe('recall: ciclo de intentos en la BD (int, DX-465)', () => {
     });
     // La lista lo marca.
     const page = await inClinic(a, () =>
-      new ListDueRecallsUseCase(repository, () => new Date()).execute({
+      new ListDueRecallsUseCase(repository, () => noonOf(TODAY)).execute({
         includeContacted: true,
         pageSize: 100,
       }),
@@ -695,7 +724,7 @@ describe('recall: ciclo de intentos en la BD (int, DX-465)', () => {
             patientId: r.patientId,
             recallTypeId: perio.id,
             intervalMonths: 3,
-            lastDoneAt: DAY('2025-01-01'),
+            lastDoneAt: DAY(lastDoneFor(3, 7)),
             locationId: a.locationId,
             createdById: a.authorId,
             updatedById: a.authorId,
@@ -940,7 +969,7 @@ describe('recall: ciclo de intentos en la BD (int, DX-465)', () => {
       const checkup = await seedRecall(a, { typeId: a.checkupTypeId });
       // Vence dentro de más de 60 días y sin intentos: no se toca.
       const future = await seedRecall(a, {
-        lastDoneAt: addCivilDays(civilDateIn(new Date(), ZONE), -30),
+        lastDoneAt: addCivilDays(TODAY, -30),
       });
       const otherType = await raw.appointmentType.create({
         data: {
@@ -992,7 +1021,7 @@ describe('recall: ciclo de intentos en la BD (int, DX-465)', () => {
       const r = await seedRecall(a);
       await record(a, r.recallId, { channel: 'CALL', outcome: 'NO_ANSWER' });
       await record(a, r.recallId, { channel: 'CALL', outcome: 'NO_ANSWER' });
-      const today = civilDateIn(new Date(), ZONE);
+      const today = TODAY;
       const callbackOn = addCivilDays(today, 5);
       await record(
         a,
@@ -1028,9 +1057,10 @@ describe('recall: ciclo de intentos en la BD (int, DX-465)', () => {
     });
 
     it('ruling 2: un agotado vuelve en el vencimiento de su serie siguiente al último intento, con el contador a 0', async () => {
-      // Vence el 01/07/2025 (base 01/01/2025, 6 meses): el siguiente
-      // vencimiento posterior a hoy es el primero de la serie tras hoy.
-      const r = await seedRecall(a);
+      // Vencido hace 217 días (más de un intervalo): el vencimiento que lo
+      // devuelve es el primero de la serie tras el día del intento, no
+      // dueAt + 6 meses (ya pasado).
+      const r = await seedRecall(a, { lastDoneAt: lastDoneFor(6, 217) });
       for (let i = 0; i < 3; i += 1) {
         await record(a, r.recallId, { channel: 'CALL', outcome: 'NO_ANSWER' });
       }
@@ -1160,7 +1190,7 @@ describe('recall: ciclo de intentos en la BD (int, DX-465)', () => {
                 patientId,
                 recallTypeId: a.checkupTypeId,
                 intervalMonths: 12,
-                lastDoneAt: DAY('2025-01-01'),
+                lastDoneAt: DAY(lastDoneFor(12, 7)),
                 locationId: a.locationId,
                 createdById: a.authorId,
                 updatedById: a.authorId,
@@ -1298,22 +1328,26 @@ describe('recall: ciclo de intentos en la BD (int, DX-465)', () => {
     const plain = await seedRecall(a);
     await insert(plain.recallId, plain.patientId, 'NO_ANSWER');
     await insert(plain.recallId, plain.patientId, 'CALL_BACK');
-    const declined = await seedRecall(a, { lastDoneAt: '2025-02-01' });
+    const declined = await seedRecall(a, { lastDoneAt: lastDoneFor(6, 217) });
     await insert(declined.recallId, declined.patientId, 'NO_ANSWER');
-    await insert(declined.recallId, declined.patientId, 'DECLINED');
-    const afterDecline = await seedRecall(a, { lastDoneAt: '2025-03-01' });
+    const declinedAt = (
+      await insert(declined.recallId, declined.patientId, 'DECLINED')
+    ).createdAt;
+    const afterDecline = await seedRecall(a, {
+      lastDoneAt: lastDoneFor(6, 30),
+    });
     await insert(afterDecline.recallId, afterDecline.patientId, 'DECLINED');
     await insert(afterDecline.recallId, afterDecline.patientId, 'NO_ANSWER');
     // Un contacto de antes de la base es de otro ciclo: no cuenta.
     const old = await seedRecall(a, {
-      lastDoneAt: civilDateIn(new Date(), ZONE),
+      lastDoneAt: TODAY,
     });
     await insert(old.recallId, old.patientId, 'NO_ANSWER');
     await raw.patientRecall.update({
       where: { id: old.recallId },
       data: {
-        lastDoneAt: DAY(addCivilDays(civilDateIn(new Date(), ZONE), 2)),
-        manualDoneAt: DAY(addCivilDays(civilDateIn(new Date(), ZONE), 2)),
+        lastDoneAt: DAY(addCivilDays(TODAY, 2)),
+        manualDoneAt: DAY(addCivilDays(TODAY, 2)),
       },
     });
     const sql = readFileSync(
@@ -1327,7 +1361,7 @@ describe('recall: ciclo de intentos en la BD (int, DX-465)', () => {
     // relleno no lo pisa (su último contacto es ese CALL_BACK).
     await raw.patientRecall.update({
       where: { id: plain.recallId },
-      data: { callbackOn: DAY('2027-03-01') },
+      data: { callbackOn: DAY(addCivilDays(TODAY, 60)) },
     });
     for (let run = 0; run < 2; run += 1) {
       await raw.$executeRawUnsafe(sql);
@@ -1354,18 +1388,18 @@ describe('recall: ciclo de intentos en la BD (int, DX-465)', () => {
       });
       const by = new Map(rows.map((x) => [x.id, x]));
       expect(by.get(plain.recallId)).toMatchObject({
-        callbackOn: DAY('2027-03-01'),
+        callbackOn: DAY(addCivilDays(TODAY, 60)),
         attemptCount: 2,
         skipUntil: null,
         cycleDueAt: DAY(plain.dueAt),
       });
       expect(by.get(plain.recallId)!.lastAttemptAt).toBeInstanceOf(Date);
       // El vencimiento de la serie siguiente al día del «Rechaza» (no uno ya
-      // pasado, como el 01/02/2026 de dueAt + intervalo).
+      // pasado, como dueAt + intervalo: vencido hace más de un intervalo).
       expect(by.get(declined.recallId)).toMatchObject({
         attemptCount: 0,
         skipUntil: DAY(
-          nextDueAfter(declined.dueAt, 6, civilDateIn(new Date(), 'UTC')),
+          nextDueAfter(declined.dueAt, 6, civilDateIn(declinedAt, 'UTC')),
         ),
       });
       expect(by.get(declined.recallId)!.lastAttemptAt).toBeInstanceOf(Date);
