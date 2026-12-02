@@ -33,6 +33,10 @@
  *     prisma/append-only-tables.ts (DX-425, DX-148), o UPDATE de una columna
  *     de `prescriptions` que no es de la anulación. Repetir
  *     create-app-role.sql no los devuelve; un GRANT a mano sí.
+ *   - `app_restricted`: `dentalix_app` tiene en una tabla de
+ *     prisma/app-role-privileges.ts (APP_TABLE_PRIVILEGES, DX-477) un
+ *     privilegio de tabla que no está en su lista, p. ej. cualquiera sobre
+ *     `exchange_provider_budget` (SEC-058).
  *
  *   npm run db:check-force
  *
@@ -47,6 +51,10 @@ import {
   NO_APP_DELETE,
   NO_APP_UPDATE_DELETE,
 } from './append-only-tables';
+import {
+  APP_TABLE_PRIVILEGES,
+  READ_ONLY_REFERENCES,
+} from './app-role-privileges';
 
 /** Tablas de clínica sin RLS a propósito (mismo motivo que rls-catalog). */
 const RLS_EXEMPT = [
@@ -64,12 +72,15 @@ const CLUSTER_ROLES = [
 const DISPATCHER_ROLE = 'dentalix_email_dispatcher';
 const APP_ROLE = 'dentalix_app';
 const REQUIRED_TIMEZONE = 'UTC';
-const READ_ONLY_REFERENCES = [
-  'icd10_codes',
-  'currencies',
-  'countries',
-  'cities',
-];
+// DX-477 (DB-072): `tabla:privilegio` que la app NO debe tener en las tablas
+// de APP_TABLE_PRIVILEGES.
+const APP_RESTRICTED_FORBIDDEN: string[] = Object.entries(
+  APP_TABLE_PRIVILEGES,
+).flatMap(([table, allowed]) =>
+  ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']
+    .filter((p) => !(allowed as readonly string[]).includes(p))
+    .map((p) => `${table}:${p}`),
+);
 
 // DX-425 (DB-065) y DX-148: tablas append-only en las que dentalix_app no
 // tiene DELETE (NO_APP_DELETE) o ni UPDATE ni DELETE (NO_APP_UPDATE_DELETE,
@@ -198,7 +209,7 @@ async function main(): Promise<number> {
       SELECT c.relname || ':' || p.privilege AS name
         FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
         CROSS JOIN unnest(ARRAY['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) AS p(privilege)
-       WHERE n.nspname = 'public' AND c.relname = ANY(${READ_ONLY_REFERENCES})
+       WHERE n.nspname = 'public' AND c.relname = ANY(${[...READ_ONLY_REFERENCES]})
          AND CASE WHEN to_regrole(${APP_ROLE}) IS NULL THEN false
                   ELSE has_table_privilege(${APP_ROLE}, c.oid, p.privilege) END
        ORDER BY 1`;
@@ -224,6 +235,15 @@ async function main(): Promise<number> {
          AND CASE WHEN to_regrole(${APP_ROLE}) IS NULL THEN false
                   ELSE has_column_privilege(${APP_ROLE}, c.oid, a.attnum, 'UPDATE') END
        ORDER BY 1`;
+    const appRestricted = await prisma.$queryRaw<{ name: string }[]>`
+      SELECT c.relname || ':' || p.privilege AS name
+        FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        CROSS JOIN unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) AS p(privilege)
+       WHERE n.nspname = 'public'
+         AND (c.relname || ':' || p.privilege) = ANY(${APP_RESTRICTED_FORBIDDEN})
+         AND CASE WHEN to_regrole(${APP_ROLE}) IS NULL THEN false
+                  ELSE has_table_privilege(${APP_ROLE}, c.oid, p.privilege) END
+       ORDER BY 1`;
     const timezone = new Set<string>();
     const configured = await catalogTimezone(prisma);
     if (configured === null) {
@@ -246,6 +266,7 @@ async function main(): Promise<number> {
       timezone: [...timezone],
       reference_writes: referenceWrites.map((r) => r.name),
       app_delete: [...appDelete, ...columnUpdate].map((r) => r.name),
+      app_restricted: appRestricted.map((r) => r.name),
     };
     if (Object.values(result).some((list) => list.length > 0)) {
       console.error(

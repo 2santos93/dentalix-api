@@ -2822,6 +2822,12 @@ model TreatmentPlanItem {
   //     "completedAt") INCLUDE ("performedLocationId", "planId", price,
   //     discount) WHERE status = 'DONE' AND "deletedAt" IS NULL
   //     -> DX-014: producción por período de «Comparar sedes».
+  //   treatment_plan_items_tenant_done_catalog_completed_idx ("tenantId",
+  //     "catalogItemId", "completedAt" DESC, id) INCLUDE
+  //     ("performedLocationId", "planId") WHERE status = 'DONE' AND
+  //     "deletedAt" IS NULL
+  //     -> DX-477 (DB-074): detalle de «Producción por procedimiento» (count y
+  //        página de un procedimiento en la ventana).
   @@map("treatment_plan_items")
 }
 

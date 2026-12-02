@@ -77,6 +77,24 @@ describe('db:check-force (DX-134)', () => {
     expect(checkForce().status).toBe(0);
   }, 60_000);
 
+  it('DX-477: dentalix_app con privilegios sobre exchange_provider_budget: sale con 1 y los nombra', async () => {
+    await raw.$executeRawUnsafe(
+      'GRANT SELECT, DELETE ON public.exchange_provider_budget TO dentalix_app',
+    );
+    try {
+      const { status, out } = checkForce();
+      expect(status).toBe(1);
+      expect(out).toContain(
+        '"app_restricted":["exchange_provider_budget:DELETE","exchange_provider_budget:SELECT"]',
+      );
+    } finally {
+      await raw.$executeRawUnsafe(
+        'REVOKE ALL ON public.exchange_provider_budget FROM dentalix_app',
+      );
+    }
+    expect(checkForce().status).toBe(0);
+  }, 60_000);
+
   it('una tabla de public con RLS y sin FORCE: sale con 1 y la nombra', async () => {
     await raw.$executeRawUnsafe(
       `CREATE TABLE public."${TABLE}" ("id" int PRIMARY KEY)`,

@@ -1,0 +1,59 @@
+{
+  "_leeme": "DX-477 (DB-073): nombres de migración citados en comentarios de migraciones YA APLICADAS que no existen (se renumeraron después de escribir el comentario). No se corrigen en el propio fichero: Prisma guarda el SHA-256 del migration.sql en _prisma_migrations.checksum y cambiar un solo byte, aunque sea un comentario, lo descuadra (`migrate dev` lo da por modificado y pide resetear la base). La cita correcta está aquí; en un incidente, usa `correcta` en `npx prisma migrate resolve --rolled-back`. test/migrations/migration-citations.spec.ts falla si una migración cita un nombre que no existe y no está aquí, o si una errata ya no hace falta.",
+  "erratas": [
+    {
+      "migracion": "20261105150100_dx243_audit_events_idx",
+      "cita": "20261105130100_dx243_audit_events_idx",
+      "correcta": "20261105150100_dx243_audit_events_idx",
+      "uso": "pista de rollback (migrate resolve --rolled-back)"
+    },
+    {
+      "migracion": "20261105150100_dx243_audit_events_idx",
+      "cita": "20261105130000_dx243_enums",
+      "correcta": "20261105150000_dx243_enums",
+      "uso": "referencia a la migración del valor de enum"
+    },
+    {
+      "migracion": "20261105150000_dx243_enums",
+      "cita": "20261105130100_dx243_audit_events_idx",
+      "correcta": "20261105150100_dx243_audit_events_idx",
+      "uso": "referencia a la migración que usa el valor de enum"
+    },
+    {
+      "migracion": "20261105150000_dx243_enums",
+      "cita": "20261105130200_dx243_signature_requests",
+      "correcta": "20261105150200_dx243_signature_requests",
+      "uso": "referencia a la migración que usa el valor de enum"
+    },
+    {
+      "migracion": "20261109100100_dx461_signed_pdf_links_patient_idx",
+      "cita": "20261109100000_dx461_signed_pdf_links_patient_idx",
+      "correcta": "20261109100100_dx461_signed_pdf_links_patient_idx",
+      "uso": "pista de rollback (migrate resolve --rolled-back); 20261109100000 es ahora dx339_contingency_agenda_snapshots"
+    },
+    {
+      "migracion": "20261111116100_dx360_audit_events_idx",
+      "cita": "20261111110100_dx360_audit_events_idx",
+      "correcta": "20261111116100_dx360_audit_events_idx",
+      "uso": "pista de rollback (migrate resolve --rolled-back)"
+    },
+    {
+      "migracion": "20261111116100_dx360_audit_events_idx",
+      "cita": "20261111110000_dx360_enums",
+      "correcta": "20261111116000_dx360_enums",
+      "uso": "referencia a la migración del valor de enum"
+    },
+    {
+      "migracion": "20270131090100_dx588_audit_events_idx",
+      "cita": "20270130090100_dx588_audit_events_idx",
+      "correcta": "20270131090100_dx588_audit_events_idx",
+      "uso": "pista de rollback (migrate resolve --rolled-back)"
+    },
+    {
+      "migracion": "20270131090100_dx588_audit_events_idx",
+      "cita": "20270130090000_dx588_audit_enum",
+      "correcta": "20270131090000_dx588_audit_enum",
+      "uso": "referencia a la migración del valor de enum"
+    }
+  ]
+}

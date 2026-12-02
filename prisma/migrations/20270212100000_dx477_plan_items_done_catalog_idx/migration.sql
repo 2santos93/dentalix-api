@@ -1,0 +1,20 @@
+-- DX-477 (DB-074): detalle de «Producción por procedimiento» (listItems: el
+-- count y la página con OFFSET/LIMIT), filtrado por "catalogItemId" en una
+-- ventana de hasta 24 meses. Con solo
+-- treatment_plan_items_tenant_done_completed_idx ("tenantId", "completedAt"),
+-- que no lleva "catalogItemId", cada página leía TODOS los ítems realizados
+-- de la ventana (o la tabla entera) para quedarse con los de un
+-- procedimiento, y dos veces.
+--
+-- Parcial con el mismo predicado que la consulta (realizados y vivos), en el
+-- orden de la página ("completedAt" DESC, "id": sin ordenar en memoria) y con
+-- lo que el count necesita en INCLUDE (sede y plan: Index Only Scan).
+-- CONCURRENTLY para no bloquear las escrituras de treatment_plan_items; única
+-- sentencia (no puede ir en transacción) y sin lock_timeout (DB-078).
+-- Aditivo: el código no cambia. Si se corta, deja un índice INVALID que el IF
+-- NOT EXISTS no repara: `DROP INDEX CONCURRENTLY IF EXISTS
+-- "treatment_plan_items_tenant_done_catalog_completed_idx"`, `npx prisma
+-- migrate resolve --rolled-back 20270212100000_dx477_plan_items_done_catalog_idx`
+-- y repetir `migrate deploy`.
+-- Vuelta atrás: DROP INDEX CONCURRENTLY "treatment_plan_items_tenant_done_catalog_completed_idx".
+CREATE INDEX CONCURRENTLY IF NOT EXISTS "treatment_plan_items_tenant_done_catalog_completed_idx" ON "treatment_plan_items" ("tenantId", "catalogItemId", "completedAt" DESC, "id") INCLUDE ("performedLocationId", "planId") WHERE "status" = 'DONE' AND "deletedAt" IS NULL;

@@ -3447,7 +3447,7 @@ caché de `exchange_rate_snapshots` de `GetRatesForDateUseCase`:
   diaria (`prefetchProviderRates`) ni cuenta ni se corta: las peticiones de
   usuarios nunca la dejan sin cupo.
 - **BD y RLS** (SEC-058, migración
-  `20261106150000_sec058_exchange_provider_budgets`):
+  `20261106120000_sec058_exchange_provider_budgets`):
   - `exchange_provider_clinic_budgets` (`tenantId`, `quota` `HOUR`/`DAY`/
     `SWEEP`, `windowStart`, `calls`): una fila por cupo que se reutiliza al
     cambiar de ventana (no crece). RLS FORCE por tenant: la app solo lee y
@@ -6727,6 +6727,16 @@ con `COMMIT` por lote funcionen desde Prisma (comprobado en PG16: `SET …;
 CREATE INDEX CONCURRENTLY …` en el mismo mensaje da _«CREATE INDEX
 CONCURRENTLY cannot run inside a transaction block»_).
 
+### Pistas de rollback y erratas (DX-477)
+
+El nombre que cita una migración (p. ej. en `npx prisma migrate resolve
+--rolled-back <migración>`) tiene que existir en `prisma/migrations`:
+`test/migrations/migration-citations.spec.ts` lo comprueba. Una migración ya
+aplicada no se corrige editándola (Prisma guarda el SHA-256 del fichero en
+`_prisma_migrations.checksum` y un comentario lo cambia): la cita correcta va
+a `prisma/migration-errata.json`. **En un incidente, mira ahí antes de copiar
+el nombre de una pista de rollback.**
+
 ### Lint: `npm run db:lint-migrations`
 
 Corre en el job **Lint** de la CI, sin base de datos
@@ -6993,6 +7003,18 @@ entra en `prisma/append-only-tables.ts` y en el bloque DX-148 de
 `create-app-role.sql` (`test/append-only-grants.int-spec.ts` compara las
 listas con el catálogo). Un test que compruebe el trigger «como la app» verá
 ahora _permission denied_: el trigger se prueba como el owner.
+
+DX-477 (DB-072): cualquier otro recorte de `dentalix_app` en una migración
+(p. ej. `REVOKE ALL ON "exchange_provider_budget"`, o quitar DELETE a una
+tabla que se desactiva) entra en `APP_TABLE_PRIVILEGES` de
+`prisma/app-role-privileges.ts` (con los privilegios que la app CONSERVA, y en
+`APP_UPDATE_COLUMNS` el UPDATE por columnas) y en el bloque DX-477 de
+`create-app-role.sql`, que tras el `GRANT … ON ALL TABLES` revoca el resto.
+`test/invariants/app-role-privileges.spec.ts` falla si el script y la lista no
+coinciden o si una migración revoca en una tabla no declarada;
+`test/app-role-rerun.int-spec.ts` compara la base migrada con la lista y
+ejecuta el script dos veces sin que cambie ningún privilegio; `npm run
+db:check-force` falla (`app_restricted`) si la app recupera alguno.
 
 ### FK de `tenantId`: regla única
 
