@@ -21,6 +21,7 @@ import { GetAppointmentRemindersUseCase } from '../src/modules/reminders/applica
 import { TenantContextService } from '../src/shared/tenancy/tenant-context.service';
 import { TenantLinkBaseService } from '../src/shared/tenancy/tenant-link-base.service';
 import { CapturingMailer } from './support/capture-mailer';
+import { purgeTenantsBySubdomain } from './support/tenant-purge';
 import {
   REGIONAL_CARACAS_FIXTURE,
   locationData,
@@ -105,40 +106,13 @@ async function seedClinic(subdomain: string): Promise<Clinic> {
   };
 }
 
+// DX-495-quater: la purga común (`purgeTenantsBySubdomain`) borra todas las
+// tablas de clínica, también las protegidas; la lista a mano dejaba
+// calendarios de sede y contadores de código de paciente.
 async function cleanup(): Promise<void> {
-  const tenants = await owner.tenant.findMany({
-    where: { subdomain: { in: SUBDOMAINS } },
-    select: { id: true },
-  });
-  const ids = tenants.map((t) => t.id);
-  if (ids.length === 0) return;
-  // Tablas protegidas contra DELETE (envíos de anamnesis, auditoría,
-  // versiones de la HC): se vacían con los triggers de usuario apagados,
-  // solo para estas clínicas de prueba.
-  await owner.$transaction(async (tx) => {
-    await tx.$executeRawUnsafe(`SET LOCAL session_replication_role = replica`);
-    const where = { tenantId: { in: ids } };
-    await tx.medicalHistorySubmission.deleteMany({ where });
-    await tx.medicalHistoryVersion.deleteMany({ where });
-    await tx.auditEvent.deleteMany({ where });
-    await tx.appointmentReminder.deleteMany({ where });
-    await tx.outboundMessage.deleteMany({ where });
-    await tx.emailOutbox.deleteMany({ where });
-    await tx.appointmentConfirmation.deleteMany({ where });
-    await tx.reminderOptOutLink.deleteMany({ where });
-    await tx.appointment.deleteMany({ where });
-    await tx.patientResponsibleParty.deleteMany({ where });
-    await tx.patient.deleteMany({ where });
-    await tx.locationReminderSettings.deleteMany({ where });
-    await tx.privacyPolicyVersion.deleteMany({ where });
-    await tx.clinicMembership.deleteMany({ where });
-    await tx.contingencyAgendaSnapshot.deleteMany({ where });
-    await tx.location.deleteMany({ where });
-    await tx.job.deleteMany({ where });
-    await tx.user.deleteMany({
-      where: { email: { in: SUBDOMAINS.map((s) => `doc@${s}.test`) } },
-    });
-    await tx.tenant.deleteMany({ where: { id: { in: ids } } });
+  await purgeTenantsBySubdomain(owner, SUBDOMAINS);
+  await owner.user.deleteMany({
+    where: { email: { in: SUBDOMAINS.map((s) => `doc@${s}.test`) } },
   });
 }
 
@@ -265,9 +239,10 @@ describe('DX-290 · el recordatorio lleva la anamnesis a nuevos o caducados (int
     });
   });
 
+  // Primero se cierra la app: sus workers aún escriben jobs y auditoría.
   afterAll(async () => {
-    await cleanup();
     await app?.close();
+    await cleanup();
     await owner.$disconnect();
     Logger.overrideLogger(true);
   });
