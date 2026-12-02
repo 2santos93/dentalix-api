@@ -18,21 +18,24 @@ import type {
   CopyAppointmentSource,
   CopyLookups,
 } from '../domain/copy-content';
+import { membershipDisplayName, membershipNameSelect, staffDisplayName, staffNameSelect } from '../../../shared/staff/staff-display-name';
 
-const SUMMARY_SELECT = {
-  id: true,
-  rangeFrom: true,
-  rangeTo: true,
-  sections: true,
-  deliveredTo: true,
-  createdAt: true,
-  generatedById: true,
-  generatedBy: { select: { fullName: true } },
-  location: { select: { id: true, name: true } },
-} as const satisfies Prisma.ClinicalRecordCopySelect;
+function summarySelect(tenantId: string) {
+  return {
+    id: true,
+    rangeFrom: true,
+    rangeTo: true,
+    sections: true,
+    deliveredTo: true,
+    createdAt: true,
+    generatedById: true,
+    generatedBy: { select: staffNameSelect(tenantId) },
+    location: { select: { id: true, name: true } },
+  } satisfies Prisma.ClinicalRecordCopySelect;
+}
 
 type SummaryRow = Prisma.ClinicalRecordCopyGetPayload<{
-  select: typeof SUMMARY_SELECT;
+  select: ReturnType<typeof summarySelect>;
 }>;
 
 /** Día civil de una columna DATE (Prisma la trae como medianoche UTC). */
@@ -53,7 +56,7 @@ function summaryOf(row: SummaryRow): ClinicalRecordCopySummary {
     sections: row.sections,
     deliveredTo: row.deliveredTo,
     generatedAt: row.createdAt,
-    generatedBy: { id: row.generatedById, name: row.generatedBy.fullName },
+    generatedBy: { id: row.generatedById, name: staffDisplayName(row.generatedBy) },
     location: { id: row.location.id, name: row.location.name },
   };
 }
@@ -152,7 +155,7 @@ export class PrismaClinicalRecordCopyRepository implements ClinicalRecordCopyRep
           deliveredTo: record.deliveredTo,
           generatedById: audit.actor.userId,
         },
-        select: SUMMARY_SELECT,
+        select: summarySelect(this.requireTenantId()),
       });
       await writeAuditEvent(tx, {
         tenantId,
@@ -195,7 +198,7 @@ export class PrismaClinicalRecordCopyRepository implements ClinicalRecordCopyRep
           ...(allowed === 'ALL' ? {} : { locationId: { in: [...allowed] } }),
         },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        select: SUMMARY_SELECT,
+        select: summarySelect(this.requireTenantId()),
       });
       return rows.map(summaryOf);
     });
@@ -208,7 +211,7 @@ export class PrismaClinicalRecordCopyRepository implements ClinicalRecordCopyRep
     return this.prisma.runWithTenant(async (tx) => {
       const row = await tx.clinicalRecordCopy.findFirst({
         where: { id, patientId },
-        select: SUMMARY_SELECT,
+        select: summarySelect(this.requireTenantId()),
       });
       return row ? summaryOf(row) : null;
     });
@@ -238,7 +241,7 @@ export class PrismaClinicalRecordCopyRepository implements ClinicalRecordCopyRep
         userIds.length
           ? tx.clinicMembership.findMany({
               where: { userId: { in: userIds } },
-              select: { userId: true, user: { select: { fullName: true } } },
+              select: { userId: true, ...membershipNameSelect },
             })
           : [],
         locationIds.length
@@ -255,7 +258,7 @@ export class PrismaClinicalRecordCopyRepository implements ClinicalRecordCopyRep
           : [],
       ]);
       const users = new Map(
-        memberships.map((m) => [m.userId, m.user.fullName]),
+        memberships.map((m) => [m.userId, membershipDisplayName(m)]),
       );
       const places = new Map(locations.map((l) => [l.id, l.name]));
       const entrySede = new Map(entries.map((e) => [e.id, e.locationId]));

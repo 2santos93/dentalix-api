@@ -1,5 +1,6 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { membershipDisplayName, membershipNameSelect, staffDisplayName, staffNameSelect } from '../../../shared/staff/staff-display-name';
 import { lockLivePatientOrConflict } from '../../../shared/patients/lock-live-patient';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
@@ -24,14 +25,16 @@ import type {
 } from '../domain/ports/external-order-repository.port';
 
 /** Lo que se lee de cada orden (con los nombres de quien emitió/anuló/ligó). */
-const ORDER_INCLUDE = {
-  issuedBy: { select: { fullName: true } },
-  voidedBy: { select: { fullName: true } },
-  resultLinkedBy: { select: { fullName: true } },
-} satisfies Prisma.ExternalOrderInclude;
+export function orderInclude(tenantId: string) {
+  return {
+    issuedBy: { select: staffNameSelect(tenantId) },
+    voidedBy: { select: staffNameSelect(tenantId) },
+    resultLinkedBy: { select: staffNameSelect(tenantId) },
+  } satisfies Prisma.ExternalOrderInclude;
+}
 
 type OrderRow = Prisma.ExternalOrderGetPayload<{
-  include: typeof ORDER_INCLUDE;
+  include: ReturnType<typeof orderInclude>;
 }>;
 
 export function toExternalOrder(row: OrderRow): ExternalOrder {
@@ -42,7 +45,7 @@ export function toExternalOrder(row: OrderRow): ExternalOrder {
     appointmentId: row.appointmentId,
     professionalMembershipId: row.professionalMembershipId,
     issuedById: row.issuedById,
-    issuedByName: row.issuedBy?.fullName ?? null,
+    issuedByName: staffDisplayName(row.issuedBy),
     kind: row.kind,
     number: row.number,
     issuedAt: row.issuedAt,
@@ -58,10 +61,10 @@ export function toExternalOrder(row: OrderRow): ExternalOrder {
     resultDocumentId: row.resultDocumentId,
     resultLinkedAt: row.resultLinkedAt,
     resultLinkedById: row.resultLinkedById,
-    resultLinkedByName: row.resultLinkedBy?.fullName ?? null,
+    resultLinkedByName: staffDisplayName(row.resultLinkedBy),
     voidedAt: row.voidedAt,
     voidedById: row.voidedById,
-    voidedByName: row.voidedBy?.fullName ?? null,
+    voidedByName: staffDisplayName(row.voidedBy),
     voidReason: row.voidReason,
     voidedDocumentId: row.voidedDocumentId,
   };
@@ -108,13 +111,14 @@ export class PrismaExternalOrderRepository implements ExternalOrderRepository {
         id: true,
         professionalLicense: true,
         professionalSpecialty: true,
-        user: { select: { fullName: true } },
+        ...membershipNameSelect,
       },
     });
     if (!membership) return null;
     return {
       membershipId: membership.id,
-      name: membership.user.fullName,
+      // SEC-015-bis: el nombre que se congela al emitir es el visible en la clínica.
+      name: membershipDisplayName(membership),
       license: membership.professionalLicense?.trim() || null,
       specialty: membership.professionalSpecialty?.trim() || null,
     };
@@ -241,7 +245,7 @@ export class PrismaExternalOrderRepository implements ExternalOrderRepository {
           snapshot: input.snapshot as unknown as Prisma.InputJsonValue,
           clinicLogoKey: input.clinicLogoKey,
         },
-        include: ORDER_INCLUDE,
+        include: orderInclude(this.tenantId()),
       });
       const order = toExternalOrder(created);
       const pdf = await archive(order);
@@ -249,7 +253,7 @@ export class PrismaExternalOrderRepository implements ExternalOrderRepository {
       const linked = await tx.externalOrder.update({
         where: { id: order.id },
         data: { documentId: pdf.documentId },
-        include: ORDER_INCLUDE,
+        include: orderInclude(this.tenantId()),
       });
       return toExternalOrder(linked);
     });
@@ -293,7 +297,7 @@ export class PrismaExternalOrderRepository implements ExternalOrderRepository {
       const rows = await tx.externalOrder.findMany({
         where: { patientId, ...locationFilter(locationIds) },
         orderBy: [{ issuedAt: 'desc' }, { number: 'desc' }],
-        include: ORDER_INCLUDE,
+        include: orderInclude(this.tenantId()),
       });
       return rows.map(toExternalOrder);
     });
@@ -306,7 +310,7 @@ export class PrismaExternalOrderRepository implements ExternalOrderRepository {
     return this.prisma.runWithTenant(async (tx) => {
       const row = await tx.externalOrder.findFirst({
         where: { id, ...locationFilter(locationIds) },
-        include: ORDER_INCLUDE,
+        include: orderInclude(this.tenantId()),
       });
       return row ? toExternalOrder(row) : null;
     });
@@ -324,7 +328,7 @@ export class PrismaExternalOrderRepository implements ExternalOrderRepository {
     // DX-089: de una sede no permitida, como si no existiera.
     const row = await tx.externalOrder.findFirst({
       where: { id, ...locationFilter(locationIds) },
-      include: ORDER_INCLUDE,
+      include: orderInclude(this.tenantId()),
     });
     return row ? toExternalOrder(row) : null;
   }
@@ -365,7 +369,7 @@ export class PrismaExternalOrderRepository implements ExternalOrderRepository {
             voidedById: actor.userId,
             voidReason: actor.reason,
           },
-          include: ORDER_INCLUDE,
+          include: orderInclude(this.tenantId()),
         }),
       );
       // El PDF archivado al emitir queda anulado en la ficha (con el motivo)
@@ -390,7 +394,7 @@ export class PrismaExternalOrderRepository implements ExternalOrderRepository {
       const linked = await tx.externalOrder.update({
         where: { id },
         data: { voidedDocumentId: pdf.documentId },
-        include: ORDER_INCLUDE,
+        include: orderInclude(this.tenantId()),
       });
       return { kind: 'VOIDED', order: toExternalOrder(linked) };
     });
@@ -434,7 +438,7 @@ export class PrismaExternalOrderRepository implements ExternalOrderRepository {
           resultLinkedAt: new Date(),
           resultLinkedById: actorUserId,
         },
-        include: ORDER_INCLUDE,
+        include: orderInclude(this.tenantId()),
       });
       return { kind: 'LINKED', order: toExternalOrder(row) };
     });
@@ -460,7 +464,7 @@ export class PrismaExternalOrderRepository implements ExternalOrderRepository {
           resultLinkedAt: null,
           resultLinkedById: null,
         },
-        include: ORDER_INCLUDE,
+        include: orderInclude(this.tenantId()),
       });
       return { kind: 'UNLINKED', order: toExternalOrder(row) };
     });
@@ -484,7 +488,7 @@ export class PrismaExternalOrderRepository implements ExternalOrderRepository {
           skip: query.skip,
           take: query.take,
           include: {
-            ...ORDER_INCLUDE,
+            ...orderInclude(this.tenantId()),
             patient: { select: { id: true, firstName: true, lastName: true } },
           },
         }),

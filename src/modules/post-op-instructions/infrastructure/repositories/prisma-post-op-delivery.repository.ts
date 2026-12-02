@@ -32,6 +32,7 @@ import type {
   PostOpEmailStatus,
   PostOpPublicDeliveryView,
 } from '../../domain/ports/post-op-delivery-repository.port';
+import { membershipNameSelect, membershipDisplayName } from '../../../../shared/staff/staff-display-name';
 
 // Más recientes primero; `id` desempata para que el orden sea estable.
 const NEWEST_FIRST = [
@@ -153,7 +154,7 @@ export class PrismaPostOpDeliveryRepository implements PostOpDeliveryRepository 
           tx.clinicMembership.findFirst({
             where: { userId: appointment.providerId },
             orderBy: { createdAt: 'desc' },
-            select: { user: { select: { fullName: true } } },
+            select: membershipNameSelect,
           }),
           tx.tenant.findUniqueOrThrow({
             where: { id: tenantId },
@@ -172,7 +173,7 @@ export class PrismaPostOpDeliveryRepository implements PostOpDeliveryRepository 
           appointmentTypeId: appointment.appointmentTypeId,
           start: appointment.start,
           status: appointment.status,
-          providerName: provider?.user.fullName ?? '',
+          providerName: membershipDisplayName(provider) ?? '',
         },
         patient: {
           firstName: patient.firstName,
@@ -232,9 +233,9 @@ export class PrismaPostOpDeliveryRepository implements PostOpDeliveryRepository 
       const membership = await tx.clinicMembership.findFirst({
         where: { userId },
         orderBy: { createdAt: 'desc' },
-        select: { user: { select: { fullName: true } } },
+        select: membershipNameSelect,
       });
-      return membership?.user.fullName ?? null;
+      return membershipDisplayName(membership);
     });
   }
 

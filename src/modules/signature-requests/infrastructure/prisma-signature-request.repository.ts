@@ -10,6 +10,7 @@ import {
   SignatureRequestType,
   TreatmentPlanStatus,
 } from '@prisma/client';
+import { membershipDisplayName, staffDisplayName, staffNameSelect } from '../../../shared/staff/staff-display-name';
 import { CLINICAL_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
 import { lockLivePatientOrConflict } from '../../../shared/patients/lock-live-patient';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
@@ -54,32 +55,44 @@ import {
 const PROFESSIONAL_ROLES: ClinicRole[] = CLINICAL_ROLES;
 const PROFESSIONAL_SELECT = {
   role: true,
+  displayName: true,
   user: { select: { id: true, fullName: true } },
-} as const;
+} as const satisfies Prisma.ClinicMembershipSelect;
 
-const LIST_INCLUDE = {
-  createdBy: { select: { fullName: true } },
-  consent: {
-    select: {
-      id: true,
-      ipAddress: true,
-      countersignature: { select: { signedAt: true } },
-      signedPdf: {
-        select: {
-          status: true,
-          documentId: true,
-          // DX-443: el último envío de la copia (signed_consent_pdf_links_sent_idx).
-          links: {
-            select: { createdAt: true },
-            orderBy: { createdAt: 'desc' },
-            take: 1,
+/** SEC-015-bis: el profesional con su nombre visible en esta clínica. */
+function professionalOf(m: {
+  role: ClinicRole;
+  displayName: string | null;
+  user: { id: string; fullName: string };
+}): SignatureProfessional {
+  return { id: m.user.id, fullName: membershipDisplayName(m), role: m.role };
+}
+
+function listInclude(tenantId: string) {
+  return {
+    createdBy: { select: staffNameSelect(tenantId) },
+    consent: {
+      select: {
+        id: true,
+        ipAddress: true,
+        countersignature: { select: { signedAt: true } },
+        signedPdf: {
+          select: {
+            status: true,
+            documentId: true,
+            // DX-443: el último envío de la copia (signed_consent_pdf_links_sent_idx).
+            links: {
+              select: { createdAt: true },
+              orderBy: { createdAt: 'desc' },
+              take: 1,
+            },
           },
         },
       },
     },
-  },
-  budgetAcceptance: { select: { id: true, ipAddress: true } },
-} satisfies Prisma.SignatureRequestInclude;
+    budgetAcceptance: { select: { id: true, ipAddress: true } },
+  } satisfies Prisma.SignatureRequestInclude;
+}
 
 /**
  * DX-560: los listados de la ficha no leen la presentación congelada (solo
@@ -90,7 +103,7 @@ const LIST_OMIT = {
 } as const satisfies Prisma.SignatureRequestOmit;
 
 type ListRow = Prisma.SignatureRequestGetPayload<{
-  include: typeof LIST_INCLUDE;
+  include: ReturnType<typeof listInclude>;
   omit: typeof LIST_OMIT;
 }>;
 
@@ -147,7 +160,7 @@ function toListRow(row: ListRow): SignatureRequestListRow {
   return {
     request: toRecord(request),
     // DX-561: las del seguimiento automático no tienen usuario.
-    sentByName: createdBy?.fullName ?? null,
+    sentByName: staffDisplayName(createdBy),
     consent: consent
       ? {
           id: consent.id,
@@ -436,7 +449,7 @@ export class PrismaSignatureRequestRepository implements SignatureRequestReposit
         select: PROFESSIONAL_SELECT,
       }),
     );
-    return membership ? { ...membership.user, role: membership.role } : null;
+    return membership ? professionalOf(membership) : null;
   }
 
   async listProfessionals(): Promise<SignatureProfessional[]> {
@@ -453,7 +466,9 @@ export class PrismaSignatureRequestRepository implements SignatureRequestReposit
         select: PROFESSIONAL_SELECT,
       }),
     );
-    return rows.map((r) => ({ ...r.user, role: r.role }));
+    return rows
+      .map(professionalOf)
+      .sort((a, b) => a.fullName.localeCompare(b.fullName, 'es'));
   }
 
   listPlans(patientId: string): Promise<SignaturePlanOption[]> {
@@ -579,7 +594,7 @@ export class PrismaSignatureRequestRepository implements SignatureRequestReposit
         where: { patientId },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         take: limit,
-        include: LIST_INCLUDE,
+        include: listInclude(this.requireTenantId()),
         omit: LIST_OMIT,
       }),
     );
@@ -590,7 +605,7 @@ export class PrismaSignatureRequestRepository implements SignatureRequestReposit
     const row = await this.prisma.runWithTenant((tx) =>
       tx.signatureRequest.findFirst({
         where: { id },
-        include: LIST_INCLUDE,
+        include: listInclude(this.requireTenantId()),
         omit: LIST_OMIT,
       }),
     );
