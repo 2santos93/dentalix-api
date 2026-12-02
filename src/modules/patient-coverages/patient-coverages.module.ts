@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { PayersModule } from '../payers/payers.module';
@@ -23,7 +23,7 @@ import { PrismaPatientCoverageRepository } from './infrastructure/repositories/p
  * bajo RLS. El pagador sale del catálogo de `PayersModule`.
  */
 @Module({
-  imports: [JwtModule.register({}), PayersModule],
+  imports: [JwtAuthModule, PayersModule],
   controllers: [PatientCoveragesController],
   providers: [
     ListPatientCoveragesUseCase,

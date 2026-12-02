@@ -120,13 +120,6 @@ export class PrismaTreatmentPlanTemplateRepository implements TreatmentPlanTempl
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  /** El INSERT necesita el tenant explícito (sin default desde la GUC). */
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   /** Filas de las líneas en su orden (posición = índice). */
   private lineRows(lines: PlanTemplateDraft['lines']) {
     return lines.map((line, position) => ({
@@ -179,7 +172,7 @@ export class PrismaTreatmentPlanTemplateRepository implements TreatmentPlanTempl
     input: CreatePlanTemplateRepoInput,
     audit: AuditRequestContext,
   ): Promise<TreatmentPlanTemplate> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma
       .runWithTenant(async (tx) => {
         await lockNames(tx, tenantId);
@@ -227,7 +220,7 @@ export class PrismaTreatmentPlanTemplateRepository implements TreatmentPlanTempl
     input: UpdatePlanTemplateRepoInput,
     audit: AuditRequestContext,
   ): Promise<TreatmentPlanTemplate | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma
       .runWithTenant(async (tx) => {
         // El candado de nombres antes que la fila, siempre en el mismo orden.

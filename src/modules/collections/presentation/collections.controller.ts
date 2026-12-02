@@ -29,7 +29,6 @@ import {
 } from '../../auth/presentation/guards/roles.decorator';
 import { COLLECTION_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import {
   CreateCollectionNoteUseCase,
@@ -52,13 +51,10 @@ import {
   PatientCollectionsDto,
   PaymentPromiseDto,
 } from './dto/collections.dto';
+import type { TenantAuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 
 export const COLLECTIONS_FORBIDDEN_MESSAGE =
   'Tu rol no gestiona la cobranza: es para administración y recepción.';
-
-interface AuthenticatedRequest {
-  user: TenantJwtPayload;
-}
 
 const LOCATION_HEADER = {
   name: 'X-Location-Id',
@@ -114,7 +110,7 @@ export class CollectionsController {
   balanceReminder(
     @Param('id', ParseUUIDPipe) patientId: string,
     @Body() dto: MarkBalanceReminderDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<CollectionNoteView> {
     return this.markReminder.execute(
       patientId,
@@ -147,7 +143,7 @@ export class CollectionsController {
   note(
     @Param('id', ParseUUIDPipe) patientId: string,
     @Body() dto: CreateCollectionNoteDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<CollectionNoteView> {
     return this.createNote.execute(
       patientId,
@@ -182,7 +178,7 @@ export class CollectionsController {
   promise(
     @Param('id', ParseUUIDPipe) patientId: string,
     @Body() dto: CreatePaymentPromiseDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<PaymentPromiseView> {
     return this.createPromise.execute(
       patientId,

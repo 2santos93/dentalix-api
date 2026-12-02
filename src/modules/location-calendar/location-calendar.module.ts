@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { StorageModule } from '../../shared/storage/storage.module';
@@ -18,7 +18,7 @@ import { LocationCalendarController } from './presentation/location-calendar.con
 
 /** DX-316: días hábiles y festivos por sede (Ajustes, solo ADMIN). */
 @Module({
-  imports: [JwtModule.register({}), StorageModule],
+  imports: [JwtAuthModule, StorageModule],
   controllers: [LocationCalendarController],
   providers: [
     GetLocationCalendarUseCase,

@@ -163,16 +163,10 @@ export class PrismaQuoteFunnelRepository implements QuoteFunnelRepository {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   async listLocations(
     allowed: AllowedLocations,
   ): Promise<QuoteFunnelLocation[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant((tx) =>
       tx.location.findMany({
         where: {
@@ -187,7 +181,7 @@ export class PrismaQuoteFunnelRepository implements QuoteFunnelRepository {
   }
 
   async locationInClinic(locationId: string): Promise<boolean> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const found = await this.prisma.runWithTenant((tx) =>
       tx.location.findFirst({
         where: { tenantId, id: locationId, deletedAt: null },
@@ -206,7 +200,7 @@ export class PrismaQuoteFunnelRepository implements QuoteFunnelRepository {
     locationIds: readonly string[],
     includeWithoutLocation: boolean,
   ): Promise<QuoteFunnelProfessional[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const ids = [...locationIds];
     if (ids.length === 0 && !includeWithoutLocation) return [];
     const where = includeWithoutLocation
@@ -598,7 +592,7 @@ export class PrismaQuoteFunnelRepository implements QuoteFunnelRepository {
     period: CivilPeriod,
     scope: QuoteFunnelScope,
   ): Promise<QuoteFunnelAggregate> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const empty: QuoteFunnelAggregate = {
       total: EMPTY_QUOTE_FUNNEL_SUMS,
       byProfessional: [],
@@ -682,7 +676,7 @@ export class PrismaQuoteFunnelRepository implements QuoteFunnelRepository {
     filter: QuoteFunnelDetailFilter,
     page: { skip: number; take: number },
   ): Promise<{ items: QuoteFunnelPresentationRow[]; total: number }> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     if (scope.locationIds.length === 0 && !scope.includeWithoutLocation) {
       return { items: [], total: 0 };
     }

@@ -22,7 +22,7 @@ import { PrismaPlanQuoteZones } from './infrastructure/adapters/prisma-plan-quot
 import { PlanVisitsService } from './application/plan-visits.service';
 import { PlanVisitsController } from './presentation/plan-visits.controller';
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TreatmentPlansController } from './presentation/treatment-plans.controller';
 import { PlanFollowUpController } from './presentation/plan-follow-up.controller';
 import { PresentTreatmentPlanUseCase } from './application/use-cases/present-treatment-plan.use-case';
@@ -55,8 +55,7 @@ import { UpdateTreatmentPlanItemUseCase } from './application/use-cases/update-t
 import { RemoveTreatmentPlanItemUseCase } from './application/use-cases/remove-treatment-plan-item.use-case';
 import { TREATMENT_PLAN_REPOSITORY } from './domain/ports/treatment-plan-repository.port';
 import { PrismaTreatmentPlanRepository } from './infrastructure/repositories/prisma-treatment-plan.repository';
-import { CURRENCY_WHITELIST } from './domain/ports/currency-whitelist.port';
-import { PrismaCurrencyWhitelist } from './infrastructure/adapters/prisma-currency-whitelist.adapter';
+import { CurrencyWhitelistModule } from './currency-whitelist.module';
 import { PLAN_CURRENCY_SOURCE } from './domain/ports/plan-currency-source.port';
 import { PrismaPlanCurrencySource } from './infrastructure/adapters/prisma-plan-currency-source.adapter';
 import { TokenService } from '../../shared/crypto/token.service';
@@ -82,7 +81,7 @@ import { ApplyPlanTemplateUseCase } from './application/use-cases/apply-plan-tem
 import { PlanTemplateApplyController } from './presentation/plan-template-apply.controller';
 
 @Module({
-  // JwtModule.register({}) mirrors AppointmentsModule/OdontogramModule:
+  // JwtAuthModule mirrors AppointmentsModule/OdontogramModule:
   // JwtAuthGuard depends on TokenService, which depends on JwtService — must
   // be available here since the guard is applied on this module's controller.
   // DentalCatalogModule is imported (not re-implemented) so
@@ -98,7 +97,8 @@ import { PlanTemplateApplyController } from './presentation/plan-template-apply.
   // DX-105: listas de precios, convenios y asignaciones exportan sus
   // repositorios para la resolución del precio de un ítem nuevo (PricingSource).
   imports: [
-    JwtModule.register({}),
+    JwtAuthModule,
+    CurrencyWhitelistModule,
     DentalCatalogModule,
     PatientsModule,
     DocumentTypeNamesModule,
@@ -197,10 +197,6 @@ import { PlanTemplateApplyController } from './presentation/plan-template-apply.
       provide: TREATMENT_PLAN_REPOSITORY,
       useClass: PrismaTreatmentPlanRepository,
     },
-    {
-      provide: CURRENCY_WHITELIST,
-      useClass: PrismaCurrencyWhitelist,
-    },
     { provide: PLAN_CURRENCY_SOURCE, useClass: PrismaPlanCurrencySource },
   ],
   // Exported (additive) so PaymentsModule can inject GetTreatmentPlanUseCase
@@ -211,6 +207,8 @@ import { PlanTemplateApplyController } from './presentation/plan-template-apply.
   // DX-503: «Mi día» cuenta presupuestos por seguir y aceptados sin agendar
   // con los mismos casos de uso que sus `/count`.
   exports: [
+    // DX-112 (BE-010): el puerto de monedas, para payments.
+    CurrencyWhitelistModule,
     GetTreatmentPlanUseCase,
     // DX-101: el presupuesto en el portal del paciente.
     GetPlanQuoteUseCase,

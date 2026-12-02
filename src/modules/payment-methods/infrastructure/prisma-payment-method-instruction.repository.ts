@@ -58,12 +58,6 @@ export class PrismaPaymentMethodInstructionRepository implements PaymentMethodIn
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   listByMethod(
     paymentMethodId: string,
   ): Promise<PaymentMethodInstruction[] | null> {
@@ -95,7 +89,7 @@ export class PrismaPaymentMethodInstructionRepository implements PaymentMethodIn
     fields: PaymentInstructionFields,
     audit: AuditRequestContext,
   ): Promise<InstructionWriteResult> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       // El medio bloqueado serializa dos guardados a la vez de la misma sede
       // (sin él, los dos verían «no hay fila» y el segundo INSERT chocaría

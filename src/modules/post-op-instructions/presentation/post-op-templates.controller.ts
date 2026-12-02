@@ -29,7 +29,6 @@ import {
   POSTOP_ROLES,
   POSTOP_TEMPLATE_WRITE_ROLES,
 } from '../../auth/presentation/guards/clinic-role-sets';
-import { JwtPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import {
@@ -45,10 +44,7 @@ import {
   toPostOpTemplateDto,
   UpdatePostOpTemplateDto,
 } from './dto/post-op-template.dto';
-
-interface AuthenticatedRequest {
-  user: JwtPayload;
-}
+import type { AuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 
 // Plantillas de indicaciones postoperatorias (DX-222). Leerlas: los cuatro
 // roles (recepción también las entrega en el mostrador). Crear, editar,

@@ -125,27 +125,10 @@ export class PrismaClinicalEntryRepository implements ClinicalEntryRepository {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  /**
-   * `tenantId` is NOT NULL at the DB level with no column default that
-   * autofills from the RLS GUC, so — unlike a plain SELECT, which RLS
-   * filters transparently — an INSERT still needs the app to supply it
-   * explicitly. We never take it from the input (never from the client); we
-   * read it from the same request-scoped context that `runWithTenant(fn)`
-   * uses to set `app.current_tenant` (see PrismaMedicalHistoryRepository /
-   * PrismaDentalCatalogRepository for the same convention).
-   */
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) {
-      throw new Error('No tenant in context');
-    }
-    return tenantId;
-  }
-
   async create(
     input: CreateClinicalEntryRepoInput,
   ): Promise<CreatedClinicalEntryRecord> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
 
     // Append-only: this is a plain INSERT. There is no update/delete method
     // on this repository at all — immutability enforced at the interface
@@ -251,7 +234,7 @@ export class PrismaClinicalEntryRepository implements ClinicalEntryRepository {
   findByIdempotencyKey(
     key: string,
   ): Promise<IdempotentRecord<ClinicalEntry> | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const row = await tx.clinicalEntry.findFirst({
         where: { tenantId, idempotencyKey: key },
@@ -287,7 +270,7 @@ export class PrismaClinicalEntryRepository implements ClinicalEntryRepository {
   async findAppointment(
     id: string,
   ): Promise<ClinicalEntryAppointmentRef | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const row = await tx.appointment.findFirst({
         where: { id, tenantId, deletedAt: null },

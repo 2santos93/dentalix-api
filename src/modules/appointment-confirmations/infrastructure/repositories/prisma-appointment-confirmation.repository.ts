@@ -159,15 +159,6 @@ export class PrismaAppointmentConfirmationRepository implements AppointmentConfi
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  /** Mismo motivo que en PrismaAppointmentRepository: un INSERT necesita el tenantId explícito. */
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) {
-      throw new Error('No tenant in context');
-    }
-    return tenantId;
-  }
-
   private async toAppointment(
     tx: Prisma.TransactionClient,
     a: SelectedAppointment,
@@ -223,7 +214,7 @@ export class PrismaAppointmentConfirmationRepository implements AppointmentConfi
   }
 
   async issue(input: IssueConfirmationInput): Promise<void> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     await this.prisma.runWithTenant(async (tx) => {
       // Mismo orden de locks que respond: primero cita, después enlaces.
       const [locked] = await tx.$queryRaw<
@@ -312,7 +303,7 @@ export class PrismaAppointmentConfirmationRepository implements AppointmentConfi
   async findClinicBranding(): Promise<ClinicBranding | null> {
     // `tenants` no tiene RLS (igual que PrismaTenantBrandingRepository): se lee
     // por el id ya resuelto desde el host.
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.tenant
       .findFirst({
         where: { id: tenantId, deletedAt: null },

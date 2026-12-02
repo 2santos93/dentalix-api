@@ -30,7 +30,6 @@ import {
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
 import type { Response } from 'express';
-import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 import { contentDispositionHeader } from '../../../shared/storage/file-storage.port';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
@@ -78,12 +77,9 @@ import {
   presentExternalOrder,
   presentPending,
 } from './external-order.presenter';
+import type { TenantAuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 
-interface AuthenticatedRequest {
-  user: TenantJwtPayload;
-}
-
-const actorOf = (req: AuthenticatedRequest) => ({
+const actorOf = (req: TenantAuthenticatedRequest) => ({
   userId: req.user.sub,
   role: req.user.role,
 });
@@ -126,7 +122,7 @@ export class PatientExternalOrdersController {
   })
   async list(
     @Param('patientId', ParseUUIDPipe) patientId: string,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<ExternalOrderDto[]> {
     const list = await this.orders.listForPatient(patientId, actorOf(req));
     return list.map(presentExternalOrder);
@@ -165,7 +161,7 @@ export class PatientExternalOrdersController {
   async issue(
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Body() dto: IssueExternalOrderDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<ExternalOrderDto> {
     const order = await this.orders.issue(
       patientId,
@@ -212,7 +208,7 @@ export class ExternalOrdersController {
   @ApiForbiddenResponse({ description: 'La sede no está permitida' })
   async pending(
     @Query() query: PendingExternalOrdersQueryDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<PendingExternalOrdersPageDto> {
     return presentPending(
       await this.orders.pending(
@@ -284,7 +280,7 @@ export class ExternalOrdersController {
   @ApiNotFoundResponse({ description: NOT_FOUND })
   async get(
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<ExternalOrderDto> {
     return presentExternalOrder(await this.orders.get(id, actorOf(req)));
   }
@@ -311,7 +307,7 @@ export class ExternalOrdersController {
   async pdf(
     @Param('id', ParseUUIDPipe) id: string,
     @Query() query: ExternalOrderPdfQueryDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
     @Res({ passthrough: true }) res: Response,
   ): Promise<StreamableFile> {
     const result = await this.orders.pdf(
@@ -358,7 +354,7 @@ export class ExternalOrdersController {
   async void(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: VoidExternalOrderDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<ExternalOrderDto> {
     return presentExternalOrder(
       await this.orders.void(id, dto.reason, actorOf(req)),
@@ -391,7 +387,7 @@ export class ExternalOrdersController {
   async linkResult(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: LinkExternalOrderResultDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<ExternalOrderDto> {
     return presentExternalOrder(
       await this.orders.linkResult(id, dto.documentId, actorOf(req)),
@@ -421,7 +417,7 @@ export class ExternalOrdersController {
   @ApiConflictResponse({ description: 'La orden no tiene resultado ligado' })
   async unlinkResult(
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<ExternalOrderDto> {
     return presentExternalOrder(
       await this.orders.unlinkResult(id, actorOf(req)),
@@ -460,7 +456,7 @@ export class ExternalOrdersController {
   async sendPatientCopy(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: SendExternalOrderCopyDto,
-    @Req() req: AuthenticatedRequest & TenantHostRequest,
+    @Req() req: TenantAuthenticatedRequest & TenantHostRequest,
   ): Promise<ExternalOrderCopySentDto> {
     return presentCopySent(
       await this.sendCopy.execute(

@@ -1,6 +1,6 @@
 import { ReminderOptOutMaintenance } from './application/reminder-opt-out-maintenance';
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { JobsModule } from '../jobs/jobs.module';
@@ -44,7 +44,7 @@ import { PublicTenantContextInterceptor } from '../../shared/tenancy/public-tena
  */
 @Module({
   imports: [
-    JwtModule.register({}),
+    JwtAuthModule,
     JobsModule,
     EmailModule,
     OutboundMessagesModule,

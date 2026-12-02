@@ -24,14 +24,8 @@ export class PrismaStatementFamilyRepository implements StatementFamilyRepositor
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   loadNotice(patientId: string): Promise<StatementNoticeData | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const patient = await tx.patient.findFirst({
         where: { id: patientId, deletedAt: null },

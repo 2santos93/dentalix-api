@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../shared/tenancy/tenant-context.service';
@@ -45,7 +45,7 @@ import { WorkQueuesController } from './presentation/work-queues.controller';
  */
 @Module({
   imports: [
-    JwtModule.register({}),
+    JwtAuthModule,
     ClosingQueueModule,
     MedicalHistorySubmissionsModule,
     TreatmentPlansModule,

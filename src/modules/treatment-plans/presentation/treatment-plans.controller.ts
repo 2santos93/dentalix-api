@@ -86,19 +86,14 @@ import {
   TREATMENT_PLAN_DECISION_ROLES,
   TREATMENT_PLAN_REJECT_ROLES,
 } from '../../auth/presentation/guards/clinic-role-sets';
-import {
-  isTenantPayload,
-  JwtPayload,
-} from '../../../shared/crypto/token.service';
+import { isTenantPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { DrainAllocationRebalancesInterceptor } from '../../payments/presentation/drain-allocation-rebalances.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
-import {
-  auditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+import { auditRequestContext } from '../../audit/presentation/audit-request-context';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import { QuoteExpiry } from '../application/quote-expiry';
+import type { AuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
 
 /** DX-379: el plan con `quoteExpired` (día civil de su sede). */
 type StampedPlan<T> = T & { quoteExpired: boolean };
@@ -117,17 +112,11 @@ const DISCOUNT_FORBIDDEN =
 const DISCOUNT_UNPROCESSABLE =
   'DX-204: por encima del umbral de la política falta el motivo (con rebaja de precio: «… Indica el motivo del descuento.»), o «Otro» sin nota, o nota sin motivo. DX-513-bis: `code` DISCOUNT_REFERENCE_RATE_MISSING si el precio de catálogo está en otra moneda y la clínica no tiene la tasa de hoy (el mensaje nombra la moneda y el día con el formato de la sede; a quien gestiona las tasas lo remite a Ajustes › Tasa de cambio y al resto le pide que avise a un administrador); no se guarda nada';
 
-interface AuthenticatedRequest extends AuditableRequest {
-  user: JwtPayload;
-  /** DX-574: la repetición de un alta idempotente no escribe: no se audita. */
-  skipAudit?: boolean;
-}
-
 const TRANSITION_CONFLICT =
   'Transición de estado no permitida por la máquina de estados (DX-040: DRAFT → PRESENTED → ACCEPTED | REJECTED; DRAFT → ACCEPTED; ACCEPTED → COMPLETED; cualquiera salvo COMPLETED → CANCELLED)';
 
 /** El rol de quien llama, del token (TenantContextInterceptor ya exige uno de clínica). */
-function actorRole(req: AuthenticatedRequest) {
+function actorRole(req: AuthenticatedHttpRequest) {
   if (!isTenantPayload(req.user)) {
     throw new ForbiddenException(ROLES_DENIED_DEFAULT_MESSAGE);
   }
@@ -191,7 +180,7 @@ export class TreatmentPlansController {
   async create(
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Body() dto: CreateTreatmentPlanDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
     @Headers('idempotency-key') idempotencyKey: string | undefined,
   ): Promise<StampedPlan<TreatmentPlan>> {
     // `createdById` comes from the authenticated user (req.user.sub), never
@@ -274,7 +263,7 @@ export class TreatmentPlansController {
   async update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateTreatmentPlanDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
   ): Promise<StampedPlan<TreatmentPlan>> {
     return this.quoteExpiry.one(
       await this.updateTreatmentPlan.execute(
@@ -354,7 +343,7 @@ export class TreatmentPlansController {
   async reject(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: RejectTreatmentPlanDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
   ): Promise<StampedPlan<TreatmentPlan>> {
     return this.quoteExpiry.one(
       await this.rejectTreatmentPlan.execute(
@@ -385,7 +374,7 @@ export class TreatmentPlansController {
   async createAlternative(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CreatePlanAlternativeDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
   ): Promise<StampedPlan<TreatmentPlan>> {
     return this.quoteExpiry.one(
       await this.createPlanAlternative.execute(id, {
@@ -412,7 +401,7 @@ export class TreatmentPlansController {
   async addItem(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: AddTreatmentPlanItemDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
     @Headers('idempotency-key') idempotencyKey: string | undefined,
   ): Promise<TreatmentPlanItem> {
     const signals: IdempotencySignals = {};
@@ -466,7 +455,7 @@ export class TreatmentPlansController {
   bulkDiscount(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ApplyBulkDiscountDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
   ): Promise<ApplyBulkDiscountResult> {
     return this.applyBulkDiscount.execute(
       id,
@@ -513,7 +502,7 @@ export class TreatmentPlansController {
     @Param('id', ParseUUIDPipe) id: string,
     @Param('itemId', ParseUUIDPipe) itemId: string,
     @Body() dto: UpdateTreatmentPlanItemDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
   ): Promise<TreatmentPlanItemUpdate> {
     // El actor (token, nunca el body) decide el tope del descuento (DX-204)
     // y, si atiende, es por defecto quien realizó el ítem (DX-050), que firma
@@ -558,7 +547,7 @@ export class TreatmentPlansController {
   removeItem(
     @Param('id', ParseUUIDPipe) id: string,
     @Param('itemId', ParseUUIDPipe) itemId: string,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
   ): Promise<void> {
     return this.removeTreatmentPlanItem.execute(
       itemId,

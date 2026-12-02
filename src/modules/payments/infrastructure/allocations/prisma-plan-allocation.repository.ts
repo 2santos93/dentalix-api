@@ -129,20 +129,12 @@ export class PrismaPlanAllocationRepository implements PlanAllocationRepository 
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) {
-      throw new Error('No tenant in context');
-    }
-    return tenantId;
-  }
-
   async rebalance(
     planId: string,
     options: RebalanceOptions,
     decide: (snapshot: PlanAllocationSnapshot) => AllocationIncrement[],
   ): Promise<number> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     try {
       return await this.prisma.runWithTenant(async (tx) => {
         // 1. Las solicitudes del plan que este drenador se queda. SKIP LOCKED
@@ -389,7 +381,7 @@ export class PrismaPlanAllocationRepository implements PlanAllocationRepository 
   async readPlanBalanceSnapshot(
     planId: string,
   ): Promise<PlanBalanceItemsSnapshot | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(
       async (tx) => {
         const snapshot = await readPlanBalanceSnapshotIn(tx, tenantId, planId);
@@ -421,7 +413,7 @@ export class PrismaPlanAllocationRepository implements PlanAllocationRepository 
     preferPlanId?: string,
     limit?: number,
   ): Promise<string[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const rows = await this.prisma.runWithTenant(
       (tx) => tx.$queryRaw<{ treatmentPlanId: string }[]>`
         SELECT "treatmentPlanId" FROM "plan_allocation_rebalance_requests"
@@ -435,7 +427,7 @@ export class PrismaPlanAllocationRepository implements PlanAllocationRepository 
   }
 
   async planOfPayment(paymentId: string): Promise<string | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const payment = await this.prisma.runWithTenant((tx) =>
       tx.payment.findFirst({
         where: { tenantId, id: paymentId },
@@ -446,7 +438,7 @@ export class PrismaPlanAllocationRepository implements PlanAllocationRepository 
   }
 
   async paymentsWithoutBase(limit: number): Promise<PaymentWithoutBase[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const rows = await tx.$queryRaw<
         ({
@@ -496,7 +488,7 @@ export class PrismaPlanAllocationRepository implements PlanAllocationRepository 
     limit: number,
     exclude: readonly string[] = [],
   ): Promise<PaymentPendingRate[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       // El WHERE es el del índice parcial payments_exchange_rate_pending_idx.
       const rows = await tx.$queryRaw<
@@ -549,7 +541,7 @@ export class PrismaPlanAllocationRepository implements PlanAllocationRepository 
     targetCurrency: string,
     frozen: FrozenExchangeRate | null,
   ): Promise<boolean> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const [payment] = await tx.$queryRaw<{ currency: string }[]>`
         SELECT "currency" FROM "payments"
@@ -582,7 +574,7 @@ export class PrismaPlanAllocationRepository implements PlanAllocationRepository 
   }
 
   async planIdsWithBases(): Promise<string[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const rows = await tx.$queryRaw<{ id: string }[]>`
         SELECT t."id"
@@ -604,7 +596,7 @@ export class PrismaPlanAllocationRepository implements PlanAllocationRepository 
     currency: string,
     rateDate: string,
   ): Promise<boolean> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       // FOR SHARE del abono vivo: una anulación en curso (que lo actualiza)
       // termina antes y aquí ya se ve anulado; si esta base gana, la anulación
@@ -646,7 +638,7 @@ export class PrismaPlanAllocationRepository implements PlanAllocationRepository 
   async findAllocationTarget(
     paymentId: string,
   ): Promise<AllocationTarget | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant((tx) =>
       this.readTarget(tx, tenantId, paymentId),
     );
@@ -655,7 +647,7 @@ export class PrismaPlanAllocationRepository implements PlanAllocationRepository 
   async readPaymentAllocations(
     paymentId: string,
   ): Promise<PaymentAllocationsSnapshot | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(
       async (tx) => {
         const target = await this.readTarget(tx, tenantId, paymentId);
@@ -953,7 +945,7 @@ export class PrismaPlanAllocationRepository implements PlanAllocationRepository 
     id: string,
   ): Promise<RegionalFormat> {
     const location = await tx.location.findFirst({
-      where: { id, tenantId: this.requireTenantId() },
+      where: { id, tenantId: this.tenantContext.requireTenantId() },
       select: { locale: true, hourCycle: true },
     });
     return requireLocationFormat({
@@ -973,7 +965,7 @@ export class PrismaPlanAllocationRepository implements PlanAllocationRepository 
     tx: Prisma.TransactionClient,
   ): Promise<CurrencyTexts> {
     const tenant = await tx.tenant.findUnique({
-      where: { id: this.requireTenantId() },
+      where: { id: this.tenantContext.requireTenantId() },
       select: { currencyTexts: true },
     });
     return tenant ? readCurrencyTexts(tenant.currencyTexts) : NO_CURRENCY_TEXTS;
@@ -982,7 +974,7 @@ export class PrismaPlanAllocationRepository implements PlanAllocationRepository 
   async replaceAllocations(
     input: ReplaceAllocationsInput,
   ): Promise<{ previous: { itemId: string; cents: number }[] }> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const { paymentId } = input;
     return this.prisma.runWithTenant(async (tx) => {
       const [payment] = await tx.$queryRaw<
@@ -1287,7 +1279,7 @@ export class PrismaPlanAllocationRepository implements PlanAllocationRepository 
   }
 
   async purgeVoidedAllocations(): Promise<number> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const voided = await this.prisma.runWithTenant(
       (tx) =>
         tx.$queryRaw<{ id: string }[]>`

@@ -29,7 +29,6 @@ import {
   RolesDeniedMessage,
 } from '../../auth/presentation/guards/roles.decorator';
 import { EXCHANGE_RATE_SETTINGS_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
-import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import {
@@ -64,6 +63,7 @@ import {
   ManualExchangeRateDto,
   RegisterManualExchangeRateDto,
 } from './dto/manual-exchange-rate.dto';
+import type { TenantAuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
 
 export const EXCHANGE_RATE_SETTINGS_FORBIDDEN_MESSAGE =
   'Solo un administrador puede ver y cambiar la tasa de cambio de la clínica.';
@@ -71,12 +71,6 @@ export const EXCHANGE_RATE_SETTINGS_FORBIDDEN_MESSAGE =
 /** Decimal en texto, sin notación científica ni ceros de más («0.91»). */
 function rateText(rate: number): string {
   return rate.toFixed(8).replace(/\.?0+$/, '');
-}
-
-interface AuthenticatedRequest extends AuditableRequest {
-  user: TenantJwtPayload;
-  /** DX-381: metadata que el handler añade al evento de `@Audit`. */
-  auditMetadata?: Record<string, unknown>;
 }
 
 /**
@@ -209,7 +203,7 @@ export class ExchangeSettingsController {
   @ApiForbiddenResponse({ description: MANUAL_RATE_NOT_A_MEMBER_MESSAGE })
   async register(
     @Body() dto: RegisterManualExchangeRateDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<ManualExchangeRate> {
     const created = await this.registerManualRate.execute(
       {

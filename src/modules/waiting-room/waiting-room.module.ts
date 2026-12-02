@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { LocationsModule } from '../locations/locations.module';
@@ -19,7 +19,7 @@ import { WaitingRoomScreensController } from './presentation/waiting-room-screen
  * AppointmentsModule al marcar «Llegó» (`assignTurnNumber`).
  */
 @Module({
-  imports: [JwtModule.register({}), LocationsModule],
+  imports: [JwtAuthModule, LocationsModule],
   controllers: [WaitingRoomScreensController, PublicWaitingRoomController],
   providers: [
     WaitingRoomScreensUseCases,

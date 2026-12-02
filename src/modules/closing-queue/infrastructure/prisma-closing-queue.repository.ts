@@ -104,12 +104,6 @@ export class PrismaClosingQueueRepository implements ClosingQueueRepository {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   /** Ventana, profesional y cita concreta: lo común a las tres secciones. */
   private window(tenantId: string, scope: ClosingScope): Prisma.Sql {
     return Prisma.sql`a."tenantId" = ${tenantId}::uuid
@@ -133,7 +127,7 @@ export class PrismaClosingQueueRepository implements ClosingQueueRepository {
   }
 
   async listLocations(allowed: AllowedLocations): Promise<ClosingLocation[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant((tx) =>
       tx.location.findMany({
         where: {
@@ -151,7 +145,7 @@ export class PrismaClosingQueueRepository implements ClosingQueueRepository {
     scope: ClosingScope,
     limit: number,
   ): Promise<SectionPage<ClosingAppointmentRow>> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const rows = await this.prisma.runWithTenant(
       (tx) => tx.$queryRaw<AppointmentSqlRow[]>`
       SELECT ${APPOINTMENT_COLUMNS}
@@ -170,7 +164,7 @@ export class PrismaClosingQueueRepository implements ClosingQueueRepository {
     scope: ClosingScope,
     limit: number,
   ): Promise<SectionPage<ClosingAppointmentRow>> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     // Una evolución anulada (borrada en blando) no cuenta como evolución.
     const rows = await this.prisma.runWithTenant(
       (tx) => tx.$queryRaw<AppointmentSqlRow[]>`
@@ -196,7 +190,7 @@ export class PrismaClosingQueueRepository implements ClosingQueueRepository {
     scope: ClosingScope,
     limit: number,
   ): Promise<SectionPage<ClosingTreatmentRow>> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     // El vínculo de una cita COMPLETED nunca está `active` (DX-256: `active`
     // es la RESERVA, y una atendida ya no reserva) ni se puede retirar
     // (DX-271): es lo que se hizo en esa visita. El ítem es de ESTA cita
@@ -260,7 +254,7 @@ export class PrismaClosingQueueRepository implements ClosingQueueRepository {
     scope: ClosingScope,
     limit: number,
   ): Promise<SectionPage<ClosingKeptOverbookRow>> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     // DX-509-bis: siguen en sobrecupo (`overbooked`) y la última decisión
     // sobre ellas fue mantenerlas (`WALK_IN_OVERBOOK_KEPT`). Un sobrecupo no
     // vuelve a encenderse tras apagarse (trigger dx509_walk_in_guard), así
@@ -299,7 +293,7 @@ export class PrismaClosingQueueRepository implements ClosingQueueRepository {
   }
 
   async staleInClinic(scope: ClosingScope): Promise<number> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const [row] = await this.prisma.runWithTenant(
       (tx) => tx.$queryRaw<{ count: bigint }[]>`
       SELECT count(*) AS "count"
@@ -312,7 +306,7 @@ export class PrismaClosingQueueRepository implements ClosingQueueRepository {
   }
 
   async findAppointment(id: string): Promise<ClosingAppointmentRef | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant((tx) =>
       tx.appointment.findFirst({
         where: { tenantId, id, deletedAt: null },
@@ -330,7 +324,7 @@ export class PrismaClosingQueueRepository implements ClosingQueueRepository {
     record: DismissalRecord,
     ctx: AuditRequestContext,
   ): Promise<{ id: string; createdAt: Date }> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     try {
       return await this.prisma.runWithTenant(async (tx) => {
         const saved = await tx.closingQueueDismissal.create({

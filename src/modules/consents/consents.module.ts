@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { StorageModule } from '../../shared/storage/storage.module';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
@@ -81,7 +81,7 @@ import { PrismaPatientConsentRepository } from './infrastructure/repositories/pr
  */
 @Module({
   imports: [
-    JwtModule.register({}),
+    JwtAuthModule,
     PatientsModule,
     DocumentTypeNamesModule,
     JobsModule,

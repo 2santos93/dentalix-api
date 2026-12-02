@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { StorageModule } from '../../shared/storage/storage.module';
@@ -23,7 +23,7 @@ import { ClinicExportsController } from './presentation/clinic-exports.controlle
 // pedirla (trabajo en la cola), historial, descarga de un solo uso y borrado
 // del fichero a los 7 días.
 @Module({
-  imports: [JwtModule.register({}), JobsModule, EmailModule, StorageModule],
+  imports: [JwtAuthModule, JobsModule, EmailModule, StorageModule],
   controllers: [ClinicExportsController],
   providers: [
     ClinicExportsUseCases,

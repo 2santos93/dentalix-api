@@ -35,11 +35,7 @@ import {
   COMMISSION_WRITE_ROLES,
 } from '../../auth/presentation/guards/clinic-role-sets';
 import { Audit } from '../../audit/presentation/audit.decorator';
-import {
-  requireAuditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
-import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
+import { requireAuditRequestContext } from '../../audit/presentation/audit-request-context';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import {
@@ -65,10 +61,7 @@ import {
   ProfessionalCommissionRuleDto,
   SaveCommissionRuleDto,
 } from './dto/commission.dto';
-
-interface AuthenticatedRequest extends AuditableRequest {
-  user: TenantJwtPayload;
-}
+import type { TenantAuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
 
 export const COMMISSION_FORBIDDEN_MESSAGE =
   'Los honorarios solo los ve administración y, lo suyo, cada odontólogo.';
@@ -79,7 +72,7 @@ const FORBIDDEN = `${COMMISSION_FORBIDDEN_MESSAGE} / ${COMMISSION_MESSAGES.allLo
 const ZONE_CONFLICT =
   '`code: LOCATION_TIMEZONE_REQUIRED` si una sede implicada no tiene zona horaria válida.';
 
-const actorOf = (req: AuthenticatedRequest): CommissionActor => ({
+const actorOf = (req: TenantAuthenticatedHttpRequest): CommissionActor => ({
   userId: req.user.sub,
   role: req.user.role,
 });
@@ -113,7 +106,9 @@ export class CommissionsController {
       'Odontólogos y administradores vigentes (y quien ya tenga regla), con su regla o null, las categorías del catálogo y qué descuentos se pueden activar hoy.',
   })
   @ApiOkResponse({ type: CommissionRulesDto })
-  listRules(@Req() req: AuthenticatedRequest): Promise<CommissionRulesView> {
+  listRules(
+    @Req() req: TenantAuthenticatedHttpRequest,
+  ): Promise<CommissionRulesView> {
     return this.commissions.listRules(actorOf(req));
   }
 
@@ -138,7 +133,7 @@ export class CommissionsController {
   saveRule(
     @Param('userId', ParseUUIDPipe) userId: string,
     @Body() dto: SaveCommissionRuleDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<ProfessionalRuleView> {
     return this.commissions.saveRule(
       actorOf(req),
@@ -178,7 +173,7 @@ export class CommissionsController {
   @ApiConflictResponse({ description: ZONE_CONFLICT })
   preview(
     @Query() query: CommissionPreviewQueryDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<CommissionPreviewView> {
     return this.commissions.preview(actorOf(req), {
       userId: query.userId,
@@ -210,7 +205,7 @@ export class CommissionsController {
   })
   close(
     @Body() dto: CloseCommissionSettlementDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<CommissionSettlementView> {
     return this.commissions.close(
       actorOf(req),
@@ -228,7 +223,7 @@ export class CommissionsController {
   @ApiOkResponse({ type: [CommissionSettlementSummaryDto] })
   listSettlements(
     @Query() query: CommissionSettlementsQueryDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<CommissionSettlementSummary[]> {
     return this.commissions.listSettlements(actorOf(req), query.userId);
   }
@@ -250,7 +245,7 @@ export class CommissionsController {
   @ApiNotFoundResponse({ description: COMMISSION_MESSAGES.settlementNotFound })
   getSettlement(
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<CommissionSettlementView> {
     return this.commissions.getSettlement(actorOf(req), id);
   }

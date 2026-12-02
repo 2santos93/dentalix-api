@@ -55,19 +55,11 @@ export class PrismaPlanOptionsRepository implements PlanOptionsRepository {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) {
-      throw new Error('No tenant in context');
-    }
-    return tenantId;
-  }
-
   createAlternative(
     sourcePlanId: string,
     decide: (source: AlternativeSource) => NewAlternative,
   ): Promise<TreatmentPlan | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       // El grupo bloqueado: una aceptación simultánea de otra opción espera a
       // que exista la alternativa (y la rechaza), o la alternativa espera a la

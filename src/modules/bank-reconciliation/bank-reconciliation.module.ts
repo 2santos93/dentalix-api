@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { PatientImportsModule } from '../patient-imports/patient-imports.module';
@@ -20,7 +20,7 @@ import { BankReconciliationController } from './presentation/bank-reconciliation
  * (`releaseBankMatchOnVoid`, desde el repositorio de abonos).
  */
 @Module({
-  imports: [JwtModule.register({}), PatientImportsModule],
+  imports: [JwtAuthModule, PatientImportsModule],
   controllers: [BankReconciliationController],
   providers: [
     BankReconciliationService,

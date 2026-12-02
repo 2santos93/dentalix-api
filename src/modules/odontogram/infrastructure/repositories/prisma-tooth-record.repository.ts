@@ -50,25 +50,8 @@ export class PrismaToothRecordRepository implements ToothRecordRepository {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  /**
-   * `tenantId` is NOT NULL at the DB level with no column default that
-   * autofills from the RLS GUC, so — unlike a plain SELECT, which RLS
-   * filters transparently — an INSERT still needs the app to supply it
-   * explicitly. We never take it from the input (never from the client); we
-   * read it from the same request-scoped context that `runWithTenant(fn)`
-   * uses to set `app.current_tenant` (see PrismaClinicalEntryRepository /
-   * PrismaMedicalHistoryRepository for the same convention).
-   */
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) {
-      throw new Error('No tenant in context');
-    }
-    return tenantId;
-  }
-
   async create(input: CreateToothRecordRepoInput): Promise<ToothRecord> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
 
     // Append-only: this is a plain INSERT. There is no update/delete method
     // on this repository at all — immutability enforced at the interface
@@ -133,7 +116,7 @@ export class PrismaToothRecordRepository implements ToothRecordRepository {
   async createVoid(
     input: CreateToothRecordVoidRepoInput,
   ): Promise<CreateToothRecordVoidOutcome> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const { target } = input;
     try {
       const row = await this.prisma.runWithTenant((tx) =>
@@ -182,7 +165,7 @@ export class PrismaToothRecordRepository implements ToothRecordRepository {
   /** Sede activa (cabecera validada por el guard) → su zona; sin sede, la de la principal (R6). */
   async clinicTimeZone(): Promise<string> {
     const locationId = this.tenantContext.getLocationId() ?? null;
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const reference = await this.prisma.runWithTenant((tx) =>
       resolveReferenceLocation(tx, tenantId, locationId),
     );
@@ -192,7 +175,7 @@ export class PrismaToothRecordRepository implements ToothRecordRepository {
   // DX-207: bajo RLS y además con el tenant explícito (defensa en
   // profundidad: la columna del registro no tiene FK que lo respalde).
   async catalogItemExists(catalogItemId: string): Promise<boolean> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const row = await this.prisma.runWithTenant((tx) =>
       tx.dentalCatalogItem.findFirst({
         where: { id: catalogItemId, tenantId, deletedAt: null },
@@ -206,7 +189,7 @@ export class PrismaToothRecordRepository implements ToothRecordRepository {
     patientId: string,
     clinicalEntryId: string,
   ): Promise<boolean> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const row = await this.prisma.runWithTenant((tx) =>
       tx.clinicalEntry.findFirst({
         where: { id: clinicalEntryId, tenantId, patientId, deletedAt: null },

@@ -383,29 +383,11 @@ export class PrismaTreatmentPlanRepository implements TreatmentPlanRepository {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  /**
-   * `tenantId` is NOT NULL at the DB level with no column default that
-   * autofills from the RLS GUC, so — unlike a plain SELECT/UPDATE/DELETE,
-   * which RLS filters transparently — an INSERT still needs the app to
-   * supply it explicitly. We never take it from the input (never from the
-   * client); we read it from the same request-scoped context that
-   * `runWithTenant(fn)` uses to set `app.current_tenant`, so the value
-   * written always matches the GUC the WITH CHECK policy validates against
-   * (same convention as PrismaAppointmentRepository / PrismaDentalCatalogRepository).
-   */
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) {
-      throw new Error('No tenant in context');
-    }
-    return tenantId;
-  }
-
   async createPlan(
     input: CreateTreatmentPlanRepoInput,
     idempotency?: IdempotencyRequest,
   ): Promise<TreatmentPlan> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const plan = await this.prisma.runWithTenant(async (tx) => {
       return tx.treatmentPlan.create({
         data: {
@@ -425,7 +407,7 @@ export class PrismaTreatmentPlanRepository implements TreatmentPlanRepository {
   async findPlanByIdempotencyKey(
     key: string,
   ): Promise<IdempotentRecord<TreatmentPlan> | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const plan = await this.prisma.runWithTenant((tx) =>
       tx.treatmentPlan.findFirst({ where: { tenantId, idempotencyKey: key } }),
     );
@@ -437,7 +419,7 @@ export class PrismaTreatmentPlanRepository implements TreatmentPlanRepository {
   async findItemByIdempotencyKey(
     key: string,
   ): Promise<IdempotentRecord<TreatmentPlanItem> | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const item = await this.prisma.runWithTenant((tx) =>
       tx.treatmentPlanItem.findFirst({
         where: { tenantId, idempotencyKey: key },
@@ -567,7 +549,7 @@ export class PrismaTreatmentPlanRepository implements TreatmentPlanRepository {
     decide: DecideNewItem,
     idempotency?: IdempotencyRequest,
   ): Promise<TreatmentPlanItem> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const item = await this.prisma.runWithTenant(async (tx) => {
       const plan = await lockedPlan(tx, planId);
       if (!plan) {
@@ -617,7 +599,7 @@ export class PrismaTreatmentPlanRepository implements TreatmentPlanRepository {
     decide: DecideTemplateItems,
     audit?: TemplateApplicationAudit,
   ): Promise<TreatmentPlanItem[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const rows = await this.prisma.runWithTenant(async (tx) => {
       // FOR UPDATE (no FOR SHARE como el alta de un ítem): esta transacción
       // también escribe la fila del plan (`visitIntervals`), y así espera a
@@ -712,7 +694,7 @@ export class PrismaTreatmentPlanRepository implements TreatmentPlanRepository {
     decide: DecideItemChange,
     audit?: AuditRequestContext,
   ): Promise<TreatmentPlanItemUpdate> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const planId = await lockPlanOfItem(tx, id);
       // FOR UPDATE: un segundo PATCH concurrente sobre el mismo ítem espera
@@ -903,7 +885,7 @@ export class PrismaTreatmentPlanRepository implements TreatmentPlanRepository {
         JOIN "appointment_plan_items" ap
           ON ap."tenantId" = a."tenantId" AND ap."appointmentId" = a."id"
          AND ap."planItemId" = ${itemId}::uuid AND ap."deletedAt" IS NULL
-       WHERE a."tenantId" = ${this.requireTenantId()}::uuid
+       WHERE a."tenantId" = ${this.tenantContext.requireTenantId()}::uuid
          AND a."id" = ${appointmentId}::uuid
          AND a."deletedAt" IS NULL
          AND a."status" = 'COMPLETED'
@@ -947,7 +929,7 @@ export class PrismaTreatmentPlanRepository implements TreatmentPlanRepository {
         (await this.tenantContext.writeLocationId(tx));
       const membershipId = await resolvePerformer(
         tx,
-        this.requireTenantId(),
+        this.tenantContext.requireTenantId(),
         change.performedById,
         locationId,
       );
@@ -966,7 +948,7 @@ export class PrismaTreatmentPlanRepository implements TreatmentPlanRepository {
       this.tenantContext.assertLocationAllowed(change.performedLocationId);
       const [location] = await tx.$queryRaw<{ id: string }[]>`
         SELECT l."id" FROM "locations" l
-         WHERE l."tenantId" = ${this.requireTenantId()}::uuid
+         WHERE l."tenantId" = ${this.tenantContext.requireTenantId()}::uuid
            AND l."id" = ${change.performedLocationId}::uuid
            AND l."deletedAt" IS NULL
            FOR SHARE`;
@@ -988,7 +970,7 @@ export class PrismaTreatmentPlanRepository implements TreatmentPlanRepository {
       data.performedById = performerId;
       data.performedByMembershipId = await resolvePerformer(
         tx,
-        this.requireTenantId(),
+        this.tenantContext.requireTenantId(),
         performerId,
         locationId,
       );
@@ -1004,7 +986,7 @@ export class PrismaTreatmentPlanRepository implements TreatmentPlanRepository {
     audit?: AuditRequestContext,
     guard?: (plan: TreatmentPlanWithItems) => void,
   ): Promise<void> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     await this.prisma.runWithTenant(async (tx) => {
       const planId = await lockPlanOfItem(tx, id);
       // DX-123: el estado del plan, releído con su fila bloqueada: un cierre

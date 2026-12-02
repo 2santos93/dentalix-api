@@ -29,12 +29,8 @@ import {
   PAYMENT_ROLES,
 } from '../../auth/presentation/guards/clinic-role-sets';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import {
-  requireAuditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+import { requireAuditRequestContext } from '../../audit/presentation/audit-request-context';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import { TenantJwtPayload } from '../../../shared/crypto/token.service';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import {
   GetPaymentAllocationsUseCase,
@@ -50,10 +46,7 @@ import {
   ReplacePaymentAllocationsDto,
   ReplacedPaymentAllocationsDto,
 } from './dto/payment-allocations.dto';
-
-interface AuthenticatedRequest extends AuditableRequest {
-  user: TenantJwtPayload;
-}
+import type { TenantAuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
 
 const PAYMENT_AUDIT = {
   resourceId: { param: 'id' },
@@ -124,7 +117,7 @@ export class PaymentAllocationsController {
   replace(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ReplacePaymentAllocationsDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<ReplacedPaymentAllocations> {
     return this.replaceAllocations.execute(
       id,

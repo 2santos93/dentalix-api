@@ -98,14 +98,8 @@ export class PrismaRecoveredSlotsRepository implements RecoveredSlotsRepository 
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   async listLocationIds(allowed: AllowedLocations): Promise<string[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const rows = await this.prisma.runWithTenant((tx) =>
       tx.location.findMany({
         where: {
@@ -121,7 +115,7 @@ export class PrismaRecoveredSlotsRepository implements RecoveredSlotsRepository 
   }
 
   async locationInClinic(locationId: string): Promise<boolean> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const found = await this.prisma.runWithTenant((tx) =>
       tx.location.findFirst({
         where: { tenantId, id: locationId, deletedAt: null },
@@ -135,7 +129,7 @@ export class PrismaRecoveredSlotsRepository implements RecoveredSlotsRepository 
     period: CivilPeriod,
     scope: RecoveredSlotsScope,
   ): Promise<RecoveredSlotsData> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(
       async (tx) => {
         const zones = await loadPeriodLocationZones(

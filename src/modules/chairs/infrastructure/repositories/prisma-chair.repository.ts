@@ -61,15 +61,6 @@ export class PrismaChairRepository implements ChairRepository {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  /** El INSERT necesita el tenant explícito (sin default desde la GUC). */
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) {
-      throw new Error('No tenant in context');
-    }
-    return tenantId;
-  }
-
   /**
    * La membresía VIVA del profesional en esta clínica (RLS), que la FK
    * compuesta chairs_default_provider_fkey exige junto con el usuario. El
@@ -137,7 +128,7 @@ export class PrismaChairRepository implements ChairRepository {
   }
 
   async create(input: CreateChairRepoInput): Promise<Chair> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const row = await this.prisma
       .runWithTenant(async (tx) =>
         tx.chair.create({

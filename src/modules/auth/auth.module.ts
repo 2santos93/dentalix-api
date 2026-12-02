@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { AuthController } from './presentation/auth.controller';
 import { PublicSubdomainsController } from './presentation/public-subdomains.controller';
 import { CheckSubdomainAvailabilityUseCase } from './application/use-cases/check-subdomain-availability.use-case';
@@ -65,13 +65,14 @@ import { LoginMfaController } from './presentation/login-mfa.controller';
 import { SecurityPolicyController } from './presentation/security-policy.controller';
 import { COUNTRY_WHITELIST } from '../locations/domain/ports/country-whitelist.port';
 import { PrismaCountryWhitelist } from '../locations/infrastructure/adapters/prisma-country-whitelist.adapter';
-import { CURRENCY_WHITELIST } from '../treatment-plans/domain/ports/currency-whitelist.port';
-import { PrismaCurrencyWhitelist } from '../treatment-plans/infrastructure/adapters/prisma-currency-whitelist.adapter';
+import { CurrencyWhitelistModule } from '../treatment-plans/currency-whitelist.module';
 
 @Module({
   // LoginLockoutModule: bloqueo del login por fallos (DX-048).
   imports: [
-    JwtModule.register({}),
+    // G1: la moneda de la primera sede tiene que estar en `currencies` (CURRENCY_WHITELIST).
+    CurrencyWhitelistModule,
+    JwtAuthModule,
     EmailModule,
     JobsModule,
     LoginLockoutModule,
@@ -133,8 +134,6 @@ import { PrismaCurrencyWhitelist } from '../treatment-plans/infrastructure/adapt
       useClass: PrismaRegistrationRepository,
     },
     { provide: REGISTRATION_NOTIFIER, useClass: EmailRegistrationNotifier },
-    // G1: la moneda de la primera sede tiene que estar en `currencies`.
-    { provide: CURRENCY_WHITELIST, useClass: PrismaCurrencyWhitelist },
     { provide: COUNTRY_WHITELIST, useClass: PrismaCountryWhitelist },
     // Recuperar la contraseña por email (DX-010).
     RequestPasswordResetUseCase,

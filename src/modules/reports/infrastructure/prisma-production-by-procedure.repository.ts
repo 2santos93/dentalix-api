@@ -87,16 +87,10 @@ export class PrismaProductionByProcedureRepository implements ProductionByProced
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   async listLocations(
     allowed: AllowedLocations,
   ): Promise<ProductionLocation[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant((tx) =>
       tx.location.findMany({
         where: {
@@ -111,7 +105,7 @@ export class PrismaProductionByProcedureRepository implements ProductionByProced
   }
 
   async locationInClinic(locationId: string): Promise<boolean> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const found = await this.prisma.runWithTenant((tx) =>
       tx.location.findFirst({
         where: { tenantId, id: locationId, deletedAt: null },
@@ -129,7 +123,7 @@ export class PrismaProductionByProcedureRepository implements ProductionByProced
   async listProfessionals(
     locationIds: readonly string[],
   ): Promise<ProductionProfessional[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const ids = [...locationIds];
     if (ids.length === 0) return [];
     const rows = await this.prisma.runWithTenant(
@@ -155,7 +149,7 @@ export class PrismaProductionByProcedureRepository implements ProductionByProced
   }
 
   async listCategories(): Promise<string[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const rows = await this.prisma.runWithTenant((tx) =>
       tx.dentalCatalogItem.findMany({
         where: {
@@ -205,7 +199,7 @@ export class PrismaProductionByProcedureRepository implements ProductionByProced
     period: CivilPeriod,
     scope: ProductionScope,
   ): Promise<ProcedureSums[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     if (scope.locationIds.length === 0) return [];
     return this.prisma.runWithTenant(async (tx) => {
       const branches = await this.branches(
@@ -267,7 +261,7 @@ export class PrismaProductionByProcedureRepository implements ProductionByProced
     scope: ProductionScope,
     includeWithoutLocation: boolean,
   ): Promise<{ inPeriod: UnattributedSums[]; undated: UnattributedSums[] }> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const ids = [...scope.locationIds];
     if (ids.length === 0 && !includeWithoutLocation) {
       return { inPeriod: [], undated: [] };
@@ -321,7 +315,7 @@ export class PrismaProductionByProcedureRepository implements ProductionByProced
     scope: ProductionScope & { catalogItemId: string; currency?: string },
     page: { skip: number; take: number },
   ): Promise<{ items: ProductionItemRow[]; total: number }> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     if (scope.locationIds.length === 0) return { items: [], total: 0 };
     return this.prisma.runWithTenant(async (tx) => {
       const branches = await this.branches(

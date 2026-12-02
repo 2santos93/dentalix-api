@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { TenantContextService } from '../../../../shared/tenancy/tenant-context.service';
-import { civilDateIn } from '../../../../shared/time/civil-day';
+import { civilDateIn, todayIn } from '../../../../shared/time/civil-day';
 import {
   CHAIR_REPOSITORY,
   type ChairRepository,
@@ -108,12 +108,18 @@ export interface RecordMaintenanceInput {
   nextDueOn?: string | null;
 }
 
-/** «Hoy» en la sede del equipo: decide fechas futuras y vencimientos. */
-function todayIn(clock: EquipmentClock, timeZone: string | null): string {
+/**
+ * «Hoy» en la sede del equipo: decide fechas futuras y vencimientos. Una sede
+ * sin zona es un 400 en español (el día lo da `todayIn` de civil-day).
+ */
+function equipmentToday(
+  clock: EquipmentClock,
+  timeZone: string | null,
+): string {
   if (!timeZone) {
     throw new BadRequestException(EQUIPMENT_LOCATION_NO_ZONE_MESSAGE);
   }
-  return civilDateIn(clock(), timeZone);
+  return todayIn(timeZone, clock());
 }
 
 /** Sede de ESTA clínica (404) permitida al usuario (403), con su zona. */
@@ -254,7 +260,7 @@ export class CreateEquipmentUseCase {
       this.tenantContext,
       input.locationId,
     );
-    const today = todayIn(this.clock, location.timeZone);
+    const today = equipmentToday(this.clock, location.timeZone);
     const fields = validateEquipmentFields(
       {
         name: input.name ?? '',
@@ -331,7 +337,7 @@ export class UpdateEquipmentUseCase {
           input.locationId!,
         )
       : { id: equipment.locationId, timeZone: equipment.locationTimeZone };
-    const today = todayIn(this.clock, location.timeZone);
+    const today = equipmentToday(this.clock, location.timeZone);
     const fields = validateEquipmentFields(
       {
         name: input.name,
@@ -389,7 +395,7 @@ export class RetireEquipmentUseCase {
     if (equipment.status === 'RETIRED') {
       throw new ConflictException(EQUIPMENT_ALREADY_RETIRED_MESSAGE);
     }
-    const today = todayIn(this.clock, equipment.locationTimeZone);
+    const today = equipmentToday(this.clock, equipment.locationTimeZone);
     const retiredReason = validateReason(input.reason, 'baja');
     const retiredOn = validateRetiredOn(
       input.retiredOn,
@@ -430,7 +436,7 @@ export class RecordMaintenanceUseCase {
       equipmentId,
     );
     assertActive(equipment);
-    const today = todayIn(this.clock, equipment.locationTimeZone);
+    const today = equipmentToday(this.clock, equipment.locationTimeZone);
     const fields = validateMaintenanceFields(
       input,
       today,

@@ -200,6 +200,16 @@ export function civilDateIn(instant: Date, timeZone: string): string {
 }
 
 /**
+ * DX-112 (BE-009): «hoy» (`YYYY-MM-DD`) en la zona `timeZone` según el reloj
+ * `now`. Es la ÚNICA utilidad de «hoy en la zona» (con `isValidTimeZone` para
+ * «zona válida»): los módulos no copian su propio `Intl.DateTimeFormat`.
+ * Lanza `RangeError` si la zona no existe.
+ */
+export function todayIn(timeZone: string, now: Date = new Date()): string {
+  return civilDateIn(now, timeZone);
+}
+
+/**
  * `civilDateIn` para MUCHOS instantes en la misma zona (la cartera, DX-145,
  * fecha miles de planes por petición). `Intl` cuesta ~10 µs por llamada; aquí
  * se mide el desfase de la zona al principio y al final de cada día UTC (dos

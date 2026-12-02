@@ -38,7 +38,6 @@ import {
   IMPLANT_READ_ROLES,
   IMPLANT_WRITE_ROLES,
 } from '../../auth/presentation/guards/clinic-role-sets';
-import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import {
@@ -67,10 +66,7 @@ import {
   RegisterImplantDto,
   VoidImplantDto,
 } from './dto/implant.dto';
-
-interface AuthenticatedRequest {
-  user: TenantJwtPayload;
-}
+import type { TenantAuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 
 export const IMPLANT_WRITE_FORBIDDEN_MESSAGE =
   'Solo el odontólogo o la administración registran y anulan implantes.';
@@ -144,7 +140,7 @@ export class PatientImplantsController {
   register(
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Body() dto: RegisterImplantDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<PatientImplant> {
     return this.registerImplant.execute(patientId, dto, req.user.sub);
   }
@@ -194,7 +190,7 @@ export class PatientImplantsController {
   print(
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Body() dto: PrintImplantCardDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<ImplantCard> {
     return this.implantCard.deliver(patientId, dto.date, req.user.sub);
   }
@@ -309,7 +305,7 @@ export class ImplantsController {
   void(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: VoidImplantDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<PatientImplant> {
     return this.voidImplant.execute(id, dto.reason, {
       userId: req.user.sub,

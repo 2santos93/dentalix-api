@@ -1,6 +1,6 @@
 import { ReplaceStaffPermissionsUseCase } from './application/use-cases/staff-permissions.use-cases';
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { StaffController } from './presentation/staff.controller';
 import { ListStaffUseCase } from './application/use-cases/list-staff.use-case';
 import { ListStaffDirectoryUseCase } from './application/use-cases/list-staff-directory.use-case';
@@ -22,11 +22,11 @@ import { LoginLockoutModule } from '../auth/login-lockout.module';
 import { LoginLockoutService } from '../auth/application/login-lockout.service';
 
 @Module({
-  // JwtModule.register({}) mirrors PatientsModule/AppointmentsModule:
+  // JwtAuthModule mirrors PatientsModule/AppointmentsModule:
   // JwtAuthGuard depends on TokenService, which depends on JwtService — must
   // be available here since the guard is applied on this module's controller.
   // LoginLockoutModule: estado y desbloqueo del inicio de sesión (DX-048).
-  imports: [JwtModule.register({}), LoginLockoutModule],
+  imports: [JwtAuthModule, LoginLockoutModule],
   controllers: [StaffController],
   providers: [
     ListStaffUseCase,

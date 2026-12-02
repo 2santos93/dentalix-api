@@ -93,12 +93,6 @@ export class PrismaPatientDocumentRepository implements PatientDocumentRepositor
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   /**
    * Sede donde se escribe: la de la cabecera (`X-Location-Id`) o, sin ella, la
    * primera permitida del miembro (DX-089) o la principal de la clínica. ÚNICO
@@ -111,7 +105,7 @@ export class PrismaPatientDocumentRepository implements PatientDocumentRepositor
   }
 
   clinicToday(now: Date): Promise<string> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const id = await this.resolveWriteLocationId(tx);
       const zoneOf = await resolveLocationTimeZones(tx, tenantId, [id]);
@@ -120,7 +114,7 @@ export class PrismaPatientDocumentRepository implements PatientDocumentRepositor
   }
 
   resolveWriteLocation(): Promise<{ locationId: string; timeZone: string }> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const locationId = await this.resolveWriteLocationId(tx);
       const zoneOf = await resolveLocationTimeZones(tx, tenantId, [locationId]);
@@ -129,7 +123,7 @@ export class PrismaPatientDocumentRepository implements PatientDocumentRepositor
   }
 
   async create(input: CreatePatientDocumentInput): Promise<PatientDocument> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const { clinicalDate, ...rest } = input;
     try {
       const row = await this.prisma.runWithTenant(async (tx) =>

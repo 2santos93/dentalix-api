@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { JobsModule } from '../jobs/jobs.module';
@@ -26,7 +26,7 @@ import { CollectionsController } from './presentation/collections.controller';
  */
 @Module({
   // DX-472-bis: el chip cuenta lo abonado en otra moneda como la cartera.
-  imports: [JwtModule.register({}), JobsModule, PlanBalanceModule],
+  imports: [JwtAuthModule, JobsModule, PlanBalanceModule],
   controllers: [CollectionsController],
   providers: [
     CreateCollectionNoteUseCase,

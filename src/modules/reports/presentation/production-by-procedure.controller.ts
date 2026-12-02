@@ -25,7 +25,6 @@ import {
 } from '../../auth/presentation/guards/roles.decorator';
 import { PRODUCTION_REPORT_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
 import { Audit } from '../../audit/presentation/audit.decorator';
-import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import {
@@ -42,14 +41,10 @@ import {
   ProductionItemsDto,
   ProductionItemsQueryDto,
 } from './dto/production-by-procedure.dto';
+import type { TenantAuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 
 export const PRODUCTION_REPORT_FORBIDDEN_MESSAGE =
   'Solo la administración y los odontólogos ven la producción por procedimiento.';
-
-interface AuthenticatedRequest {
-  // RolesGuard ya exige un token de clínica (con rol).
-  user: TenantJwtPayload;
-}
 
 const SCOPE =
   'Ítems de plan REALIZADOS (DONE), vivos y de planes vivos, con `completedAt` en el período (días civiles en la zona de la sede) ' +
@@ -79,7 +74,7 @@ export class ProductionByProcedureController {
 
   private input(
     query: ProductionByProcedureQueryDto,
-    req: AuthenticatedRequest,
+    req: TenantAuthenticatedRequest,
   ): ProductionFiltersInput {
     return {
       from: query.from,
@@ -103,7 +98,7 @@ export class ProductionByProcedureController {
   @ApiForbiddenResponse({ description: FORBIDDEN })
   get(
     @Query() query: ProductionByProcedureQueryDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<ProductionByProcedure> {
     return this.production.execute(this.input(query, req));
   }
@@ -122,7 +117,7 @@ export class ProductionByProcedureController {
   @ApiForbiddenResponse({ description: FORBIDDEN })
   async csv(
     @Query() query: ProductionByProcedureQueryDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
     @Res({ passthrough: true }) res: Response,
   ): Promise<string> {
     const report = await this.production.execute(this.input(query, req));
@@ -151,7 +146,7 @@ export class ProductionByProcedureController {
   @ApiForbiddenResponse({ description: FORBIDDEN })
   items(
     @Query() query: ProductionItemsQueryDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<ProductionItems> {
     return this.production.items({
       ...this.input(query, req),

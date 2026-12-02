@@ -1,11 +1,10 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { DentalCatalogModule } from '../dental-catalog/dental-catalog.module';
 import { LocationsModule } from '../locations/locations.module';
-import { CURRENCY_WHITELIST } from '../treatment-plans/domain/ports/currency-whitelist.port';
-import { PrismaCurrencyWhitelist } from '../treatment-plans/infrastructure/adapters/prisma-currency-whitelist.adapter';
+import { CurrencyWhitelistModule } from '../treatment-plans/currency-whitelist.module';
 import { PriceListsController } from './presentation/price-lists.controller';
 import {
   CreatePriceListUseCase,
@@ -24,7 +23,13 @@ import { PrismaPriceListRepository } from './infrastructure/repositories/prisma-
  * (`priceFor`, `activeListForLocation`) lo usen sin re-implementarlo.
  */
 @Module({
-  imports: [JwtModule.register({}), DentalCatalogModule, LocationsModule],
+  imports: [
+    // Mismo adaptador que usan planes y abonos: la moneda sale de `currencies` (CURRENCY_WHITELIST).
+    CurrencyWhitelistModule,
+    JwtAuthModule,
+    DentalCatalogModule,
+    LocationsModule,
+  ],
   controllers: [PriceListsController],
   providers: [
     ListPriceListsUseCase,
@@ -36,8 +41,6 @@ import { PrismaPriceListRepository } from './infrastructure/repositories/prisma-
     TokenService,
     TenantContextInterceptor,
     { provide: PRICE_LIST_REPOSITORY, useClass: PrismaPriceListRepository },
-    // Mismo adaptador que usan planes y abonos: la moneda sale de `currencies`.
-    { provide: CURRENCY_WHITELIST, useClass: PrismaCurrencyWhitelist },
   ],
   exports: [PRICE_LIST_REPOSITORY],
 })

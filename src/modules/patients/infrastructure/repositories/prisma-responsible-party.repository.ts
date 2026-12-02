@@ -150,14 +150,8 @@ export class PrismaResponsiblePartyRepository implements ResponsiblePartyReposit
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   load(patientId: string): Promise<PatientResponsiblesSnapshot | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const patient = await tx.patient.findFirst({
         where: { id: patientId, deletedAt: null },
@@ -239,7 +233,7 @@ export class PrismaResponsiblePartyRepository implements ResponsiblePartyReposit
     data: CreateResponsiblePartyData,
     createdById: string,
   ): Promise<ResponsiblePartyView> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     try {
       return await this.prisma.runWithTenant(async (tx) => {
         // DX-224: el E.164 en el mismo INSERT (sin UPDATE posterior).

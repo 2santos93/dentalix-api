@@ -47,14 +47,8 @@ export class PrismaContingencyAgendaRepository implements ContingencyAgendaRepos
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   async findLocation(locationId: string): Promise<ContingencyLocation | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const location = await tx.location.findFirst({
         where: { id: locationId, tenantId, deletedAt: null, isActive: true },
@@ -83,7 +77,7 @@ export class PrismaContingencyAgendaRepository implements ContingencyAgendaRepos
     from: Date,
     to: Date,
   ): Promise<ContingencyAppointmentRow[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant((tx) =>
       tx.$queryRaw<AppointmentSqlRow[]>(Prisma.sql`
         SELECT a."id" AS "appointmentId", a."patientId", a."start", a."end", a."status",
@@ -119,7 +113,7 @@ export class PrismaContingencyAgendaRepository implements ContingencyAgendaRepos
   }
 
   async findSnapshot(locationId: string): Promise<ContingencySnapshot | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const row = await this.prisma.runWithTenant((tx) =>
       tx.contingencyAgendaSnapshot.findUnique({
         where: { tenantId_locationId: { tenantId, locationId } },
@@ -138,7 +132,7 @@ export class PrismaContingencyAgendaRepository implements ContingencyAgendaRepos
   }
 
   async saveSnapshot(snapshot: ContingencySnapshot): Promise<void> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const data = {
       forDate: new Date(`${snapshot.forDate}T00:00:00Z`),
       generatedAt: snapshot.generatedAt,

@@ -157,23 +157,6 @@ export class PrismaMedicalHistoryRepository implements MedicalHistoryRepository 
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  /**
-   * `tenantId` is NOT NULL at the DB level with no column default that
-   * autofills from the RLS GUC, so — unlike a plain SELECT, which RLS
-   * filters transparently — an INSERT still needs the app to supply it
-   * explicitly. We never take it from the input (never from the client); we
-   * read it from the same request-scoped context that `runWithTenant(fn)`
-   * uses to set `app.current_tenant` (see PrismaPatientRepository /
-   * PrismaDentalCatalogRepository for the same convention).
-   */
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) {
-      throw new Error('No tenant in context');
-    }
-    return tenantId;
-  }
-
   async getLatest(patientId: string): Promise<MedicalHistory | null> {
     const row = await this.prisma.runWithTenant((tx) =>
       latestMedicalHistoryVersionInTx(tx, patientId),
@@ -188,7 +171,7 @@ export class PrismaMedicalHistoryRepository implements MedicalHistoryRepository 
     idempotency?: IdempotencyRequest,
     onPrevious?: (previous: MedicalHistory | null) => void,
   ): Promise<MedicalHistory> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const row = await this.prisma.runWithTenant((tx) =>
       insertMedicalHistoryVersionInTx(tx, {
         tenantId,
@@ -209,7 +192,7 @@ export class PrismaMedicalHistoryRepository implements MedicalHistoryRepository 
   async findByIdempotencyKey(
     key: string,
   ): Promise<IdempotentRecord<MedicalHistory> | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const row = await this.prisma.runWithTenant((tx) =>
       tx.medicalHistoryVersion.findFirst({
         where: { tenantId, idempotencyKey: key },

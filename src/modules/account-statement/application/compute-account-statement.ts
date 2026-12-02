@@ -26,6 +26,7 @@ import {
   civilDateIn,
   type VoidActor,
 } from '../../payments/domain/void-window';
+import { todayIn } from '../../../shared/time/civil-day';
 import { isPlanBillable } from '../../treatment-plans/domain/plan-status-machine';
 import { isDueDayPast } from '../../payment-plans/domain/installment-due';
 import type { GetPlanBalanceResult } from '../../payments/application/use-cases/get-plan-balance.use-case';
@@ -236,10 +237,10 @@ export function computeBalances(
   // DX-110: el día civil de `today` por zona, una vez por zona (la cartera
   // pasa por aquí con miles de planes por petición).
   const todayByZone = new Map<string, string>();
-  const todayIn = (timeZone: string): string => {
+  const todayInZone = (timeZone: string): string => {
     let day = todayByZone.get(timeZone);
     if (day === undefined) {
-      day = civilDateIn(today, timeZone);
+      day = todayIn(timeZone, today);
       todayByZone.set(timeZone, day);
     }
     return day;
@@ -338,7 +339,7 @@ export function computeBalances(
             ?.get(paymentPlan.currency) ?? 0)) +
       creditOf(paymentPlan.treatmentPlanId, paymentPlan.currency);
     // DX-110: «hoy» es el día civil de la sede del plan.
-    const planToday = todayIn(paymentPlan.timeZone);
+    const planToday = todayInZone(paymentPlan.timeZone);
     const derived = deriveStatuses(
       buildTramos(paymentPlan),
       fromCents(paidCents),

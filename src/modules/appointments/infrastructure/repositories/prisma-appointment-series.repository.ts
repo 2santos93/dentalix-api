@@ -80,12 +80,6 @@ export class PrismaAppointmentSeriesRepository implements AppointmentSeriesRepos
     private readonly outbound: OutboundMessages,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   async findById(id: string): Promise<AppointmentSeriesSnapshot | null> {
     return this.prisma.runWithTenant(async (tx) => {
       const series = await tx.appointmentSeries.findFirst({
@@ -131,7 +125,7 @@ export class PrismaAppointmentSeriesRepository implements AppointmentSeriesRepos
     appointments: Appointment[];
     notice: SeriesNoticeOutcome;
   }> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.retryOnDeadlock(() =>
       this.prisma.runWithTenant(
         async (tx) => {
@@ -294,7 +288,7 @@ export class PrismaAppointmentSeriesRepository implements AppointmentSeriesRepos
     if (email.optOut) {
       await tx.reminderOptOutLink.create({
         data: {
-          tenantId: this.requireTenantId(),
+          tenantId: this.tenantContext.requireTenantId(),
           patientId: email.optOut.patientId,
           tokenHash: email.optOut.tokenHash,
           expiresAt: email.optOut.expiresAt,
@@ -317,7 +311,7 @@ export class PrismaAppointmentSeriesRepository implements AppointmentSeriesRepos
   }
 
   async applyChanges(input: ApplySeriesChangesInput): Promise<Appointment[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     try {
       return await this.prisma.runWithTenant(
         async (tx) => {
@@ -417,7 +411,7 @@ export class PrismaAppointmentSeriesRepository implements AppointmentSeriesRepos
     locationId: string;
     providerId: string;
   }): Promise<SeriesNoticeContext | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const [patient, location, tenant, provider] = await Promise.all([
         tx.patient.findFirst({

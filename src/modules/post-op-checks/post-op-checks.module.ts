@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { ClinicalEntriesModule } from '../clinical-entries/clinical-entries.module';
@@ -17,7 +17,7 @@ import { PostOpChecksController } from './presentation/post-op-checks.controller
  * del ítem del plan (`post-op-check-from-procedure.ts`).
  */
 @Module({
-  imports: [JwtModule.register({}), ClinicalEntriesModule],
+  imports: [JwtAuthModule, ClinicalEntriesModule],
   controllers: [PostOpChecksController],
   providers: [
     PostOpChecksUseCases,

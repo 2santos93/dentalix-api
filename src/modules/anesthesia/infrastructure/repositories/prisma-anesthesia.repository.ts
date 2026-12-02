@@ -226,12 +226,6 @@ export class PrismaAnesthesiaRepository implements AnesthesiaRepository {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   async listProducts(includeInactive: boolean): Promise<AnestheticProduct[]> {
     const rows = await this.prisma.runWithTenant((tx) =>
       tx.anestheticProduct.findMany({
@@ -253,7 +247,7 @@ export class PrismaAnesthesiaRepository implements AnesthesiaRepository {
     input: AnestheticProductInput & { sampleCode?: string },
     userId: string,
   ): Promise<AnestheticProduct | 'DUPLICATE_NAME'> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     try {
       const row = await this.prisma.runWithTenant((tx) =>
         tx.anestheticProduct.create({
@@ -300,7 +294,7 @@ export class PrismaAnesthesiaRepository implements AnesthesiaRepository {
     samples: readonly SampleAnesthetic[],
     userId: string,
   ): Promise<AnestheticProduct[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const rows = await this.prisma.runWithTenant(async (tx) => {
       const existing = await tx.anestheticProduct.findMany({
         select: { name: true, sampleCode: true },
@@ -468,7 +462,7 @@ export class PrismaAnesthesiaRepository implements AnesthesiaRepository {
       prior: AnesthesiaRecordPrior,
     ) => NewAnesthesiaAdministration | Promise<NewAnesthesiaAdministration>,
   ): Promise<AnesthesiaAdministration> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const row = await this.prisma.runWithTenant(async (tx) => {
       // DX-418: serializa los registros del MISMO PACIENTE (en cualquier
       // evolución o sede): el segundo espera a que el primero confirme y

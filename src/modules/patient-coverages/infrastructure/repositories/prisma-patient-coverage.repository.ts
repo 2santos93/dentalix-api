@@ -195,12 +195,6 @@ export class PrismaPatientCoverageRepository implements PatientCoverageRepositor
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   async patientExists(patientId: string): Promise<boolean> {
     const found = await this.prisma.runWithTenant((tx) =>
       tx.patient.findFirst({
@@ -217,7 +211,7 @@ export class PrismaPatientCoverageRepository implements PatientCoverageRepositor
    * `writeLocationId`, que da 403 a un miembro restringido sin sede activa.
    */
   clinicToday(now: Date): Promise<string> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const id =
         this.tenantContext.getLocationId() ??
@@ -281,7 +275,7 @@ export class PrismaPatientCoverageRepository implements PatientCoverageRepositor
   }
 
   async create(input: CreateCoverageRepoInput): Promise<PatientCoverage> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const row = await translatePrimaryRace(
       this.prisma.runWithTenant(async (tx) => {
         await lockPatientCoverages(tx, tenantId, input.patientId);
@@ -341,7 +335,7 @@ export class PrismaPatientCoverageRepository implements PatientCoverageRepositor
     id: string,
     patch: UpdateCoverageRepoPatch,
   ): Promise<CoverageUpdateResult | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const patientId = await this.patientOf(id);
     if (!patientId) return null;
     const result = await translatePrimaryRace(
@@ -427,7 +421,7 @@ export class PrismaPatientCoverageRepository implements PatientCoverageRepositor
     id: string,
     input: VerifyCoverageRepoInput,
   ): Promise<PatientCoverage | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const patientId = await this.patientOf(id);
     if (!patientId) return null;
     const row = await this.prisma.runWithTenant(async (tx) => {
@@ -466,7 +460,7 @@ export class PrismaPatientCoverageRepository implements PatientCoverageRepositor
   }
 
   async softDelete(id: string, updatedById: string): Promise<boolean> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const patientId = await this.patientOf(id);
     if (!patientId) return false;
     return translatePrimaryRace(

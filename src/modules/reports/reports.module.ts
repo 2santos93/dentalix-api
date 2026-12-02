@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { GetLocationsComparisonUseCase } from './application/use-cases/get-locations-comparison.use-case';
@@ -78,7 +78,7 @@ import { PrismaCatalogCurrencyReader } from '../dental-catalog/infrastructure/pr
 // ExchangeModule: `GetRatesForDateUseCase.stored`); las siguientes se añaden
 // como controladores bajo el mismo prefijo `reports`.
 @Module({
-  imports: [JwtModule.register({}), ExchangeModule],
+  imports: [JwtAuthModule, ExchangeModule],
   controllers: [
     LocationsComparisonController,
     ProductionByProcedureController,

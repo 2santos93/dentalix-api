@@ -28,7 +28,6 @@ import {
   ANESTHETIC_CATALOG_WRITE_ROLES,
   CLINICAL_ROLES,
 } from '../../auth/presentation/guards/clinic-role-sets';
-import { JwtPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import { AnestheticCatalogUseCases } from '../application/use-cases/anesthetic-catalog.use-cases';
@@ -39,10 +38,7 @@ import {
   ListAnestheticsQueryDto,
   UpdateAnestheticProductDto,
 } from './dto/anesthesia.dto';
-
-interface AuthenticatedRequest {
-  user: JwtPayload;
-}
+import type { AuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 
 // Catálogo de anestésicos locales de la clínica (DX-307). Leerlo: quien
 // registra la evolución; crear, editar, desactivar y cargar los sugeridos:

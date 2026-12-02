@@ -26,7 +26,6 @@ import {
   DISCOUNT_POLICY_WRITE_ROLES,
 } from '../../auth/presentation/guards/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import type { JwtPayload } from '../../../shared/crypto/token.service';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import {
   GetDiscountPolicyUseCase,
@@ -37,15 +36,12 @@ import {
   DiscountPolicyDto,
   UpdateDiscountPolicyDto,
 } from './dto/discount-policy.dto';
+import type { AuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 
 export const DISCOUNT_POLICY_READ_FORBIDDEN_MESSAGE =
   'Tu rol no edita planes de tratamiento: no necesita la política de descuentos.';
 export const DISCOUNT_POLICY_WRITE_FORBIDDEN_MESSAGE =
   'Solo la administración cambia la política de descuentos.';
-
-interface AuthenticatedRequest {
-  user: JwtPayload;
-}
 
 // Política de descuentos de la clínica (DX-204): topes por rol y umbral del
 // motivo. La leen quienes editan ítems de plan; solo ADMIN la cambia, y el

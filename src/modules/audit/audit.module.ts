@@ -1,6 +1,6 @@
 import { Global, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { AuditEventsController } from './presentation/audit-events.controller';
 import { AuditInterceptor } from './presentation/audit.interceptor';
 import { RecordAuditEventUseCase } from './application/record-audit-event.use-case';
@@ -26,7 +26,7 @@ import {
  */
 @Global()
 @Module({
-  imports: [JwtModule.register({})],
+  imports: [JwtAuthModule],
   controllers: [AuditEventsController],
   providers: [
     RecordAuditEventUseCase,

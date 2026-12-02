@@ -108,18 +108,10 @@ export class PrismaPerioExamRepository implements PerioExamRepository {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) {
-      throw new Error('No tenant in context');
-    }
-    return tenantId;
-  }
-
   /** Sede activa (cabecera validada por el guard) → su zona; sin sede, la de la principal (R6). */
   async clinicTimeZone(): Promise<string> {
     const locationId = this.tenantContext.getLocationId() ?? null;
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const reference = await this.prisma.runWithTenant((tx) =>
       resolveReferenceLocation(tx, tenantId, locationId),
     );
@@ -141,7 +133,7 @@ export class PrismaPerioExamRepository implements PerioExamRepository {
     limit: number,
     thresholds: PerioThresholds,
   ): Promise<PerioExamSummaryRow[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const rows = await this.prisma.runWithTenant(
       (tx) => tx.$queryRaw<SummarySqlRow[]>`
         WITH page AS (
@@ -249,7 +241,7 @@ export class PrismaPerioExamRepository implements PerioExamRepository {
   }
 
   async create(input: CreatePerioExamRepoInput): Promise<PerioExamRecord> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const row = await this.prisma.runWithTenant((tx) =>
       tx.perioExam.create({
         data: {
@@ -295,7 +287,7 @@ export class PrismaPerioExamRepository implements PerioExamRepository {
     id: string,
     input: SavePerioMeasuresRepoInput,
   ): Promise<PerioWriteResult> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const guard = await this.lockDraft(tx, patientId, id, {
         updatedAt: new Date(),
@@ -383,7 +375,7 @@ export class PrismaPerioExamRepository implements PerioExamRepository {
   /** DX-066: umbrales de la clínica del contexto (tenants no tiene RLS). */
   async thresholds(): Promise<PerioThresholds> {
     const tenant = await this.prisma.tenant.findUniqueOrThrow({
-      where: { id: this.requireTenantId() },
+      where: { id: this.tenantContext.requireTenantId() },
       select: { perioPdAlertMm: true, perioPdSevereMm: true },
     });
     return {
@@ -400,7 +392,7 @@ export class PrismaPerioExamRepository implements PerioExamRepository {
   setThresholds(
     next: PerioThresholds,
   ): Promise<{ before: PerioThresholds; after: PerioThresholds }> {
-    const id = this.requireTenantId();
+    const id = this.tenantContext.requireTenantId();
     return this.prisma.$transaction(async (tx) => {
       const [locked] = await tx.$queryRaw<
         { pdAlertMm: number; pdSevereMm: number }[]

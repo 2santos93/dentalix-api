@@ -46,9 +46,7 @@ import { Audit } from '../../audit/presentation/audit.decorator';
 import {
   auditRequestContext,
   requireAuditRequestContext,
-  type AuditableRequest,
 } from '../../audit/presentation/audit-request-context';
-import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 import {
   OrthoCaseUseCases,
   OrthoFollowUpUseCase,
@@ -85,10 +83,7 @@ import {
   UpdateOrthoCaseDto,
   UpdateOrthoSettingsDto,
 } from './dto/ortho.dto';
-
-interface AuthenticatedRequest extends AuditableRequest {
-  user: TenantJwtPayload;
-}
+import type { TenantAuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
 
 export const ORTHO_WRITE_FORBIDDEN_MESSAGE =
   'Solo el odontólogo o la administración abren casos de ortodoncia y registran sus controles.';
@@ -205,7 +200,7 @@ export class PatientOrthoController {
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Param('caseId', ParseUUIDPipe) caseId: string,
     @Body() dto: SetOrthoFeeDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<OrthoCaseAccount> {
     return this.billing.setFee(
       patientId,
@@ -242,7 +237,7 @@ export class PatientOrthoController {
   acceptFee(
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Param('caseId', ParseUUIDPipe) caseId: string,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<OrthoCaseAccount> {
     return this.billing.acceptFee(
       patientId,
@@ -301,7 +296,7 @@ export class PatientOrthoController {
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Param('caseId', ParseUUIDPipe) caseId: string,
     @Body() dto: CreateOrthoAlignerSeriesDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<OrthoAlignersView> {
     return this.aligners.createSeries(
       patientId,
@@ -349,7 +344,7 @@ export class PatientOrthoController {
     @Param('caseId', ParseUUIDPipe) caseId: string,
     @Param('seriesId', ParseUUIDPipe) seriesId: string,
     @Body() dto: AddOrthoAlignerDeliveryDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<OrthoAlignersView> {
     return this.aligners.addDelivery(
       patientId,
@@ -414,7 +409,7 @@ export class PatientOrthoController {
   create(
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Body() dto: CreateOrthoCaseDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<OrthoCaseView> {
     return this.cases.create(
       patientId,
@@ -494,7 +489,7 @@ export class PatientOrthoController {
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Param('caseId', ParseUUIDPipe) caseId: string,
     @Body() dto: ChangeOrthoCaseStatusDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<OrthoCaseView> {
     return this.cases.changeStatus(
       patientId,
@@ -556,7 +551,7 @@ export class PatientOrthoController {
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Param('caseId', ParseUUIDPipe) caseId: string,
     @Body() dto: RegisterOrthoVisitDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<OrthoVisitView> {
     return this.visits.register(
       patientId,
@@ -622,7 +617,7 @@ export class OrthoController {
   @ApiForbiddenResponse({ description: ORTHO_SETTINGS_FORBIDDEN_MESSAGE })
   updateSettings(
     @Body() dto: UpdateOrthoSettingsDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<OrthoSettings> {
     return this.settings.update(
       {

@@ -31,7 +31,6 @@ import {
   APPOINTMENT_ROLES,
   SCHEDULE_BLOCK_WRITE_ROLES,
 } from '../../auth/presentation/guards/clinic-role-sets';
-import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import {
@@ -56,13 +55,9 @@ import {
   ScheduleBlockListItemDto,
   UpdateScheduleBlockDto,
 } from './dto/schedule-block.dto';
+import type { TenantAuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 
-interface AuthenticatedRequest {
-  // RolesGuard ya exige un token de clínica (con rol) en todas las rutas.
-  user: TenantJwtPayload;
-}
-
-function actorOf(req: AuthenticatedRequest): ScheduleBlockActor {
+function actorOf(req: TenantAuthenticatedRequest): ScheduleBlockActor {
   return { userId: req.user.sub, role: req.user.role };
 }
 
@@ -149,7 +144,7 @@ export class ScheduleBlocksController {
   })
   create(
     @Body() dto: CreateScheduleBlockDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<ScheduleBlock> {
     return this.createBlock.execute(
       {
@@ -187,7 +182,7 @@ export class ScheduleBlocksController {
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateScheduleBlockDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<ScheduleBlock> {
     return this.updateBlock.execute(
       id,
@@ -220,7 +215,7 @@ export class ScheduleBlocksController {
   @ApiNotFoundResponse({ description: 'Bloqueo no encontrado en esta clínica' })
   async remove(
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<void> {
     await this.deleteBlock.execute(id, actorOf(req));
   }

@@ -129,12 +129,6 @@ export class PrismaPatientAgreementRepository implements PatientAgreementReposit
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   async patientExists(patientId: string): Promise<boolean> {
     const found = await this.prisma.runWithTenant((tx) =>
       tx.patient.findFirst({
@@ -151,7 +145,7 @@ export class PrismaPatientAgreementRepository implements PatientAgreementReposit
    * da 403 a un miembro restringido sin sede activa.
    */
   clinicToday(now: Date): Promise<string> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const id =
         this.tenantContext.getLocationId() ??
@@ -188,7 +182,7 @@ export class PrismaPatientAgreementRepository implements PatientAgreementReposit
     actor: AgreementActor,
   ): Promise<PatientAgreement> {
     const by = actor.userId;
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const row = await translateRace(
       this.prisma.runWithTenant(async (tx) => {
         await lockPatientAgreement(tx, tenantId, patientId);
@@ -253,7 +247,7 @@ export class PrismaPatientAgreementRepository implements PatientAgreementReposit
   }
 
   async retireCurrent(patientId: string, by: string): Promise<boolean> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return translateRace(
       this.prisma.runWithTenant(async (tx) => {
         await lockPatientAgreement(tx, tenantId, patientId);

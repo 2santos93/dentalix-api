@@ -50,17 +50,8 @@ export class PrismaPrivacyPolicyRepository implements PrivacyPolicyRepository {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  /** Mismo criterio que PrismaPatientRepository: el tenant del INSERT sale del contexto. */
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) {
-      throw new Error('No tenant in context');
-    }
-    return tenantId;
-  }
-
   async list(): Promise<PrivacyPolicyVersion[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const rows = await this.prisma.runWithTenant((tx) =>
       tx.privacyPolicyVersion.findMany({
         // Tenant explícito además de la RLS (defensa en profundidad).
@@ -76,7 +67,7 @@ export class PrismaPrivacyPolicyRepository implements PrivacyPolicyRepository {
     input: PublishPolicyInput,
     audit: AuditRequestContext,
   ): Promise<PrivacyPolicyVersion> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const row = await this.prisma.runWithTenant(async (tx) => {
       // Dos publicaciones a la vez calculan el mismo número: el UNIQUE
       // (tenantId, version) rechaza la segunda (409 vía PrismaExceptionFilter).

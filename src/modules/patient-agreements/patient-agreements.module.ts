@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { AgreementsModule } from '../agreements/agreements.module';
@@ -22,7 +22,7 @@ import { PatientAgreementsController } from './presentation/patient-agreements.c
  * convenio sale de `AgreementsModule` y la cobertura de `PatientCoveragesModule`.
  */
 @Module({
-  imports: [JwtModule.register({}), AgreementsModule, PatientCoveragesModule],
+  imports: [JwtAuthModule, AgreementsModule, PatientCoveragesModule],
   controllers: [PatientAgreementsController],
   providers: [
     GetPatientAgreementUseCase,

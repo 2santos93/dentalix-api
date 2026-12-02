@@ -44,11 +44,7 @@ import {
   LAB_ORDER_WRITE_ROLES,
 } from '../../auth/presentation/guards/clinic-role-sets';
 import { Audit } from '../../audit/presentation/audit.decorator';
-import {
-  requireAuditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
-import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
+import { requireAuditRequestContext } from '../../audit/presentation/audit-request-context';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import { LabOrderUseCases } from '../application/lab-orders.use-cases';
@@ -72,10 +68,7 @@ import {
   SetLabOrderCostDto,
   UpdateLabOrderDto,
 } from './dto/lab-order.dto';
-
-interface AuthenticatedRequest extends AuditableRequest {
-  user: TenantJwtPayload;
-}
+import type { TenantAuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
 
 export const LAB_ORDER_WRITE_FORBIDDEN_MESSAGE =
   'Solo el odontólogo o la administración crean, cambian y anulan órdenes de laboratorio.';
@@ -128,7 +121,7 @@ export class PatientLabOrdersController {
   list(
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Query() query: PatientLabOrdersQueryDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<LabOrderPage> {
     return this.orders.listForPatient(
       patientId,
@@ -168,7 +161,7 @@ export class PatientLabOrdersController {
   create(
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Body() dto: CreateLabOrderDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<LabOrderView> {
     return this.orders.create(
       patientId,
@@ -225,7 +218,7 @@ export class LabOrdersController {
   })
   list(
     @Query() query: LabOrdersQueryDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<LabOrderPage> {
     return this.orders.list(
       {
@@ -275,7 +268,7 @@ export class LabOrdersController {
   @ApiNotFoundResponse({ description: 'Orden de otra clínica o inexistente' })
   get(
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<LabOrderView> {
     return this.orders.get(id, req.user.role);
   }
@@ -306,7 +299,7 @@ export class LabOrdersController {
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateLabOrderDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<LabOrderView> {
     return this.orders.update(
       id,
@@ -349,7 +342,7 @@ export class LabOrdersController {
   setCost(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: SetLabOrderCostDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<LabOrderView> {
     return this.orders.setCost(
       id,
@@ -374,7 +367,7 @@ export class LabOrdersController {
   send(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: SendLabOrderDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<LabOrderView> {
     return this.orders.send(
       id,
@@ -399,7 +392,7 @@ export class LabOrdersController {
   @ApiForbiddenResponse({ description: LAB_ORDER_STEP_FORBIDDEN_MESSAGE })
   receive(
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<LabOrderView> {
     return this.orders.receive(
       id,
@@ -423,7 +416,7 @@ export class LabOrdersController {
   @ApiForbiddenResponse({ description: LAB_ORDER_CHECK_FORBIDDEN_MESSAGE })
   check(
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<LabOrderView> {
     return this.orders.check(
       id,
@@ -451,7 +444,7 @@ export class LabOrdersController {
   cancel(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CancelLabOrderDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<LabOrderView> {
     return this.orders.cancel(
       id,
@@ -475,7 +468,7 @@ export class LabOrdersController {
   @ApiForbiddenResponse({ description: LAB_ORDER_PRINT_FORBIDDEN_MESSAGE })
   print(
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<LabOrderPrintView> {
     return this.orders.print(
       id,

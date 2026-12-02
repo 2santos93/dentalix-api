@@ -54,14 +54,8 @@ export class PrismaReminderOptOutRepository implements ReminderOptOutRepository 
     );
   }
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   async issueLink(patientId: string, tokenHash: string): Promise<void> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     await this.prisma.runWithTenant(async (tx) => {
       // Mismo orden de bloqueo que consumo/reactivación: paciente, después enlace.
       const patient = await tx.$queryRaw<{ id: string }[]>`
@@ -151,7 +145,7 @@ export class PrismaReminderOptOutRepository implements ReminderOptOutRepository 
     matchCount: number,
     maxMatches: number,
   ): Promise<void> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     await this.prisma.runWithTenant(async (tx) => {
       // Lotes acotados, una única TX: un fallo no deja avisos parciales.
       for (let offset = 0; offset < patientIds.length; offset += 500) {
@@ -210,7 +204,7 @@ export class PrismaReminderOptOutRepository implements ReminderOptOutRepository 
   }
 
   principalRegional(): Promise<DocumentRegionalDto | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant((tx) =>
       loadDocumentRegional(tx, tenantId, null),
     );
@@ -218,7 +212,7 @@ export class PrismaReminderOptOutRepository implements ReminderOptOutRepository 
 
   clinicBranding(): Promise<OptOutClinicBranding | null> {
     // `tenants` no tiene RLS: se lee por el id ya resuelto desde el host.
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.tenant
       .findFirst({
         where: { id: tenantId, deletedAt: null },

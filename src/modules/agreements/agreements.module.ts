@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { DentalCatalogModule } from '../dental-catalog/dental-catalog.module';
@@ -23,7 +23,7 @@ import { PrismaAgreementRepository } from './infrastructure/repositories/prisma-
  */
 @Module({
   imports: [
-    JwtModule.register({}),
+    JwtAuthModule,
     DentalCatalogModule,
     LocationsModule,
     PayersModule,

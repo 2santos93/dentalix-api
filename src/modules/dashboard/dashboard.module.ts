@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { GetDoctorDashboardUseCase } from './application/use-cases/get-doctor-dashboard.use-case';
 import { DashboardController } from './presentation/dashboard.controller';
 import { PaymentsModule } from '../payments/payments.module';
@@ -10,7 +10,7 @@ import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 
 @Module({
-  // JwtModule.register({}) mirrors PaymentsModule/InventoryModule/PatientsModule:
+  // JwtAuthModule mirrors PaymentsModule/InventoryModule/PatientsModule:
   // JwtAuthGuard depends on TokenService, which depends on JwtService --
   // must be available here since the guard is applied on DashboardController.
   // The 4 owner modules are imported (not their repositories) so
@@ -18,7 +18,7 @@ import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.in
   // class -- same cross-module DI pattern as PaymentsModule importing
   // ExchangeModule for ConvertAmountUseCase.
   imports: [
-    JwtModule.register({}),
+    JwtAuthModule,
     PaymentsModule,
     InventoryModule,
     AppointmentsModule,

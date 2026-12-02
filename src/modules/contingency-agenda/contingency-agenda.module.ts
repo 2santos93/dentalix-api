@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { StorageModule } from '../../shared/storage/storage.module';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
@@ -29,7 +29,7 @@ import { ContingencyAgendaController } from './presentation/contingency-agenda.c
 // copia nocturna, para trabajar en papel si cae la nube o internet.
 @Module({
   imports: [
-    JwtModule.register({}),
+    JwtAuthModule,
     JobsModule,
     StorageModule,
     // DX-247: la bandera «alerta médica» de cada cita, sin la historia.

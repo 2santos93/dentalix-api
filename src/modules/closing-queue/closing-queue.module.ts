@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { ClosingQueueUseCases } from './application/closing-queue.use-cases';
@@ -13,7 +13,7 @@ import { ClosingQueueController } from './presentation/closing-queue.controller'
 // «Pendiente de cerrar» (DX-439): citas pasadas sin desenlace, atendidas sin
 // evolución y tratamiento de la cita sin marcar como hecho.
 @Module({
-  imports: [JwtModule.register({})],
+  imports: [JwtAuthModule],
   controllers: [ClosingQueueController],
   providers: [
     ClosingQueueUseCases,

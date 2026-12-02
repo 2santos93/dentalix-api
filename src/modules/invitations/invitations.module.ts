@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { StaffInvitationsController } from './presentation/staff-invitations.controller';
 import { PublicInvitationsController } from './presentation/public-invitations.controller';
 import { ConfigService } from '@nestjs/config';
@@ -26,12 +26,12 @@ import { INVITATION_NOTIFIER } from './domain/ports/invitation-notifier.port';
 import { EmailInvitationNotifier } from './infrastructure/email-invitation-notifier';
 
 @Module({
-  // JwtModule.register({}) mirrors StaffModule: JwtAuthGuard (applied on
+  // JwtAuthModule mirrors StaffModule: JwtAuthGuard (applied on
   // StaffInvitationsController) depends on TokenService, which depends on
   // JwtService — must be available here. AuthModule aporta
   // SessionCookieService: aceptar una invitación abre sesión (DX-062).
   // EmailModule: el email con el enlace de aceptación (DX-088).
-  imports: [JwtModule.register({}), AuthModule, EmailModule],
+  imports: [JwtAuthModule, AuthModule, EmailModule],
   controllers: [StaffInvitationsController, PublicInvitationsController],
   providers: [
     CreateInvitationUseCase,

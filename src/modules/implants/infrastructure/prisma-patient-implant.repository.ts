@@ -166,12 +166,6 @@ export class PrismaPatientImplantRepository implements PatientImplantRepository 
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   async loadPatient(patientId: string): Promise<ImplantCardPatient | null> {
     const row = await this.prisma.runWithTenant((tx) =>
       tx.patient.findFirst({
@@ -193,7 +187,7 @@ export class PrismaPatientImplantRepository implements PatientImplantRepository 
   }
 
   resolveLocation(): Promise<{ id: string; timeZone: string }> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       // DX-089: la sede del request o la de escritura de la sesión.
       const id = await this.tenantContext.writeLocationId(tx);
@@ -220,7 +214,7 @@ export class PrismaPatientImplantRepository implements PatientImplantRepository 
   }
 
   async create(input: CreatePatientImplantRepoInput): Promise<PatientImplant> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const { placedOn, ...rest } = input;
     const row = await this.prisma.runWithTenant((tx) =>
       tx.patientImplant.create({
@@ -315,7 +309,7 @@ export class PrismaPatientImplantRepository implements PatientImplantRepository 
   }
 
   async clinicName(): Promise<string> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const tenant = await this.prisma.runWithTenant((tx) =>
       tx.tenant.findFirst({ where: { id: tenantId }, select: { name: true } }),
     );
@@ -325,7 +319,7 @@ export class PrismaPatientImplantRepository implements PatientImplantRepository 
   regional(
     locationId: string | undefined,
   ): Promise<DocumentRegionalDto | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant((tx) =>
       loadDocumentRegional(
         tx,
@@ -370,7 +364,10 @@ export class PrismaPatientImplantRepository implements PatientImplantRepository 
     query: ImplantLotQuery,
     names: DocumentTypeNamesBook,
   ): Promise<ImplantLotMatch[]> {
-    const sql = implantLotSearchSql(this.requireTenantId(), query);
+    const sql = implantLotSearchSql(
+      this.tenantContext.requireTenantId(),
+      query,
+    );
     const rows = await this.prisma.runWithTenant((tx) =>
       tx.$queryRaw<LotRow[]>(sql),
     );

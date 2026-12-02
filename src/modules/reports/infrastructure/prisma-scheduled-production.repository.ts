@@ -132,16 +132,10 @@ export class PrismaScheduledProductionRepository implements ScheduledProductionR
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   async listLocations(
     allowed: AllowedLocations,
   ): Promise<ScheduledProductionLocation[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant((tx) =>
       tx.location.findMany({
         where: {
@@ -156,7 +150,7 @@ export class PrismaScheduledProductionRepository implements ScheduledProductionR
   }
 
   async locationInClinic(locationId: string): Promise<boolean> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const found = await this.prisma.runWithTenant((tx) =>
       tx.location.findFirst({
         where: { tenantId, id: locationId, deletedAt: null },
@@ -174,7 +168,7 @@ export class PrismaScheduledProductionRepository implements ScheduledProductionR
   async listProfessionals(
     locationIds: readonly string[],
   ): Promise<ScheduledProductionProfessional[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const ids = [...locationIds];
     if (ids.length === 0) return [];
     const rows = await this.prisma.runWithTenant(
@@ -245,7 +239,7 @@ export class PrismaScheduledProductionRepository implements ScheduledProductionR
     period: CivilPeriod,
     scope: ScheduledProductionScope,
   ): Promise<ScheduledAggregate> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const empty = (): ScheduledAggregate => ({
       amounts: [],
       appointments: [],
@@ -401,7 +395,7 @@ export class PrismaScheduledProductionRepository implements ScheduledProductionR
     scope: ScheduledProductionScope,
     referenceLocationId: string | null,
   ): Promise<ForecastAggregate> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(
       async (tx) => {
         const zones =
@@ -526,7 +520,7 @@ export class PrismaScheduledProductionRepository implements ScheduledProductionR
     scope: ScheduledProductionScope,
     page: { skip: number; take: number },
   ): Promise<{ items: UnlinkedAppointmentRow[]; total: number }> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     if (scope.locationIds.length === 0) return { items: [], total: 0 };
     return this.prisma.runWithTenant(
       async (tx) => {

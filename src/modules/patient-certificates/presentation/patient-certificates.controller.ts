@@ -28,7 +28,6 @@ import {
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
 import type { Response } from 'express';
-import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 import type { TenantHostRequest } from '../../../shared/tenancy/tenant-host-request';
 import { contentDispositionHeader } from '../../../shared/storage/file-storage.port';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
@@ -69,12 +68,9 @@ import {
   presentCopySent,
   presentEligibleAppointment,
 } from './patient-certificate.presenter';
+import type { TenantAuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 
-interface AuthenticatedRequest {
-  user: TenantJwtPayload;
-}
-
-const actorOf = (req: AuthenticatedRequest) => ({
+const actorOf = (req: TenantAuthenticatedRequest) => ({
   userId: req.user.sub,
   role: req.user.role,
 });
@@ -123,7 +119,7 @@ export class PatientCertificatesController {
   })
   async list(
     @Param('patientId', ParseUUIDPipe) patientId: string,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<PatientCertificateDto[]> {
     const list = await this.certificates.list(patientId, actorOf(req));
     return list.map(presentCertificate);
@@ -180,7 +176,7 @@ export class PatientCertificatesController {
   async issue(
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Body() dto: IssueCertificateDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<PatientCertificateDto> {
     const certificate = await this.certificates.issue(
       patientId,
@@ -219,7 +215,7 @@ export class PatientCertificatesController {
   async pdf(
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
     @Res({ passthrough: true }) res: Response,
   ): Promise<StreamableFile> {
     const result = await this.certificates.pdf(patientId, id, actorOf(req));
@@ -261,7 +257,7 @@ export class PatientCertificatesController {
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: VoidCertificateDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<PatientCertificateDto> {
     return presentCertificate(
       await this.certificates.void(patientId, id, dto.reason, actorOf(req)),
@@ -300,7 +296,7 @@ export class PatientCertificatesController {
   async sendPatientCopy(
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: AuthenticatedRequest & TenantHostRequest,
+    @Req() req: TenantAuthenticatedRequest & TenantHostRequest,
   ): Promise<CertificateCopySentDto> {
     return presentCopySent(
       await this.sendCopy.execute(
@@ -333,7 +329,9 @@ export class CertificateSettingsController {
       'Qué certificados puede emitir el usuario y su registro profesional',
   })
   @ApiOkResponse({ type: CertificateIssuerDto })
-  issuer(@Req() req: AuthenticatedRequest): Promise<CertificateIssuerDto> {
+  issuer(
+    @Req() req: TenantAuthenticatedRequest,
+  ): Promise<CertificateIssuerDto> {
     return this.certificates.issuer(actorOf(req));
   }
 

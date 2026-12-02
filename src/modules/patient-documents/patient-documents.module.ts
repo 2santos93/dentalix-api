@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { StorageModule } from '../../shared/storage/storage.module';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
@@ -33,7 +33,7 @@ import { PatientDocumentsController } from './presentation/patient-documents.con
  * DX-259: la web sube directamente al almacén (`upload-url` + `complete`).
  */
 @Module({
-  imports: [JwtModule.register({}), StorageModule, PatientsModule],
+  imports: [JwtAuthModule, StorageModule, PatientsModule],
   controllers: [PatientDocumentsController],
   providers: [
     PatientDocumentWriter,

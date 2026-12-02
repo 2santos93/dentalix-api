@@ -61,16 +61,10 @@ export class PrismaAcquisitionRepository implements AcquisitionRepository {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   async listLocations(
     allowed: AllowedLocations,
   ): Promise<AcquisitionLocation[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant((tx) =>
       tx.location.findMany({
         where: {
@@ -85,7 +79,7 @@ export class PrismaAcquisitionRepository implements AcquisitionRepository {
   }
 
   async locationInClinic(locationId: string): Promise<boolean> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const found = await this.prisma.runWithTenant((tx) =>
       tx.location.findFirst({
         where: { tenantId, id: locationId, deletedAt: null },
@@ -100,7 +94,7 @@ export class PrismaAcquisitionRepository implements AcquisitionRepository {
     scope: AcquisitionScope,
     topReferrers: number,
   ): Promise<AcquisitionAggregate> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(
       async (tx) => {
         await tx.$queryRaw`SELECT public.dx_patient_sources_ensure(${tenantId}::uuid)`;

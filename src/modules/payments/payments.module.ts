@@ -23,7 +23,7 @@ import {
 import { CreatePaymentProofUploadUseCase } from './application/use-cases/create-payment-proof-upload.use-case';
 import { GetPaymentProofUrlUseCase } from './application/use-cases/get-payment-proof-url.use-case';
 import { DocumentTypeNamesModule } from '../document-type-names/document-type-names.module';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { StorageModule } from '../../shared/storage/storage.module';
 import { RecordPaymentUseCase } from './application/use-cases/record-payment.use-case';
 import { ListPaymentsUseCase } from './application/use-cases/list-payments.use-case';
@@ -58,8 +58,6 @@ import { CollectionsModule } from '../collections/collections.module';
 import { EmailModule } from '../notifications/email/email.module';
 import { ExchangeModule } from '../exchange/exchange.module';
 import { TreatmentPlansModule } from '../treatment-plans/treatment-plans.module';
-import { CURRENCY_WHITELIST } from '../treatment-plans/domain/ports/currency-whitelist.port';
-import { PrismaCurrencyWhitelist } from '../treatment-plans/infrastructure/adapters/prisma-currency-whitelist.adapter';
 import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { PaymentAllocationsModule } from './payment-allocations.module';
@@ -86,12 +84,12 @@ import { PrismaExternalInvoiceRepository } from './infrastructure/repositories/p
 // RecordPayment/GetPlanBalance can inject GetTreatmentPlanUseCase — same
 // cross-module DI pattern SalesModule used for ExchangeModule.
 @Module({
-  // JwtModule.register({}) mirrors AppointmentsModule/DashboardModule:
+  // JwtAuthModule mirrors AppointmentsModule/DashboardModule:
   // JwtAuthGuard depends on TokenService, which depends on JwtService — must
   // be available here since the guard is applied on PaymentsController.
   // EmailModule (DX-136): el recibo se envía por el outbox de DX-088.
   imports: [
-    JwtModule.register({}),
+    JwtAuthModule,
     // DX-389: el almacén privado de los comprobantes.
     StorageModule,
     JobsModule,
@@ -192,10 +190,7 @@ import { PrismaExternalInvoiceRepository } from './infrastructure/repositories/p
     // Reloj inyectable (mismo patrón que ACCOUNT_STATEMENT_CLOCK): la ventana
     // de anulación de recepción depende de "hoy".
     { provide: PAYMENT_CLOCK, useValue: () => new Date() },
-    {
-      provide: CURRENCY_WHITELIST,
-      useClass: PrismaCurrencyWhitelist,
-    },
+    // CURRENCY_WHITELIST llega exportado por TreatmentPlansModule (DX-112).
   ],
   // Exported (additive) so DashboardModule can inject GetPaymentsTotalsUseCase
   // by class — same pattern as SalesModule exporting GetSalesTotalsUseCase.

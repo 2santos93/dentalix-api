@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { LocationsModule } from '../locations/locations.module';
@@ -30,7 +30,7 @@ import { PrismaProviderScheduleRepository } from './infrastructure/prisma-provid
  * «Ocupar este hueco» solo propongan donde el profesional trabaja.
  */
 @Module({
-  imports: [JwtModule.register({}), LocationsModule, StaffModule],
+  imports: [JwtAuthModule, LocationsModule, StaffModule],
   controllers: [ProviderScheduleController, ScheduleRosterController],
   providers: [
     GetProviderScheduleUseCase,

@@ -287,14 +287,8 @@ export class PrismaRetentionRepository implements RetentionRepository {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   async listLocations(allowed: AllowedLocations): Promise<RetentionLocation[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant((tx) =>
       tx.location.findMany({
         where: {
@@ -309,7 +303,7 @@ export class PrismaRetentionRepository implements RetentionRepository {
   }
 
   async locationInClinic(locationId: string): Promise<boolean> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const found = await this.prisma.runWithTenant((tx) =>
       tx.location.findFirst({
         where: { tenantId, id: locationId, deletedAt: null },
@@ -322,7 +316,7 @@ export class PrismaRetentionRepository implements RetentionRepository {
   async listProfessionals(
     locationIds: readonly string[],
   ): Promise<RetentionProfessionalOption[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const ids = [...locationIds];
     if (ids.length === 0) return [];
     // Por las membresías (también retiradas) con un EXISTS que para en la
@@ -349,7 +343,7 @@ export class PrismaRetentionRepository implements RetentionRepository {
   }
 
   async locationZones(): Promise<ReadonlyMap<string, string>> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const zones = await loadPeriodLocationZones(
         tx,
@@ -362,7 +356,7 @@ export class PrismaRetentionRepository implements RetentionRepository {
   }
 
   async factGroups(query: RetentionQuery): Promise<RetentionFactsGroup[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     if (!hasScope(query)) return [];
     const rows = await this.prisma.runWithTenant((tx) =>
       tx.$queryRaw<GroupSqlRow[]>(retentionGroupsSql({ ...query, tenantId })),
@@ -389,7 +383,7 @@ export class PrismaRetentionRepository implements RetentionRepository {
     segment: RetentionSegment,
     page: { skip: number; take: number },
   ): Promise<{ items: RetentionPatientRow[]; total: number }> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     if (!hasScope(query)) return { items: [], total: 0 };
     const rows = await this.prisma.runWithTenant((tx) =>
       tx.$queryRaw<PatientSqlRow[]>(

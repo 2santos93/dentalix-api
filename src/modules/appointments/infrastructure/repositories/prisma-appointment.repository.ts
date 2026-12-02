@@ -194,23 +194,6 @@ export class PrismaAppointmentRepository implements AppointmentRepository {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  /**
-   * `tenantId` is NOT NULL at the DB level with no column default that
-   * autofills from the RLS GUC, so — unlike a plain SELECT/UPDATE/DELETE,
-   * which RLS filters transparently — an INSERT still needs the app to
-   * supply it explicitly. We never take it from the input (never from the
-   * client); we read it from the same request-scoped context that
-   * `runWithTenant(fn)` uses to set `app.current_tenant`, so the value
-   * written always matches the GUC the WITH CHECK policy validates against.
-   */
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) {
-      throw new Error('No tenant in context');
-    }
-    return tenantId;
-  }
-
   resolveWriteLocationId(): Promise<string> {
     return this.prisma.runWithTenant((tx) =>
       this.tenantContext.writeLocationId(tx),
@@ -218,7 +201,7 @@ export class PrismaAppointmentRepository implements AppointmentRepository {
   }
 
   async create(input: CreateAppointmentRepoInput): Promise<Appointment> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const appointment = await this.prisma
       .runWithTenant(async (tx) => {
         // DX-511 (BE-061): orden de bloqueo frente a archivar. Archivar
@@ -553,7 +536,7 @@ export class PrismaAppointmentRepository implements AppointmentRepository {
     // Incluso PATCH solo planItemIds debe bloquear: Prisma puede omitir un UPDATE vacío.
     const existing = await lockAppointmentForPlanItems(
       tx,
-      this.requireTenantId(),
+      this.tenantContext.requireTenantId(),
       id,
     );
     if (!existing) {
@@ -584,7 +567,7 @@ export class PrismaAppointmentRepository implements AppointmentRepository {
         start: patch.start ?? slot.start,
         end: patch.end ?? slot.end,
       };
-      await lockAgenda(tx, this.requireTenantId(), moved);
+      await lockAgenda(tx, this.tenantContext.requireTenantId(), moved);
       if (await hardBlockOver(tx, moved)) {
         throw new ScheduleBlockedRaceError();
       }
@@ -680,7 +663,7 @@ export class PrismaAppointmentRepository implements AppointmentRepository {
         rest.status === AppointmentStatus.ARRIVED &&
         rest.arrivedAt instanceof Date
       ) {
-        await assignTurnNumber(tx, this.requireTenantId(), id);
+        await assignTurnNumber(tx, this.tenantContext.requireTenantId(), id);
       }
     }
     // DX-210: «Asignar» un hueco a una cita marcada. El UPDATE condicional
@@ -718,7 +701,7 @@ export class PrismaAppointmentRepository implements AppointmentRepository {
     if (planItemIds !== undefined) {
       await replaceAppointmentPlanItems(
         tx,
-        this.requireTenantId(),
+        this.tenantContext.requireTenantId(),
         appointment.patientId,
         id,
         planItemIds,
@@ -740,7 +723,7 @@ export class PrismaAppointmentRepository implements AppointmentRepository {
       existing.status !== AppointmentStatus.COMPLETED
     ) {
       await leadsOnAppointmentCompletedInTx(tx, {
-        tenantId: this.requireTenantId(),
+        tenantId: this.tenantContext.requireTenantId(),
         patientId: appointment.patientId,
         appointmentId: id,
         actor: audit ?? null,
@@ -761,7 +744,7 @@ export class PrismaAppointmentRepository implements AppointmentRepository {
       );
       await recoverReservationsInTx(
         tx,
-        this.requireTenantId(),
+        this.tenantContext.requireTenantId(),
         id,
         reservedBefore.filter((p) => !still.has(p)),
         audit,
@@ -857,7 +840,7 @@ export class PrismaAppointmentRepository implements AppointmentRepository {
     appointmentId?: string,
   ): Promise<never> {
     if (!isPlanItemConflict(error)) throw error;
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const message = await this.prisma.runWithTenant(async (tx) => {
       const ids =
         planItemIds ??
@@ -889,7 +872,7 @@ export class PrismaAppointmentRepository implements AppointmentRepository {
     });
     return nextVisitMinimums(
       tx,
-      this.requireTenantId(),
+      this.tenantContext.requireTenantId(),
       appointmentId,
       locationId,
       new Date(),
@@ -912,7 +895,7 @@ export class PrismaAppointmentRepository implements AppointmentRepository {
     exit: { reason: string; audit: AuditRequestContext },
     before: VisitMinimumSnapshot[],
   ): Promise<CompletedExit> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const after = await this.visitMinimums(tx, appointment.id);
     const visitMinimums: VisitMinimumChange[] = before.map((b) => {
       const a = after.find((x) => x.planId === b.planId && x.visit === b.visit);
@@ -977,7 +960,7 @@ export class PrismaAppointmentRepository implements AppointmentRepository {
     return this.prisma.runWithTenant((tx) =>
       findPlanItemsReservedElsewhere(
         tx,
-        this.requireTenantId(),
+        this.tenantContext.requireTenantId(),
         appointmentIds,
         this.tenantContext.getAllowedLocationIds(),
       ),
@@ -992,7 +975,7 @@ export class PrismaAppointmentRepository implements AppointmentRepository {
     return this.prisma
       .runWithTenant(async (tx) => {
         const { fromAppointmentId } = await claimPlanItemInTx(tx, {
-          tenantId: this.requireTenantId(),
+          tenantId: this.tenantContext.requireTenantId(),
           appointmentId,
           planItemId,
           allowedLocations: this.tenantContext.getAllowedLocationIds(),

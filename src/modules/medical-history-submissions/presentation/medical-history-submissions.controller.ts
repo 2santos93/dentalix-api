@@ -21,7 +21,6 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { MedicalHistorySubmissionStatus } from '@prisma/client';
-import type { JwtPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import {
@@ -53,10 +52,7 @@ import {
   AnamnesisSubmissionSummaryDto,
   RejectAnamnesisDto,
 } from './dto/anamnesis-requests.dto';
-
-interface AuthenticatedRequest {
-  user: JwtPayload;
-}
+import type { AuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 
 const SUBMISSION = { lookup: 'medicalHistorySubmission', param: 'id' } as const;
 

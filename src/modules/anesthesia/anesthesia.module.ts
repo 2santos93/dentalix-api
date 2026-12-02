@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { AnesthesiaUseCases } from './application/use-cases/anesthesia.use-cases';
@@ -15,7 +15,7 @@ import { AnestheticsController } from './presentation/anesthetics.controller';
  * Exporta los casos de uso del catálogo para la clínica demo.
  */
 @Module({
-  imports: [JwtModule.register({})],
+  imports: [JwtAuthModule],
   controllers: [AnestheticsController, AnesthesiaController],
   providers: [
     AnesthesiaUseCases,

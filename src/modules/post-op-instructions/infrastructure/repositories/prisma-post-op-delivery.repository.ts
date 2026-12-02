@@ -102,16 +102,10 @@ export class PrismaPostOpDeliveryRepository implements PostOpDeliveryRepository 
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   loadAppointmentContext(
     appointmentId: string,
   ): Promise<PostOpAppointmentContext | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const appointment = await tx.appointment.findFirst({
         where: { id: appointmentId, tenantId, deletedAt: null },
@@ -243,7 +237,7 @@ export class PrismaPostOpDeliveryRepository implements PostOpDeliveryRepository 
   }
 
   async create(input: CreatePostOpDeliveryRepoInput): Promise<PostOpDelivery> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     try {
       return await this.prisma.runWithTenant(async (tx) => {
         // DX-019-ter: la entrega congela la clave del logo de este instante,
@@ -340,7 +334,7 @@ export class PrismaPostOpDeliveryRepository implements PostOpDeliveryRepository 
     patientId: string,
     id: string,
   ): Promise<PostOpDeliveryDocumentView | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const row = await tx.postOpInstructionDelivery.findFirst({
         where: { id, patientId },
@@ -366,7 +360,7 @@ export class PrismaPostOpDeliveryRepository implements PostOpDeliveryRepository 
   }
 
   findByTokenHash(tokenHash: string): Promise<PostOpPublicDeliveryView | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const row = await tx.postOpInstructionDelivery.findFirst({
         where: { tokenHash },

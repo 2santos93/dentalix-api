@@ -36,7 +36,6 @@ import {
   CASH_SESSION_ROLES,
 } from '../../auth/presentation/guards/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import {
   AddCashAdjustmentUseCase,
@@ -74,19 +73,14 @@ import {
   OpenCashSessionDto,
   ReopenCashSessionDto,
 } from './dto/cash-sessions.dto';
+import type { TenantAuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 
 export const CASH_SESSIONS_FORBIDDEN_MESSAGE =
   'Tu rol no tiene acceso a la caja: es para administración y recepción.';
 export const CASH_SESSIONS_ADMIN_MESSAGE =
   'Solo un administrador puede reabrir o corregir un cierre de caja y cambiar los ajustes de caja.';
 
-interface AuthenticatedRequest {
-  user: TenantJwtPayload;
-  /** DX-090: lo deja RolesGuard en las rutas con `@AllowPermissions`. */
-  effectivePermissions?: ExtraPermission[];
-}
-
-const actorOf = (req: AuthenticatedRequest): CashActor => ({
+const actorOf = (req: TenantAuthenticatedRequest): CashActor => ({
   userId: req.user.sub,
   isAdmin: req.user.role === ClinicRole.ADMIN,
   readsAll:
@@ -180,7 +174,7 @@ export class CashSessionsController {
   @ApiForbiddenResponse({ description: CASH_SESSIONS_FORBIDDEN_MESSAGE })
   current(
     @Query() query: CurrentCashSessionQueryDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<CurrentCashSession> {
     return this.getCurrent.execute(actorOf(req), query.locationId);
   }
@@ -206,7 +200,7 @@ export class CashSessionsController {
   @ApiConflictResponse({ description: ALREADY_OPEN_MESSAGE })
   open(
     @Body() dto: OpenCashSessionDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<CashSessionDetail> {
     return this.openSession.execute(
       { locationId: dto.locationId, floats: dto.floats, notes: dto.notes },
@@ -231,7 +225,7 @@ export class CashSessionsController {
   @ApiForbiddenResponse({ description: CASH_SESSIONS_FORBIDDEN_MESSAGE })
   list(
     @Query() query: ListCashSessionsQueryDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<CashSessionPage> {
     return this.listSessions.execute(
       {
@@ -269,7 +263,7 @@ export class CashSessionsController {
   })
   detail(
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<CashSessionDetail> {
     return this.getSession.execute(id, actorOf(req));
   }
@@ -300,7 +294,7 @@ export class CashSessionsController {
   close(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CloseCashSessionDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<CashSessionDetail> {
     return this.closeSession.execute(
       id,
@@ -336,7 +330,7 @@ export class CashSessionsController {
   reopen(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ReopenCashSessionDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<CashSessionDetail> {
     return this.reopenSession.execute(id, dto.reason, actorOf(req));
   }
@@ -365,7 +359,7 @@ export class CashSessionsController {
   adjust(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CreateCashAdjustmentDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<CashAdjustmentView> {
     return this.addAdjustment.execute(
       id,

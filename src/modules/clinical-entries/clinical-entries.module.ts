@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { ClinicalEntriesController } from './presentation/clinical-entries.controller';
 import { ClinicalEntrySettingsController } from './presentation/clinical-entry-settings.controller';
 import {
@@ -23,18 +23,14 @@ import { PatientsModule } from '../patients/patients.module';
 import { ClinicalNoteTemplatesModule } from '../clinical-note-templates/clinical-note-templates.module';
 
 @Module({
-  // JwtModule.register({}) mirrors PatientsModule/MedicalHistoryModule:
+  // JwtAuthModule mirrors PatientsModule/MedicalHistoryModule:
   // JwtAuthGuard depends on TokenService, which depends on JwtService — must
   // be available here since the guard is applied on this module's controller.
   // PatientsModule exporta PATIENT_REPOSITORY: el use-case de alta valida que el
   // paciente de la ruta sea de esta clínica antes de insertar (SEC-004).
   // DX-170: ClinicalNoteTemplatesModule exporta su repositorio: el alta valida
   // la plantilla (de esta clínica y activa) y compone el texto.
-  imports: [
-    JwtModule.register({}),
-    PatientsModule,
-    ClinicalNoteTemplatesModule,
-  ],
+  imports: [JwtAuthModule, PatientsModule, ClinicalNoteTemplatesModule],
   // DX-540: ClinicalEntrySettingsController (aviso de registro profesional).
   controllers: [ClinicalEntriesController, ClinicalEntrySettingsController],
   providers: [

@@ -64,12 +64,6 @@ export class PrismaWaitlistRepository implements WaitlistRepository {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   list(params: ListWaitlistParams): Promise<WaitlistPage> {
     if (params.status === WaitlistStatus.OPEN) return this.listOpen(params);
     // Como la agenda: sede explícita (ya permitida) > sede del request > sedes
@@ -188,7 +182,7 @@ export class PrismaWaitlistRepository implements WaitlistRepository {
   async create(
     input: CreateWaitlistEntryRepoInput,
   ): Promise<WaitlistEntry | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const row = await this.prisma.runWithTenant(async (tx) => {
       // DX-161: el mismo candado que el alta automática; luego, ¿ya tiene una OPEN?
       await lockPatientWaitlist(tx, input.patientId);

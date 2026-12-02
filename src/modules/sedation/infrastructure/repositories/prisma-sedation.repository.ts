@@ -221,12 +221,6 @@ export class PrismaSedationRepository implements SedationRepository {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   private async readSheet(
     tx: Prisma.TransactionClient,
     patientId: string,
@@ -307,7 +301,7 @@ export class PrismaSedationRepository implements SedationRepository {
   async createRecord(
     input: NewSedationRecord,
   ): Promise<SedationSheet | 'DUPLICATE'> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     try {
       return await this.prisma.runWithTenant(async (tx) => {
         // Serializa las altas de la MISMA evolución; FOR UPDATE no dispara el
@@ -346,7 +340,7 @@ export class PrismaSedationRepository implements SedationRepository {
     entryId: string,
     build: (sheet: SedationSheet) => SedationAppend | Promise<SedationAppend>,
   ): Promise<SedationSheet | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       // Serializa las escrituras de la MISMA hoja: la segunda espera a que la
       // primera confirme y decide con ella (p. ej. dos egresos a la vez).

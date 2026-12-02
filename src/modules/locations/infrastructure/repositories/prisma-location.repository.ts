@@ -67,19 +67,11 @@ export class PrismaLocationRepository implements LocationRepository {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  // Igual que el resto de repos: el INSERT necesita el tenant explícito (el
-  // RLS solo filtra SELECT/UPDATE), y se toma del contexto, nunca del cliente.
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   async create(
     input: CreateLocationRepoInput,
     audit: AuditRequestContext,
   ): Promise<Location> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const location = await tx.location.create({
         data: {
@@ -168,7 +160,7 @@ export class PrismaLocationRepository implements LocationRepository {
     patch: UpdateLocationRepoInput,
     decide: (ctx: RegionalWriteContext) => Promise<RegionalWrite>,
   ): Promise<Location | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       // Abrir una caja inserta una fila con FK a la sede (KEY SHARE), que choca
       // con este FOR UPDATE: o la caja entra antes y la vemos, o espera.
