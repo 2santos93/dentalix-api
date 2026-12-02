@@ -164,6 +164,69 @@ describe('AuthController.loginHandler (bloqueo por fallos, DX-048)', () => {
     expect(lockout.recordFailure).not.toHaveBeenCalled();
   });
 
+  describe('contraseña correcta y paso siguiente (DX-221)', () => {
+    /** El caso de uso verifica la contraseña (avisa) y luego falla. */
+    function afterVerify(error: Error) {
+      const ctx = loginSetup();
+      const fail = (input: { onPasswordVerified?: () => Promise<void> }) =>
+        (input.onPasswordVerified?.() ?? Promise.resolve()).then(() => {
+          throw error;
+        });
+      ctx.login.execute.mockImplementation(fail);
+      ctx.login.executePlatform.mockImplementation(fail);
+      return ctx;
+    }
+
+    it.each([['BREAK_GLASS_REQUIRED'], ['MFA_NOT_ENROLLED'], ['MFA_COOLDOWN']])(
+      '401 %s tras la contraseña correcta: devuelve el intento a la cuenta y la IP no suma',
+      async (code) => {
+        const error = new UnauthorizedException({ statusCode: 401, code });
+        const { controller, lockout, req, res, dto } = afterVerify(error);
+        await expect(
+          controller.loginHandler(req as never, res as never, dto),
+        ).rejects.toBe(error);
+        expect(lockout.recordSuccess).toHaveBeenCalledWith(dto.email);
+        expect(lockout.recordFailure).not.toHaveBeenCalled();
+      },
+    );
+
+    it('código MFA erróneo (401 genérico) tras la contraseña correcta: tampoco suma a la cuenta ni a la IP', async () => {
+      const error = new UnauthorizedException(
+        'Correo o contraseña incorrectos.',
+      );
+      const { controller, lockout, req, res, dto } = afterVerify(error);
+      await expect(
+        controller.loginHandler(req as never, res as never, dto),
+      ).rejects.toBe(error);
+      expect(lockout.recordSuccess).toHaveBeenCalledWith(dto.email);
+      expect(lockout.recordFailure).not.toHaveBeenCalled();
+    });
+
+    it('el código en espera (su propio contador) sigue dando 429, sin cobrar a la cuenta', async () => {
+      const { controller, lockout, req, res, dto } = afterVerify(
+        new LoginLockedError(120),
+      );
+      const err = await controller
+        .loginHandler(req as never, res as never, dto)
+        .catch((e: unknown) => e);
+      expect((err as HttpException).getStatus()).toBe(429);
+      expect(res.setHeader).toHaveBeenCalledWith('Retry-After', '120');
+      expect(lockout.recordSuccess).toHaveBeenCalledWith(dto.email);
+      expect(lockout.recordFailure).not.toHaveBeenCalled();
+    });
+
+    it('apex: la contraseña correcta tampoco suma aunque el paso siguiente falle', async () => {
+      const ctx = afterVerify(new LoginLockedError(60));
+      ctx.req.tenantHost.tenantId = null;
+      await ctx.controller
+        .loginHandler(ctx.req as never, ctx.res as never, ctx.dto)
+        .catch(() => undefined);
+      expect(ctx.login.executePlatform).toHaveBeenCalled();
+      expect(ctx.lockout.recordSuccess).toHaveBeenCalledWith(ctx.dto.email);
+      expect(ctx.lockout.recordFailure).not.toHaveBeenCalled();
+    });
+  });
+
   it('el login de plataforma (apex) usa el mismo contador', async () => {
     const error = new UnauthorizedException('Correo o contraseña incorrectos.');
     const { controller, login, lockout, req, res, dto } = loginSetup({

@@ -31,6 +31,15 @@ export interface PlatformLoginInput {
   email: string;
   password: string;
   ip?: string | null;
+  /**
+   * DX-221: se llama en cuanto la contraseña resulta CORRECTA, antes del paso
+   * siguiente (segundo factor, break-glass). El controlador lo usa para
+   * devolver el intento cobrado a la cuenta: lo que venga después (el paso
+   * BREAK_GLASS_REQUIRED, MFA_NOT_ENROLLED, MFA_COOLDOWN, un código erróneo
+   * o un 429 del código) ya no es un fallo de contraseña. Los códigos tienen
+   * su propio contador.
+   */
+  onPasswordVerified?: () => Promise<void>;
 }
 
 export interface LoginInput {
@@ -43,6 +52,15 @@ export interface LoginInput {
    */
   mfaCode?: string;
   breakGlassReason?: string;
+  /**
+   * DX-221: se llama en cuanto la contraseña resulta CORRECTA, antes del paso
+   * siguiente (segundo factor, break-glass). El controlador lo usa para
+   * devolver el intento cobrado a la cuenta: lo que venga después (el paso
+   * BREAK_GLASS_REQUIRED, MFA_NOT_ENROLLED, MFA_COOLDOWN, un código erróneo
+   * o un 429 del código) ya no es un fallo de contraseña. Los códigos tienen
+   * su propio contador.
+   */
+  onPasswordVerified?: () => Promise<void>;
   /** DX-021-bis: token de la cookie de dispositivo de confianza, si la trae. */
   trustedDeviceToken?: string;
   ip?: string | null;
@@ -98,6 +116,7 @@ export class LoginUseCase {
     if (!ok) {
       throw new UnauthorizedException('Correo o contraseña incorrectos.');
     }
+    await input.onPasswordVerified?.();
     // DX-021: con la contraseña correcta, el segundo factor. Activo → se pide
     // el código; obligatorio y sin activar → alta forzada. En ambos casos
     // solo un token intermedio, que no abre ninguna ruta de datos.
@@ -221,7 +240,11 @@ export class LoginUseCase {
     }
     // Contraseña correcta de un superadmin: a partir de aquí las respuestas
     // pueden pedir el paso siguiente (MFA / motivo) sin filtrar nada a quien
-    // no la conoce.
+    // no la conoce. DX-221: y ya no suman al bloqueo de la CUENTA; si no, el
+    // soporte legítimo que vuelve atrás y reenvía unas veces quedaba
+    // bloqueado un minuto. La fuerza bruta del código sigue frenada por su
+    // contador propio (`claimMfaAttempt`, 429).
+    await input.onPasswordVerified?.();
     return this.breakGlass.open({
       tenantId: input.tenantId,
       user,
@@ -250,6 +273,7 @@ export class LoginUseCase {
     if (!ok) {
       throw new UnauthorizedException('Correo o contraseña incorrectos.');
     }
+    await input.onPasswordVerified?.();
     const mfa = await this.mfa.state(user.id);
     return this.challenge(
       {

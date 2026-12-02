@@ -94,8 +94,10 @@ export class BreakGlassService {
       this.cipher.decrypt(mfa.secretEnc, input.user.id),
     );
     const step = matchTotp(secret, code, now, mfa.lastUsedStep);
-    // Código erróneo o reutilizado: el 401 genérico de siempre (y el fallo
-    // cuenta para el bloqueo por intentos, DX-048: frena la fuerza bruta).
+    // Código erróneo o reutilizado: el 401 genérico de siempre. El fallo ya
+    // se cobró arriba a su contador propio (`claimMfaAttempt`), que es el que
+    // frena la fuerza bruta; DX-221: NO suma al de la cuenta, porque la
+    // contraseña era correcta (ver `LoginInput.onPasswordVerified`).
     if (
       step === null ||
       !(await this.repo.consumeTotpStep(input.user.id, step))
