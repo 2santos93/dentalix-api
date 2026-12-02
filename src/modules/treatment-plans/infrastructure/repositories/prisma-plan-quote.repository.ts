@@ -13,6 +13,7 @@ import {
   type ConsentSignerType,
   type SignatureRequestChannel,
 } from '@prisma/client';
+import { staffDisplayName, staffNameSelect } from '../../../../shared/staff/staff-display-name';
 import { PrismaService } from '../../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../../shared/tenancy/tenant-context.service';
 import {
@@ -697,7 +698,7 @@ export async function readPlanQuoteSource(
           signature: true,
           acceptedAt: true,
           acceptanceHash: true,
-          acceptedBy: { select: { fullName: true } },
+          acceptedBy: { select: staffNameSelect(tenantId) },
           ipAddress: true,
           userAgent: true,
           signatureRequestId: true,
@@ -748,7 +749,7 @@ export async function readPlanQuoteSource(
     plan.createdById
       ? tx.user.findFirst({
           where: { id: plan.createdById },
-          select: { fullName: true },
+          select: staffNameSelect(tenantId),
         })
       : Promise.resolve(null),
     tx.dentalCatalogItem.findMany({
@@ -892,7 +893,7 @@ export async function readPlanQuoteSource(
     },
     regional,
     professionalName: plan.createdById
-      ? (professional?.fullName ?? UNKNOWN_PROFESSIONAL)
+      ? (staffDisplayName(professional) ?? UNKNOWN_PROFESSIONAL)
       : null,
     acceptance: acceptance
       ? {
@@ -901,7 +902,7 @@ export async function readPlanQuoteSource(
           signerName: acceptance.signerName,
           signature: acceptance.signature,
           acceptedAt: acceptance.acceptedAt,
-          acceptedByName: acceptance.acceptedBy.fullName,
+          acceptedByName: staffDisplayName(acceptance.acceptedBy),
           acceptanceHash: acceptance.acceptanceHash,
           ipAddress: acceptance.ipAddress,
           userAgent: acceptance.userAgent,

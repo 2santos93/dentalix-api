@@ -18,6 +18,7 @@ import type {
   SedationChecklistItem,
   SedationDischargeCriterion,
 } from '../../domain/sedation-rules';
+import { membershipNameSelect, membershipDisplayName } from '../../../../shared/staff/staff-display-name';
 
 const SHEET_INCLUDE = {
   checklist: true,
@@ -101,9 +102,9 @@ async function namesOf(
   if (ids.length === 0) return new Map();
   const memberships = await tx.clinicMembership.findMany({
     where: { userId: { in: ids } },
-    select: { userId: true, user: { select: { fullName: true } } },
+    select: { userId: true, ...membershipNameSelect },
   });
-  return new Map(memberships.map((m) => [m.userId, m.user.fullName]));
+  return new Map(memberships.map((m) => [m.userId, membershipDisplayName(m)]));
 }
 
 function mapSheet(row: SheetRow, names: Map<string, string>): SedationSheet {

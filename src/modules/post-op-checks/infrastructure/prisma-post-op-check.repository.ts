@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { staffDisplayNameSql } from '../../../shared/staff/staff-display-name';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import { resolveLocationRegional } from '../../../shared/locations/location-regional';
@@ -132,7 +133,8 @@ export class PrismaPostOpCheckRepository implements PostOpCheckRepository {
         ${this.dueCte(tenantId, scope)}
         SELECT d."id", d."status", d."dueOn", d."today", d."locationId", d."patientId",
                p."firstName", p."lastName", p."phone", d."phoneRegion",
-               d."professionalId", u."fullName" AS "professionalName",
+               d."professionalId",
+               ${staffDisplayNameSql(Prisma.sql`u."id"`, Prisma.sql`u."fullName"`, tenantId)} AS "professionalName",
                d."appointmentId", a."start" AS "appointmentStart", d."procedureName"
           FROM due d
           JOIN "patients" p ON p."tenantId" = ${tenantId}::uuid AND p."id" = d."patientId"
@@ -152,7 +154,7 @@ export class PrismaPostOpCheckRepository implements PostOpCheckRepository {
           ? []
           : await tx.$queryRaw<(PostOpCheckAttemptRow & { checkId: string })[]>`
               SELECT t."id", t."checkId", t."outcome"::text AS "outcome", t."note",
-                     t."byId", u."fullName" AS "byName", t."at"
+                     t."byId", ${staffDisplayNameSql(Prisma.sql`u."id"`, Prisma.sql`u."fullName"`, tenantId)} AS "byName", t."at"
                 FROM "post_op_check_attempts" t
                 JOIN "users" u ON u."id" = t."byId"
                WHERE t."tenantId" = ${tenantId}::uuid
@@ -379,7 +381,8 @@ export class PrismaPostOpCheckRepository implements PostOpCheckRepository {
         at: Date;
       }[]
     >`
-      SELECT t."outcome"::text AS "outcome", t."note", u."fullName" AS "byName", t."at"
+      SELECT t."outcome"::text AS "outcome", t."note",
+             ${staffDisplayNameSql(Prisma.sql`u."id"`, Prisma.sql`u."fullName"`, tenantId)} AS "byName", t."at"
         FROM "post_op_check_attempts" t
         JOIN "users" u ON u."id" = t."byId"
        WHERE t."tenantId" = ${tenantId}::uuid AND t."checkId" = ${check.id}::uuid

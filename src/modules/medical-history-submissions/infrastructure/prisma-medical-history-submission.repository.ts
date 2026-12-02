@@ -7,6 +7,7 @@ import {
   MedicalHistorySubmissionStatus,
   Prisma,
 } from '@prisma/client';
+import { staffDisplayName, staffNameSelect } from '../../../shared/staff/staff-display-name';
 import { lockLivePatientOrConflict } from '../../../shared/patients/lock-live-patient';
 import { isValidTimeZone } from '../../../shared/time/civil-day';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
@@ -41,17 +42,19 @@ import {
   type SubmitOutcome,
 } from '../domain/ports/medical-history-submission-repository.port';
 
-const SUMMARY_INCLUDE = {
-  patient: { select: { id: true, firstName: true, lastName: true } },
-  appointment: { select: { id: true, start: true } },
-  location: { select: { id: true, name: true } },
-  createdBy: { select: { fullName: true } },
-  reviewedBy: { select: { fullName: true } },
-} satisfies Prisma.MedicalHistorySubmissionInclude;
+function summaryInclude(tenantId: string) {
+  return {
+    patient: { select: { id: true, firstName: true, lastName: true } },
+    appointment: { select: { id: true, start: true } },
+    location: { select: { id: true, name: true } },
+    createdBy: { select: staffNameSelect(tenantId) },
+    reviewedBy: { select: staffNameSelect(tenantId) },
+  } satisfies Prisma.MedicalHistorySubmissionInclude;
+}
 
 type Row = Prisma.MedicalHistorySubmissionGetPayload<Record<string, never>>;
 type SummaryRow = Prisma.MedicalHistorySubmissionGetPayload<{
-  include: typeof SUMMARY_INCLUDE;
+  include: ReturnType<typeof summaryInclude>;
 }>;
 
 function toEntity(row: Row): MedicalHistorySubmission {
@@ -93,10 +96,10 @@ function toSummary(row: SummaryRow): SubmissionSummary {
     expiresAt: row.expiresAt,
     createdAt: row.createdAt,
     origin: row.origin,
-    createdByName: row.createdBy?.fullName ?? null,
+    createdByName: staffDisplayName(row.createdBy),
     submittedAt: row.submittedAt,
     reviewedAt: row.reviewedAt,
-    reviewedByName: row.reviewedBy?.fullName ?? null,
+    reviewedByName: staffDisplayName(row.reviewedBy),
     rejectReason: row.rejectReason,
     resultingVersionId: row.resultingVersionId,
   };
@@ -301,7 +304,7 @@ export class PrismaMedicalHistorySubmissionRepository implements MedicalHistoryS
       const row = await tx.medicalHistorySubmission.findFirst({
         where: { appointmentId },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        include: SUMMARY_INCLUDE,
+        include: summaryInclude(this.requireTenantId()),
       });
       return row ? toSummary(row) : null;
     });
@@ -388,7 +391,7 @@ export class PrismaMedicalHistorySubmissionRepository implements MedicalHistoryS
         where: { patientId },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         take: limit,
-        include: SUMMARY_INCLUDE,
+        include: summaryInclude(this.requireTenantId()),
       });
       return rows.map(toSummary);
     });
@@ -412,7 +415,7 @@ export class PrismaMedicalHistorySubmissionRepository implements MedicalHistoryS
             ? [{ submittedAt: 'asc' }, { id: 'asc' }]
             : [{ createdAt: 'desc' }, { id: 'desc' }],
         take: limit,
-        include: SUMMARY_INCLUDE,
+        include: summaryInclude(this.requireTenantId()),
       });
       return rows.map(toSummary);
     });
@@ -434,7 +437,7 @@ export class PrismaMedicalHistorySubmissionRepository implements MedicalHistoryS
     return this.prisma.runWithTenant(async (tx) => {
       const row = await tx.medicalHistorySubmission.findFirst({
         where: { id, patient: { deletedAt: null } },
-        include: SUMMARY_INCLUDE,
+        include: summaryInclude(this.requireTenantId()),
       });
       if (!row) return null;
       return { submission: toEntity(row), summary: toSummary(row) };

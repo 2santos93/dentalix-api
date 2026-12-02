@@ -6,6 +6,7 @@ import {
   type DocumentType,
   type PatientImplantKind,
 } from '@prisma/client';
+import { staffDisplayName, staffDisplayNameSql, staffNameSelect } from '../../../shared/staff/staff-display-name';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import { resolveLocationTimeZones } from '../../../shared/locations/location-time-zone';
@@ -28,13 +29,15 @@ import type {
   VoidImplantOutcome,
 } from '../domain/ports/patient-implant-repository.port';
 
-const INCLUDE = {
-  location: { select: { name: true } },
-  professional: { select: { fullName: true } },
-  voidedBy: { select: { fullName: true } },
-} satisfies Prisma.PatientImplantInclude;
+function implantInclude(tenantId: string) {
+  return {
+    location: { select: { name: true } },
+    professional: { select: staffNameSelect(tenantId) },
+    voidedBy: { select: staffNameSelect(tenantId) },
+  } satisfies Prisma.PatientImplantInclude;
+}
 
-type Row = Prisma.PatientImplantGetPayload<{ include: typeof INCLUDE }>;
+type Row = Prisma.PatientImplantGetPayload<{ include: ReturnType<typeof implantInclude> }>;
 
 function toDateOnly(value: Date): string {
   return value.toISOString().slice(0, 10);
@@ -55,7 +58,7 @@ function mapRow(row: Row): PatientImplant {
     locationId: row.locationId,
     locationName: row.location.name,
     professionalId: row.professionalId,
-    professionalName: row.professional.fullName,
+    professionalName: staffDisplayName(row.professional),
     placedOn: toDateOnly(row.placedOn),
     toothNumber: row.toothNumber,
     treatmentPlanItemId: row.treatmentPlanItemId,
@@ -72,7 +75,7 @@ function mapRow(row: Row): PatientImplant {
     createdAt: row.createdAt,
     voidedAt: row.voidedAt,
     voidedById: row.voidedById,
-    voidedByName: row.voidedBy?.fullName ?? null,
+    voidedByName: staffDisplayName(row.voidedBy),
     voidReason: row.voidReason,
     cardDeliveredAt: row.cardDeliveredAt,
   };
@@ -132,7 +135,8 @@ export function implantLotSearchSql(
            p."documentType", p."docTypeLabel", p."docNumber", p."phone",
            i."placedOn", i."toothNumber", i."kind", i."manufacturer",
            i."system", i."reference", i."lot",
-           u."fullName" AS "professionalName", i."locationId", l."name" AS "locationName",
+           ${staffDisplayNameSql(Prisma.sql`u."id"`, Prisma.sql`u."fullName"`, Prisma.sql`i."tenantId"`)} AS "professionalName",
+           i."locationId", l."name" AS "locationName",
            (i."voidedAt" IS NOT NULL) AS "voided"
     FROM "patient_implants" i
     JOIN "patients" p ON p."tenantId" = i."tenantId" AND p."id" = i."patientId"
@@ -215,7 +219,7 @@ export class PrismaPatientImplantRepository implements PatientImplantRepository 
     const row = await this.prisma.runWithTenant((tx) =>
       tx.patientImplant.create({
         data: { ...rest, tenantId, placedOn: fromDateOnly(placedOn) },
-        include: INCLUDE,
+        include: implantInclude(this.requireTenantId()),
       }),
     );
     return mapRow(row);
@@ -226,7 +230,7 @@ export class PrismaPatientImplantRepository implements PatientImplantRepository 
       tx.patientImplant.findMany({
         where: { patientId },
         orderBy: [{ placedOn: 'desc' }, { createdAt: 'desc' }],
-        include: INCLUDE,
+        include: implantInclude(this.requireTenantId()),
       }),
     );
     return rows.map(mapRow);
@@ -240,7 +244,7 @@ export class PrismaPatientImplantRepository implements PatientImplantRepository 
       tx.patientImplant.findMany({
         where: { patientId, placedOn: fromDateOnly(placedOn) },
         orderBy: [{ createdAt: 'asc' }],
-        include: INCLUDE,
+        include: implantInclude(this.requireTenantId()),
       }),
     );
     return rows.map(mapRow);
@@ -248,7 +252,7 @@ export class PrismaPatientImplantRepository implements PatientImplantRepository 
 
   async findById(id: string): Promise<PatientImplant | null> {
     const row = await this.prisma.runWithTenant((tx) =>
-      tx.patientImplant.findFirst({ where: { id }, include: INCLUDE }),
+      tx.patientImplant.findFirst({ where: { id }, include: implantInclude(this.requireTenantId()) }),
     );
     return row ? mapRow(row) : null;
   }
@@ -272,7 +276,7 @@ export class PrismaPatientImplantRepository implements PatientImplantRepository 
       });
       const row = await tx.patientImplant.findFirst({
         where: { id },
-        include: INCLUDE,
+        include: implantInclude(this.requireTenantId()),
       });
       if (!row) return { kind: 'NOT_FOUND' };
       if (count === 0) return { kind: 'ALREADY_VOIDED' };
