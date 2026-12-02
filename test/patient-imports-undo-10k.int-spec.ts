@@ -11,6 +11,7 @@ import {
   REGIONAL_CARACAS_FIXTURE,
   locationData,
 } from './support/location-fixtures';
+import { vacuumAnalyzeTables } from './support/analyze-tables';
 
 // DX-294: deshacer un lote RECIÉN importado de 10.000 pacientes, por la ruta
 // de la app (runWithTenant, rol dentalix_app, RLS de verdad), con las
@@ -267,7 +268,7 @@ describe('DX-294: deshacer 10.000 pacientes recién importados en < 3 s (int)', 
     });
 
     // Estadísticas de `patients` de ANTES de la importación (el caso real).
-    await raw.$executeRawUnsafe('VACUUM ANALYZE "patients"');
+    await vacuumAnalyzeTables(raw, 'patients');
     const batchId = await imported(a, people(ROWS, '9'));
     expect(await alive({ importBatchId: batchId })).toBe(ROWS);
 
@@ -453,7 +454,7 @@ describe('DX-294: deshacer 10.000 pacientes recién importados en < 3 s (int)', 
     let batchId: string;
     let undone: Awaited<ReturnType<typeof timed<UndoResult>>>;
     try {
-      await raw.$executeRawUnsafe('VACUUM ANALYZE "patients"');
+      await vacuumAnalyzeTables(raw, 'patients');
       batchId = await imported(a, people(ROWS, '7'));
       undone = await timed(() =>
         tenantContext.run(a.tenantId, () =>

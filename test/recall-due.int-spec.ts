@@ -29,6 +29,7 @@ import {
   type DefaultRecallTypes,
   seedDefaultRecallTypes,
 } from './support/recall-types';
+import { analyzeTables, vacuumAnalyzeTables } from './support/analyze-tables';
 
 // DX-547 (DB-079), capa BD: la lista de recall con el repositorio Prisma REAL
 // como `dentalix_app` (DATABASE_URL, RLS FORCE). `raw` (owner, DIRECT_URL)
@@ -528,17 +529,16 @@ describe('lista de recall en la BD: equivalencia y aislamiento (int, DX-547)', (
     // las primeras, casi siempre la segunda). VACUUM deja el mapa de
     // visibilidad como el autovacuum en producción, y se analizan TODAS las
     // tablas de la consulta.
-    await raw.$executeRawUnsafe('VACUUM (ANALYZE) "appointments"');
-    for (const table of [
+    await vacuumAnalyzeTables(raw, 'appointments');
+    await analyzeTables(
+      raw,
       'patient_recalls',
       'patients',
       'locations',
       'location_recall_settings',
       'recall_types',
       'recall_contacts',
-    ]) {
-      await raw.$executeRawUnsafe(`ANALYZE "${table}"`);
-    }
+    );
   }, 120_000);
 
   afterAll(async () => {

@@ -36,6 +36,7 @@ import {
   locationData,
 } from './support/location-fixtures';
 import { civilDaysSince, fixedSedeDay } from './support/sede-clock';
+import { analyzeTables } from './support/analyze-tables';
 
 // DX-513-bis contra Postgres. La clínica usa tasa MANUAL (880 Bs./USD para el
 // día de la sede); su catálogo está en VES (corona de 3.600,00 Bs.) o en USD
@@ -431,8 +432,7 @@ describe('referencia convertida y congelada en el ítem (DX-513-bis, Postgres)',
     // que dejó otro test y, con UUID aleatorios, la parada temprana del merge
     // join cambiaba de una corrida a otra y a veces le ganaba a los índices
     // parciales (run 43456320463, intento 1).
-    await raw.$executeRawUnsafe('ANALYZE "treatment_plan_items"');
-    await raw.$executeRawUnsafe('ANALYZE "treatment_plans"');
+    await analyzeTables(raw, 'treatment_plan_items', 'treatment_plans');
     const from = new Date(Date.now() - 7 * 24 * 3600 * 1000);
     const to = new Date(Date.now() + 24 * 3600 * 1000);
     // Los índices parciales responden al predicado de los ítems: se comprueban

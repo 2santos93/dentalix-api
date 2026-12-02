@@ -17,6 +17,7 @@ import {
   locationData,
 } from './support/location-fixtures';
 import { purgeTenantsBySubdomain } from './support/tenant-purge';
+import { vacuumAnalyzeTables } from './support/analyze-tables';
 
 // DX-275 · «Tiempos» con volumen: una clínica con 2 sedes en zonas distintas
 // (Caracas y Kiritimati, UTC+14), 40 profesionales y 260.000 citas en ~2
@@ -253,9 +254,7 @@ describe('DX-275 · «Tiempos» con 260.000 citas (int, rendimiento)', () => {
     await purge();
     clinic = await seedClinic(SUBDOMAINS[0], APPOINTMENTS);
     await seedClinic(SUBDOMAINS[1], NOISE_APPOINTMENTS);
-    for (const table of ['patients', 'appointments']) {
-      await raw.$executeRawUnsafe(`VACUUM ANALYZE "${table}"`);
-    }
+    await vacuumAnalyzeTables(raw, 'patients', 'appointments');
     params = {
       tenantId: clinic.tenantId,
       branches: civilPeriodByZone(

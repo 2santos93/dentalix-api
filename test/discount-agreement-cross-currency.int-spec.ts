@@ -28,6 +28,7 @@ import {
   locationData,
 } from './support/location-fixtures';
 import { civilDaysSince, fixedSedeDay } from './support/sede-clock';
+import { analyzeTables } from './support/analyze-tables';
 
 // DX-513-ter contra Postgres. Convenio «Empresa» de LISTA en USD (corona a
 // 3,50) con el catálogo de la clínica en VES (3.600,00 Bs.) y tasa MANUAL de
@@ -973,8 +974,7 @@ describe('rebaja de convenio entre monedas en las listas (DX-513-ter, Postgres)'
     // DX-513-quinquies: las dos tablas del join (TRUNCATE no borra las
     // estadísticas; con las de "treatment_plans" que dejó otro test, la parada
     // temprana del merge join a veces le ganaba a los índices parciales).
-    await raw.$executeRawUnsafe('ANALYZE "treatment_plan_items"');
-    await raw.$executeRawUnsafe('ANALYZE "treatment_plans"');
+    await analyzeTables(raw, 'treatment_plan_items', 'treatment_plans');
     const from = new Date(Date.now() - 7 * 24 * 3600 * 1000);
     const to = new Date(Date.now() + 24 * 3600 * 1000);
     // Los índices parciales responden al predicado de los ítems: se comprueban

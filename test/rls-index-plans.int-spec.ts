@@ -21,6 +21,7 @@ import {
   REGIONAL_CARACAS_FIXTURE,
   locationData,
 } from './support/location-fixtures';
+import { analyzeTables } from './support/analyze-tables';
 
 // DX-225 (DB-035, DB-036): tres consultas que decían usar un índice y, bajo
 // RLS FORCE, no lo usaban. Cada caso explica la consulta REAL del repositorio
@@ -272,9 +273,7 @@ describe('DX-225 · índices que sirven bajo RLS (int)', () => {
         CROSS JOIN LATERAL (
           SELECT timestamp '2031-06-09 08:00' + (i / 20) * interval '30 minutes' AS ts
         ) s`);
-    for (const table of ['patients', 'patient_implants', 'appointments']) {
-      await raw.$executeRawUnsafe(`ANALYZE "${table}"`);
-    }
+    await analyzeTables(raw, 'patients', 'patient_implants', 'appointments');
   }, 300_000);
 
   afterAll(async () => {
