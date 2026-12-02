@@ -10,6 +10,7 @@ import type { AllowedLocations } from '../src/shared/tenancy/location-access';
 import { utcTimestamp } from '../src/modules/reports/infrastructure/zoned-period-sql';
 import { resetDatabase } from './support/e2e-fixtures';
 import { ReportSeeder } from './support/reports-fixtures';
+import { analyzeTables } from './support/analyze-tables';
 
 // DX-436 · «Huecos recuperados» contra Postgres de verdad, como dentalix_app
 // (DATABASE_URL, sin BYPASSRLS) con la clínica fijada por runWithTenant.
@@ -693,7 +694,7 @@ describe('Huecos recuperados con 10 000 citas (DX-436, int)', () => {
     for (let i = 0; i < rows.length; i += 2000) {
       await raw.appointment.createMany({ data: rows.slice(i, i + 2000) });
     }
-    await raw.$executeRawUnsafe('ANALYZE "appointments"');
+    await analyzeTables(raw, 'appointments');
   }, 120_000);
 
   afterAll(async () => {

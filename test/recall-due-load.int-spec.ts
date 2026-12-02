@@ -14,6 +14,7 @@ import {
 } from './support/location-fixtures';
 import { purgeTenantsBySubdomain } from './support/tenant-purge';
 import { seedDefaultRecallTypes } from './support/recall-types';
+import { vacuumAnalyzeTables } from './support/analyze-tables';
 
 // DX-015-bis (criterio de 500 ms): la lista de recall y su recuento («Mi día»)
 // en una clínica con 60.000 pacientes, 2 sedes en zonas distintas (Caracas y
@@ -306,9 +307,12 @@ describe('DX-015-bis · lista de recall con 60.000 pacientes (int, rendimiento)'
     clinic = await seedClinic(SUBDOMAINS[0], PATIENTS);
     await seedUnconfigured(clinic, UNCONFIGURED);
     await seedClinic(SUBDOMAINS[1], NOISE_PATIENTS);
-    for (const table of ['patients', 'patient_recalls', 'appointments']) {
-      await raw.$executeRawUnsafe(`VACUUM ANALYZE "${table}"`);
-    }
+    await vacuumAnalyzeTables(
+      raw,
+      'patients',
+      'patient_recalls',
+      'appointments',
+    );
   }, 600_000);
 
   afterAll(async () => {
@@ -621,7 +625,7 @@ describe('DX-015-bis · lista de recall con 60.000 pacientes (int, rendimiento)'
       DELETE FROM "recall_contacts" WHERE "tenantId" = ${clinic.tenantId}::uuid`;
     await raw.$executeRaw`
       DELETE FROM "patient_recalls" WHERE "tenantId" = ${clinic.tenantId}::uuid`;
-    await raw.$executeRawUnsafe('VACUUM ANALYZE "patient_recalls"');
+    await vacuumAnalyzeTables(raw, 'patient_recalls');
     const sql = recallUnconfiguredSql(unconfigured());
     const { ms, nodes } = await measureSql(
       'sin recall, peor caso (clínica sin recalls): página 1, consolidada',

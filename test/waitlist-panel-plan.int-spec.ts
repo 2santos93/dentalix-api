@@ -5,6 +5,7 @@ import {
   REGIONAL_CARACAS_FIXTURE,
   locationData,
 } from './support/location-fixtures';
+import { analyzeTables } from './support/analyze-tables';
 
 // DX-149 (auditoría DB-030): el panel de «Pendientes por agendar» de una clínica
 // con 60.000 pacientes y 40.000 entradas, 400 de ellas abiertas en la sede.
@@ -126,8 +127,7 @@ describe('DX-149 · panel de pendientes con 60.000 pacientes (int, rendimiento)'
             FROM "patients" WHERE "tenantId" = ${tenantId}::uuid
         ) p
        WHERE p.n <= ${ENTRIES}::int`;
-    await raw.$executeRawUnsafe('ANALYZE "patients"');
-    await raw.$executeRawUnsafe('ANALYZE "appointment_waitlist"');
+    await analyzeTables(raw, 'patients', 'appointment_waitlist');
   }, 180_000);
 
   afterAll(async () => {

@@ -27,6 +27,7 @@ import {
   scheduledProductionSeeding,
   type ScheduledClinic,
 } from './support/scheduled-production-fixtures';
+import { analyzeTables } from './support/analyze-tables';
 
 // DX-567 · «Producción agendada y previsión del mes» contra Postgres de
 // verdad, como dentalix_app (DATABASE_URL, sin BYPASSRLS) con la clínica
@@ -868,15 +869,14 @@ describe('Producción agendada: 12 profesionales y 62 días en una sede (DX-567,
          WHERE a."tenantId" = '${t}' AND a."start" >= '2026-10-01'
            AND get_byte(decode(md5(a."id"::text), 'hex'), 0) % 10 <> 0`);
     });
-    for (const table of [
+    await analyzeTables(
+      raw,
       'patients',
       'appointments',
       'treatment_plans',
       'treatment_plan_items',
       'appointment_plan_items',
-    ]) {
-      await raw.$executeRawUnsafe(`ANALYZE "${table}"`);
-    }
+    );
   }, 300_000);
 
   afterAll(async () => {

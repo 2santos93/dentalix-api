@@ -19,6 +19,7 @@ import {
   locationData,
 } from './support/location-fixtures';
 import { purgeTenantsBySubdomain } from './support/tenant-purge';
+import { vacuumAnalyzeTables } from './support/analyze-tables';
 
 // DX-260 (criterio: < 1 s con 60.000 pacientes y 500.000 citas). Una clínica
 // con 60.000 pacientes, 2 sedes en zonas distintas (Caracas y Kiritimati,
@@ -246,9 +247,7 @@ describe('DX-260 · «Retención» con 60.000 pacientes y 500.000 citas (int, re
     await purge();
     clinic = await seedClinic(SUBDOMAINS[0], PATIENTS);
     await seedClinic(SUBDOMAINS[1], NOISE_PATIENTS);
-    for (const table of ['patients', 'appointments']) {
-      await raw.$executeRawUnsafe(`VACUUM ANALYZE "${table}"`);
-    }
+    await vacuumAnalyzeTables(raw, 'patients', 'appointments');
     const zones = await tenantContext.run(clinic.tenantId, () =>
       repository.locationZones(),
     );

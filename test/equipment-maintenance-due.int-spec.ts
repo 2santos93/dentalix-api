@@ -10,6 +10,7 @@ import {
   REGIONAL_CARACAS_FIXTURE,
   locationData,
 } from './support/location-fixtures';
+import { analyzeTables } from './support/analyze-tables';
 
 // DX-543, capa BD: los avisos de mantenimiento de «Mi día» con el repositorio
 // Prisma REAL como `dentalix_app` (DATABASE_URL, RLS FORCE). `raw` (owner,
@@ -233,8 +234,7 @@ describe('avisos de mantenimiento de «Mi día» en la BD (int, DX-543)', () => 
       acquiredOn: DAY('2025-01-01'),
       maintenanceIntervalMonths: 6,
     });
-    await raw.$executeRawUnsafe('ANALYZE "equipment"');
-    await raw.$executeRawUnsafe('ANALYZE "equipment_maintenances"');
+    await analyzeTables(raw, 'equipment', 'equipment_maintenances');
   });
 
   afterAll(async () => {

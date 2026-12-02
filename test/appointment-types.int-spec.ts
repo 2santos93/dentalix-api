@@ -16,6 +16,7 @@ import {
   REGIONAL_CARACAS_FIXTURE,
   locationData,
 } from './support/location-fixtures';
+import { analyzeTables } from './support/analyze-tables';
 
 // DX-121, capa DB: tipos de cita (RLS FORCE, FK compuesta, CHECK) y las dos
 // garantías de la agenda en columnas: la carrera de dos movimientos al mismo
@@ -349,7 +350,7 @@ describe('tipos de cita y agenda en columnas (int, DX-121)', () => {
                s.ts, s.ts + interval '30 minutes', now()
         FROM generate_series(0, ${VOLUME - 1}) AS i,
              LATERAL (SELECT timestamp '2032-01-05 08:00' + (i / 12) * interval '30 minutes' AS ts) AS s`);
-      await raw.$executeRawUnsafe('ANALYZE "appointments"');
+      await analyzeTables(raw, 'appointments');
     }, 120_000);
 
     it(`el día de 3 profesionales entre ${VOLUME} citas no recorre la tabla`, async () => {

@@ -13,6 +13,7 @@ import type { AuditRequestContext } from '../src/modules/audit/domain/audit-requ
 import { ACQUISITION_MESSAGES } from '../src/modules/patients/domain/patient-acquisition';
 import { purgeTenants } from './support/tenant-purge';
 import { ReportSeeder } from './support/reports-fixtures';
+import { analyzeTables } from './support/analyze-tables';
 
 // DX-172 contra Postgres: el catálogo «¿Cómo nos conoció?» (RLS FORCE, sin
 // DELETE para la app, siembra idempotente), las FK compuestas y los CHECK de
@@ -578,7 +579,7 @@ describe('DX-172 · plan del informe (invariantes, sin cronómetro)', () => {
     // INSERT de abonos pasaba de ~1 s a 30–200 s según cuándo hubiera
     // pasado el autovacuum, y en «Fronteras de calendario» (reloj del
     // runner movido, autovacuum a otro ritmo) agotaba los 180 s del hook.
-    await raw.$executeRaw`ANALYZE "patients"`;
+    await analyzeTables(raw, 'patients');
     await raw.$executeRaw`
       INSERT INTO "appointments" ("id", "tenantId", "locationId", "patientId", "providerId", "start", "end", "updatedAt")
       SELECT gen_random_uuid(), x."tenantId", ${c.main}::uuid, x."id", ${c.providerId}::uuid,
@@ -590,7 +591,7 @@ describe('DX-172 · plan del informe (invariantes, sin cronómetro)', () => {
       INSERT INTO "treatment_plans" ("id", "tenantId", "patientId", "currency", "updatedAt")
       SELECT gen_random_uuid(), p."tenantId", p."id", 'VES', now()
         FROM "patients" p WHERE p."tenantId" = ${c.tenantId}::uuid`;
-    await raw.$executeRaw`ANALYZE "treatment_plans"`;
+    await analyzeTables(raw, 'treatment_plans');
     await raw.$executeRaw`
       INSERT INTO "payments" ("id", "tenantId", "locationId", "treatmentPlanId", "patientId", "amount", "currency", "paidAt", "method", "updatedAt")
       SELECT gen_random_uuid(), p."tenantId", ${c.main}::uuid, tp."id", p."id", 100, 'VES',
@@ -598,9 +599,7 @@ describe('DX-172 · plan del informe (invariantes, sin cronómetro)', () => {
         FROM "patients" p
         JOIN "treatment_plans" tp ON tp."tenantId" = p."tenantId" AND tp."patientId" = p."id"
        WHERE p."tenantId" = ${c.tenantId}::uuid`;
-    await raw.$executeRaw`ANALYZE "patients"`;
-    await raw.$executeRaw`ANALYZE "appointments"`;
-    await raw.$executeRaw`ANALYZE "payments"`;
+    await analyzeTables(raw, 'patients', 'appointments', 'payments');
   }, 180_000);
 
   /** Las consultas que manda el repositorio, capturadas sin cambiarlas. */
