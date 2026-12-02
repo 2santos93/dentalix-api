@@ -2216,6 +2216,10 @@ model ScheduleBlock {
   // DX-446: «Liberar a partir de»: minutos desde las 00:00 (hora de pared de
   // la sede) del día del bloque, 0..1439. Solo en RESERVED (CHECK).
   releaseAtMinute    Int?
+  // DX-471: serie de reservados recurrentes (una fila por día, en la zona de
+  // la sede). Solo una marca de grupo, sin FK ni tabla de reglas: la regla se
+  // lee de las filas vivas. NULL = bloque suelto.
+  seriesId           String?           @db.Uuid
   createdById        String?           @db.Uuid
   updatedById        String?           @db.Uuid
   createdAt          DateTime          @default(now())
@@ -2225,6 +2229,11 @@ model ScheduleBlock {
   tenant   Tenant    @relation(fields: [tenantId], references: [id])
   // FK COMPUESTA: la sede tiene que ser del MISMO tenant (SEC-004).
   location Location? @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict)
+
+  // Solo en SQL (parcial, no cabe en el datamodel; prisma/drift-baseline.sql):
+  //   schedule_blocks_tenant_series_idx ("tenantId", "seriesId", "start")
+  //     WHERE "seriesId" IS NOT NULL AND "deletedAt" IS NULL
+  //     -> DX-471: las filas vivas de una serie de reservados.
 
   // Rango por sede (también lado hijo de la FK compuesta, por eso NO es
   // parcial) y por profesional. `end` va en el índice: una consulta de rango

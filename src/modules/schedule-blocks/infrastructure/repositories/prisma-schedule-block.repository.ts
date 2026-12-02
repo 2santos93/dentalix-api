@@ -1,5 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { AppointmentStatus, Prisma } from '@prisma/client';
+import { AppointmentStatus, Prisma, ScheduleBlockKind } from '@prisma/client';
 import { PrismaService } from '../../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../../shared/tenancy/tenant-context.service';
 import { resolveLocationTimeZones } from '../../../../shared/locations/location-time-zone';
@@ -14,6 +15,8 @@ import type {
   AffectingBlocksQuery,
   AffectedAppointmentsPage,
   CreateScheduleBlockRepoInput,
+  CreateSeriesRepoInput,
+  ReplaceSeriesRepoInput,
   ListScheduleBlocksParams,
   ReservedContext,
   ScheduleBlockRepository,
@@ -40,6 +43,7 @@ function mapToEntity(row: PrismaScheduleBlock): ScheduleBlock {
     note: row.note,
     reservedForTypeIds: row.reservedForTypeIds,
     releaseAtMinute: row.releaseAtMinute,
+    seriesId: row.seriesId,
     createdById: row.createdById,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -96,6 +100,29 @@ function countAffectedIn(
       },
       start: { lt: end },
       end: { gt: start },
+    },
+  });
+}
+
+/** DX-471: las citas vivas bajo el alcance en alguno de los rangos. */
+function countAffectedInRangesTx(
+  tx: Prisma.TransactionClient,
+  scope: ScheduleBlockScope,
+  ranges: readonly { start: Date; end: Date }[],
+): Promise<number> {
+  if (ranges.length === 0) return Promise.resolve(0);
+  return tx.appointment.count({
+    where: {
+      ...affectedAppointmentsWhere(scope),
+      deletedAt: null,
+      status: {
+        in: [
+          AppointmentStatus.SCHEDULED,
+          AppointmentStatus.CONFIRMED,
+          ...IN_CLINIC_STATUSES,
+        ],
+      },
+      OR: ranges.map((r) => ({ start: { lt: r.end }, end: { gt: r.start } })),
     },
   });
 }
@@ -365,5 +392,122 @@ export class PrismaScheduleBlockRepository implements ScheduleBlockRepository {
         timeZones: zones.configured,
       };
     });
+  }
+  countAffectedInRanges(
+    scope: ScheduleBlockScope,
+    ranges: readonly { start: Date; end: Date }[],
+  ): Promise<number> {
+    return this.prisma.runWithTenant((tx) =>
+      countAffectedInRangesTx(tx, scope, ranges),
+    );
+  }
+
+  async createSeries(input: CreateSeriesRepoInput): Promise<ScheduleBlock[]> {
+    const tenantId = this.tenantContext.requireTenantId();
+    const seriesId = randomUUID();
+    const rows = await this.prisma.runWithTenant(async (tx) => {
+      // DX-149: con el candado de la agenda, una cita creada a la vez ya se ve.
+      await lockAgenda(tx, tenantId, blockLockScope(input));
+      if (input.recheckAffected) {
+        const total = await countAffectedInRangesTx(tx, input, input.ranges);
+        if (total > 0) throw new AffectedAppointmentsRaceError(total);
+      }
+      await tx.scheduleBlock.createMany({
+        data: input.ranges.map((r) => ({
+          tenantId,
+          providerId: input.providerId,
+          locationId: input.locationId,
+          start: r.start,
+          end: r.end,
+          kind: ScheduleBlockKind.RESERVED,
+          allowsBooking: false,
+          note: input.note,
+          reservedForTypeIds: input.reservedForTypeIds,
+          releaseAtMinute: input.releaseAtMinute,
+          seriesId,
+          createdById: input.createdById,
+          updatedById: input.createdById,
+        })),
+      });
+      return tx.scheduleBlock.findMany({
+        where: { seriesId, deletedAt: null },
+        orderBy: [{ start: 'asc' }, { id: 'asc' }],
+      });
+    });
+    return rows.map(mapToEntity);
+  }
+
+  listSeries(seriesId: string): Promise<ScheduleBlock[]> {
+    return this.prisma.runWithTenant(async (tx) => {
+      const rows = await tx.scheduleBlock.findMany({
+        where: { seriesId, deletedAt: null },
+        orderBy: [{ start: 'asc' }, { id: 'asc' }],
+      });
+      return rows.map(mapToEntity);
+    });
+  }
+
+  async replaceSeries(
+    seriesId: string,
+    input: ReplaceSeriesRepoInput,
+  ): Promise<ScheduleBlock[] | null> {
+    const tenantId = this.tenantContext.requireTenantId();
+    const rows = await this.prisma.runWithTenant(async (tx) => {
+      const anchor = await tx.scheduleBlock.findFirst({
+        where: { seriesId, deletedAt: null },
+        select: { providerId: true, locationId: true },
+      });
+      if (!anchor) return null;
+      await lockAgenda(tx, tenantId, blockLockScope(anchor));
+      if (input.recheckAffected) {
+        const total = await countAffectedInRangesTx(tx, anchor, input.ranges);
+        if (total > 0) throw new AffectedAppointmentsRaceError(total);
+      }
+      if (input.retireIds.length > 0) {
+        await tx.scheduleBlock.updateMany({
+          where: { id: { in: input.retireIds }, seriesId, deletedAt: null },
+          data: { deletedAt: new Date(), updatedById: input.updatedById },
+        });
+      }
+      if (input.ranges.length > 0) {
+        await tx.scheduleBlock.createMany({
+          data: input.ranges.map((r) => ({
+            tenantId,
+            providerId: anchor.providerId,
+            locationId: anchor.locationId,
+            start: r.start,
+            end: r.end,
+            kind: ScheduleBlockKind.RESERVED,
+            allowsBooking: false,
+            note: input.note,
+            reservedForTypeIds: input.reservedForTypeIds,
+            releaseAtMinute: input.releaseAtMinute,
+            seriesId,
+            createdById: input.updatedById,
+            updatedById: input.updatedById,
+          })),
+        });
+      }
+      return tx.scheduleBlock.findMany({
+        where: { seriesId, deletedAt: null },
+        orderBy: [{ start: 'asc' }, { id: 'asc' }],
+      });
+    });
+    return rows ? rows.map(mapToEntity) : null;
+  }
+
+  async retireSeries(
+    seriesId: string,
+    ids: readonly string[],
+    deletedById: string,
+  ): Promise<number> {
+    if (ids.length === 0) return 0;
+    const { count } = await this.prisma.runWithTenant((tx) =>
+      tx.scheduleBlock.updateMany({
+        where: { id: { in: [...ids] }, seriesId, deletedAt: null },
+        data: { deletedAt: new Date(), updatedById: deletedById },
+      }),
+    );
+    return count;
   }
 }

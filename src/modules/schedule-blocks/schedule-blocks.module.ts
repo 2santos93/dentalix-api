@@ -12,6 +12,12 @@ import {
   ListScheduleBlocksUseCase,
   UpdateScheduleBlockUseCase,
 } from './application/use-cases/schedule-blocks.use-cases';
+import {
+  CreateReservedSeriesUseCase,
+  DeleteReservedSeriesUseCase,
+  GetReservedSeriesUseCase,
+  UpdateReservedSeriesUseCase,
+} from './application/use-cases/reserved-series.use-cases';
 import { SCHEDULE_BLOCK_REPOSITORY } from './domain/ports/schedule-block-repository.port';
 import { PrismaScheduleBlockRepository } from './infrastructure/repositories/prisma-schedule-block.repository';
 import {
@@ -33,6 +39,11 @@ import {
     CreateScheduleBlockUseCase,
     UpdateScheduleBlockUseCase,
     DeleteScheduleBlockUseCase,
+    // DX-471: reservados recurrentes por día de la semana.
+    CreateReservedSeriesUseCase,
+    GetReservedSeriesUseCase,
+    UpdateReservedSeriesUseCase,
+    DeleteReservedSeriesUseCase,
     TokenService,
     TenantContextInterceptor,
     {
