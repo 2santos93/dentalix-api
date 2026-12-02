@@ -1,6 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { AppointmentStatus, Prisma } from '@prisma/client';
-import { membershipDisplayName, membershipNameSelect, staffDisplayName, staffNameSelect } from '../../../shared/staff/staff-display-name';
+import {
+  membershipDisplayName,
+  membershipNameSelect,
+  staffDisplayName,
+  staffNameSelect,
+} from '../../../shared/staff/staff-display-name';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import { CLINIC_FISCAL_SELECT } from '../../../shared/clinic/clinic-fiscal';

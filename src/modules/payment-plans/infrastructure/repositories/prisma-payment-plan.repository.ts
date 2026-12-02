@@ -28,7 +28,10 @@ import {
   recordLockOverride,
 } from '../../../financial-lock/infrastructure/financial-lock-tx';
 import { loadTenantZones } from '../../../../shared/locations/reference-location';
-import { membershipNameSelect, membershipDisplayName } from '../../../../shared/staff/staff-display-name';
+import {
+  membershipNameSelect,
+  membershipDisplayName,
+} from '../../../../shared/staff/staff-display-name';
 
 /** DX-091: sede del plan (`null` = la principal) y su zona. */
 interface PlanSite {
@@ -286,7 +289,8 @@ export class PrismaPaymentPlanRepository implements PaymentPlanRepository {
         : [];
       const nameOf = new Map<string, string>();
       for (const m of memberships) {
-        if (!nameOf.has(m.userId)) nameOf.set(m.userId, membershipDisplayName(m));
+        if (!nameOf.has(m.userId))
+          nameOf.set(m.userId, membershipDisplayName(m));
       }
       return rows.map((r) => ({
         id: r.id,

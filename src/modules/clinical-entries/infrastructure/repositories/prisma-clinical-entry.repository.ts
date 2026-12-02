@@ -21,7 +21,10 @@ import {
 } from './prisma-clinical-entry-addendum.repository';
 import { licenseSnapshot } from '../../domain/author-license';
 import type { IdempotentRecord } from '../../../../shared/validation/idempotent-create';
-import { membershipNameSelect, membershipDisplayName } from '../../../../shared/staff/staff-display-name';
+import {
+  membershipNameSelect,
+  membershipDisplayName,
+} from '../../../../shared/staff/staff-display-name';
 
 /**
  * DX-540: registro profesional vigente del usuario en la clínica de `tx` (la

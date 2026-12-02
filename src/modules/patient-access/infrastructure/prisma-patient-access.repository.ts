@@ -48,7 +48,12 @@ import type {
   SessionLink,
   VerifyAttemptOutcome,
 } from '../domain/ports/patient-access-repository.port';
-import { membershipDisplayName, membershipNameSelect, staffDisplayName, staffNameSelect } from '../../../shared/staff/staff-display-name';
+import {
+  membershipDisplayName,
+  membershipNameSelect,
+  staffDisplayName,
+  staffNameSelect,
+} from '../../../shared/staff/staff-display-name';
 
 /** Citas que todavía van a ocurrir y que el paciente ve (DX-101). */
 const UPCOMING_STATUSES = ['SCHEDULED', 'CONFIRMED'] as const;

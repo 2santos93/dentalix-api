@@ -10,7 +10,10 @@ import type {
   WaitingRoomRepository,
   WaitingRoomScreen,
 } from '../domain/ports/waiting-room-repository.port';
-import { membershipNameSelect, membershipDisplayName } from '../../../shared/staff/staff-display-name';
+import {
+  membershipNameSelect,
+  membershipDisplayName,
+} from '../../../shared/staff/staff-display-name';
 
 /** Columnas de la pantalla que salen de la BD: NUNCA `tokenHash`. */
 const SCREEN_SELECT = {

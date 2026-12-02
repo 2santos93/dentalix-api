@@ -1,6 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { PerioExamStatus, Prisma } from '@prisma/client';
-import { staffDisplayName, staffDisplayNameSql, staffNameSelect } from '../../../../shared/staff/staff-display-name';
+import {
+  staffDisplayName,
+  staffDisplayNameSql,
+  staffNameSelect,
+} from '../../../../shared/staff/staff-display-name';
 import { PrismaService } from '../../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../../shared/tenancy/tenant-context.service';
 import { resolveReferenceLocation } from '../../../../shared/locations/reference-location';
@@ -27,7 +31,9 @@ function examInclude(tenantId: string) {
   } satisfies Prisma.PerioExamInclude;
 }
 
-type ExamRow = Prisma.PerioExamGetPayload<{ include: ReturnType<typeof examInclude> }>;
+type ExamRow = Prisma.PerioExamGetPayload<{
+  include: ReturnType<typeof examInclude>;
+}>;
 
 /** `examDate` es DATE: Prisma lo trae como medianoche UTC. */
 function toDateOnly(value: Date): string {

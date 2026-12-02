@@ -1,6 +1,10 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { ClinicRole, DocumentType, Prisma, Sex } from '@prisma/client';
-import { membershipDisplayName, membershipNameSelect, staffDisplayNameSql } from '../../../shared/staff/staff-display-name';
+import {
+  membershipDisplayName,
+  membershipNameSelect,
+  staffDisplayNameSql,
+} from '../../../shared/staff/staff-display-name';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import type { AuditRequestContext } from '../../audit/domain/audit-request-context';

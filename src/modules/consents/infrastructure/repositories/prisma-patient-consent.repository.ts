@@ -4,7 +4,10 @@ import {
 } from '../../../../shared/storage/clinic-logo-url';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { staffDisplayName, staffNameSelect } from '../../../../shared/staff/staff-display-name';
+import {
+  staffDisplayName,
+  staffNameSelect,
+} from '../../../../shared/staff/staff-display-name';
 import { PrismaService } from '../../../../shared/prisma/prisma.service';
 import { loadDocumentRegional } from '../../../../shared/locations/document-regional';
 import { TenantContextService } from '../../../../shared/tenancy/tenant-context.service';

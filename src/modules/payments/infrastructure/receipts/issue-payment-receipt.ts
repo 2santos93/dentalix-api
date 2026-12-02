@@ -1,7 +1,10 @@
 import { readCurrencyTexts } from '../../../../shared/format/currency-text';
 import { locationRegionalOrNull } from '../../../../shared/locations/location-regional';
 import { Prisma } from '@prisma/client';
-import { staffDisplayName, staffNameSelect } from '../../../../shared/staff/staff-display-name';
+import {
+  staffDisplayName,
+  staffNameSelect,
+} from '../../../../shared/staff/staff-display-name';
 import {
   buildReceiptSnapshot,
   type ReceiptPlanBalance,

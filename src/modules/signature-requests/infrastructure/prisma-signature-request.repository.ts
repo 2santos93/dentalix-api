@@ -10,7 +10,11 @@ import {
   SignatureRequestType,
   TreatmentPlanStatus,
 } from '@prisma/client';
-import { membershipDisplayName, staffDisplayName, staffNameSelect } from '../../../shared/staff/staff-display-name';
+import {
+  membershipDisplayName,
+  staffDisplayName,
+  staffNameSelect,
+} from '../../../shared/staff/staff-display-name';
 import { CLINICAL_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
 import { lockLivePatientOrConflict } from '../../../shared/patients/lock-live-patient';
 import { PrismaService } from '../../../shared/prisma/prisma.service';

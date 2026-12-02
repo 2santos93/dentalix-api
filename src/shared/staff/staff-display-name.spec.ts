@@ -23,13 +23,23 @@ describe('SEC-015-bis · nombre visible del miembro en la clínica', () => {
 
   it('staffDisplayName usa el displayName de la clínica si existe', () => {
     expect(
-      staffDisplayName({ fullName: 'María Rondón', memberships: [{ displayName: 'Dra. María Rondón' }] }),
+      staffDisplayName({
+        fullName: 'María Rondón',
+        memberships: [{ displayName: 'Dra. María Rondón' }],
+      }),
     ).toBe('Dra. María Rondón');
   });
 
   it('staffDisplayName cae al nombre de cuenta sin displayName o sin membresía', () => {
-    expect(staffDisplayName({ fullName: 'María Rondón', memberships: [{ displayName: null }] })).toBe('María Rondón');
-    expect(staffDisplayName({ fullName: 'María Rondón', memberships: [] })).toBe('María Rondón');
+    expect(
+      staffDisplayName({
+        fullName: 'María Rondón',
+        memberships: [{ displayName: null }],
+      }),
+    ).toBe('María Rondón');
+    expect(
+      staffDisplayName({ fullName: 'María Rondón', memberships: [] }),
+    ).toBe('María Rondón');
   });
 
   it('staffDisplayName devuelve null sin usuario (relación opcional)', () => {
@@ -38,15 +48,27 @@ describe('SEC-015-bis · nombre visible del miembro en la clínica', () => {
   });
 
   it('membershipDisplayName: displayName de la membresía o nombre de cuenta', () => {
-    expect(membershipDisplayName({ displayName: 'Dr. Luis Pérez', user: { fullName: 'Luis Pérez' } })).toBe(
-      'Dr. Luis Pérez',
-    );
-    expect(membershipDisplayName({ displayName: null, user: { fullName: 'Luis Pérez' } })).toBe('Luis Pérez');
+    expect(
+      membershipDisplayName({
+        displayName: 'Dr. Luis Pérez',
+        user: { fullName: 'Luis Pérez' },
+      }),
+    ).toBe('Dr. Luis Pérez');
+    expect(
+      membershipDisplayName({
+        displayName: null,
+        user: { fullName: 'Luis Pérez' },
+      }),
+    ).toBe('Luis Pérez');
     expect(membershipDisplayName(null)).toBeNull();
   });
 
   it('staffDisplayNameSql es una subconsulta escalar por (tenantId, userId) con el tenant como parámetro', () => {
-    const sql = staffDisplayNameSql(Prisma.sql`u."id"`, Prisma.sql`u."fullName"`, TENANT);
+    const sql = staffDisplayNameSql(
+      Prisma.sql`u."id"`,
+      Prisma.sql`u."fullName"`,
+      TENANT,
+    );
     expect(sql.sql).toContain('COALESCE((');
     expect(sql.sql).toContain('FROM clinic_memberships cm');
     expect(sql.sql).toContain('cm."userId" = u."id"');
@@ -56,7 +78,11 @@ describe('SEC-015-bis · nombre visible del miembro en la clínica', () => {
   });
 
   it('staffDisplayNameSql acepta la columna tenantId de la fila para fragmentos constantes', () => {
-    const sql = staffDisplayNameSql(Prisma.sql`u."id"`, Prisma.sql`u."fullName"`, Prisma.sql`a."tenantId"`);
+    const sql = staffDisplayNameSql(
+      Prisma.sql`u."id"`,
+      Prisma.sql`u."fullName"`,
+      Prisma.sql`a."tenantId"`,
+    );
     expect(sql.sql).toContain('cm."tenantId" = a."tenantId"');
     expect(sql.values).toEqual([]);
   });

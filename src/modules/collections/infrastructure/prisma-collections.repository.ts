@@ -31,7 +31,10 @@ import type {
   PaymentPromiseRow,
   StaffRef,
 } from '../domain/collections.entity';
-import { membershipNameSelect, membershipDisplayName } from '../../../shared/staff/staff-display-name';
+import {
+  membershipNameSelect,
+  membershipDisplayName,
+} from '../../../shared/staff/staff-display-name';
 
 const NOTE_SELECT = {
   id: true,

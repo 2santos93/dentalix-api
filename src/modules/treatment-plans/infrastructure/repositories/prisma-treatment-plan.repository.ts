@@ -75,7 +75,10 @@ import type {
   IdempotencyRequest,
   IdempotentRecord,
 } from '../../../../shared/validation/idempotent-create';
-import { membershipNameSelect, membershipDisplayName } from '../../../../shared/staff/staff-display-name';
+import {
+  membershipNameSelect,
+  membershipDisplayName,
+} from '../../../../shared/staff/staff-display-name';
 
 type PrismaTreatmentPlan = Prisma.TreatmentPlanGetPayload<
   Record<string, never>

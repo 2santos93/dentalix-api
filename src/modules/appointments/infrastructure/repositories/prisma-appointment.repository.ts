@@ -82,7 +82,10 @@ import {
   PlanItemReservedElsewhere,
   VisitMinimumChange,
 } from '../../domain/entities/appointment.entity';
-import { membershipNameSelect, membershipDisplayName } from '../../../../shared/staff/staff-display-name';
+import {
+  membershipNameSelect,
+  membershipDisplayName,
+} from '../../../../shared/staff/staff-display-name';
 
 type PrismaAppointment = Prisma.AppointmentGetPayload<Record<string, never>>;
 

@@ -39,7 +39,10 @@ import {
   PrismaAppointmentRepository,
   mapToEntity,
 } from './prisma-appointment.repository';
-import { membershipNameSelect, membershipDisplayName } from '../../../../shared/staff/staff-display-name';
+import {
+  membershipNameSelect,
+  membershipDisplayName,
+} from '../../../../shared/staff/staff-display-name';
 
 /** Una serie con ≤ 26 citas: la transacción tiene un tope algo mayor (DX-431). */
 const SERIES_TX_TIMEOUT_MS = 20_000;

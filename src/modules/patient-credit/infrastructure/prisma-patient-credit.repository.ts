@@ -57,7 +57,12 @@ import type {
   RefundReceiptSnapshot,
 } from '../domain/ports/patient-credit-repository.port';
 import { isPlanBillable } from '../../treatment-plans/domain/plan-status-machine';
-import { membershipDisplayName, membershipNameSelect, staffDisplayName, staffNameSelect } from '../../../shared/staff/staff-display-name';
+import {
+  membershipDisplayName,
+  membershipNameSelect,
+  staffDisplayName,
+  staffNameSelect,
+} from '../../../shared/staff/staff-display-name';
 
 type Tx = Prisma.TransactionClient;
 
@@ -803,7 +808,9 @@ export class PrismaPatientCreditRepository implements PatientCreditRepository {
                 where: { tenantId, userId: { in: authorIds } },
                 select: { userId: true, ...membershipNameSelect },
               });
-        const nameOf = new Map(authors.map((m) => [m.userId, membershipDisplayName(m)]));
+        const nameOf = new Map(
+          authors.map((m) => [m.userId, membershipDisplayName(m)]),
+        );
         return {
           transfers: transfers.map((t) => ({
             ...toTransfer(t),

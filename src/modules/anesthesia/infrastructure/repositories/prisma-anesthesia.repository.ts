@@ -25,7 +25,10 @@ import type {
   DoseWindow,
   WindowAdministration,
 } from '../../domain/anesthesia-window';
-import { membershipNameSelect, membershipDisplayName } from '../../../../shared/staff/staff-display-name';
+import {
+  membershipNameSelect,
+  membershipDisplayName,
+} from '../../../../shared/staff/staff-display-name';
 
 type ProductRow = Prisma.AnestheticProductGetPayload<Record<string, never>>;
 type AdministrationRow = Prisma.AnesthesiaAdministrationGetPayload<
@@ -199,7 +202,9 @@ async function withNames(
           where: { id: { in: locationIds } },
           select: { id: true, name: true },
         });
-  const authors = new Map(memberships.map((m) => [m.userId, membershipDisplayName(m)]));
+  const authors = new Map(
+    memberships.map((m) => [m.userId, membershipDisplayName(m)]),
+  );
   const sedes = new Map(locations.map((l) => [l.id, l.name]));
   return rows.map((row) => ({
     ...mapAdministration(row),

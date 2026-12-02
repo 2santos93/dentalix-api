@@ -18,7 +18,12 @@ import type {
   CopyAppointmentSource,
   CopyLookups,
 } from '../domain/copy-content';
-import { membershipDisplayName, membershipNameSelect, staffDisplayName, staffNameSelect } from '../../../shared/staff/staff-display-name';
+import {
+  membershipDisplayName,
+  membershipNameSelect,
+  staffDisplayName,
+  staffNameSelect,
+} from '../../../shared/staff/staff-display-name';
 
 function summarySelect(tenantId: string) {
   return {
@@ -56,7 +61,10 @@ function summaryOf(row: SummaryRow): ClinicalRecordCopySummary {
     sections: row.sections,
     deliveredTo: row.deliveredTo,
     generatedAt: row.createdAt,
-    generatedBy: { id: row.generatedById, name: staffDisplayName(row.generatedBy) },
+    generatedBy: {
+      id: row.generatedById,
+      name: staffDisplayName(row.generatedBy),
+    },
     location: { id: row.location.id, name: row.location.name },
   };
 }

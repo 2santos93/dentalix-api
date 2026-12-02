@@ -21,7 +21,10 @@ import {
   loadMajorityReview,
 } from '../notices/notice-context';
 import { defaultPhoneRegionIn, reconcilePatientPhoneE164 } from '../phone-e164';
-import { membershipNameSelect, membershipDisplayName } from '../../../../shared/staff/staff-display-name';
+import {
+  membershipNameSelect,
+  membershipDisplayName,
+} from '../../../../shared/staff/staff-display-name';
 
 const SELECT = {
   id: true,

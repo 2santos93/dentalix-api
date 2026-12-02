@@ -8,7 +8,10 @@ import {
   PaymentReportStatus,
   Prisma,
 } from '@prisma/client';
-import { staffDisplayName, staffNameSelect } from '../../../shared/staff/staff-display-name';
+import {
+  staffDisplayName,
+  staffNameSelect,
+} from '../../../shared/staff/staff-display-name';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import { loadLocationZones } from '../../../shared/locations/location-time-zone';
@@ -363,7 +366,9 @@ function accountSelect(tenantId: string) {
     imports: {
       orderBy: { createdAt: 'desc' },
       take: 1,
-      include: { createdBy: { select: { id: true, ...staffNameSelect(tenantId) } } },
+      include: {
+        createdBy: { select: { id: true, ...staffNameSelect(tenantId) } },
+      },
     },
   } satisfies Prisma.BankAccountSelect;
 }

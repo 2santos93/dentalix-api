@@ -41,7 +41,10 @@ import {
   ClinicBranding,
   ConfirmationAppointment,
 } from '../../domain/entities/appointment-confirmation.entity';
-import { membershipNameSelect, membershipDisplayName } from '../../../../shared/staff/staff-display-name';
+import {
+  membershipNameSelect,
+  membershipDisplayName,
+} from '../../../../shared/staff/staff-display-name';
 
 /** Solo lo que el flujo necesita: nada clínico (ni motivo ni notas). */
 const APPOINTMENT_SELECT = {

@@ -18,7 +18,10 @@ import type {
   SedationChecklistItem,
   SedationDischargeCriterion,
 } from '../../domain/sedation-rules';
-import { membershipNameSelect, membershipDisplayName } from '../../../../shared/staff/staff-display-name';
+import {
+  membershipNameSelect,
+  membershipDisplayName,
+} from '../../../../shared/staff/staff-display-name';
 
 const SHEET_INCLUDE = {
   checklist: true,

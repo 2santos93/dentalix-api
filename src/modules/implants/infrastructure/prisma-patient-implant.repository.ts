@@ -6,7 +6,11 @@ import {
   type DocumentType,
   type PatientImplantKind,
 } from '@prisma/client';
-import { staffDisplayName, staffDisplayNameSql, staffNameSelect } from '../../../shared/staff/staff-display-name';
+import {
+  staffDisplayName,
+  staffDisplayNameSql,
+  staffNameSelect,
+} from '../../../shared/staff/staff-display-name';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import { resolveLocationTimeZones } from '../../../shared/locations/location-time-zone';
@@ -37,7 +41,9 @@ function implantInclude(tenantId: string) {
   } satisfies Prisma.PatientImplantInclude;
 }
 
-type Row = Prisma.PatientImplantGetPayload<{ include: ReturnType<typeof implantInclude> }>;
+type Row = Prisma.PatientImplantGetPayload<{
+  include: ReturnType<typeof implantInclude>;
+}>;
 
 function toDateOnly(value: Date): string {
   return value.toISOString().slice(0, 10);
@@ -252,7 +258,10 @@ export class PrismaPatientImplantRepository implements PatientImplantRepository 
 
   async findById(id: string): Promise<PatientImplant | null> {
     const row = await this.prisma.runWithTenant((tx) =>
-      tx.patientImplant.findFirst({ where: { id }, include: implantInclude(this.requireTenantId()) }),
+      tx.patientImplant.findFirst({
+        where: { id },
+        include: implantInclude(this.requireTenantId()),
+      }),
     );
     return row ? mapRow(row) : null;
   }

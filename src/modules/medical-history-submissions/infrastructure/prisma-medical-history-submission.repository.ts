@@ -7,7 +7,10 @@ import {
   MedicalHistorySubmissionStatus,
   Prisma,
 } from '@prisma/client';
-import { staffDisplayName, staffNameSelect } from '../../../shared/staff/staff-display-name';
+import {
+  staffDisplayName,
+  staffNameSelect,
+} from '../../../shared/staff/staff-display-name';
 import { lockLivePatientOrConflict } from '../../../shared/patients/lock-live-patient';
 import { isValidTimeZone } from '../../../shared/time/civil-day';
 import { PrismaService } from '../../../shared/prisma/prisma.service';

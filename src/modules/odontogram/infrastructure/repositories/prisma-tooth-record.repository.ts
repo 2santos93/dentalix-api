@@ -10,7 +10,10 @@ import {
 } from '../../domain/ports/tooth-record-repository.port';
 import { resolveReferenceLocation } from '../../../../shared/locations/reference-location';
 import { ToothRecord } from '../../domain/entities/tooth-record.entity';
-import { membershipNameSelect, membershipDisplayName } from '../../../../shared/staff/staff-display-name';
+import {
+  membershipNameSelect,
+  membershipDisplayName,
+} from '../../../../shared/staff/staff-display-name';
 
 type PrismaToothRecord = Prisma.ToothRecordGetPayload<Record<string, never>>;
 

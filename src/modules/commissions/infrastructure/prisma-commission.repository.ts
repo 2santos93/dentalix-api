@@ -41,7 +41,10 @@ import type {
   CommissionLineView,
   CommissionSettlementSummary,
 } from '../domain/views';
-import { membershipDisplayName, membershipNameSelect } from '../../../shared/staff/staff-display-name';
+import {
+  membershipDisplayName,
+  membershipNameSelect,
+} from '../../../shared/staff/staff-display-name';
 
 /** Roles a los que se les puede poner regla: quien realiza prestaciones. */
 export const COMMISSION_PROFESSIONAL_ROLES: readonly ClinicRole[] = [

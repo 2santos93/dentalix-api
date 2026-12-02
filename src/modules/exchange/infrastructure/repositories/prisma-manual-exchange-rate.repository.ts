@@ -18,7 +18,10 @@ import {
   type ManualRateInForce,
   type NewManualExchangeRate,
 } from '../../domain/ports/manual-exchange-rate-repository.port';
-import { membershipDisplayName, membershipNameSelect } from '../../../../shared/staff/staff-display-name';
+import {
+  membershipDisplayName,
+  membershipNameSelect,
+} from '../../../../shared/staff/staff-display-name';
 
 const ROW_SELECT = {
   id: true,

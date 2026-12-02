@@ -1,7 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
-import { staffDisplayName, staffNameSelect } from '../../../shared/staff/staff-display-name';
+import {
+  staffDisplayName,
+  staffNameSelect,
+} from '../../../shared/staff/staff-display-name';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import type { AuditRequestContext } from '../../audit/domain/audit-request-context';
@@ -37,7 +40,9 @@ function rowSelect(tenantId: string) {
   } satisfies Prisma.MessageTemplateSelect;
 }
 
-type Row = Prisma.MessageTemplateGetPayload<{ select: ReturnType<typeof rowSelect> }>;
+type Row = Prisma.MessageTemplateGetPayload<{
+  select: ReturnType<typeof rowSelect>;
+}>;
 
 function stored(row: Row): StoredMessageTemplate {
   return {

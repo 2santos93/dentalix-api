@@ -14,7 +14,10 @@ import {
   type PatientImportStatus,
   type Sex,
 } from '@prisma/client';
-import { staffDisplayName, staffNameSelect } from '../../../shared/staff/staff-display-name';
+import {
+  staffDisplayName,
+  staffNameSelect,
+} from '../../../shared/staff/staff-display-name';
 import {
   phoneRegionOrNull,
   type PhoneRegion,

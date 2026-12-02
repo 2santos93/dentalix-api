@@ -12,7 +12,10 @@ import type {
   AnamnesisReviewState,
   MedicalAlertsRepository,
 } from '../../domain/ports/medical-alerts-repository.port';
-import { membershipNameSelect, membershipDisplayName } from '../../../../shared/staff/staff-display-name';
+import {
+  membershipNameSelect,
+  membershipDisplayName,
+} from '../../../../shared/staff/staff-display-name';
 
 interface ReviewStateRow {
   patientId: string;

@@ -50,7 +50,10 @@ import type {
   LocationCalendarInfo,
   NewLabOrderInput,
 } from '../domain/ports/lab-repository.port';
-import { membershipNameSelect, membershipDisplayName } from '../../../shared/staff/staff-display-name';
+import {
+  membershipNameSelect,
+  membershipDisplayName,
+} from '../../../shared/staff/staff-display-name';
 
 /** Un `@db.Date` llega como medianoche UTC: su día civil es el de UTC. */
 const day = (value: Date): string => value.toISOString().slice(0, 10);

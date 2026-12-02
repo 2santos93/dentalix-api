@@ -28,7 +28,10 @@ import type {
   SlotOfferResolution,
 } from '../../domain/ports/slot-offer-repository.port';
 import { recallOnAppointmentBookedInTx } from '../../../recall/infrastructure/recall-from-appointment';
-import { membershipNameSelect, membershipDisplayName } from '../../../../shared/staff/staff-display-name';
+import {
+  membershipNameSelect,
+  membershipDisplayName,
+} from '../../../../shared/staff/staff-display-name';
 
 const MINUTE = 60_000;
 

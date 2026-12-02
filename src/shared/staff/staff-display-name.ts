@@ -35,8 +35,12 @@ export interface StaffNameRow {
 
 /** Nombre efectivo de un usuario leído con `staffNameSelect`. */
 export function staffDisplayName(user: StaffNameRow): string;
-export function staffDisplayName(user: StaffNameRow | null | undefined): string | null;
-export function staffDisplayName(user: StaffNameRow | null | undefined): string | null {
+export function staffDisplayName(
+  user: StaffNameRow | null | undefined,
+): string | null;
+export function staffDisplayName(
+  user: StaffNameRow | null | undefined,
+): string | null {
   if (!user) return null;
   return user.memberships[0]?.displayName ?? user.fullName;
 }
@@ -57,8 +61,12 @@ export interface MembershipNameRow {
 
 /** Nombre efectivo de una membresía leída con `membershipNameSelect`. */
 export function membershipDisplayName(m: MembershipNameRow): string;
-export function membershipDisplayName(m: MembershipNameRow | null | undefined): string | null;
-export function membershipDisplayName(m: MembershipNameRow | null | undefined): string | null {
+export function membershipDisplayName(
+  m: MembershipNameRow | null | undefined,
+): string | null;
+export function membershipDisplayName(
+  m: MembershipNameRow | null | undefined,
+): string | null {
   if (!m) return null;
   return m.displayName ?? m.user.fullName;
 }

@@ -5,7 +5,10 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { staffDisplayName, staffNameSelect } from '../../../../shared/staff/staff-display-name';
+import {
+  staffDisplayName,
+  staffNameSelect,
+} from '../../../../shared/staff/staff-display-name';
 import { PrismaService } from '../../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../../shared/tenancy/tenant-context.service';
 import { resolveDefaultLocationId } from '../../../../shared/locations/default-location';
@@ -242,7 +245,9 @@ export class PrismaPatientCoverageRepository implements PatientCoverageRepositor
         where: { id, patientId, deletedAt: null },
         include: COVERAGE_INCLUDE,
       });
-      return row ? toEntity(row, await verifierNames(tx, this.requireTenantId(), [row])) : null;
+      return row
+        ? toEntity(row, await verifierNames(tx, this.requireTenantId(), [row]))
+        : null;
     });
   }
 

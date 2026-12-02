@@ -32,7 +32,10 @@ import type {
   PostOpEmailStatus,
   PostOpPublicDeliveryView,
 } from '../../domain/ports/post-op-delivery-repository.port';
-import { membershipNameSelect, membershipDisplayName } from '../../../../shared/staff/staff-display-name';
+import {
+  membershipNameSelect,
+  membershipDisplayName,
+} from '../../../../shared/staff/staff-display-name';
 
 // Más recientes primero; `id` desempata para que el orden sea estable.
 const NEWEST_FIRST = [

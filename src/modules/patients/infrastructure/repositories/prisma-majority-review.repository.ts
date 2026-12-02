@@ -11,7 +11,10 @@ import type {
   NewMajorityReview,
 } from '../../domain/ports/majority-review-repository.port';
 import { loadNoticeSettings } from '../notices/notice-context';
-import { membershipNameSelect, membershipDisplayName } from '../../../../shared/staff/staff-display-name';
+import {
+  membershipNameSelect,
+  membershipDisplayName,
+} from '../../../../shared/staff/staff-display-name';
 
 const civilDay = (d: Date): string => d.toISOString().slice(0, 10);
 

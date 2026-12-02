@@ -32,7 +32,10 @@ import {
   FROZEN_RATE_SELECT,
   frozenRateOf,
 } from '../../../payments/infrastructure/repositories/frozen-exchange-rate.mapper';
-import { membershipNameSelect, membershipDisplayName } from '../../../../shared/staff/staff-display-name';
+import {
+  membershipNameSelect,
+  membershipDisplayName,
+} from '../../../../shared/staff/staff-display-name';
 
 // Mismo "facturable" que GetPlanBalanceUseCase: un ítem PROPOSED aún no se debe.
 const BILLABLE_ITEM_STATUSES: TreatmentPlanItemStatus[] = [

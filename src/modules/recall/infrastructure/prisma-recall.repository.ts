@@ -73,7 +73,10 @@ import type {
   SetPatientRecallData,
   StaffRef,
 } from '../domain/recall.entity';
-import { membershipNameSelect, membershipDisplayName } from '../../../shared/staff/staff-display-name';
+import {
+  membershipNameSelect,
+  membershipDisplayName,
+} from '../../../shared/staff/staff-display-name';
 
 const RECALL_TYPE_AUDIT = { resourceType: 'RECALL_TYPE' } as const;
 

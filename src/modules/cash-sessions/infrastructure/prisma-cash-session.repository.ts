@@ -58,7 +58,10 @@ import {
   lockCashAdjustmentAssignment,
   lockOpenSessionOf,
 } from './payment-cash-session';
-import { membershipNameSelect, membershipDisplayName } from '../../../shared/staff/staff-display-name';
+import {
+  membershipNameSelect,
+  membershipDisplayName,
+} from '../../../shared/staff/staff-display-name';
 
 type Tx = Prisma.TransactionClient;
 

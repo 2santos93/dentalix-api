@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { staffDisplayName, staffNameSelect } from '../../../../shared/staff/staff-display-name';
+import {
+  staffDisplayName,
+  staffNameSelect,
+} from '../../../../shared/staff/staff-display-name';
 import { PrismaService } from '../../../../shared/prisma/prisma.service';
 import { resolveLocationTimeZones } from '../../../../shared/locations/location-time-zone';
 import { locationRegionalOrNull } from '../../../../shared/locations/location-regional';
