@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { staffDisplayName, staffNameSelect } from '../../../shared/staff/staff-display-name';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import {
@@ -21,26 +22,28 @@ import type {
   WaiveFeeInput,
 } from '../domain/ports/cancellation-fee-repository.port';
 
-const FEE_SELECT = {
-  id: true,
-  status: true,
-  amount: true,
-  currency: true,
-  planItemId: true,
-  waiveReason: true,
-  policyVersionId: true,
-  createdAt: true,
-  voidedAt: true,
-  voidReason: true,
-  planItem: {
-    select: { planId: true, deletedAt: true, price: true, discount: true },
-  },
-  createdBy: { select: { fullName: true } },
-  voidedBy: { select: { fullName: true } },
-} as const satisfies Prisma.CancellationFeeSelect;
+function feeSelect(tenantId: string) {
+  return {
+    id: true,
+    status: true,
+    amount: true,
+    currency: true,
+    planItemId: true,
+    waiveReason: true,
+    policyVersionId: true,
+    createdAt: true,
+    voidedAt: true,
+    voidReason: true,
+    planItem: {
+      select: { planId: true, deletedAt: true, price: true, discount: true },
+    },
+    createdBy: { select: staffNameSelect(tenantId) },
+    voidedBy: { select: staffNameSelect(tenantId) },
+  } satisfies Prisma.CancellationFeeSelect;
+}
 
 type SelectedFee = Prisma.CancellationFeeGetPayload<{
-  select: typeof FEE_SELECT;
+  select: ReturnType<typeof feeSelect>;
 }>;
 
 function toRecord(fee: SelectedFee): CancellationFeeRecord {
@@ -59,14 +62,14 @@ function toRecord(fee: SelectedFee): CancellationFeeRecord {
     waiveReason: fee.waiveReason,
     policyVersionId: fee.policyVersionId,
     createdAt: fee.createdAt,
-    createdByName: fee.createdBy.fullName ?? null,
+    createdByName: staffDisplayName(fee.createdBy),
     itemAmount: itemAmount === null ? null : itemAmount.toNumber(),
     itemMismatch:
       itemAmount !== null &&
       fee.amount !== null &&
       !itemAmount.equals(fee.amount),
     voidedAt: fee.voidedAt,
-    voidedByName: fee.voidedBy?.fullName ?? null,
+    voidedByName: staffDisplayName(fee.voidedBy),
     voidReason: fee.voidReason,
   };
 }
@@ -122,7 +125,7 @@ export class PrismaCancellationFeeRepository implements CancellationFeeRepositor
                 currency: true,
               },
             },
-            cancellationFee: { select: FEE_SELECT },
+            cancellationFee: { select: feeSelect(this.requireTenantId()) },
           },
         });
         if (!appointment) return null;
@@ -321,7 +324,7 @@ export class PrismaCancellationFeeRepository implements CancellationFeeRepositor
             planItemId: item.id,
             createdById: input.createdById,
           },
-          select: FEE_SELECT,
+          select: feeSelect(this.requireTenantId()),
         });
         return { outcome: 'OK', fee: toRecord(fee) };
       });
@@ -352,7 +355,7 @@ export class PrismaCancellationFeeRepository implements CancellationFeeRepositor
             waiveReason: input.reason,
             createdById: input.createdById,
           },
-          select: FEE_SELECT,
+          select: feeSelect(this.requireTenantId()),
         });
         return { outcome: 'OK', fee: toRecord(fee) };
       });
@@ -419,7 +422,7 @@ export class PrismaCancellationFeeRepository implements CancellationFeeRepositor
         }
         const voided = await tx.cancellationFee.findUniqueOrThrow({
           where: { id: fee.id },
-          select: FEE_SELECT,
+          select: feeSelect(this.requireTenantId()),
         });
         return { outcome: 'OK', fee: toRecord(voided) };
       });

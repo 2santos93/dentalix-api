@@ -31,6 +31,7 @@ import type {
   PaymentPromiseRow,
   StaffRef,
 } from '../domain/collections.entity';
+import { membershipNameSelect, membershipDisplayName } from '../../../shared/staff/staff-display-name';
 
 const NOTE_SELECT = {
   id: true,
@@ -550,9 +551,9 @@ export class PrismaCollectionsRepository implements CollectionsRepository {
     if (ids.length === 0) return new Map();
     const members = await tx.clinicMembership.findMany({
       where: { userId: { in: ids } },
-      select: { userId: true, user: { select: { fullName: true } } },
+      select: { userId: true, ...membershipNameSelect },
     });
-    return new Map(members.map((m) => [m.userId, m.user.fullName]));
+    return new Map(members.map((m) => [m.userId, membershipDisplayName(m)]));
   }
 
   private staff(id: string, names: Map<string, string>): StaffRef {

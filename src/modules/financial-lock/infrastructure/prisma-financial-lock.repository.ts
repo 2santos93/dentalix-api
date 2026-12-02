@@ -9,6 +9,7 @@ import type { FinancialLockSettings } from '../domain/financial-lock';
 import type { FinancialLockOverrideView } from '../domain/financial-lock-settings';
 import type { FinancialLockRepository } from '../domain/ports/financial-lock-repository.port';
 import { readFinancialLock } from './financial-lock-tx';
+import { membershipNameSelect, membershipDisplayName } from '../../../shared/staff/staff-display-name';
 
 const civil = (value: Date): string => value.toISOString().slice(0, 10);
 const asDate = (day: string | null): Date | null =>
@@ -75,9 +76,9 @@ export class PrismaFinancialLockRepository implements FinancialLockRepository {
                 tenantId,
                 userId: { in: [...new Set(rows.map((r) => r.actorUserId))] },
               },
-              select: { userId: true, user: { select: { fullName: true } } },
+              select: { userId: true, ...membershipNameSelect },
             });
-      const nameOf = new Map(members.map((m) => [m.userId, m.user.fullName]));
+      const nameOf = new Map(members.map((m) => [m.userId, membershipDisplayName(m)]));
       return rows.map((row) => ({
         id: row.id,
         createdAt: row.createdAt,

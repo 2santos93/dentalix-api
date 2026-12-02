@@ -8,6 +8,7 @@ import {
   PaymentReportStatus,
   Prisma,
 } from '@prisma/client';
+import { staffDisplayName, staffNameSelect } from '../../../shared/staff/staff-display-name';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import { loadLocationZones } from '../../../shared/locations/location-time-zone';
@@ -342,34 +343,40 @@ function fullName(p: { firstName: string; lastName: string }): string {
   return `${p.firstName} ${p.lastName}`.trim();
 }
 
-const ACCOUNT_SELECT = {
-  id: true,
-  name: true,
-  currency: true,
-  amountTolerance: true,
-  active: true,
-  columnMapping: true,
-  createdAt: true,
-  paymentMethods: {
-    select: {
-      paymentMethod: {
-        select: { id: true, name: true, kind: true, requiresReference: true },
+function accountSelect(tenantId: string) {
+  return {
+    id: true,
+    name: true,
+    currency: true,
+    amountTolerance: true,
+    active: true,
+    columnMapping: true,
+    createdAt: true,
+    paymentMethods: {
+      select: {
+        paymentMethod: {
+          select: { id: true, name: true, kind: true, requiresReference: true },
+        },
       },
+      orderBy: { createdAt: 'asc' },
     },
-    orderBy: { createdAt: 'asc' },
-  },
-  imports: {
-    orderBy: { createdAt: 'desc' },
-    take: 1,
-    include: { createdBy: { select: { id: true, fullName: true } } },
-  },
-} satisfies Prisma.BankAccountSelect;
+    imports: {
+      orderBy: { createdAt: 'desc' },
+      take: 1,
+      include: { createdBy: { select: { id: true, ...staffNameSelect(tenantId) } } },
+    },
+  } satisfies Prisma.BankAccountSelect;
+}
 
 type AccountRow = Prisma.BankAccountGetPayload<{
-  select: typeof ACCOUNT_SELECT;
+  select: ReturnType<typeof accountSelect>;
 }>;
 type ImportRow = Prisma.BankStatementImportGetPayload<{
-  include: { createdBy: { select: { id: true; fullName: true } } };
+  include: {
+    createdBy: {
+      select: { id: true } & ReturnType<typeof staffNameSelect>;
+    };
+  };
 }>;
 
 function importView(row: ImportRow): BankImportView {
@@ -387,7 +394,7 @@ function importView(row: ImportRow): BankImportView {
     periodFrom: row.periodFrom ? day(row.periodFrom) : null,
     periodTo: row.periodTo ? day(row.periodTo) : null,
     createdAt: row.createdAt,
-    createdBy: { id: row.createdBy.id, name: row.createdBy.fullName },
+    createdBy: { id: row.createdBy.id, name: staffDisplayName(row.createdBy) },
   };
 }
 
@@ -485,7 +492,7 @@ export class PrismaBankReconciliationRepository {
     return this.prisma.runWithTenant(async (tx) => {
       const rows = await tx.bankAccount.findMany({
         where: { tenantId },
-        select: ACCOUNT_SELECT,
+        select: accountSelect(this.tenantId()),
         orderBy: [{ active: 'desc' }, { name: 'asc' }],
       });
       return rows.map(accountView);
@@ -497,7 +504,7 @@ export class PrismaBankReconciliationRepository {
     return this.prisma.runWithTenant(async (tx) => {
       const row = await tx.bankAccount.findFirst({
         where: { id, tenantId },
-        select: ACCOUNT_SELECT,
+        select: accountSelect(this.tenantId()),
       });
       if (!row) throw new BankAccountNotFoundError();
       return accountView(row);
@@ -605,7 +612,7 @@ export class PrismaBankReconciliationRepository {
         }
         const row = await tx.bankAccount.findFirstOrThrow({
           where: { id, tenantId },
-          select: ACCOUNT_SELECT,
+          select: accountSelect(this.tenantId()),
         });
         return accountView(row);
       });
@@ -679,7 +686,7 @@ export class PrismaBankReconciliationRepository {
         }
         const row = await tx.bankAccount.findFirstOrThrow({
           where: { id, tenantId },
-          select: ACCOUNT_SELECT,
+          select: accountSelect(this.tenantId()),
         });
         return accountView(row);
       });
@@ -698,7 +705,9 @@ export class PrismaBankReconciliationRepository {
       if (!account) throw new BankAccountNotFoundError();
       const rows = await tx.bankStatementImport.findMany({
         where: { tenantId, bankAccountId: accountId },
-        include: { createdBy: { select: { id: true, fullName: true } } },
+        include: {
+          createdBy: { select: { id: true, ...staffNameSelect(tenantId) } },
+        },
         orderBy: { createdAt: 'desc' },
         take: 50,
       });

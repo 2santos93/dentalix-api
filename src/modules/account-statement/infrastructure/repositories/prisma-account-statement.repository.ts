@@ -32,6 +32,7 @@ import {
   FROZEN_RATE_SELECT,
   frozenRateOf,
 } from '../../../payments/infrastructure/repositories/frozen-exchange-rate.mapper';
+import { membershipNameSelect, membershipDisplayName } from '../../../../shared/staff/staff-display-name';
 
 // Mismo "facturable" que GetPlanBalanceUseCase: un ítem PROPOSED aún no se debe.
 const BILLABLE_ITEM_STATUSES: TreatmentPlanItemStatus[] = [
@@ -282,10 +283,10 @@ export class PrismaAccountStatementRepository implements AccountStatementReposit
             : await tx.clinicMembership.findMany({
                 // `tenantId` además de RLS, como `patientId` en el resto.
                 where: { tenantId, userId: { in: voiderIds } },
-                select: { userId: true, user: { select: { fullName: true } } },
+                select: { userId: true, ...membershipNameSelect },
               });
         const voiderName = new Map(
-          voiders.map((m) => [m.userId, m.user.fullName]),
+          voiders.map((m) => [m.userId, membershipDisplayName(m)]),
         );
 
         // DX-110: zona de la sede de cada plan de pagos (o de la principal):

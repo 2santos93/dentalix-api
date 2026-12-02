@@ -18,6 +18,7 @@ import {
   type ManualRateInForce,
   type NewManualExchangeRate,
 } from '../../domain/ports/manual-exchange-rate-repository.port';
+import { membershipDisplayName, membershipNameSelect } from '../../../../shared/staff/staff-display-name';
 
 const ROW_SELECT = {
   id: true,
@@ -27,7 +28,7 @@ const ROW_SELECT = {
   effectiveFrom: true,
   createdById: true,
   createdAt: true,
-  createdBy: { select: { user: { select: { fullName: true } } } },
+  createdBy: { select: membershipNameSelect },
 } as const;
 
 type Row = Prisma.ManualExchangeRateGetPayload<{ select: typeof ROW_SELECT }>;
@@ -46,7 +47,7 @@ function mapToEntity(row: Row, inUse: boolean): ManualExchangeRate {
     effectiveFrom: row.effectiveFrom,
     createdBy: {
       userId: row.createdById,
-      fullName: row.createdBy.user.fullName,
+      fullName: membershipDisplayName(row.createdBy),
     },
     createdAt: row.createdAt,
     inUse,

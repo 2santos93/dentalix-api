@@ -41,6 +41,7 @@ import type {
   CommissionLineView,
   CommissionSettlementSummary,
 } from '../domain/views';
+import { membershipDisplayName, membershipNameSelect } from '../../../shared/staff/staff-display-name';
 
 /** Roles a los que se les puede poner regla: quien realiza prestaciones. */
 export const COMMISSION_PROFESSIONAL_ROLES: readonly ClinicRole[] = [
@@ -594,7 +595,7 @@ export class PrismaCommissionRepository implements CommissionRepository {
           userId: true,
           role: true,
           deletedAt: true,
-          user: { select: { fullName: true } },
+          ...membershipNameSelect,
         },
       });
       return members
@@ -604,7 +605,7 @@ export class PrismaCommissionRepository implements CommissionRepository {
             professional: {
               membershipId: m.id,
               userId: m.userId,
-              name: m.user.fullName,
+              name: membershipDisplayName(m),
               role: m.role,
               active: m.deletedAt === null,
             },
@@ -652,7 +653,7 @@ export class PrismaCommissionRepository implements CommissionRepository {
           userId: true,
           role: true,
           deletedAt: true,
-          user: { select: { fullName: true } },
+          ...membershipNameSelect,
         },
       }),
     );
@@ -660,7 +661,7 @@ export class PrismaCommissionRepository implements CommissionRepository {
     return {
       membershipId: m.id,
       userId: m.userId,
-      name: m.user.fullName,
+      name: membershipDisplayName(m),
       role: m.role,
       active: m.deletedAt === null,
     };
@@ -1028,7 +1029,7 @@ export class PrismaCommissionRepository implements CommissionRepository {
               userId: true,
               role: true,
               deletedAt: true,
-              user: { select: { fullName: true } },
+              ...membershipNameSelect,
             },
           });
     const byUser = new Map(members.map((m) => [m.userId, m]));
@@ -1039,7 +1040,7 @@ export class PrismaCommissionRepository implements CommissionRepository {
         professional: {
           userId: r.userId,
           membershipId: r.membershipId,
-          name: member?.user.fullName ?? '',
+          name: membershipDisplayName(member) ?? '',
           role: member?.role ?? ClinicRole.DENTIST,
           active: member !== undefined && member.deletedAt === null,
         },
@@ -1052,7 +1053,7 @@ export class PrismaCommissionRepository implements CommissionRepository {
         closedAt: r.closedAt,
         closedBy: {
           userId: r.closedById,
-          name: byUser.get(r.closedById)?.user.fullName ?? null,
+          name: membershipDisplayName(byUser.get(r.closedById)),
         },
         lockDateBefore: r.lockDateBefore ? civil(r.lockDateBefore) : null,
         lockDateAfter: civil(r.lockDateAfter),

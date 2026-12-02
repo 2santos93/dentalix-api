@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ConflictException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { staffDisplayName, staffNameSelect } from '../../../shared/staff/staff-display-name';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import { resolveDefaultLocationId } from '../../../shared/locations/default-location';
@@ -166,13 +167,13 @@ export class PrismaCommissionPaymentRepository implements CommissionPaymentRepos
     if (!row) return null;
     const user = await tx.user.findUnique({
       where: { id: row.userId },
-      select: { fullName: true, email: true },
+      select: { email: true, ...staffNameSelect(tenantId) },
     });
     return {
       id: row.id,
       userId: row.userId,
       membershipId: row.membershipId,
-      professionalName: user?.fullName ?? '',
+      professionalName: staffDisplayName(user) ?? '',
       professionalEmail: user?.email ?? null,
       period: { from: civil(row.periodFrom), to: civil(row.periodTo) },
     };
@@ -246,11 +247,11 @@ export class PrismaCommissionPaymentRepository implements CommissionPaymentRepos
       }),
       tx.user.findMany({
         where: { id: { in: userIds } },
-        select: { id: true, fullName: true },
+        select: { id: true, ...staffNameSelect(tenantId) },
       }),
     ]);
     const locationName = new Map(locations.map((l) => [l.id, l.name]));
-    const userName = new Map(users.map((u) => [u.id, u.fullName]));
+    const userName = new Map(users.map((u) => [u.id, staffDisplayName(u)]));
     return rows.map((r) => this.paymentViewOf(r, locationName, userName, now));
   }
 

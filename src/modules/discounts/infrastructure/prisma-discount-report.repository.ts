@@ -6,6 +6,7 @@ import {
   PriceSource,
   TreatmentPlanStatus,
 } from '@prisma/client';
+import { staffDisplayNameSql } from '../../../shared/staff/staff-display-name';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import { loadPeriodLocationZones } from '../../../shared/locations/location-time-zone';
@@ -440,12 +441,14 @@ export class PrismaDiscountReportRepository implements DiscountReportRepository 
                d."price", d."priceReduction", d."itemDiscount",
                d."discountReason" AS "reason",
                d."discountReasonNote" AS "reasonNote", d."discountById",
-               u."fullName" AS "discountByName", d."at" AS "discountAt",
+               ${staffDisplayNameSql(Prisma.sql`u."id"`, Prisma.sql`u."fullName"`, tenantId)} AS "discountByName",
+               d."at" AS "discountAt",
                d."locationId", l."name" AS "locationName",
                d."priceSource", d."agreementName", d."basePrice",
                d."agreementReduction", d."agreementUnmeasured", d."agreementAssignedById",
-               ua."fullName" AS "agreementAssignedByName",
-               d."createdById", uc."fullName" AS "createdByName"
+               ${staffDisplayNameSql(Prisma.sql`ua."id"`, Prisma.sql`ua."fullName"`, tenantId)} AS "agreementAssignedByName",
+               d."createdById",
+               ${staffDisplayNameSql(Prisma.sql`uc."id"`, Prisma.sql`uc."fullName"`, tenantId)} AS "createdByName"
           FROM d
           JOIN "patients" pa ON pa."tenantId" = ${tenantId}::uuid AND pa."id" = d."patientId"
           LEFT JOIN "dental_catalog_items" c
