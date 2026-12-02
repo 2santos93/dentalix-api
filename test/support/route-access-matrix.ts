@@ -199,6 +199,9 @@ export const PUBLIC_RATE_LIMITS: Record<string, PublicRateLimit> = {
   ),
   'GET /public/reminder-opt-outs/:token': limit('confirmation'),
   'POST /public/reminder-opt-outs/:token': limit('confirmation'),
+  // DX-126: el webhook de WhatsApp Business (Meta), por IP.
+  'GET /public/whatsapp/webhook': limit('whatsapp-webhook'),
+  'POST /public/whatsapp/webhook': limit('whatsapp-webhook'),
   'GET /public/payment-links/:token': limit(
     'payment-link',
     'payment-link-token',
@@ -333,6 +336,10 @@ export const ROUTE_ACCESS: Record<string, RouteAccess> = {
   'GET /public/appointment-confirmations/:token/calendar.ics': PUBLIC_TENANT,
   // DX-437: el paciente pide (o quita) «Avisarme si se libera un hueco antes» desde el enlace.
   'POST /public/appointment-confirmations/:token/wants-earlier': PUBLIC_TENANT,
+  // DX-126: el webhook de WhatsApp lo llama Meta, sin host de clínica: la
+  // clínica sale del número de destino y la firma HMAC de su app secret.
+  'GET /public/whatsapp/webhook': PUBLIC,
+  'POST /public/whatsapp/webhook': PUBLIC,
   // DX-128: baja de los recordatorios desde el enlace del email (el paciente).
   'GET /public/reminder-opt-outs/:token': PUBLIC_TENANT,
   'POST /public/reminder-opt-outs/:token': PUBLIC_TENANT,
@@ -1574,6 +1581,14 @@ export const ROUTE_ACCESS: Record<string, RouteAccess> = {
   // Ajustes → Recordatorios por sede (DX-026): solo ADMIN, también para leer.
   'GET /reminder-settings': ADMIN_ONLY,
   'PUT /reminder-settings/:locationId': ADMIN_ONLY,
+  // DX-126: Ajustes → Recordatorios → WhatsApp (canal, sedes y panel
+  // «Mensajes»): solo ADMIN, también para leer.
+  'GET /whatsapp/channel': ADMIN_ONLY,
+  'PUT /whatsapp/channel': ADMIN_ONLY,
+  'DELETE /whatsapp/channel': ADMIN_ONLY,
+  'GET /whatsapp/locations': ADMIN_ONLY,
+  'PUT /whatsapp/locations/:locationId': ADMIN_ONLY,
+  'GET /whatsapp/stats': ADMIN_ONLY,
   // DX-561: seguimiento automático de presupuestos por sede.
   'GET /quote-follow-up-settings': ADMIN_ONLY,
   'PUT /quote-follow-up-settings/:locationId': ADMIN_ONLY,

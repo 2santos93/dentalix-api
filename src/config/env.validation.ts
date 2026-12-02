@@ -51,6 +51,7 @@ import {
   boundedInt,
   storageDriverOf,
 } from '../shared/storage/storage-config';
+import { whatsappEnvProblems } from '../modules/whatsapp/infrastructure/whatsapp-config';
 import { platformMinYearsProblem } from '../modules/patients/domain/retention/clinical-retention-config';
 import { parseMailEncryptionKey } from '../modules/notifications/email/infrastructure/email-payload-cipher';
 import { AUDIT_MIN_RETENTION_MONTHS } from '../modules/audit/infrastructure/audit-retention-config';
@@ -889,6 +890,8 @@ export function validateEnv(env: Env): Env {
   problems.push(...providerRatesLimitsProblems(get));
   // DX-502: versión con que se componen los presupuestos nuevos.
   problems.push(...planQuoteComposeV4Problems(get));
+  // DX-126: transporte y tarifa de los recordatorios por WhatsApp.
+  problems.push(...whatsappEnvProblems(get));
 
   if (problems.length > 0) {
     throw new Error(

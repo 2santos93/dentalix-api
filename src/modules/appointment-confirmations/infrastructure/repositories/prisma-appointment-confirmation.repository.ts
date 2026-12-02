@@ -267,7 +267,18 @@ export class PrismaAppointmentConfirmationRepository implements AppointmentConfi
     });
   }
 
-  async findByTokenHash(tokenHash: string): Promise<ConfirmationLookup | null> {
+  findByTokenHash(tokenHash: string): Promise<ConfirmationLookup | null> {
+    return this.lookup({ tokenHash });
+  }
+
+  /** DX-126: por el id del enlace (botones del recordatorio de WhatsApp). */
+  findById(confirmationId: string): Promise<ConfirmationLookup | null> {
+    return this.lookup({ id: confirmationId });
+  }
+
+  private async lookup(
+    where: { tokenHash: string } | { id: string },
+  ): Promise<ConfirmationLookup | null> {
     // REPEATABLE READ: enlace y cita se leen en dos sentencias y TIENEN que
     // verse en la misma foto. En READ COMMITTED, si otra respuesta hace COMMIT
     // entre las dos lecturas se ve el enlace aún sin responder pero la cita ya
@@ -277,7 +288,7 @@ export class PrismaAppointmentConfirmationRepository implements AppointmentConfi
     return this.prisma.runWithTenant(
       async (tx) => {
         const confirmation = await tx.appointmentConfirmation.findUnique({
-          where: { tokenHash },
+          where,
           select: CONFIRMATION_SELECT,
         });
         if (!confirmation) return null;
@@ -488,6 +499,7 @@ export class PrismaAppointmentConfirmationRepository implements AppointmentConfi
             response: input.response,
             statusBefore: input.expectedStatus,
             notice: policy.notice,
+            origin: input.origin ?? 'LINK',
           }),
         );
         // Una respuesta cierra todos los enlaces vivos en el mismo COMMIT.
