@@ -50,6 +50,10 @@ import type {
   LocationCalendarInfo,
   NewLabOrderInput,
 } from '../domain/ports/lab-repository.port';
+import {
+  membershipNameSelect,
+  membershipDisplayName,
+} from '../../../shared/staff/staff-display-name';
 
 /** Un `@db.Date` llega como medianoche UTC: su día civil es el de UTC. */
 const day = (value: Date): string => value.toISOString().slice(0, 10);
@@ -149,9 +153,9 @@ async function memberNames(
   if (unique.length === 0) return new Map();
   const rows = await tx.clinicMembership.findMany({
     where: { userId: { in: unique } },
-    select: { userId: true, user: { select: { fullName: true } } },
+    select: { userId: true, ...membershipNameSelect },
   });
-  return new Map(rows.map((r) => [r.userId, r.user.fullName]));
+  return new Map(rows.map((r) => [r.userId, membershipDisplayName(r)]));
 }
 
 const ORDER_INCLUDE = {
@@ -160,7 +164,7 @@ const ORDER_INCLUDE = {
   lab: { select: { id: true, name: true } },
   service: { select: { id: true, name: true, leadTimeBusinessDays: true } },
   membership: {
-    select: { id: true, userId: true, user: { select: { fullName: true } } },
+    select: { id: true, userId: true, ...membershipNameSelect },
   },
   treatmentPlanItem: {
     select: {
@@ -677,7 +681,7 @@ export class PrismaLabRepository implements LabRepository {
             professional: {
               membershipId: row.membership.id,
               userId: row.membership.userId,
-              fullName: row.membership.user.fullName,
+              fullName: membershipDisplayName(row.membership),
             },
             description: row.description,
             toothNumbers: row.toothNumbers,
@@ -815,7 +819,7 @@ export class PrismaLabRepository implements LabRepository {
           select: {
             professionalLicense: true,
             professionalSpecialty: true,
-            user: { select: { fullName: true } },
+            ...membershipNameSelect,
           },
         }),
         tx.patient.findFirstOrThrow({
@@ -851,7 +855,7 @@ export class PrismaLabRepository implements LabRepository {
             : null,
         },
         professional: {
-          fullName: membership.user.fullName,
+          fullName: membershipDisplayName(membership),
           license: membership.professionalLicense?.trim() || null,
           specialty: membership.professionalSpecialty?.trim() || null,
         },

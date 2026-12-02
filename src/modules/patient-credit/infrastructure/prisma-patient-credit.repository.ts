@@ -57,6 +57,12 @@ import type {
   RefundReceiptSnapshot,
 } from '../domain/ports/patient-credit-repository.port';
 import { isPlanBillable } from '../../treatment-plans/domain/plan-status-machine';
+import {
+  membershipDisplayName,
+  membershipNameSelect,
+  staffDisplayName,
+  staffNameSelect,
+} from '../../../shared/staff/staff-display-name';
 
 type Tx = Prisma.TransactionClient;
 
@@ -567,7 +573,7 @@ export class PrismaPatientCreditRepository implements PatientCreditRepository {
           }),
           tx.user.findUnique({
             where: { id: input.userId },
-            select: { fullName: true },
+            select: staffNameSelect(tenantId),
           }),
         ]);
         if (!location.receiptPrefix) {
@@ -624,7 +630,7 @@ export class PrismaPatientCreditRepository implements PatientCreditRepository {
           }),
           creditBefore: fromCents(plan.creditCents),
           creditAfter: fromCents(plan.creditCents - input.amountCents),
-          refundedBy: { id: input.userId, fullName: user?.fullName ?? null },
+          refundedBy: { id: input.userId, fullName: staffDisplayName(user) },
           cashSessionId,
         };
 
@@ -800,9 +806,11 @@ export class PrismaPatientCreditRepository implements PatientCreditRepository {
             ? []
             : await tx.clinicMembership.findMany({
                 where: { tenantId, userId: { in: authorIds } },
-                select: { userId: true, user: { select: { fullName: true } } },
+                select: { userId: true, ...membershipNameSelect },
               });
-        const nameOf = new Map(authors.map((m) => [m.userId, m.user.fullName]));
+        const nameOf = new Map(
+          authors.map((m) => [m.userId, membershipDisplayName(m)]),
+        );
         return {
           transfers: transfers.map((t) => ({
             ...toTransfer(t),

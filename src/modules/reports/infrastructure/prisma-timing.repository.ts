@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { staffDisplayNameSql } from '../../../shared/staff/staff-display-name';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import type { AllowedLocations } from '../../../shared/tenancy/location-access';
@@ -291,7 +292,8 @@ export class PrismaTimingRepository implements TimingRepository {
     const rows = await this.prisma.runWithTenant(
       (tx) =>
         tx.$queryRaw<TimingProfessionalOption[]>`
-        SELECT DISTINCT m."userId", u."fullName"
+        SELECT DISTINCT m."userId",
+               ${staffDisplayNameSql(Prisma.sql`u."id"`, Prisma.sql`u."fullName"`, Prisma.sql`m."tenantId"`)} AS "fullName"
           FROM "clinic_memberships" m
           JOIN "users" u ON u."id" = m."userId"
          WHERE m."tenantId" = ${tenantId}::uuid
@@ -446,7 +448,8 @@ export class PrismaTimingRepository implements TimingRepository {
           userIds.length === 0
             ? []
             : await tx.$queryRaw<{ id: string; fullName: string }[]>`
-          SELECT u."id", u."fullName" FROM "users" u
+          SELECT u."id", ${staffDisplayNameSql(Prisma.sql`u."id"`, Prisma.sql`u."fullName"`, tenantId)} AS "fullName"
+            FROM "users" u
            WHERE u."id" = ANY(${userIds}::uuid[])`;
 
         const typeIds = [

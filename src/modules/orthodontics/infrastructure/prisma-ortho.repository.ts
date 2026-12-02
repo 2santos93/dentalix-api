@@ -48,6 +48,10 @@ import {
   realizeRetentionIn,
   realizeVisitChargeIn,
 } from './prisma-ortho-billing';
+import {
+  membershipNameSelect,
+  membershipDisplayName,
+} from '../../../shared/staff/staff-display-name';
 
 /** Un `@db.Date` llega como medianoche UTC: su día civil es el de UTC. */
 const day = (value: Date): string => value.toISOString().slice(0, 10);
@@ -128,9 +132,9 @@ async function memberNames(
   if (unique.length === 0) return new Map();
   const rows = await tx.clinicMembership.findMany({
     where: { userId: { in: unique } },
-    select: { userId: true, user: { select: { fullName: true } } },
+    select: { userId: true, ...membershipNameSelect },
   });
-  return new Map(rows.map((r) => [r.userId, r.user.fullName]));
+  return new Map(rows.map((r) => [r.userId, membershipDisplayName(r)]));
 }
 
 /**
@@ -311,7 +315,8 @@ export function orthoFollowUpSql(
        ORDER BY ${order(Prisma.raw('f'))}
        LIMIT ${p.pageSize} OFFSET ${offset}
     )
-    SELECT t."total", pg.*, u."fullName" AS "providerName"
+    SELECT t."total", pg.*,
+           COALESCE(m."displayName", u."fullName") AS "providerName"
       FROM (SELECT count(*)::int AS "total" FROM f) t
       LEFT JOIN page pg ON true
       LEFT JOIN "clinic_memberships" m

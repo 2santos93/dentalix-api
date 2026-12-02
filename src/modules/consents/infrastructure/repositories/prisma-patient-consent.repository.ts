@@ -4,6 +4,10 @@ import {
 } from '../../../../shared/storage/clinic-logo-url';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import {
+  staffDisplayName,
+  staffNameSelect,
+} from '../../../../shared/staff/staff-display-name';
 import { PrismaService } from '../../../../shared/prisma/prisma.service';
 import { loadDocumentRegional } from '../../../../shared/locations/document-regional';
 import { TenantContextService } from '../../../../shared/tenancy/tenant-context.service';
@@ -206,7 +210,7 @@ export class PrismaPatientConsentRepository implements PatientConsentRepository 
           }),
           tx.user.findFirst({
             where: { id: params.professionalUserId },
-            select: { fullName: true },
+            select: staffNameSelect(tenantId),
           }),
           resolveReferenceLocation(
             tx,
@@ -254,7 +258,7 @@ export class PrismaPatientConsentRepository implements PatientConsentRepository 
         return {
           patient: { ...rest, docType: documentType },
           clinicName: tenant?.name ?? '',
-          professionalName: user?.fullName ?? UNKNOWN_PROFESSIONAL,
+          professionalName: staffDisplayName(user) ?? UNKNOWN_PROFESSIONAL,
           timeZone: location.timeZone,
           location: {
             id: location.id,

@@ -21,6 +21,10 @@ import {
 } from './prisma-clinical-entry-addendum.repository';
 import { licenseSnapshot } from '../../domain/author-license';
 import type { IdempotentRecord } from '../../../../shared/validation/idempotent-create';
+import {
+  membershipNameSelect,
+  membershipDisplayName,
+} from '../../../../shared/staff/staff-display-name';
 
 /**
  * DX-540: registro profesional vigente del usuario en la clínica de `tx` (la
@@ -109,9 +113,9 @@ async function providerNamesOf(
   if (ids.length === 0) return new Map();
   const memberships = await tx.clinicMembership.findMany({
     where: { userId: { in: ids } },
-    select: { userId: true, user: { select: { fullName: true } } },
+    select: { userId: true, ...membershipNameSelect },
   });
-  return new Map(memberships.map((m) => [m.userId, m.user.fullName]));
+  return new Map(memberships.map((m) => [m.userId, membershipDisplayName(m)]));
 }
 
 @Injectable()

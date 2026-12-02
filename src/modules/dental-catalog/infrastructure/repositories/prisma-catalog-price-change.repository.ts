@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { CatalogKind, Prisma } from '@prisma/client';
+import {
+  staffDisplayName,
+  staffNameSelect,
+} from '../../../../shared/staff/staff-display-name';
 import { PrismaService } from '../../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../../shared/tenancy/tenant-context.service';
 import { decimalAmountText } from '../../../../shared/money/decimal-text';
@@ -205,7 +209,7 @@ export class PrismaCatalogPriceChangeRepository implements CatalogPriceChangeRep
         where: { tenantId, catalogItemId },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         take: limit,
-        include: { actor: { select: { fullName: true } } },
+        include: { actor: { select: staffNameSelect(tenantId) } },
       });
       return rows.map((row) => ({
         id: row.id,
@@ -213,7 +217,7 @@ export class PrismaCatalogPriceChangeRepository implements CatalogPriceChangeRep
         newPrice: row.newPrice,
         batchId: row.batchId,
         actorUserId: row.actorUserId,
-        actorName: row.actor.fullName,
+        actorName: staffDisplayName(row.actor),
         createdAt: row.createdAt,
       }));
     });

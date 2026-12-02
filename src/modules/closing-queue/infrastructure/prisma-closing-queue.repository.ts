@@ -4,6 +4,7 @@ import {
   type AppointmentStatus,
   type ToothSurface,
 } from '@prisma/client';
+import { staffDisplayNameSql } from '../../../shared/staff/staff-display-name';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import type { AllowedLocations } from '../../../shared/tenancy/location-access';
@@ -57,7 +58,8 @@ interface TreatmentSqlRow extends AppointmentSqlRow {
 const APPOINTMENT_COLUMNS = Prisma.sql`
   a."id" AS "appointmentId", a."patientId", p."firstName", p."lastName",
   a."start", a."end", a."status", a."locationId", l."name" AS "locationName",
-  l."timeZone", a."providerId" AS "professionalId", u."fullName" AS "professionalName",
+  l."timeZone", a."providerId" AS "professionalId",
+  ${staffDisplayNameSql(Prisma.sql`u."id"`, Prisma.sql`u."fullName"`, Prisma.sql`a."tenantId"`)} AS "professionalName",
   count(*) OVER () AS "total"`;
 
 const APPOINTMENT_JOINS = Prisma.sql`
@@ -262,7 +264,8 @@ export class PrismaClosingQueueRepository implements ClosingQueueRepository {
     const rows = await this.prisma.runWithTenant(
       (tx) => tx.$queryRaw<KeptOverbookSqlRow[]>`
       SELECT ${APPOINTMENT_COLUMNS},
-             k."occurredAt" AS "keptAt", ku."fullName" AS "keptByName"
+             k."occurredAt" AS "keptAt",
+             ${staffDisplayNameSql(Prisma.sql`ku."id"`, Prisma.sql`ku."fullName"`, Prisma.sql`a."tenantId"`)} AS "keptByName"
         FROM "appointments" a
         ${APPOINTMENT_JOINS}
         JOIN LATERAL (

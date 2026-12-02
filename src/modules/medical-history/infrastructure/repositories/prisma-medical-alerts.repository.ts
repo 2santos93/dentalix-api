@@ -12,6 +12,10 @@ import type {
   AnamnesisReviewState,
   MedicalAlertsRepository,
 } from '../../domain/ports/medical-alerts-repository.port';
+import {
+  membershipNameSelect,
+  membershipDisplayName,
+} from '../../../../shared/staff/staff-display-name';
 
 interface ReviewStateRow {
   patientId: string;
@@ -227,8 +231,8 @@ export class PrismaMedicalAlertsRepository implements MedicalAlertsRepository {
     const membership = await tx.clinicMembership.findFirst({
       where: { userId },
       orderBy: { createdAt: 'desc' },
-      select: { user: { select: { fullName: true } } },
+      select: membershipNameSelect,
     });
-    return membership?.user.fullName ?? null;
+    return membershipDisplayName(membership);
   }
 }

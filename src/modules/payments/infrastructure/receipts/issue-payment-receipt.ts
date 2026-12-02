@@ -2,6 +2,10 @@ import { readCurrencyTexts } from '../../../../shared/format/currency-text';
 import { locationRegionalOrNull } from '../../../../shared/locations/location-regional';
 import { Prisma } from '@prisma/client';
 import {
+  staffDisplayName,
+  staffNameSelect,
+} from '../../../../shared/staff/staff-display-name';
+import {
   buildReceiptSnapshot,
   type ReceiptPlanBalance,
   type ReceiptSplitLine,
@@ -151,7 +155,7 @@ export async function issuePaymentReceipt(
       payment.createdById
         ? tx.user.findUnique({
             where: { id: payment.createdById },
-            select: { id: true, fullName: true },
+            select: { id: true, ...staffNameSelect(payment.tenantId) },
           })
         : Promise.resolve(null),
     ]);
@@ -214,7 +218,10 @@ export async function issuePaymentReceipt(
           }
         : null,
       planBalance,
-      cashier,
+      // SEC-015-bis: la foto congela el nombre visible en la clínica.
+      cashier: cashier
+        ? { id: cashier.id, fullName: staffDisplayName(cashier) }
+        : null,
       split: payment.split ?? null,
       // DX-570: recibido, aplicado y vuelto, con su tasa y su día.
       cashChange: receiptCashChangeOf(payment),

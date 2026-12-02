@@ -21,6 +21,10 @@ import type {
   RequestOutcome,
   StartedExport,
 } from '../domain/ports/clinic-export-repository.port';
+import {
+  membershipNameSelect,
+  membershipDisplayName,
+} from '../../../shared/staff/staff-display-name';
 
 const ACTIVE = ['PENDING', 'RUNNING'] as const;
 
@@ -190,9 +194,11 @@ export class PrismaClinicExportRepository implements ClinicExportRepository {
       // Solo nombres de miembros de ESTA clínica (membresías bajo RLS).
       const members = await tx.clinicMembership.findMany({
         where: { tenantId, userId: { in: userIds } },
-        select: { userId: true, user: { select: { fullName: true } } },
+        select: { userId: true, ...membershipNameSelect },
       });
-      const names = new Map(members.map((m) => [m.userId, m.user.fullName]));
+      const names = new Map(
+        members.map((m) => [m.userId, membershipDisplayName(m)]),
+      );
       return rows.map((r): ClinicExportRecord => ({
         id: r.id,
         status: r.status,
@@ -377,6 +383,7 @@ export class PrismaClinicExportRepository implements ClinicExportRepository {
         },
         select: {
           userId: true,
+          displayName: true,
           user: { select: { fullName: true, email: true } },
         },
         orderBy: { createdAt: 'asc' },
@@ -384,7 +391,7 @@ export class PrismaClinicExportRepository implements ClinicExportRepository {
     );
     return rows.map((r) => ({
       userId: r.userId,
-      fullName: r.user.fullName,
+      fullName: membershipDisplayName(r),
       email: r.user.email,
     }));
   }

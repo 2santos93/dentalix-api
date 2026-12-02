@@ -28,6 +28,10 @@ import {
   recordLockOverride,
 } from '../../../financial-lock/infrastructure/financial-lock-tx';
 import { loadTenantZones } from '../../../../shared/locations/reference-location';
+import {
+  membershipNameSelect,
+  membershipDisplayName,
+} from '../../../../shared/staff/staff-display-name';
 
 /** DX-091: sede del plan (`null` = la principal) y su zona. */
 interface PlanSite {
@@ -269,12 +273,13 @@ export class PrismaPaymentPlanRepository implements PaymentPlanRepository {
         ? await tx.clinicMembership.findMany({
             where: { userId: { in: authorIds } },
             orderBy: { createdAt: 'desc' },
-            select: { userId: true, user: { select: { fullName: true } } },
+            select: { userId: true, ...membershipNameSelect },
           })
         : [];
       const nameOf = new Map<string, string>();
       for (const m of memberships) {
-        if (!nameOf.has(m.userId)) nameOf.set(m.userId, m.user.fullName);
+        if (!nameOf.has(m.userId))
+          nameOf.set(m.userId, membershipDisplayName(m));
       }
       return rows.map((r) => ({
         id: r.id,
