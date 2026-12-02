@@ -52,3 +52,32 @@ describe('safe-stack', () => {
     expect(stackWithoutMessage(error)).toBe('Error');
   });
 });
+
+describe('reportableStack / reportableError (DX-087)', () => {
+  const { reportableError, reportableStack } =
+    jest.requireActual<typeof import('./safe-stack')>('./safe-stack');
+
+  it('quita todas las líneas del mensaje, también las que empiezan por «at»', () => {
+    const error = new Error('fallo\n    at Juan Pérez (V-12345678)');
+    const stack = reportableStack(error);
+    expect(stack.split('\n')[0]).toBe('Error');
+    expect(stack).not.toContain('Juan');
+    expect(stack).toMatch(/\n\s+at .+:\d+:\d+\)?/);
+  });
+
+  it('si el mensaje cambió tras crear el error, solo deja líneas con forma de marco real', () => {
+    const error = new Error('original');
+    error.stack = `Error: otro\n    at Juan Pérez (V-12345678)\n    at save (/app/x.js:1:2)`;
+    expect(reportableStack(error)).toBe('Error\n    at save (/app/x.js:1:2)');
+  });
+
+  it('la copia no lleva mensaje y trata igual la causa', () => {
+    const copy = reportableError(
+      new TypeError('Juan', { cause: new Error('Pérez\n    at Ana (V-1)') }),
+    );
+    expect(copy).toMatchObject({ name: 'TypeError', message: '' });
+    expect((copy.cause as Error).message).toBe('');
+    expect((copy.cause as Error).stack).not.toContain('Ana');
+    expect(reportableError('texto').name).toBe('NonError');
+  });
+});

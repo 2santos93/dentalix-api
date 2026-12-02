@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { reportAlert } from '../../../shared/observability/error-reporting/error-reporter';
 import { JobQueue } from '../../jobs/application/job-queue.service';
 import type { JobContext } from '../../jobs/domain/job';
 import {
@@ -269,6 +270,8 @@ export class RecheckDomain {
     };
     if (saved.status === 'DISABLED') {
       this.logger.warn({ event: 'domains.disabled', ...fields });
+      // DX-087 (OPS-033): una desactivación siempre avisa (sin DSN, nada).
+      reportAlert('domains.disabled', fields);
     } else {
       this.logger.warn({ event: 'domains.recheck_failed', ...fields });
     }

@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import * as errorReporter from '../../../shared/observability/error-reporting/error-reporter';
 import { DomainRecheckSweep, RecheckDomain } from './domain-recheck';
 import type { JobQueue } from '../../jobs/application/job-queue.service';
 import {
@@ -155,6 +156,27 @@ describe('re-verificación periódica de dominios (SEC-009, unidad)', () => {
     // Un DISABLED ya no entra en el barrido.
     await round();
     expect(store.rows.find((r) => r.id === row.id)?.failedChecks).toBe(3);
+  });
+
+  it('DX-087 (OPS-033): la desactivación avisa al servicio de errores con ids y la cuenta, sin el host; los fallos previos no', async () => {
+    const alert = jest
+      .spyOn(errorReporter, 'reportAlert')
+      .mockImplementation(() => undefined);
+    const { dns, round, verified } = setup(2);
+    const row = verified(A, 'citas.a.com');
+    dns.records.delete(txt(row.host));
+    await round();
+    expect(alert).not.toHaveBeenCalled();
+    await round();
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(alert).toHaveBeenCalledWith('domains.disabled', {
+      domainId: row.id,
+      tenantId: A,
+      failedChecks: 2,
+      maxFailures: 2,
+    });
+    expect(JSON.stringify(alert.mock.calls)).not.toContain('citas.a.com');
+    alert.mockRestore();
   });
 
   it('N es configurable (1 = a la primera)', async () => {

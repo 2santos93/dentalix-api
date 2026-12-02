@@ -1,4 +1,5 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
+import { ErrorReportingShutdown } from './shared/observability/error-reporting/error-reporting-shutdown';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { HealthController } from './health/health.controller';
@@ -251,7 +252,8 @@ import { TenantHostMiddleware } from './shared/tenancy/tenant-host.middleware';
     OnboardingModule,
   ],
   controllers: [AppController, HealthController],
-  providers: [AppService, ShutdownState],
+  // DX-087: vacía la cola del servicio de errores al cerrar.
+  providers: [AppService, ShutdownState, ErrorReportingShutdown],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {

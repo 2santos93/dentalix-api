@@ -8,6 +8,20 @@ import { setupSwagger, swaggerEnabled } from './config/swagger';
 import { parseAppRole } from './modules/jobs/infrastructure/jobs-config';
 import { AppLogger } from './shared/observability/app-logger';
 import { loadLogConfig } from './shared/observability/log-config';
+import {
+  initErrorReporting,
+  loadErrorReportingConfig,
+} from './shared/observability/error-reporting/error-reporter';
+
+/**
+ * DX-087: servicio de errores con la configuración ya validada (validateEnv
+ * corre al crear la app). Sin `SENTRY_DSN` no carga ni inicializa nada.
+ */
+async function startErrorReporting(config: ConfigService): Promise<void> {
+  await initErrorReporting(
+    loadErrorReportingConfig((key) => config.get<string>(key)),
+  );
+}
 
 /**
  * Proceso WORKER (DX-085, `APP_ROLE=worker`): la misma imagen y el mismo
@@ -26,6 +40,7 @@ async function bootstrapWorker(): Promise<void> {
       loadLogConfig((key) => app.get(ConfigService).get<string>(key)),
     ),
   );
+  await startErrorReporting(app.get(ConfigService));
   app.enableShutdownHooks();
 }
 
@@ -34,8 +49,9 @@ async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule, { bufferLogs: true });
   // Observabilidad, seguridad, límites de cuerpo, prefijo y validación: lo
   // mismo que montan los e2e (ver configure-app.ts).
-  configureApp(app);
   const config = app.get(ConfigService);
+  await startErrorReporting(config);
+  configureApp(app);
   if (swaggerEnabled((key) => config.get<string>(key))) setupSwagger(app);
   // SIGTERM/SIGINT (DX-083): readiness 503, drenado, cierre del servidor HTTP
   // con las peticiones en vuelo terminadas y, después, app.close(): el

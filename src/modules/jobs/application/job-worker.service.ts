@@ -15,6 +15,11 @@ import { JOBS_CONFIG } from '../infrastructure/jobs-config';
 import type { JobsConfig } from '../infrastructure/jobs-config';
 import { JobRegistry } from './job-registry';
 import { WorkerLiveness } from './worker-liveness';
+import { reportAlert } from '../../../shared/observability/error-reporting/error-reporter';
+import {
+  POLL_FAILED_ALERT_AFTER_MS,
+  SustainedFailureAlarm,
+} from './sustained-failure-alarm';
 
 /** Tope de filas que failExhausted cierra por vuelta. */
 const EXHAUSTED_BATCH = 100;
@@ -65,6 +70,10 @@ export class JobWorker implements OnApplicationBootstrap, OnModuleDestroy {
   private stopping = false;
   /** Liveness del bucle (DX-220): la lee la sonda del worker. */
   readonly liveness: WorkerLiveness;
+  /** DX-087: `jobs.poll_failed` sostenido más de 2 min → aviso. */
+  private readonly pollAlarm = new SustainedFailureAlarm(
+    POLL_FAILED_ALERT_AFTER_MS,
+  );
 
   constructor(
     private readonly registry: JobRegistry,
@@ -240,14 +249,23 @@ export class JobWorker implements OnApplicationBootstrap, OnModuleDestroy {
         });
         this.inFlight.add(running);
       }
+      this.pollAlarm.succeeded();
       // Si había más trabajo del que cabía, la siguiente vuelta va enseguida.
       return claimed.length === free ? 0 : this.config.pollIntervalMs;
     } catch (err) {
       // La BD caída no tumba el worker: lo intenta en la siguiente vuelta.
-      this.logger.warn({
-        event: 'jobs.poll_failed',
-        error: describeJobError(err),
-      });
+      const error = describeJobError(err);
+      this.logger.warn({ event: 'jobs.poll_failed', error });
+      // DX-087 (OPS-029): un fallo que dura más de 2 min avisa al servicio
+      // de errores, una vez por episodio (sin DSN no hace nada).
+      const failingForMs = this.pollAlarm.failed(Date.now());
+      if (failingForMs !== null) {
+        reportAlert(
+          'jobs.poll_failed',
+          { workerId: this.config.workerId, failingForMs, error },
+          'error',
+        );
+      }
       return this.config.pollIntervalMs;
     } finally {
       this.liveness.loopFinished();

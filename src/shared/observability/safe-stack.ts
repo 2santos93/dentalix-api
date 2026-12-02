@@ -16,3 +16,49 @@ export function stackWithoutMessage(
 ): string {
   return [header, ...stackFrames(error)].join('\n');
 }
+
+/**
+ * Un marco real de V8: termina en `:línea:columna` (con o sin paréntesis),
+ * o es `native` / `<anonymous>`. Una línea del mensaje que empiece por «at»
+ * («at Juan Pérez (V-12345678)») no lo cumple.
+ */
+const REAL_FRAME = /^\s+at (?:.+ \()?(?:.+:\d+:\d+|native|<anonymous>)\)?$/;
+
+/**
+ * DX-087: stack apto para el servicio de errores. Más estricto que
+ * `stackWithoutMessage`: primero quita la cabecera entera («Nombre:
+ * mensaje», con TODAS las líneas del mensaje, aunque alguna empiece por
+ * «at»), y después se queda solo con las líneas con forma de marco real.
+ */
+export function reportableStack(error: Error): string {
+  let lines = (error.stack ?? '').split('\n');
+  const header = (
+    error.message ? `${error.name}: ${error.message}` : error.name
+  ).split('\n');
+  if (header.every((line, i) => lines[i] === line)) {
+    lines = lines.slice(header.length);
+  }
+  return [error.name, ...lines.filter((line) => REAL_FRAME.test(line))].join(
+    '\n',
+  );
+}
+
+/**
+ * Copia del error para el servicio de errores (DX-087): mismo nombre, SIN
+ * mensaje, con `reportableStack` y la cadena `cause` tratada igual (hasta 5
+ * niveles). El SDK no ve nunca el mensaje ni sus líneas.
+ */
+export function reportableError(error: unknown, depth = 0): Error {
+  const copy = new Error('');
+  if (!(error instanceof Error)) {
+    copy.name = 'NonError';
+    copy.stack = copy.name;
+    return copy;
+  }
+  copy.name = error.name;
+  copy.stack = reportableStack(error);
+  if (error.cause !== undefined && depth < 5) {
+    copy.cause = reportableError(error.cause, depth + 1);
+  }
+  return copy;
+}
