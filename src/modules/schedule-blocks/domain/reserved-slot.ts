@@ -163,3 +163,46 @@ export function reservedBlockShapeError(
   }
   return null;
 }
+
+interface Span {
+  start: Date;
+  end: Date;
+}
+
+const OPENING_STEP_MS = 5 * 60 * 1000;
+
+/**
+ * DX-471: «Buscar hueco» para quien puede saltarse la reserva. Por cada
+ * reservado sin liberar, el hueco que empieza en él (o ahora, si ya empezó;
+ * alineado a 5 min) dentro de los huecos calculados SIN la reserva
+ * (`relaxed`), si cabe la duración. Van marcados `reserved: true`: agendarlos
+ * pide motivo («Agendar igualmente»).
+ */
+export function reservedOpeningsWithin(
+  relaxed: readonly Span[],
+  pending: readonly Span[],
+  durationMinutes: number,
+  now: Date,
+): (Span & { reserved: true })[] {
+  const durationMs = durationMinutes * 60 * 1000;
+  const notBefore =
+    Math.ceil(now.getTime() / OPENING_STEP_MS) * OPENING_STEP_MS;
+  const out: (Span & { reserved: true })[] = [];
+  const seen = new Set<number>();
+  for (const block of [...pending].sort(
+    (a, b) => a.start.getTime() - b.start.getTime(),
+  )) {
+    const start = Math.max(
+      Math.ceil(block.start.getTime() / OPENING_STEP_MS) * OPENING_STEP_MS,
+      notBefore,
+    );
+    if (start >= block.end.getTime() || seen.has(start)) continue;
+    const gap = relaxed.find(
+      (g) => g.start.getTime() <= start && start < g.end.getTime(),
+    );
+    if (!gap || gap.end.getTime() - start < durationMs) continue;
+    seen.add(start);
+    out.push({ start: new Date(start), end: gap.end, reserved: true });
+  }
+  return out;
+}

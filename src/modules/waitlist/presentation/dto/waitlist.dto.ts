@@ -306,4 +306,18 @@ export class ScheduleFromWaitlistDto {
   @IsString()
   @MaxLength(2000)
   notes?: string;
+
+  @ApiPropertyOptional({
+    minLength: 5,
+    maxLength: 300,
+    description:
+      'DX-471: «Agendar igualmente» en un hueco reservado (DX-446) con un tipo no permitido y sin liberar, como en la agenda. Solo ADMIN y DENTIST (403 para el resto); 5–300 caracteres en una línea. El motivo queda en `appointment_reserved_overrides`.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(300, {
+    message:
+      'El motivo para agendar en un hueco reservado debe tener entre 5 y 300 caracteres.',
+  })
+  overrideReason?: string;
 }

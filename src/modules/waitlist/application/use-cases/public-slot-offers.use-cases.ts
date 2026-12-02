@@ -13,6 +13,8 @@ import {
 } from '../../../schedule-blocks/domain/ports/schedule-block-repository.port';
 import { ProviderAvailabilityService } from '../../../provider-schedule/application/provider-availability.service';
 import { civilDateIn } from '../../../../shared/time/civil-day';
+import { ScheduleBlockKind } from '@prisma/client';
+import { evaluateReservedBlock } from '../../../schedule-blocks/domain/reserved-slot';
 import {
   SLOT_OFFER_MESSAGES,
   SLOT_OFFER_NOT_FOUND_MESSAGE,
@@ -179,7 +181,7 @@ export class AcceptSlotOfferUseCase {
     if (lapsed) return lapsed;
     const before = publicSlotOfferState(offer, now, false);
     // Lo resuelto se contesta sin escribir; lo caducado lo marca el repo.
-    if (before === 'OPEN' && !(await this.fitsAgenda(offer))) {
+    if (before === 'OPEN' && !(await this.fitsAgenda(offer, now))) {
       return viewOf(this.repo, offer, 'UNAVAILABLE');
     }
     const result = await this.repo.accept(offer, now, meta);
@@ -187,7 +189,10 @@ export class AcceptSlotOfferUseCase {
   }
 
   /** Horario y festivos de la sede, del profesional y bloqueos, como al reagendar. */
-  private async fitsAgenda(offer: PublicSlotOffer): Promise<boolean> {
+  private async fitsAgenda(
+    offer: PublicSlotOffer,
+    now: Date,
+  ): Promise<boolean> {
     // SEC-014: el paciente no recibe un error; el hueco ya no está.
     if (!offer.locationActive) return false;
     const start = offer.slotStart;
@@ -216,7 +221,17 @@ export class AcceptSlotOfferUseCase {
       end,
       locationId: offer.locationId,
     });
-    return !affecting.blocks.some((b) => !b.allowsBooking);
+    // DX-471: un hueco reservado (DX-446) deja pasar el tipo de la cita y,
+    // liberado, cualquiera; el paciente no puede saltárselo.
+    return !affecting.blocks.some((b) =>
+      b.kind === ScheduleBlockKind.RESERVED
+        ? evaluateReservedBlock(b, {
+            appointmentTypeId: offer.bookingTypeId,
+            now,
+            timeZone: affecting.timeZone,
+          }) === 'RESERVED'
+        : !b.allowsBooking,
+    );
   }
 }
 

@@ -30,6 +30,7 @@ function block(overrides: Partial<ScheduleBlock> = {}): ScheduleBlock {
     note: null,
     reservedForTypeIds: [],
     releaseAtMinute: null,
+    seriesId: null,
     createdById: 'u1',
     createdAt: z('2026-10-01T00:00:00.000Z'),
     updatedAt: z('2026-10-01T00:00:00.000Z'),

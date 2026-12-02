@@ -418,3 +418,159 @@ describe('FindOpeningsUseCase (DX-122)', () => {
     });
   });
 });
+
+describe('FindOpeningsUseCase: huecos reservados (DX-471)', () => {
+  const query = {
+    providerId: 'prov1',
+    locationId: 'loc1',
+    from: DAY,
+    to: DAY,
+    durationMinutes: 30,
+  };
+  const URGENT = {
+    id: 'urg',
+    name: 'Consulta de urgencia',
+    color: '#dc2626',
+    isUrgent: true,
+    active: true,
+  };
+  const CLEANING = {
+    id: 'limp',
+    name: 'Limpieza',
+    color: '#0ea5e9',
+    isUrgent: false,
+    active: true,
+  };
+
+  function build(opts: { releaseAtMinute?: number | null; now?: Date } = {}) {
+    const blocks = new InMemoryScheduleBlockRepository();
+    blocks.types.push(URGENT, CLEANING);
+    // 10:00–10:30 en Caracas (UTC−4).
+    blocks.seed({
+      kind: 'RESERVED',
+      locationId: 'loc1',
+      providerId: 'prov1',
+      start: z('14:00'),
+      end: z('14:30'),
+      reservedForTypeIds: ['urg'],
+      releaseAtMinute: opts.releaseAtMinute ?? null,
+    });
+    const appointments = new InMemoryAppointmentRepository();
+    const chairs = new InMemoryChairRepository();
+    const uc = new FindOpeningsUseCase(
+      appointments,
+      schedule(HOURS),
+      blocks,
+      locations,
+      staff,
+      patients,
+      new TenantContextService(),
+      inMemoryAvailability(new InMemoryProviderScheduleRepository()),
+      new ChairAssignmentService(chairs, appointments, locations),
+      () => opts.now ?? new Date(`${DAY}T00:00:00.000Z`),
+    );
+    return { uc, chairs };
+  }
+  const spans = (view: {
+    openings: { start: Date; end: Date; reserved?: boolean }[];
+  }) =>
+    view.openings.map((o) => ({
+      start: o.start.toISOString().slice(11, 16),
+      end: o.end.toISOString().slice(11, 16),
+      ...(o.reserved ? { reserved: true } : {}),
+    }));
+
+  it('sin tipo, el reservado sin liberar ocupa', async () => {
+    const view = await build().uc.execute(query);
+    expect(spans(view)).toEqual([
+      { start: '13:00', end: '14:00' },
+      { start: '14:30', end: '17:00' },
+    ]);
+  });
+
+  it('para un tipo permitido, el reservado se ofrece', async () => {
+    const view = await build().uc.execute({
+      ...query,
+      appointmentTypeId: 'urg',
+    });
+    expect(spans(view)).toEqual([{ start: '13:00', end: '17:00' }]);
+  });
+
+  it('para otro tipo, no se ofrece', async () => {
+    const view = await build().uc.execute({
+      ...query,
+      appointmentTypeId: 'limp',
+    });
+    expect(spans(view)).toEqual([
+      { start: '13:00', end: '14:00' },
+      { start: '14:30', end: '17:00' },
+    ]);
+  });
+
+  it('ya liberado (hora de la sede), se ofrece a cualquier tipo', async () => {
+    // Liberar a las 08:00 de Caracas = 12:00Z; ahora 12:30Z.
+    const view = await build({
+      releaseAtMinute: 8 * 60,
+      now: z('12:30'),
+    }).uc.execute({ ...query, appointmentTypeId: 'limp' });
+    expect(spans(view)).toEqual([{ start: '13:00', end: '17:00' }]);
+  });
+
+  it('antes de la liberación, sigue ocupado', async () => {
+    const view = await build({
+      releaseAtMinute: 8 * 60,
+      now: z('11:30'),
+    }).uc.execute(query);
+    expect(spans(view)).toEqual([
+      { start: '13:00', end: '14:00' },
+      { start: '14:30', end: '17:00' },
+    ]);
+  });
+
+  it('un tipo de otra clínica: 404', async () => {
+    await expect(
+      build().uc.execute({ ...query, appointmentTypeId: 'ajeno' }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('includeReserved: ADMIN y odontólogo ven el reservado marcado', async () => {
+    for (const actorRole of ['ADMIN', 'DENTIST'] as const) {
+      const view = await build().uc.execute({
+        ...query,
+        includeReserved: true,
+        actorRole,
+      });
+      expect(spans(view)).toEqual([
+        { start: '13:00', end: '14:00' },
+        { start: '14:00', end: '17:00', reserved: true },
+        { start: '14:30', end: '17:00' },
+      ]);
+    }
+  });
+
+  it('includeReserved: recepción no lo ve (no puede saltárselo)', async () => {
+    const view = await build().uc.execute({
+      ...query,
+      includeReserved: true,
+      actorRole: 'RECEPTION',
+    });
+    expect(view.openings.some((o) => o.reserved)).toBe(false);
+  });
+
+  it('includeReserved con sillón: el reservado lleva el sillón libre', async () => {
+    const { uc, chairs } = build();
+    const one = chairs.seed({ name: 'Sillón 1' });
+    const view = await uc.execute({
+      ...query,
+      chairIds: [one.id],
+      includeReserved: true,
+      actorRole: 'ADMIN',
+    });
+    const reserved = view.openings.filter((o) => o.reserved);
+    expect(reserved).toHaveLength(1);
+    expect(reserved[0]).toMatchObject({
+      start: z('14:00'),
+      chair: { id: one.id },
+    });
+  });
+});

@@ -95,6 +95,31 @@ export interface AffectedAppointmentsPage {
   total: number;
 }
 
+/** DX-471: lo común a todas las filas de una serie de reservados. */
+export interface SeriesFields {
+  reservedForTypeIds: string[];
+  releaseAtMinute: number | null;
+  note: string | null;
+}
+
+export interface CreateSeriesRepoInput
+  extends ScheduleBlockScope, SeriesFields {
+  /** Un hueco por día, ya en la zona de la sede. */
+  ranges: { start: Date; end: Date }[];
+  createdById: string;
+  /** DX-149: como el alta de un bloque, con el candado de la agenda. */
+  recheckAffected?: boolean;
+}
+
+export interface ReplaceSeriesRepoInput extends SeriesFields {
+  /** Filas vivas de la serie que se retiran (borrado lógico). */
+  retireIds: string[];
+  /** Las nuevas, con el mismo `seriesId` y el alcance de la serie. */
+  ranges: { start: Date; end: Date }[];
+  updatedById: string;
+  recheckAffected?: boolean;
+}
+
 export interface ScheduleBlockRepository {
   list(params: ListScheduleBlocksParams): Promise<ScheduleBlock[]>;
   /** Vivo (sin `deletedAt`) y de esta clínica (RLS), o `null`. */
@@ -128,4 +153,31 @@ export interface ScheduleBlockRepository {
     typeIds: readonly string[],
     locationIds: readonly string[],
   ): Promise<ReservedContext>;
+  /**
+   * DX-471: cuántas citas vivas caen bajo el alcance en ALGUNO de los rangos
+   * (los días de una serie).
+   */
+  countAffectedInRanges(
+    scope: ScheduleBlockScope,
+    ranges: readonly { start: Date; end: Date }[],
+  ): Promise<number>;
+  /** DX-471: crea las filas de una serie nueva (RESERVED) en una transacción. */
+  createSeries(input: CreateSeriesRepoInput): Promise<ScheduleBlock[]>;
+  /** DX-471: filas vivas de la serie (de esta clínica), por inicio. */
+  listSeries(seriesId: string): Promise<ScheduleBlock[]>;
+  /**
+   * DX-471: retira unas filas de la serie y crea otras con el mismo
+   * `seriesId`, en una transacción (editar «este día y los siguientes»).
+   * `null` si la serie ya no tiene filas vivas.
+   */
+  replaceSeries(
+    seriesId: string,
+    input: ReplaceSeriesRepoInput,
+  ): Promise<ScheduleBlock[] | null>;
+  /** DX-471: borrado lógico de esas filas de la serie; cuántas se retiraron. */
+  retireSeries(
+    seriesId: string,
+    ids: readonly string[],
+    deletedById: string,
+  ): Promise<number>;
 }

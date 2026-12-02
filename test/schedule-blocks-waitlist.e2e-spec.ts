@@ -917,6 +917,7 @@ describe('rango «día/mes» del 409 de vacaciones, a cualquier fecha (DX-252, D
         note: 'Vacaciones',
         reservedForTypeIds: [],
         releaseAtMinute: null,
+        seriesId: null,
         createdById: 'u',
         createdAt: new Date(0),
         updatedAt: new Date(0),

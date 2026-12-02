@@ -4,6 +4,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
   WaitlistPriority,
@@ -57,6 +58,10 @@ import { RecordAuditEventUseCase } from '../../../audit/application/record-audit
 import type { AuditRequestContext } from '../../../audit/domain/audit-request-context';
 import { TenantContextService } from '../../../../shared/tenancy/tenant-context.service';
 import { assertLocationWritable } from '../../../../shared/tenancy/active-location';
+import {
+  RESERVED_OVERRIDE_REPOSITORY,
+  type ReservedOverrideRepository,
+} from '../../../appointments/domain/ports/reserved-override-repository.port';
 
 function assertValid(error: string | null): void {
   if (error !== null) throw new BadRequestException(error);
@@ -274,6 +279,11 @@ export interface ScheduleFromWaitlistInput {
   chairId?: string;
   reason?: string;
   notes?: string;
+  /**
+   * DX-471: «Agendar igualmente» en un hueco reservado (DX-446), como en la
+   * agenda: solo quien puede saltarse la reserva (ADMIN, odontólogo), 5–300.
+   */
+  overrideReason?: string;
 }
 
 @Injectable()
@@ -288,6 +298,10 @@ export class ScheduleFromWaitlistUseCase {
     private readonly tenantContext: TenantContextService,
     @Inject(LOCATION_REPOSITORY)
     private readonly locations: LocationRepository,
+    // DX-471: el motivo de «Agendar igualmente», fuera de la auditoría.
+    @Optional()
+    @Inject(RESERVED_OVERRIDE_REPOSITORY)
+    private readonly reservedOverrides?: ReservedOverrideRepository,
   ) {}
 
   /**
@@ -326,7 +340,28 @@ export class ScheduleFromWaitlistUseCase {
       createdById: ctx.actor.userId,
       locationId: entry.locationId,
       waitlistEntryId: entry.id,
+      // DX-471: el rol decide si puede saltarse un hueco reservado (DX-446).
+      actorRole: ctx.actor.role,
+      overrideReason: input.overrideReason,
     });
+    // DX-471: como en la agenda, el motivo va a su tabla y la auditoría solo
+    // lleva su id y los bloques.
+    if (appointment.reservedOverride) {
+      if (!this.reservedOverrides) {
+        throw new Error('ReservedOverrideRepository no está configurado');
+      }
+      await this.reservedOverrides.record(
+        {
+          appointmentId: appointment.id,
+          patientId: appointment.patientId,
+          locationId: appointment.locationId,
+          blockIds: appointment.reservedOverride.blockIds,
+          reason: appointment.reservedOverride.reason,
+          action: 'CREATE',
+        },
+        ctx,
+      );
+    }
     await recordEntryEvent(
       this.audit,
       ctx,

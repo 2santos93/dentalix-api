@@ -93,17 +93,19 @@ export interface UpdateScheduleBlockInput {
 const MAX_PROVIDER_IDS = 12;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-function assertValid(error: string | null): void {
+export function assertValid(error: string | null): void {
   if (error !== null) throw new BadRequestException(error);
 }
 
-function affectedMessage(count: number): string {
+export function affectedMessage(count: number): string {
   const citas = count === 1 ? '1 cita' : `${count} citas`;
   return `Hay ${citas} en ese horario. Las citas no se borran: revísalas y confirma el bloqueo.`;
 }
 
 /** La nota recortada (`undefined`/`null` se respetan). */
-function cleanNote(note: string | null | undefined): string | null | undefined {
+export function cleanNote(
+  note: string | null | undefined,
+): string | null | undefined {
   if (note === undefined || note === null) return note;
   assertValid(scheduleBlockNoteError(note));
   return note.trim();
@@ -114,7 +116,7 @@ function cleanNote(note: string | null | undefined): string | null | undefined {
  * los bloqueos de sede o de otro profesional son de recepción y ADMIN. La
  * asistente no llega aquí (`@Roles`).
  */
-function assertCanWrite(
+export function assertCanWrite(
   actor: ScheduleBlockActor,
   providerId: string | null,
 ): void {
@@ -128,7 +130,7 @@ function assertCanWrite(
  * «en todas las sedes» (`locationId: null`) afecta también a las ajenas, así
  * que solo quien tiene todas. Si no, 403 `LOCATION_NOT_ALLOWED`.
  */
-function assertLocationWritable(
+export function assertLocationWritable(
   tenantContext: TenantContextService,
   locationId: string | null,
 ): void {
@@ -140,7 +142,7 @@ function assertLocationWritable(
 }
 
 /** Sede y profesional del cliente: tienen que ser de ESTA clínica (RLS). */
-async function assertScopeBelongs(
+export async function assertScopeBelongs(
   scope: ScheduleBlockScope,
   locations: LocationRepository,
   staff: StaffRepository,
@@ -161,7 +163,7 @@ async function assertScopeBelongs(
 }
 
 /** DX-446: lo que un bloque reservado lleva además del rango y el alcance. */
-interface ReservedFields {
+export interface ReservedFields {
   kind: ScheduleBlockKind;
   start: Date;
   end: Date;
@@ -176,7 +178,7 @@ interface ReservedFields {
  * `RESERVED` y sus tipos cambian, que sean de ESTA clínica (404: uno ajeno no
  * se ve bajo RLS) y estén activos (400). El trigger de la tabla lo repite.
  */
-async function assertReservedValid(
+export async function assertReservedValid(
   repo: ScheduleBlockRepository,
   block: ReservedFields,
   checkTypes: boolean,
@@ -207,7 +209,7 @@ async function assertReservedValid(
  * DX-446: cada bloque con los tipos reservados que nombra, su instante de
  * liberación y si ya pasó (reloj del servidor, zona de su sede).
  */
-async function toViews(
+export async function toViews(
   repo: ScheduleBlockRepository,
   blocks: ScheduleBlock[],
   now: Date,
@@ -246,7 +248,7 @@ async function toViews(
  * DX-149: citas que aparecieron debajo del bloqueo mientras se escribía (otra
  * petición a la vez): el mismo 409 que pide confirmar, con su número.
  */
-async function withAffectedRace<T>(write: () => Promise<T>): Promise<T> {
+export async function withAffectedRace<T>(write: () => Promise<T>): Promise<T> {
   try {
     return await write();
   } catch (error) {

@@ -1163,6 +1163,19 @@ export const ROUTE_ACCESS: Record<string, RouteAccess> = {
   'POST /schedule-blocks': roles('ADMIN', 'DENTIST', 'RECEPTION'),
   'PATCH /schedule-blocks/:id': roles('ADMIN', 'DENTIST', 'RECEPTION'),
   'DELETE /schedule-blocks/:id': roles('ADMIN', 'DENTIST', 'RECEPTION'),
+  // DX-471: reservados recurrentes (leer como los bloqueos; escribir igual).
+  'POST /schedule-blocks/series': roles('ADMIN', 'DENTIST', 'RECEPTION'),
+  'GET /schedule-blocks/series/:seriesId': EVERY_ROLE,
+  'PATCH /schedule-blocks/series/:seriesId': roles(
+    'ADMIN',
+    'DENTIST',
+    'RECEPTION',
+  ),
+  'DELETE /schedule-blocks/series/:seriesId': roles(
+    'ADMIN',
+    'DENTIST',
+    'RECEPTION',
+  ),
   'GET /waitlist': EVERY_ROLE,
   'POST /waitlist': EVERY_ROLE,
   'POST /waitlist/:id/dismiss': EVERY_ROLE,

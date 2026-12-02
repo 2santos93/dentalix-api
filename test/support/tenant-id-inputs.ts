@@ -97,6 +97,8 @@ export const ID_INPUTS_IN_MATRIX: readonly string[] = [
   'GET /appointments/openings ?patientId',
   'GET /appointments/openings ?excludeAppointmentId',
   'GET /appointments/openings ?providerId',
+  // DX-471: el tipo de la cita (huecos reservados).
+  'GET /appointments/openings ?appointmentTypeId',
   'PATCH /appointments/:id body.planItemIds[]',
   'PATCH /appointments/:id body.providerId',
   'PATCH /appointments/:id/opening body.providerId',
@@ -114,6 +116,11 @@ export const ID_INPUTS_IN_MATRIX: readonly string[] = [
   'GET /schedule-blocks/affected-appointments ?providerId',
   'POST /schedule-blocks body.locationId',
   'POST /schedule-blocks body.providerId',
+  // DX-471: reservados recurrentes.
+  'POST /schedule-blocks/series body.locationId',
+  'POST /schedule-blocks/series body.providerId',
+  'POST /schedule-blocks/series body.reservedForTypeIds[]',
+  'PATCH /schedule-blocks/series/:seriesId body.reservedForTypeIds[]',
   // DX-446: tipos de cita de un hueco reservado.
   'POST /schedule-blocks body.reservedForTypeIds[]',
   'PATCH /schedule-blocks/:id body.reservedForTypeIds[]',

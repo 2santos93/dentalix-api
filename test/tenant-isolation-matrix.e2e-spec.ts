@@ -230,6 +230,8 @@ interface SeedA {
   /** DX-105: un convenio de A por lista de precios. */
   agreementId: string;
   scheduleBlockId: string;
+  /** DX-471: serie de reservados recurrentes de A. */
+  reservedSeriesId: string;
   waitlistEntryId: string;
   noteTemplateId: string;
   waitlistOfferId: string;
@@ -295,6 +297,8 @@ interface SeedB {
   allocationVersion: string;
   /** DX-446: bloqueo propio de B (B lo pasa a reservado con un tipo de A). */
   scheduleBlockId: string;
+  /** DX-471: serie de reservados propia de B (B la edita con un tipo de A). */
+  reservedSeriesId: string;
   /** DX-015-bis: tipo de recall propio de B (B le pone un disparador de A). */
   recallTypeId: string;
   /**
@@ -595,6 +599,16 @@ async function seedA(app: INestApplication<App>, a: Clinic): Promise<SeedA> {
     end: futureAt(60, 14),
     kind: 'MEETING',
   });
+  // DX-471: una serie de reservados de A (una semana, todos los días).
+  const reservedSeries = await create(app, a, '/schedule-blocks/series', {
+    locationId: location.id,
+    fromDate: day(80),
+    untilDate: day(86),
+    weekdays: [0, 1, 2, 3, 4, 5, 6],
+    startMinute: 600,
+    endMinute: 630,
+    reservedForTypeIds: [appointmentType.id],
+  });
   const waitlistEntry = await create(app, a, '/waitlist', {
     patientId,
     priority: 'URGENT',
@@ -857,6 +871,7 @@ async function seedA(app: INestApplication<App>, a: Clinic): Promise<SeedA> {
     priceListId: priceList.id,
     agreementId: agreement.id,
     scheduleBlockId: scheduleBlock.id,
+    reservedSeriesId: reservedSeries.id,
     waitlistEntryId: waitlistEntry.id,
     noteTemplateId: noteTemplate.id,
     waitlistOfferId: waitlistOffer.id,
@@ -996,6 +1011,21 @@ async function seedBExtras(
     end: futureAt(61, 14),
     kind: 'MEETING',
   });
+  // DX-471: una serie de reservados propia de B, con un tipo de B.
+  const bType = await create(app, b, '/appointment-types', {
+    name: 'Urgencia de B',
+    durationMinutes: 30,
+    color: '#DC2626',
+  });
+  const reservedSeries = await create(app, b, '/schedule-blocks/series', {
+    locationId: (sedes.body as IdBody[])[0].id,
+    fromDate: day(81),
+    untilDate: day(87),
+    weekdays: [0, 1, 2, 3, 4, 5, 6],
+    startMinute: 600,
+    endMinute: 630,
+    reservedForTypeIds: [bType.id],
+  });
   const recallType = await raw.recallType.findFirstOrThrow({
     where: { tenantId: b.tenantId, systemKey: 'HYGIENE' },
     select: { id: true },
@@ -1003,6 +1033,7 @@ async function seedBExtras(
   return {
     recallTypeId: recallType.id,
     scheduleBlockId: scheduleBlock.id,
+    reservedSeriesId: reservedSeries.id,
     payerId: payer.id,
     coverageId: coverage.id,
     priceListId: priceList.id,
@@ -2526,6 +2557,33 @@ describe('Tenant isolation matrix (e2e, DX-068)', () => {
       path: () => `/schedule-blocks/${a.scheduleBlockId}`,
       status: 404,
     },
+    // DX-471: la serie de reservados de A no existe para B.
+    {
+      name: 'GET /schedule-blocks/series/:seriesId',
+      verb: 'get',
+      path: () => `/schedule-blocks/series/${a.reservedSeriesId}`,
+      status: 404,
+    },
+    {
+      name: 'PATCH /schedule-blocks/series/:seriesId',
+      verb: 'patch',
+      path: () => `/schedule-blocks/series/${a.reservedSeriesId}`,
+      body: () => ({
+        fromDate: day(80),
+        untilDate: day(86),
+        weekdays: [1],
+        startMinute: 600,
+        endMinute: 630,
+        reservedForTypeIds: [],
+      }),
+      status: 404,
+    },
+    {
+      name: 'DELETE /schedule-blocks/series/:seriesId',
+      verb: 'delete',
+      path: () => `/schedule-blocks/series/${a.reservedSeriesId}`,
+      status: 404,
+    },
     {
       name: 'POST /waitlist/:id/dismiss',
       verb: 'post',
@@ -2945,6 +3003,13 @@ describe('Tenant isolation matrix (e2e, DX-068)', () => {
           () =>
             `providerId=${clinicB.adminUserId}&locationId=${b.locationId}&excludeAppointmentId=${a.appointmentId}`,
           'Cita no encontrada',
+        ],
+        [
+          // DX-471: el tipo de la cita decide si un reservado está libre.
+          'appointmentTypeId',
+          () =>
+            `providerId=${clinicB.adminUserId}&locationId=${b.locationId}&appointmentTypeId=${a.appointmentTypeId}`,
+          'Tipo de cita no encontrado',
         ],
       ] as const
     ).map(([field, query, message]): IsolationCase => ({
@@ -4120,6 +4185,65 @@ describe('Tenant isolation matrix (e2e, DX-068)', () => {
         start: futureAt(70, 15),
         end: futureAt(70, 16),
         kind: 'RESERVED',
+        reservedForTypeIds: [a.appointmentTypeId],
+      }),
+      bodyIds: ['reservedForTypeIds[]'],
+      status: 404,
+      message: 'Tipo de cita no encontrado',
+    },
+    // DX-471: una serie de reservados de B con la sede, el profesional o un
+    // tipo de A.
+    ...(
+      [
+        [
+          'locationId',
+          () => ({ locationId: a.locationId, reservedForTypeIds: [] }),
+          'Sede no encontrada',
+        ],
+        [
+          'providerId',
+          () => ({
+            locationId: b.locationId,
+            providerId: a.dentistUserId,
+            reservedForTypeIds: [],
+          }),
+          'Profesional no encontrado',
+        ],
+        [
+          'reservedForTypeIds[]',
+          () => ({
+            locationId: b.locationId,
+            reservedForTypeIds: [a.appointmentTypeId],
+          }),
+          'Tipo de cita no encontrado',
+        ],
+      ] as const
+    ).map(([field, patch, message]): IsolationCase => ({
+      name: `POST /schedule-blocks/series body.${field} de A`,
+      verb: 'post',
+      path: () => '/schedule-blocks/series',
+      body: () => ({
+        fromDate: day(90),
+        untilDate: day(96),
+        weekdays: [1, 3],
+        startMinute: 600,
+        endMinute: 630,
+        ...patch(),
+      }),
+      bodyIds: [field],
+      status: 404,
+      message,
+    })),
+    {
+      name: 'PATCH /schedule-blocks/series/:seriesId body.reservedForTypeIds[] de A',
+      verb: 'patch',
+      path: () => `/schedule-blocks/series/${b.reservedSeriesId}`,
+      body: () => ({
+        fromDate: day(81),
+        untilDate: day(87),
+        weekdays: [2],
+        startMinute: 600,
+        endMinute: 630,
         reservedForTypeIds: [a.appointmentTypeId],
       }),
       bodyIds: ['reservedForTypeIds[]'],
