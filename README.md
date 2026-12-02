@@ -243,6 +243,12 @@ jest --config ./test/jest-e2e.json test/<suite>.e2e-spec.ts`. Las suites
     una sola línea `warn` con la causa (`DatabaseTimeoutError`,
     `PrismaClientInitializationError`…).
 
+- **Servicio de errores y monitores (DX-087)**: con `SENTRY_DSN` (Sentry o
+  GlitchTip) los 500 no controlados y los avisos de la cola van al servicio
+  con request id, tenant id y release, sin datos del paciente; sin DSN, apagado
+  del todo. Configuración, qué se envía, monitor de uptime y alertas del
+  worker: [`docs/operacion/monitorizacion.md`](docs/operacion/monitorizacion.md).
+
 ## Auditoría (DX-009)
 
 Registro de quién vio o cambió datos clínicos y financieros (trazabilidad
