@@ -15,11 +15,7 @@ import type {
   LocationRepository,
   RegionalWrite,
 } from '../../domain/ports/location-repository.port';
-import {
-  type HealthRegistrationChange,
-  healthRegistrationChange,
-  normalizeHealthRegistrationNumber,
-} from '../../domain/health-registration';
+import { normalizeHealthRegistrationNumber } from '../../domain/health-registration';
 import {
   REGIONAL_CHANGE_MESSAGES,
   REGIONAL_FIELDS,
@@ -41,11 +37,7 @@ import {
 } from '../../domain/regional-settings';
 import type { DocumentType } from '@prisma/client';
 import type { DocumentTypeNames } from '../../../patients/domain/document-type-names';
-import {
-  locationDocTypeNamesChange,
-  resolveLocationDocTypeNames,
-  type LocationDocTypeNamesChange,
-} from '../../domain/location-doc-type-names';
+import { resolveLocationDocTypeNames } from '../../domain/location-doc-type-names';
 import { COUNTRY_WHITELIST } from '../../domain/ports/country-whitelist.port';
 import type { CountryWhitelist } from '../../domain/ports/country-whitelist.port';
 import { CURRENCY_WHITELIST } from '../../../treatment-plans/domain/ports/currency-whitelist.port';
@@ -155,34 +147,6 @@ export class CreateLocationUseCase {
   }
 }
 
-/** Moneda, zona, formato y reloj de una sede en la auditoría (G1, R13; G1-B). */
-export interface AuditRegionalSide {
-  currency: string | null;
-  timeZone: string | null;
-  locale: string | null;
-  hourCycle: string | null;
-}
-
-export interface RegionalSettingsChange {
-  before: AuditRegionalSide;
-  after: AuditRegionalSide;
-  /** La sede quedó marcada como revisada con esta edición. */
-  reviewed: boolean;
-}
-
-/**
- * La sede editada y, si cambió el nº de registro sanitario o si se imprime
- * (DX-319), su antes y después para la auditoría. `regionalSettings` va
- * cuando la edición traía moneda, zona, formato o la confirmación (G1).
- */
-export interface LocationUpdate {
-  location: Location;
-  healthRegistration: HealthRegistrationChange | null;
-  regionalSettings: RegionalSettingsChange | null;
-  /** DX-524: antes y después de los nombres de documento que cambiaron. */
-  docTypeNamesChange: LocationDocTypeNamesChange | null;
-}
-
 function regionalConflict(code: string, message: string): ConflictException {
   return new ConflictException({
     statusCode: 409,
@@ -191,13 +155,6 @@ function regionalConflict(code: string, message: string): ConflictException {
     message,
   });
 }
-
-const regionalSide = (l: Location): AuditRegionalSide => ({
-  currency: l.currency,
-  timeZone: l.timeZone,
-  locale: l.locale,
-  hourCycle: l.hourCycle,
-});
 
 @Injectable()
 export class UpdateLocationUseCase {
@@ -274,7 +231,8 @@ export class UpdateLocationUseCase {
       // DX-524: solo los tipos que cambian; null o vacío = hereda.
       docTypeNames?: Partial<Record<DocumentType, string | null>>;
     },
-  ): Promise<LocationUpdate> {
+    audit: AuditRequestContext,
+  ): Promise<Location> {
     const current = await this.repo.findById(id);
     if (!current) throw new NotFoundException('Sede no encontrada.');
 
@@ -347,22 +305,14 @@ export class UpdateLocationUseCase {
       docTypeNames,
     };
 
+    // DX-512: el repositorio deja el evento (antes y después, leídos con la
+    // sede bloqueada) en la transacción del cambio.
     if (!touchesRegional) {
-      const updated = await this.repo.update(id, base);
+      const updated = await this.repo.update(id, base, audit);
       if (!updated) throw new NotFoundException('Sede no encontrada.');
-      return {
-        location: updated,
-        healthRegistration: healthRegistrationChange(current, updated),
-        regionalSettings: null,
-        docTypeNamesChange: locationDocTypeNamesChange(
-          current.docTypeNames,
-          updated.docTypeNames,
-        ),
-      };
+      return updated;
     }
 
-    let before: AuditRegionalSide | null = null;
-    let reviewed = false;
     const updated = await this.repo.updateRegional(
       id,
       base,
@@ -388,7 +338,6 @@ export class UpdateLocationUseCase {
           field === 'timeZone'
             ? (canonicalTimeZoneName(cur.timeZone) ?? cur.timeZone)
             : cur[field];
-        before = { ...regionalSide(cur), timeZone: stored('timeZone') };
         const differs = (field: RegionalField): boolean =>
           regional[field] !== undefined && regional[field] !== stored(field);
         const moved = (field: RegionalField): boolean =>
@@ -422,7 +371,7 @@ export class UpdateLocationUseCase {
 
         // G1-B: el reloj, como el formato, no pide confirmación ni mira la
         // caja (spec §4.2), pero cambiarlo sí marca la sede revisada.
-        reviewed =
+        const reviewed =
           patch.confirmRegionalSettings === true ||
           differs('currency') ||
           differs('timeZone') ||
@@ -456,20 +405,9 @@ export class UpdateLocationUseCase {
           reviewed,
         };
       },
+      audit,
     );
-    if (!updated || !before) throw new NotFoundException('Sede no encontrada.');
-    return {
-      location: updated,
-      healthRegistration: healthRegistrationChange(current, updated),
-      docTypeNamesChange: locationDocTypeNamesChange(
-        current.docTypeNames,
-        updated.docTypeNames,
-      ),
-      // Sin cambio regional (ni confirmación) no hay antes/después que
-      // auditar: p. ej. una zona reescrita solo en mayúsculas (M5).
-      regionalSettings: reviewed
-        ? { before, after: regionalSide(updated), reviewed }
-        : null,
-    };
+    if (!updated) throw new NotFoundException('Sede no encontrada.');
+    return updated;
   }
 }

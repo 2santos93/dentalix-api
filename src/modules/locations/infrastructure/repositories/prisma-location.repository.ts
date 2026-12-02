@@ -9,7 +9,11 @@ import {
   docTypeNamesFromColumns,
   docTypeNamesToColumns,
 } from '../../../patients/domain/document-type-names';
-import { locationCreatedAuditEvent } from '../../domain/location-audit';
+import {
+  locationCreatedAuditEvent,
+  locationUpdatedAuditEvent,
+} from '../../domain/location-audit';
+import { lockRow } from '../../../../shared/prisma/lock-row';
 import { TenantContextService } from '../../../../shared/tenancy/tenant-context.service';
 import {
   CreateLocationRepoInput,
@@ -142,16 +146,30 @@ export class PrismaLocationRepository implements LocationRepository {
   async update(
     id: string,
     patch: UpdateLocationRepoInput,
+    audit: AuditRequestContext,
   ): Promise<Location | null> {
     return this.prisma.runWithTenant(async (tx) => {
-      const result = await tx.location.updateMany({
+      // DX-512: el antes, con la fila bloqueada (otra edición de la sede
+      // espera y su antes es este después).
+      if (!(await lockRow(tx, 'locations', id))) return null;
+      const current = await tx.location.findFirst({
         where: { id, deletedAt: null },
-        data: withDecisionMark(patch),
       });
-      if (result.count === 0) return null;
-      return toLocation(
-        await tx.location.findFirst({ where: { id, deletedAt: null } }),
+      if (!current) return null;
+      const updated = toLocation(
+        await tx.location.update({
+          where: { id },
+          data: withDecisionMark(patch),
+        }),
       );
+      const event = locationUpdatedAuditEvent(
+        audit,
+        toLocation(current),
+        updated,
+        false,
+      );
+      if (event) await writeAuditEvent(tx, event);
+      return updated;
     });
   }
 
@@ -159,6 +177,7 @@ export class PrismaLocationRepository implements LocationRepository {
     id: string,
     patch: UpdateLocationRepoInput,
     decide: (ctx: RegionalWriteContext) => Promise<RegionalWrite>,
+    audit: AuditRequestContext,
   ): Promise<Location | null> {
     const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
@@ -220,7 +239,17 @@ export class PrismaLocationRepository implements LocationRepository {
           data: { timezone: write.timeZone },
         });
       }
-      return toLocation(updated);
+      const after = toLocation(updated);
+      // DX-512: el evento en la transacción del cambio, con el antes leído
+      // tras el FOR UPDATE de arriba.
+      const event = locationUpdatedAuditEvent(
+        audit,
+        toLocation(current),
+        after,
+        write.reviewed,
+      );
+      if (event) await writeAuditEvent(tx, event);
+      return after;
     });
   }
 

@@ -194,7 +194,7 @@ describe('País de la sede: cualquier código de la lista (DX-312, e2e)', () => 
     });
   });
 
-  it('changing the country is audited as a changed field without values', async () => {
+  it('changing the country is audited with its before and after (DX-512)', async () => {
     const { id } = (await create('VE', 'Sede auditada').expect(201))
       .body as LocationBody;
     await admin().patch(`/locations/${id}`).send({ country: 'JP' }).expect(200);
@@ -209,8 +209,9 @@ describe('País de la sede: cualquier código de la lista (DX-312, e2e)', () => 
     expect(events).toHaveLength(1);
     expect(events[0].actorUserId).toBe(adminUserId);
     expect(events[0].metadata).toEqual({
+      reason: 'LOCATION_UPDATED',
       changedFields: ['country'],
-      params: { id },
+      configChange: { before: { country: 'VE' }, after: { country: 'JP' } },
     });
   });
 

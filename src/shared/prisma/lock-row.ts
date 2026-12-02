@@ -3,6 +3,8 @@ import { Prisma } from '@prisma/client';
 /** Tablas cuyo «antes» se lee bloqueado en una edición auditada (DX-360). */
 const LOCKABLE_TABLES = [
   'appointment_types',
+  // DX-512: sillones (edición, desactivar y reactivar auditados).
+  'chairs',
   'consent_templates',
   // DX-572: plantillas de órdenes externas (edición con versión optimista).
   'external_order_templates',

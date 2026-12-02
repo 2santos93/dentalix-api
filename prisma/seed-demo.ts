@@ -1347,12 +1347,16 @@ class DemoSeeder {
         select: { id: true },
       }),
     );
-    await this.use(UpdateLocationUseCase).execute(principal.id, {
-      docTypeNames: DEMO_LOCATION_DOC_TYPE_NAMES.principal,
-      address: DEMO_LOCATIONS.principal.address,
-      // DX-222: el de urgencias en las indicaciones postoperatorias.
-      phone: DEMO_LOCATIONS.principal.phone,
-    });
+    await this.use(UpdateLocationUseCase).execute(
+      principal.id,
+      {
+        docTypeNames: DEMO_LOCATION_DOC_TYPE_NAMES.principal,
+        address: DEMO_LOCATIONS.principal.address,
+        // DX-222: el de urgencias en las indicaciones postoperatorias.
+        phone: DEMO_LOCATIONS.principal.phone,
+      },
+      admin,
+    );
     // Cada una nace con el horario por defecto (como cualquier sede nueva) y
     // luego se le pone el suyo con el caso de uso de /settings/horarios.
     const ids = { principal: principal.id } as Record<DemoLocationKey, string>;
@@ -1373,7 +1377,11 @@ class DemoSeeder {
       const docTypeNames = DEMO_LOCATION_DOC_TYPE_NAMES[key];
       if (docTypeNames) {
         await this.inTenant(tenantId, undefined, () =>
-          this.use(UpdateLocationUseCase).execute(created.id, { docTypeNames }),
+          this.use(UpdateLocationUseCase).execute(
+            created.id,
+            { docTypeNames },
+            admin,
+          ),
         );
       }
     }
@@ -1934,7 +1942,7 @@ class DemoSeeder {
           : null;
       const chair = await this.use(CreateChairUseCase).execute(
         { locationId, name: spec.name, defaultProviderId },
-        ownerId,
+        this.auditAs(ownerId, ClinicRole.ADMIN),
       );
       chairs.push({ id: chair.id, defaultProviderId, busy: [] });
     }
