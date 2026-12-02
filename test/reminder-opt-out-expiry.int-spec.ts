@@ -181,8 +181,18 @@ test('purga bajo FORCE RLS2clínicas, OR viejo; conserva vencidos recientes y fr
     link(otherPatient, other, { expiresAt: new Date(cutoff.getTime() - 1) }),
   ]);
   expect(await inTenant(() => repo.purgeLinks(cutoff))).toBe(2);
+  // Solo las filas de sus dos clínicas: otras suites del mismo trozo pueden
+  // dejar enlaces de baja de las suyas (quote-follow-up deja 29) y el
+  // resultado no puede depender del orden (DX-495-ter). La otra clínica
+  // sigue dentro: su enlace viejo no se purga.
   expect(
-    (await owner.reminderOptOutLink.findMany()).map((row) => row.id).sort(),
+    (
+      await owner.reminderOptOutLink.findMany({
+        where: { tenantId: { in: [tenant, other] } },
+      })
+    )
+      .map((row) => row.id)
+      .sort(),
   ).toEqual(keep.map((row) => row.id).sort());
 });
 

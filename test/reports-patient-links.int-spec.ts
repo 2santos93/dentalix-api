@@ -18,6 +18,7 @@ import {
   patientLinkSeeding,
   type LinkClinic,
 } from './support/patient-links-fixtures';
+import { analyzeTables } from './support/analyze-tables';
 
 // DX-424 · «Enlaces del paciente» contra Postgres de verdad, como dentalix_app
 // (DATABASE_URL, sin BYPASSRLS) con la clínica fijada por runWithTenant.
@@ -556,15 +557,14 @@ describe('Enlaces del paciente con 50 000 enlaces en 12 meses (DX-424, int)', ()
           FROM (SELECT ap.*, row_number() OVER (ORDER BY ap."start") AS g
                   FROM "appointments" ap WHERE ap."tenantId" = '${t}') a`);
     });
-    for (const table of [
+    await analyzeTables(
+      raw,
       'signature_requests',
       'medical_history_submissions',
       'appointment_confirmations',
       'post_op_instruction_deliveries',
       'appointments',
-    ]) {
-      await raw.$executeRawUnsafe(`ANALYZE "${table}"`);
-    }
+    );
   }, 300_000);
 
   afterAll(async () => {

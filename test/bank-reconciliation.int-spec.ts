@@ -20,6 +20,7 @@ import {
   REGIONAL_CARACAS_FIXTURE,
   locationData,
 } from './support/location-fixtures';
+import { analyzeTables } from './support/analyze-tables';
 
 // DX-571 contra Postgres: la idempotencia de la importación (también con dos
 // importaciones a la vez), RLS FORCE de las cinco tablas, lo append-only y la
@@ -195,8 +196,7 @@ async function seedHistory(c: Clinic, n: number) {
       FROM generate_series(1, ${n}) AS g`;
   // Y conciliados: la historia de emparejados que tampoco se recorre (con
   // estadísticas al día, el cruce va por payments_tenant_method_reference_idx).
-  await raw.$executeRaw`ANALYZE "payments"`;
-  await raw.$executeRaw`ANALYZE "bank_movements"`;
+  await analyzeTables(raw, 'payments', 'bank_movements');
   await raw.$executeRaw`
     INSERT INTO "bank_reconciliation_matches" ("id", "tenantId", "movementId", "paymentId", "bankAccountId",
                                                "bookedOn", "paidAt", "kind", "matchedById")
@@ -480,9 +480,12 @@ describe('DX-571 · conciliación bancaria en la BD (int)', () => {
       // un año de abonos y de extractos anteriores de esta misma cuenta.
       await seedPayments(b, VOLUME, 'OTRA');
       await seedHistory(c, HISTORY);
-      await raw.$executeRaw`ANALYZE "payments"`;
-      await raw.$executeRaw`ANALYZE "bank_movements"`;
-      await raw.$executeRaw`ANALYZE "bank_reconciliation_matches"`;
+      await analyzeTables(
+        raw,
+        'payments',
+        'bank_movements',
+        'bank_reconciliation_matches',
+      );
     }, 300_000);
 
     it('importa 5 000 y empareja los 5 000 con un número de consultas que no crece con las filas', async () => {
@@ -566,8 +569,7 @@ describe('DX-571 · conciliación bancaria en la BD (int)', () => {
       } finally {
         await observed.$disconnect();
       }
-      await raw.$executeRaw`ANALYZE "bank_movements"`;
-      await raw.$executeRaw`ANALYZE "bank_reconciliation_matches"`;
+      await analyzeTables(raw, 'bank_movements', 'bank_reconciliation_matches');
     }, 300_000);
 
     it('sin Seq Scan en bank_movements, payments ni bank_reconciliation_matches', async () => {

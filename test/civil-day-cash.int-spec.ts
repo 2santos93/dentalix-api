@@ -14,6 +14,7 @@ import {
   legacyLocationInsert,
   locationData,
 } from './support/location-fixtures';
+import { analyzeTables } from './support/analyze-tables';
 
 // DX-097, capa de BD: los períodos de caja y dashboard se cortan en la zona
 // IANA de CADA sede (de su horario en BD), contra Postgres y bajo RLS.
@@ -323,7 +324,7 @@ describe('DX-097 · días civiles de la sede en caja y dashboard (int)', () => {
           planA,
           patientA,
         );
-        await tx.$executeRawUnsafe('ANALYZE "payments"');
+        await analyzeTables(tx, 'payments');
         await tx.$executeRawUnsafe('SET LOCAL enable_seqscan = off');
         plan = await tx.$queryRawUnsafe<{ 'QUERY PLAN': string }[]>(
           `EXPLAIN SELECT "id" FROM "payments"
@@ -343,7 +344,7 @@ describe('DX-097 · días civiles de la sede en caja y dashboard (int)', () => {
       .catch((error: unknown) => {
         if (error !== rollback) throw error;
       });
-    await owner.$executeRawUnsafe('ANALYZE "payments"');
+    await analyzeTables(owner, 'payments');
     const text = plan.map((r) => r['QUERY PLAN']).join('\n');
     expect(text).toContain('payments_tenantId_locationId_paidAt_active_idx');
   });

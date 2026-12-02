@@ -23,6 +23,7 @@ import {
   quoteFunnelSeeding,
   type FunnelClinic,
 } from './support/quote-funnel-fixtures';
+import { analyzeTables } from './support/analyze-tables';
 
 // DX-558 · «Embudo de presupuestos» contra Postgres de verdad, como
 // dentalix_app (DATABASE_URL, sin BYPASSRLS) con la clínica fijada por
@@ -1084,7 +1085,8 @@ describe('Embudo de presupuestos con 20 000 planes en 12 meses (DX-558, int)', (
     // (pacientes, sedes, usuarios, membresías, clínicas): en una base recién
     // creada (un shard de la CI que corre este spec el primero) no tendrían
     // estadísticas y el planificador las estimaría a ciegas.
-    for (const table of [
+    await analyzeTables(
+      raw,
       'treatment_plans',
       'treatment_plan_items',
       'appointments',
@@ -1095,9 +1097,7 @@ describe('Embudo de presupuestos con 20 000 planes en 12 meses (DX-558, int)', (
       'users',
       'clinic_memberships',
       'tenants',
-    ]) {
-      await raw.$executeRawUnsafe(`ANALYZE "${table}"`);
-    }
+    );
   }, 300_000);
 
   afterAll(async () => {

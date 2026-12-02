@@ -25,6 +25,7 @@ import {
   seedRetentionClinic,
   type RetentionClinic,
 } from './support/retention-fixtures';
+import { vacuumAnalyzeTables } from './support/analyze-tables';
 
 // DX-260 · «Retención» contra Postgres de verdad, como dentalix_app
 // (DATABASE_URL, sin BYPASSRLS) con la clínica fijada por runWithTenant.
@@ -332,6 +333,13 @@ describe('«Retención» en la BD (DX-260, int)', () => {
   });
 
   it('plan: la pasada por las atendidas va por el índice de DX-260, sin consultas por paciente ni ordenar', async () => {
+    // DX-495-ter: el plan depende de lo que el autovacuum haya hecho con la
+    // tabla recién sembrada. Sin estadísticas, Index Only Scan; con solo el
+    // autoanalyze (sin mapa de visibilidad), Bitmap Heap Scan por otros
+    // índices: así falló en «Fronteras de calendario» (run 46931292340,
+    // fin-de-mes 2/3). VACUUM (ANALYZE) aquí, tras los casos que tocan citas,
+    // deja la tabla como el autovacuum en producción y el plan ya no cambia.
+    await vacuumAnalyzeTables(raw, ...SOURCE_TABLES);
     const zones = await context.run(a.tenantId, () => repo.locationZones());
     const params = {
       tenantId: a.tenantId,

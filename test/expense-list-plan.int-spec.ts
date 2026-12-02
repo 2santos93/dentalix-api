@@ -11,6 +11,7 @@ import {
   REGIONAL_CARACAS_FIXTURE,
   locationData,
 } from './support/location-fixtures';
+import { analyzeTables } from './support/analyze-tables';
 
 // DX-393 (auditoría DB-059): la lista de gastos con 20.000 gastos en 5 sedes,
 // 1 pago cada uno (la vista por defecto de un ADMIN de una clínica grande).
@@ -150,8 +151,7 @@ describe('DX-393 · lista de gastos con 20.000 gastos (int, rendimiento)', () =>
       SELECT gen_random_uuid(), e."tenantId", e."id", e."locationId", 50,
              e."currency", 'TRANSFER', e."invoiceDate", e."createdById"
         FROM "expenses" e WHERE e."tenantId" = ${tenantId}::uuid`;
-    await raw.$executeRawUnsafe('ANALYZE "expenses"');
-    await raw.$executeRawUnsafe('ANALYZE "expense_payments"');
+    await analyzeTables(raw, 'expenses', 'expense_payments');
   }, 120_000);
 
   afterAll(async () => {

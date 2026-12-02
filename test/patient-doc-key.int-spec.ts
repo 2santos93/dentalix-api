@@ -19,6 +19,7 @@ import {
   IMPORT_CHUNK_SIZE,
 } from '../src/modules/patient-imports/application/patient-import-jobs';
 import { resetDatabase } from './support/e2e-fixtures';
+import { analyzeTables } from './support/analyze-tables';
 
 // DX-287 (DB-047): clave de documento normalizada en una columna indexada.
 //   - public.dx_doc_key y el trigger patients_doc_key dan EXACTAMENTE la
@@ -132,7 +133,7 @@ describe('DX-287 · patients."docKey" indexada (int)', () => {
       SELECT gen_random_uuid(), '${b}', 'Q' || n, 'Otra',
              CASE WHEN n <= 200 THEN (10000000 + n)::text END, now()
         FROM generate_series(1, 400) AS n`);
-    await raw.$executeRawUnsafe('ANALYZE "patients"');
+    await analyzeTables(raw, 'patients');
   }, 300_000);
 
   afterAll(async () => {
