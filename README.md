@@ -3447,7 +3447,7 @@ caché de `exchange_rate_snapshots` de `GetRatesForDateUseCase`:
   diaria (`prefetchProviderRates`) ni cuenta ni se corta: las peticiones de
   usuarios nunca la dejan sin cupo.
 - **BD y RLS** (SEC-058, migración
-  `20261106150000_sec058_exchange_provider_budgets`):
+  `20261106120000_sec058_exchange_provider_budgets`):
   - `exchange_provider_clinic_budgets` (`tenantId`, `quota` `HOUR`/`DAY`/
     `SWEEP`, `windowStart`, `calls`): una fila por cupo que se reutiliza al
     cambiar de ventana (no crece). RLS FORCE por tenant: la app solo lee y
@@ -6726,6 +6726,16 @@ transacción; es la única forma de que `CREATE INDEX CONCURRENTLY` o un `DO`
 con `COMMIT` por lote funcionen desde Prisma (comprobado en PG16: `SET …;
 CREATE INDEX CONCURRENTLY …` en el mismo mensaje da _«CREATE INDEX
 CONCURRENTLY cannot run inside a transaction block»_).
+
+### Pistas de rollback y erratas (DX-477)
+
+El nombre que cita una migración (p. ej. en `npx prisma migrate resolve
+--rolled-back <migración>`) tiene que existir en `prisma/migrations`:
+`test/migrations/migration-citations.spec.ts` lo comprueba. Una migración ya
+aplicada no se corrige editándola (Prisma guarda el SHA-256 del fichero en
+`_prisma_migrations.checksum` y un comentario lo cambia): la cita correcta va
+a `prisma/migration-errata.json`. **En un incidente, mira ahí antes de copiar
+el nombre de una pista de rollback.**
 
 ### Lint: `npm run db:lint-migrations`
 
