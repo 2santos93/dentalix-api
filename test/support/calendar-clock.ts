@@ -1,19 +1,58 @@
 /**
- * DX-495 (TST-062): reloj de las «fronteras de calendario».
+ * DX-495 (TST-062) y DX-495-bis: EL reloj de los tests (unit, int y e2e).
  *
  * El cambio de mes del 31-10 al 01-11 tumbó la CI dos veces (DX-491, DX-466)
  * y la medianoche de la sede de los fixtures ya lo había hecho antes
  * (DX-449): ningún job corría los tests con la hora en una frontera. Con
- * `FAKE_NOW` (instante ISO con zona), `test/setup-calendar-clock.ts` sustituye
- * el `Date` de cada fichero de test por uno que ARRANCA en esa hora y avanza
- * con el reloj real. Es determinista y en proceso (sin libfaketime ni paquetes
- * del sistema). Solo cambia lo que lee `Date` dentro de jest: Postgres
- * (`now()`) y los timers siguen en la hora real.
+ * `FAKE_NOW` (instante ISO con zona o nombre de frontera),
+ * `test/setup-calendar-clock.ts` sustituye el `Date` de cada fichero de test
+ * por uno que ARRANCA en esa hora y avanza con el reloj real. Es determinista
+ * y en proceso (sin libfaketime ni paquetes del sistema). Solo cambia lo que
+ * lee `Date` dentro de jest (el spec y la API montada en él): Postgres
+ * (`now()`, DEFAULT y triggers), la zona del proceso y los timers siguen en
+ * la hora real.
  *
- * `E2E_FAKE_NOW` (DX-460, `test/support/fake-now.ts`) hace lo mismo para una
- * suite suelta y se instala después: si están las dos, gana la de DX-460.
+ *   FAKE_NOW=2026-11-09T04:45:00Z npm run test:e2e -- test/cash-register
+ *   FAKE_NOW=fin-de-mes npm test
+ *
+ * DX-495-bis: era uno de dos mecanismos casi iguales; el otro,
+ * `E2E_FAKE_NOW` (DX-460, `test/support/fake-now.ts`), se retiró. Ningún spec
+ * lo leía y solo lo instalaban los setups de int y e2e; `FAKE_NOW` ya lo
+ * cargan las cuatro configuraciones de jest y lo usa el workflow «Fronteras
+ * de calendario». Si alguien fija aún la variable vieja, el setup falla en
+ * vez de ignorarla en silencio (`assertNoLegacyFakeNow`).
  */
 export const FAKE_NOW_ENV = 'FAKE_NOW';
+
+/** El nombre retirado de DX-460: fijarlo es un error, no un no-op. */
+export const LEGACY_FAKE_NOW_ENV = 'E2E_FAKE_NOW';
+
+/** Lanza si el entorno trae la variable retirada (`E2E_FAKE_NOW`). */
+export function assertNoLegacyFakeNow(
+  env: NodeJS.ProcessEnv = process.env,
+): void {
+  const legacy = env[LEGACY_FAKE_NOW_ENV];
+  if (legacy === undefined || legacy === '') return;
+  throw new Error(
+    `${LEGACY_FAKE_NOW_ENV}="${legacy}" ya no se usa (DX-495-bis): el reloj de los tests se fija con ${FAKE_NOW_ENV}, p. ej. ${FAKE_NOW_ENV}=${legacy}`,
+  );
+}
+
+/**
+ * Lo que hace `test/setup-calendar-clock.ts`: rechaza la variable vieja y, con
+ * `FAKE_NOW`, cambia `globalThis.Date` por el desplazado. Sin `FAKE_NOW` no
+ * toca nada. Devuelve el instante fijado (o null).
+ */
+export function installCalendarClock(
+  env: NodeJS.ProcessEnv = process.env,
+  target: { Date: DateConstructor } = globalThis,
+): number | null {
+  assertNoLegacyFakeNow(env);
+  const fakeNow = parseFakeNow(env[FAKE_NOW_ENV]);
+  if (fakeNow !== null)
+    target.Date = shiftedDate(target.Date, fakeNow - target.Date.now());
+  return fakeNow;
+}
 
 /**
  * Un `Date` que suma `offsetMs` al «ahora» y deja igual todo lo demás. Comparte

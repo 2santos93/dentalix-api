@@ -85,7 +85,7 @@ async function purge(): Promise<void> {
  * DX-220-bis: la hora de la BD en ms. La cola compara `runAt` con el `now()`
  * de Postgres (claim, failExhausted, backoff, stats), así que los instantes
  * que el spec escribe o compara salen de aquí y no de `Date.now()`: con el
- * reloj de Node desfasado del de la BD (reproducido con E2E_FAKE_NOW ±2 min:
+ * reloj de Node desfasado del de la BD (reproducido con FAKE_NOW ±2 min:
  * 6 y 2 tests en rojo), una fila «vencida hace 60 s» con la hora de Node
  * podía no estar vencida para la BD, y claim() devolvía una fila de menos
  * (Integración 2/4 del PR #206, run 44201320943).

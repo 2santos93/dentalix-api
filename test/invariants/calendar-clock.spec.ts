@@ -1,14 +1,18 @@
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   FAKE_NOW_ENV,
+  LEGACY_FAKE_NOW_ENV,
+  assertNoLegacyFakeNow,
   calendarBoundary,
+  installCalendarClock,
   parseFakeNow,
   shiftedDate,
 } from '../support/calendar-clock';
 
-// DX-495 (TST-062): el job «fronteras de calendario» corre unit, int y e2e con
-// el reloj del proceso fijado (FAKE_NOW) a fin de mes, a la medianoche de la
+// DX-495 (TST-062): el job «fronteras de calendario» corre unit e int con
+// el reloj fijado (FAKE_NOW, el único reloj de test desde DX-495-bis) a fin de mes, a la medianoche de la
 // sede y a fin de año. El reloj avanza desde esa hora (no se congela: las
 // esperas por plazo siguen terminando) y solo cambia lo que lee `Date`.
 
@@ -126,28 +130,110 @@ describe('DX-495: reloj de las fronteras de calendario', () => {
     });
   });
 
-  it('las cuatro configuraciones de jest cargan el reloj (unit, int, e2e, owner-nosu)', () => {
+  describe('DX-495-bis: un solo reloj (FAKE_NOW)', () => {
+    it('installCalendarClock con FAKE_NOW cambia el Date del destino y lo devuelve', () => {
+      const target = { Date: RealDate };
+      const fixed = installCalendarClock(
+        { [FAKE_NOW_ENV]: '2026-12-31T23:59:30Z' },
+        target,
+      );
+      expect(fixed).toBe(Date.parse('2026-12-31T23:59:30Z'));
+      expect(target.Date).not.toBe(RealDate);
+      expect(Math.abs(target.Date.now() - fixed!)).toBeLessThan(1000);
+      expect(new target.Date().toISOString().slice(0, 10)).toBe('2026-12-31');
+    });
+
+    it('sin FAKE_NOW no toca nada', () => {
+      const target = { Date: RealDate };
+      expect(installCalendarClock({}, target)).toBeNull();
+      expect(target.Date).toBe(RealDate);
+    });
+
+    it('la variable retirada (E2E_FAKE_NOW) falla en vez de ignorarse, y dice cuál usar', () => {
+      expect(LEGACY_FAKE_NOW_ENV).toBe('E2E_FAKE_NOW');
+      const legacy = { [LEGACY_FAKE_NOW_ENV]: '2026-11-09T04:45:00Z' };
+      expect(() => assertNoLegacyFakeNow(legacy)).toThrow(
+        `${FAKE_NOW_ENV}=2026-11-09T04:45:00Z`,
+      );
+      const target = { Date: RealDate };
+      expect(() =>
+        installCalendarClock(
+          { ...legacy, [FAKE_NOW_ENV]: '2026-12-31T23:59:30Z' },
+          target,
+        ),
+      ).toThrow(LEGACY_FAKE_NOW_ENV);
+      expect(target.Date).toBe(RealDate);
+      expect(() =>
+        assertNoLegacyFakeNow({ [LEGACY_FAKE_NOW_ENV]: '' }),
+      ).not.toThrow();
+    });
+
+    it('el segundo mecanismo (DX-460) ya no existe y nadie más lee la variable vieja', () => {
+      expect(existsSync(join(REPO_ROOT, 'test/support/fake-now.ts'))).toBe(
+        false,
+      );
+      // `git ls-files`: los ficheros nuevos cuentan tras el commit.
+      const tracked = execFileSync('git', ['ls-files'], {
+        cwd: REPO_ROOT,
+        encoding: 'utf8',
+      })
+        .split('\n')
+        .filter((f) => /\.(ts|js|json|ya?ml|sh)$/.test(f));
+      const allowed = new Set([
+        'test/support/calendar-clock.ts',
+        'test/invariants/calendar-clock.spec.ts',
+      ]);
+      const offenders = tracked.filter(
+        (f) =>
+          !allowed.has(f) &&
+          existsSync(join(REPO_ROOT, f)) &&
+          readFileSync(join(REPO_ROOT, f), 'utf8').includes(
+            LEGACY_FAKE_NOW_ENV,
+          ),
+      );
+      expect(offenders).toEqual([]);
+    });
+  });
+
+  /** setupFiles de cada configuración de jest. */
+  function setupFilesByConfig(): Array<[string, string[]]> {
     const pkg = JSON.parse(
       readFileSync(join(REPO_ROOT, 'package.json'), 'utf8'),
     ) as { jest: { setupFiles?: string[] } };
-    const configs: Array<[string, string[] | undefined]> = [
-      ['package.json', pkg.jest.setupFiles],
+    return [
+      ['package.json', pkg.jest.setupFiles ?? []],
       ...['jest-int.json', 'jest-e2e.json', 'jest-owner-nosu.json'].map(
-        (file): [string, string[] | undefined] => [
+        (file): [string, string[]] => [
           file,
           (
             JSON.parse(readFileSync(join(REPO_ROOT, 'test', file), 'utf8')) as {
               setupFiles?: string[];
             }
-          ).setupFiles,
+          ).setupFiles ?? [],
         ],
       ),
     ];
-    for (const [file, setupFiles] of configs) {
+  }
+
+  it('las cuatro configuraciones de jest cargan el mismo setupFile del reloj (unit, int, e2e, owner-nosu)', () => {
+    for (const [file, setupFiles] of setupFilesByConfig()) {
       expect([
         file,
-        (setupFiles ?? []).some((f) => f.endsWith('setup-calendar-clock.ts')),
-      ]).toEqual([file, true]);
+        setupFiles.filter((f) => f.endsWith('/test/setup-calendar-clock.ts'))
+          .length,
+      ]).toEqual([file, 1]);
+    }
+  });
+
+  it('int y e2e instalan el reloj DESPUÉS de cargar .env.test (un FAKE_NOW escrito ahí cuenta)', () => {
+    for (const [file, setupFiles] of setupFilesByConfig()) {
+      const clock = setupFiles.findIndex((f) =>
+        f.endsWith('/test/setup-calendar-clock.ts'),
+      );
+      const env = setupFiles.findIndex((f) =>
+        /\/test\/setup-(int|e2e)\.ts$/.test(f),
+      );
+      if (env !== -1) expect([file, clock > env]).toEqual([file, true]);
     }
   });
 });

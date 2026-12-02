@@ -1,4 +1,3 @@
-import { installFakeNow } from './support/fake-now';
 import { loadTestEnvAndAssertDatabase } from './support/test-db-guard';
 
 // DX-071: carga `.env.test` (sobrescribe el entorno) y aborta si DATABASE_URL o
@@ -6,9 +5,6 @@ import { loadTestEnvAndAssertDatabase } from './support/test-db-guard';
 // setupFiles corren antes de importar el spec, así que ningún cliente de
 // Prisma/pg (tampoco los creados a nivel de módulo en el spec) llega a abrirse.
 loadTestEnvAndAssertDatabase();
-
-// DX-460: E2E_FAKE_NOW mueve el reloj del proceso (ver support/fake-now.ts).
-installFakeNow();
 
 // DX-021-bis: las clínicas nuevas nacen exigiendo el MFA a sus ADMIN. Las suites
 // registran clínicas y entran con contraseña; test/mfa-policy lo enciende.
