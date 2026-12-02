@@ -901,6 +901,19 @@ class DemoSeeder {
       norteChairs,
     );
 
+    // DX-471: el hueco reservado (DX-446) justo después del calendario de
+    // citas, que ya deja libre esa franja (planAppointments), y ANTES de los
+    // demás ejemplos que agendan «en el primer hueco libre»: esos reciben el
+    // 409 del reservado y buscan otro, así ninguna cita de otro tipo queda
+    // dentro (la QA de DX-446 vio una «Limpieza» el 04/11 a las 15:00).
+    await this.createReservedUrgencySlots(
+      tenantId,
+      locations,
+      dentists,
+      receptionId,
+      typeByReason,
+    );
+
     await this.createCancellationPolicy(
       tenantId,
       locations,
@@ -1091,16 +1104,6 @@ class DemoSeeder {
     // DX-051 al final: cualquier paso anterior que cobre o cambie ítems deja
     // su plan en la cola, y la demo termina con la cola vacía.
     await this.allocatePayments(tenantId, ownerId);
-
-    // DX-446 al final: el hueco reservado no puede cambiar las citas que la
-    // demo ya agendó (las que caen dentro se quedan, como al crearlo a mano).
-    await this.createReservedUrgencySlots(
-      tenantId,
-      locations,
-      dentists,
-      receptionId,
-      typeByReason,
-    );
 
     // DX-566 al final: con todos los realizados ya fechados, un control
     // postoperatorio pendiente para hoy.
