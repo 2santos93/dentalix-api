@@ -10,6 +10,7 @@ import type { LegacyPrescriptionCountry } from '../../domain/legacy-prescription
 import type { PrescriptionSettings } from '../../domain/prescription-settings';
 import type {
   CreatePrescriptionRepoInput,
+  ProfessionalLicenseClaim,
   PrescriptionRepository,
   RecordPublicVerificationInput,
   StoredPrescription,
@@ -115,10 +116,11 @@ export class InMemoryPrescriptionRepository implements PrescriptionRepository {
     return Promise.resolve(this.patients.get(patientId) ?? null);
   }
 
-  saveProfessionalLicense(userId: string, license: string): Promise<void> {
-    this.savedLicenses.push({ userId, license });
-    return Promise.resolve();
-  }
+  /**
+   * DX-112: registro que ya está en la fila de la membresía cuando la receta
+   * lo reclama (lo guardó otra receta a la vez). `null` = sigue vacío.
+   */
+  membershipLicense: string | null = null;
 
   /** DX-574: Idempotency-Key → id de la receta y huella. */
   keys = new Map<string, { id: string; fingerprint: string }>();
@@ -136,9 +138,24 @@ export class InMemoryPrescriptionRepository implements PrescriptionRepository {
   }
 
   create(
-    input: CreatePrescriptionRepoInput,
+    sealed: CreatePrescriptionRepoInput,
     idempotency?: { key: string; fingerprint: string },
+    licenseClaim?: ProfessionalLicenseClaim,
   ): Promise<Prescription> {
+    // DX-112: como el repositorio Prisma, el registro del cuerpo solo se
+    // guarda si la membresía sigue sin él, y se sella el que quede.
+    let input = sealed;
+    if (licenseClaim) {
+      if (this.membershipLicense === null) {
+        this.membershipLicense = licenseClaim.license;
+        this.savedLicenses.push({
+          userId: licenseClaim.userId,
+          license: licenseClaim.license,
+        });
+      } else if (this.membershipLicense !== sealed.professionalLicense) {
+        input = licenseClaim.reseal(this.membershipLicense);
+      }
+    }
     if (idempotency && this.keys.has(idempotency.key)) {
       return Promise.reject(
         new Error('P2002 prescriptions_tenant_idempotency_key'),

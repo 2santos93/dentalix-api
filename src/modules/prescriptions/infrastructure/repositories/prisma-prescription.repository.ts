@@ -36,6 +36,7 @@ import type {
 } from '../../domain/entities/prescription.entity';
 import type {
   CreatePrescriptionRepoInput,
+  ProfessionalLicenseClaim,
   PrescriptionRepository,
   RecordPublicVerificationInput,
   StoredPrescription,
@@ -252,6 +253,39 @@ function mapRow(row: Row): Prescription {
  * otra clínica no existen para esta. `tenants` y `users` no tienen RLS (tablas
  * globales): se acotan por el tenant del contexto y el usuario del token.
  */
+/**
+ * DX-112 (BE-021): guarda el registro del cuerpo en la membresía del
+ * profesional SOLO si sigue vacío (`WHERE professionalLicense IS NULL`), en la
+ * transacción de la receta, y devuelve la receta sellada con el registro que
+ * queda en la fila. En READ COMMITTED, una segunda receta a la vez espera al
+ * candado de la fila de la primera, su UPDATE ya no casa (la fila tiene
+ * registro) y su lectura ve el de la primera: se re-sella con ese. Si la
+ * transacción se deshace (choque del código de verificación, error), el
+ * registro tampoco queda guardado.
+ */
+async function claimProfessionalLicense(
+  tx: Prisma.TransactionClient,
+  input: CreatePrescriptionRepoInput,
+  claim: ProfessionalLicenseClaim,
+): Promise<CreatePrescriptionRepoInput> {
+  // Bajo la RLS de la clínica (solo su membresía). El UPDATE toma el candado
+  // de la fila: la otra receta espera aquí y luego ya no casa.
+  const claimed = await tx.$queryRaw<{ professionalLicense: string }[]>`
+    UPDATE "clinic_memberships"
+       SET "professionalLicense" = ${claim.license}, "updatedAt" = now()
+     WHERE "userId" = ${claim.userId}::uuid
+       AND "deletedAt" IS NULL
+       AND "professionalLicense" IS NULL
+    RETURNING "professionalLicense"`;
+  if (claimed.length > 0) return input;
+  const membership = await tx.clinicMembership.findFirst({
+    where: { userId: claim.userId, deletedAt: null },
+    select: { professionalLicense: true },
+  });
+  const kept = membership?.professionalLicense?.trim() || claim.license;
+  return kept === input.professionalLicense ? input : claim.reseal(kept);
+}
+
 @Injectable()
 export class PrismaPrescriptionRepository implements PrescriptionRepository {
   constructor(
@@ -358,18 +392,6 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
     });
   }
 
-  async saveProfessionalLicense(
-    userId: string,
-    license: string,
-  ): Promise<void> {
-    await this.prisma.runWithTenant((tx) =>
-      tx.clinicMembership.updateMany({
-        where: { userId, deletedAt: null },
-        data: { professionalLicense: license },
-      }),
-    );
-  }
-
   /**
    * DX-467: el código de verificación lo sortea la app (CSPRNG) en cada
    * intento; si choca con el de otra receta (índice único global), la
@@ -378,6 +400,7 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
   async create(
     input: CreatePrescriptionRepoInput,
     idempotency?: IdempotencyRequest,
+    licenseClaim?: ProfessionalLicenseClaim,
   ): Promise<Prescription> {
     for (let attempt = 1; ; attempt++) {
       try {
@@ -385,6 +408,7 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
           input,
           generatePrescriptionVerificationCode(),
           idempotency,
+          licenseClaim,
         );
       } catch (error) {
         if (
@@ -401,19 +425,23 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
     input: CreatePrescriptionRepoInput,
     verificationCode: string,
     idempotency: IdempotencyRequest | undefined,
+    licenseClaim: ProfessionalLicenseClaim | undefined,
   ): Promise<Prescription> {
     const tenantId = this.tenantContext.requireTenantId();
-    const {
-      items,
-      allergyMatches,
-      safetyAlerts,
-      dispensationDate,
-      validUntil,
-      ...rest
-    } = input;
     // Receta y medicamentos en la MISMA transacción: el trigger de la base solo
     // admite medicamentos insertados por la transacción que creó la receta.
     const row = await this.prisma.runWithTenant(async (tx) => {
+      const sealed = licenseClaim
+        ? await claimProfessionalLicense(tx, input, licenseClaim)
+        : input;
+      const {
+        items,
+        allergyMatches,
+        safetyAlerts,
+        dispensationDate,
+        validUntil,
+        ...rest
+      } = sealed;
       // Fase 1 (spec D1, pre-flight I5): las réplicas anteriores leen
       // `country` como no nulo, así que la receta única sigue llevando el país
       // ACTUAL de su sede, leído en esta transacción. Es solo un dato: no
