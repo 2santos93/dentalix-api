@@ -65,6 +65,7 @@ import {
 } from '../../auth/presentation/session-cookie.service';
 import { GetDeviceDraftKeyUseCase } from '../application/use-cases/get-device-draft-key.use-case';
 import { DraftKeyDto } from './dto/draft-key.dto';
+import type { AuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
 
 /**
  * `/me` describe el perfil DENTRO de una clínica (tenant + rol), y este
@@ -82,14 +83,8 @@ function tenantUserOrThrow(user: JwtPayload): TenantJwtPayload {
   return user;
 }
 
-interface AuthenticatedRequest {
-  user: JwtPayload;
-  ip?: string;
-  headers: Record<string, string | string[] | undefined>;
-}
-
 /** DX-359: desde dónde llega la petición, para su evento de auditoría. */
-function requestMeta(req: AuthenticatedRequest): AuditRequestMeta {
+function requestMeta(req: AuthenticatedHttpRequest): AuditRequestMeta {
   const userAgent = req.headers['user-agent'];
   return {
     requestId: currentRequestId() ?? null,
@@ -140,7 +135,7 @@ export class MeController {
     description:
       'El servidor no tiene DEVICE_DRAFT_KEY_SECRET (fuera de producción)',
   })
-  draftKey(@Req() req: AuthenticatedRequest): Promise<DraftKeyDto> {
+  draftKey(@Req() req: AuthenticatedHttpRequest): Promise<DraftKeyDto> {
     return this.getDeviceDraftKey.execute(tenantUserOrThrow(req.user));
   }
 
@@ -150,7 +145,7 @@ export class MeController {
    * tokens de plataforma). `null` = toda la clínica o sesión de plataforma.
    */
   private async activeLocationId(
-    req: AuthenticatedRequest,
+    req: AuthenticatedHttpRequest,
   ): Promise<string | null> {
     if (!isTenantPayload(req.user)) return null;
     return (
@@ -166,7 +161,7 @@ export class MeController {
   @Get()
   @ApiOkResponse({ type: MyProfileDto })
   async me(
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
   ): Promise<MyProfile & { sessionIdleMinutes: number }> {
     const user = tenantUserOrThrow(req.user);
     const profile = await this.getMyProfile.execute({
@@ -193,7 +188,7 @@ export class MeController {
   @ApiOkResponse({ type: MyProfileDto })
   @ApiUnauthorizedResponse({ description: 'Sin sesión de clínica' })
   async updateName(
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
     @Body() dto: UpdateNameDto,
   ): Promise<MyProfile> {
     const user = tenantUserOrThrow(req.user);
@@ -227,7 +222,7 @@ export class MeController {
   })
   @ApiOkResponse({ type: AuthTokensDto })
   async changePassword(
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
     @Res({ passthrough: true }) res: Response,
     @Body() dto: ChangePasswordDto,
   ): Promise<DeliveredSession> {
@@ -279,7 +274,7 @@ export class MeController {
     }),
   )
   uploadAvatar(
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
     @UploadedFile() file: Express.Multer.File | undefined,
   ): Promise<{ avatarUrl: string }> {
     if (!file) {
@@ -294,7 +289,7 @@ export class MeController {
 
   @Delete('avatar')
   @HttpCode(204)
-  removeAvatar(@Req() req: AuthenticatedRequest): Promise<void> {
+  removeAvatar(@Req() req: AuthenticatedHttpRequest): Promise<void> {
     return this.removeMyAvatar.execute({ userId: req.user.sub });
   }
 }

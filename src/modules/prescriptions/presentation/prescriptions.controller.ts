@@ -43,7 +43,6 @@ import {
   CLINICAL_ROLES,
   PRESCRIPTION_ISSUE_ROLES,
 } from '../../auth/presentation/guards/clinic-role-sets';
-import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 import type { TenantHostRequest } from '../../../shared/tenancy/tenant-host-request';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
@@ -90,12 +89,7 @@ import {
   PrescriptionCopySentDto,
   SendPrescriptionCopyDto,
 } from './dto/prescription-copy.dto';
-
-interface AuthenticatedRequest {
-  user: TenantJwtPayload;
-  /** DX-574: la repetición de una emisión idempotente no escribe: no se audita. */
-  skipAudit?: boolean;
-}
+import type { TenantAuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 
 export const PRESCRIPTION_SETTINGS_FORBIDDEN_MESSAGE =
   'Solo un administrador puede cambiar los ajustes de la receta.';
@@ -174,7 +168,7 @@ export class PatientPrescriptionsController {
   safetyCheck(
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Body() dto: PrescriptionSafetyCheckDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<PrescriptionSafetyPreview> {
     return this.checkSafety.execute(patientId, dto.items, req.user.sub);
   }
@@ -210,7 +204,7 @@ export class PatientPrescriptionsController {
   async issue(
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Body() dto: IssuePrescriptionDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
     @Headers('idempotency-key') idempotencyKey: string | undefined,
   ): Promise<PrescriptionDto> {
     const signals: IdempotencySignals = {};
@@ -262,7 +256,7 @@ export class PrescriptionsController {
       'Sede desde la que se emitiría, registro y especialidad del usuario, y los ajustes de receta de la clínica',
   })
   async issuer(
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<PrescriptionIssuerDto> {
     return presentIssuer(await this.getIssuer.execute(req.user.sub));
   }
@@ -346,7 +340,7 @@ export class PrescriptionsController {
   async void(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: VoidPrescriptionDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<PrescriptionDto> {
     const voided = await this.voidPrescription.execute(id, dto.reason, {
       userId: req.user.sub,
@@ -395,7 +389,7 @@ export class PrescriptionsController {
   sendPatientCopy(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: SendPrescriptionCopyDto,
-    @Req() req: AuthenticatedRequest & TenantHostRequest,
+    @Req() req: TenantAuthenticatedRequest & TenantHostRequest,
   ): Promise<PrescriptionCopySentDto> {
     return this.sendCopy.execute(
       id,

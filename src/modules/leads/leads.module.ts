@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { JobsModule } from '../jobs/jobs.module';
@@ -23,7 +23,7 @@ import { LeadsController } from './presentation/leads.controller';
  * usan los casos de uso exportados.
  */
 @Module({
-  imports: [JwtModule.register({}), JobsModule],
+  imports: [JwtAuthModule, JobsModule],
   controllers: [LeadsController, LeadReasonsController],
   providers: [
     LeadsUseCases,

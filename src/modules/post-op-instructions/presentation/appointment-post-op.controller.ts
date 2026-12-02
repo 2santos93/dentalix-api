@@ -33,17 +33,13 @@ import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
 import { Roles } from '../../auth/presentation/guards/roles.decorator';
 import { POSTOP_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
 import { Audit } from '../../audit/presentation/audit.decorator';
-import {
-  auditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+import { auditRequestContext } from '../../audit/presentation/audit-request-context';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import {
   resolvePublicWebProtocol,
   safeLinkHost,
 } from '../../../shared/tenancy/public-link';
-import type { TenantHostRequest } from '../../../shared/tenancy/tenant-host-request';
 import {
   DeliverPostOpInstructionsUseCase,
   GetPostOpSuggestionsUseCase,
@@ -53,8 +49,7 @@ import {
   PostOpDeliveryCreatedDto,
   PostOpSuggestionsDto,
 } from './dto/post-op-delivery.dto';
-
-type AuthenticatedRequest = TenantHostRequest & AuditableRequest;
+import type { AuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
 
 // Indicaciones postoperatorias de una cita (DX-222): qué plantillas sugerir y
 // entregarlas por impresión, email o enlace de WhatsApp. Los cuatro roles:
@@ -129,7 +124,7 @@ export class AppointmentPostOpController {
   async create(
     @Param('appointmentId', ParseUUIDPipe) appointmentId: string,
     @Body() dto: DeliverPostOpDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
     @Headers('idempotency-key') idempotencyKey: string | undefined,
   ): Promise<PostOpDeliveryCreatedDto> {
     if (idempotencyKey !== undefined && !isUUID(idempotencyKey)) {

@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { PatientsModule } from '../patients/patients.module';
@@ -28,7 +28,7 @@ import {
  * PATIENT_REPOSITORY para el 404 de "paciente de otra clínica".
  */
 @Module({
-  imports: [JwtModule.register({}), PatientsModule],
+  imports: [JwtAuthModule, PatientsModule],
   controllers: [PerioExamsController, PerioSettingsController],
   providers: [
     ListPerioExamsUseCase,

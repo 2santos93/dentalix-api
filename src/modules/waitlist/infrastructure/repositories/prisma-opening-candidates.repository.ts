@@ -80,12 +80,6 @@ export class PrismaOpeningCandidatesRepository implements OpeningCandidatesRepos
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   listOpenEntries(params: {
     locationId: string;
     maxDurationMinutes: number;
@@ -284,7 +278,7 @@ export class PrismaOpeningCandidatesRepository implements OpeningCandidatesRepos
     input: CreateWaitlistOfferRepoInput,
     cap: number,
   ): Promise<{ offer: WaitlistOffer; offersToday: number } | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       // DX-476: primero el paciente vivo (el orden de archivar), 409 si ya
       // está archivado: nunca un enlace vivo ni un mensaje a un archivado.

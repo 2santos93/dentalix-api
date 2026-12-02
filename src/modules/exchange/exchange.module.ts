@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { EXCHANGE_RATE_PROVIDER } from './domain/ports/exchange-rate-provider.port';
 import { OpenExchangeRatesProvider } from './infrastructure/providers/open-exchange-rates.provider';
 import { EXCHANGE_RATE_REPOSITORY } from './domain/ports/exchange-rate-repository.port';
@@ -64,11 +64,11 @@ import { ExchangeRefreshController } from './presentation/exchange-refresh.contr
 // @Global/isGlobal in this app (see config.module.ts / prisma.module.ts), so
 // — same as PatientsModule/StaffModule — they don't need to be imported here.
 @Module({
-  // JwtModule.register({}) mirrors PatientsModule/StaffModule: JwtAuthGuard
+  // JwtAuthModule mirrors PatientsModule/StaffModule: JwtAuthGuard
   // depends on TokenService, which depends on JwtService — must be available
   // here since the guard is applied on this module's controller.
   // JobsModule: precarga diaria de los tipos de cambio (DX-085).
-  imports: [JwtModule.register({}), JobsModule],
+  imports: [JwtAuthModule, JobsModule],
   // DX-374: fuente de la tasa de la clínica y tasas manuales (solo ADMIN).
   // DX-517: texto propio de cada moneda (solo ADMIN).
   controllers: [

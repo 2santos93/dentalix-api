@@ -48,13 +48,9 @@ import {
 } from '../../auth/presentation/guards/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
-import type { JwtPayload } from '../../../shared/crypto/token.service';
 import { GetCatalogPriceHistoryUseCase } from '../application/use-cases/catalog-price-change.use-cases';
 import { CatalogPriceHistoryEntryDto } from './dto/catalog-price-change.dto';
-
-interface AuthenticatedRequest {
-  user: JwtPayload;
-}
+import type { AuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 
 @ApiTags('catalog')
 @ApiBearerAuth()

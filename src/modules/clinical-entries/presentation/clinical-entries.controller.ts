@@ -50,25 +50,16 @@ import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
 import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
 import { Roles } from '../../auth/presentation/guards/roles.decorator';
 import { CLINICAL_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
-import { JwtPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
-import {
-  auditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+import { auditRequestContext } from '../../audit/presentation/audit-request-context';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import {
   CLINICAL_IDEMPOTENCY_HEADER,
   CLINICAL_IDEMPOTENCY_REUSED_DESCRIPTION,
   type IdempotencySignals,
 } from '../../../shared/validation/idempotent-create';
-
-interface AuthenticatedRequest extends AuditableRequest {
-  user: JwtPayload;
-  /** DX-574: la repetición de un alta idempotente no escribe: no se audita. */
-  skipAudit?: boolean;
-}
+import type { AuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
 
 /** Respuesta a cualquier intento de editar o borrar una evolución (DX-038). */
 export const CLINICAL_ENTRY_IMMUTABLE_MESSAGE =
@@ -122,7 +113,7 @@ export class ClinicalEntriesController {
   async create(
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Body() dto: CreateClinicalEntryDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
     @Headers('idempotency-key') idempotencyKey: string | undefined,
   ): Promise<CreatedClinicalEntry> {
     const signals: IdempotencySignals = {};
@@ -203,7 +194,7 @@ export class ClinicalEntriesController {
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Param('entryId', ParseUUIDPipe) entryId: string,
     @Body() dto: CreateClinicalEntryAddendumDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
   ): Promise<ClinicalEntryAddendum> {
     return this.createAddendum.execute(
       patientId,

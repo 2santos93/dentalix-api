@@ -24,13 +24,11 @@ import {
   ApiTooManyRequestsResponse,
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
-import type { JwtPayload } from '../../../shared/crypto/token.service';
 import {
   resolvePublicWebProtocol,
   safeLinkHost,
 } from '../../../shared/tenancy/public-link';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import type { TenantHostRequest } from '../../../shared/tenancy/tenant-host-request';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import { PAYMENT_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
 import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
@@ -48,8 +46,7 @@ import {
   CreatedPaymentLinkDto,
   PatientPaymentLinkDto,
 } from './dto/payment-link.dto';
-
-type AuthenticatedRequest = TenantHostRequest & { user: JwtPayload };
+import type { AuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
 
 // «Enviar enlace de pago» desde el estado de cuenta o una cuota (DX-569):
 // quien cobra (ADMIN y recepción). Ni la URL ni el token van a la auditoría.
@@ -106,7 +103,7 @@ export class PatientPaymentLinksController {
   create(
     @Param('id', ParseUUIDPipe) patientId: string,
     @Body() dto: CreatePaymentLinkDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
   ): Promise<CreatedPaymentLink> {
     return this.createLink.execute(
       patientId,

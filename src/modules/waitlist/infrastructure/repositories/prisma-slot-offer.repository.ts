@@ -164,12 +164,6 @@ export class PrismaSlotOfferRepository implements SlotOfferRepository {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   findByTokenHash(tokenHash: string): Promise<PublicSlotOffer | null> {
     // REPEATABLE READ: oferta, sede, pendiente y cita en la misma foto.
     return this.prisma.runWithTenant(
@@ -247,7 +241,7 @@ export class PrismaSlotOfferRepository implements SlotOfferRepository {
     // `tenants` no tiene RLS: se lee por el id ya resuelto desde el host.
     return this.prisma.tenant
       .findFirst({
-        where: { id: this.requireTenantId(), deletedAt: null },
+        where: { id: this.tenantContext.requireTenantId(), deletedAt: null },
         select: { name: true, primaryColor: true, logoKey: true },
       })
       .then((row) => withClinicLogoUrl(row));

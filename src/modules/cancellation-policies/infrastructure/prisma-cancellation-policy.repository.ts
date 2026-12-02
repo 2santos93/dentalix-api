@@ -54,15 +54,8 @@ export class PrismaCancellationPolicyRepository implements CancellationPolicyRep
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  /** Mismo motivo que en el resto: un INSERT necesita el tenantId explícito. */
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   findPreviewLocation(locationId: string): Promise<PreviewLocation | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const location = await tx.location.findFirst({
         where: { id: locationId, tenantId, deletedAt: null },
@@ -110,7 +103,7 @@ export class PrismaCancellationPolicyRepository implements CancellationPolicyRep
     input: CancellationPolicyInput,
     createdById: string,
   ): Promise<CancellationPolicyVersion | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       // La sede bloqueada serializa dos guardados a la vez de la misma sede:
       // el segundo lee el número que dejó el primero (y el índice único lo

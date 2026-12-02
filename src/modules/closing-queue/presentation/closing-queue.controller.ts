@@ -27,11 +27,7 @@ import {
 } from '../../auth/presentation/guards/roles.decorator';
 import { CLOSING_QUEUE_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
 import { Audit } from '../../audit/presentation/audit.decorator';
-import {
-  auditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
-import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
+import { auditRequestContext } from '../../audit/presentation/audit-request-context';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import {
@@ -49,11 +45,7 @@ import {
   ClosingQueueQueryDto,
   CreateClosingDismissalDto,
 } from './dto/closing-queue.dto';
-
-interface AuthenticatedRequest extends AuditableRequest {
-  // RolesGuard ya exige un token de clínica (con rol).
-  user: TenantJwtPayload;
-}
+import type { TenantAuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
 
 const SCOPE =
   'Lo que quedó sin cerrar de días ANTERIORES a hoy (en la zona de la sede de cada cita; por defecto los últimos 14 días hasta ayer): ' +
@@ -83,7 +75,7 @@ export class ClosingQueueController {
 
   private query(
     dto: ClosingQueueQueryDto,
-    req: AuthenticatedRequest,
+    req: TenantAuthenticatedHttpRequest,
   ): ClosingQueueQuery {
     const active = this.tenantContext.getLocationId();
     return {
@@ -109,7 +101,7 @@ export class ClosingQueueController {
   @ApiForbiddenResponse({ description: FORBIDDEN })
   list(
     @Query() dto: ClosingQueueQueryDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<ClosingQueue> {
     return this.closingQueue.list(this.query(dto, req));
   }
@@ -124,7 +116,7 @@ export class ClosingQueueController {
   @ApiForbiddenResponse({ description: FORBIDDEN })
   count(
     @Query() dto: ClosingQueueQueryDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<ClosingQueueCount> {
     return this.closingQueue.count(this.query(dto, req));
   }
@@ -153,7 +145,7 @@ export class ClosingQueueController {
   })
   dismiss(
     @Body() dto: CreateClosingDismissalDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<DismissalResult> {
     const ctx = auditRequestContext(req, this.tenantContext);
     if (!ctx) throw new Error('Sin sesión de clínica detrás del RolesGuard');

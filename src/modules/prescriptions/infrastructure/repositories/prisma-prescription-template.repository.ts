@@ -59,14 +59,6 @@ export class PrismaPrescriptionTemplateRepository implements PrescriptionTemplat
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) {
-      throw new Error('No tenant in context');
-    }
-    return tenantId;
-  }
-
   async list(): Promise<PrescriptionTemplate[]> {
     const rows = await this.prisma.runWithTenant((tx) =>
       tx.prescriptionTemplate.findMany({
@@ -88,7 +80,7 @@ export class PrismaPrescriptionTemplateRepository implements PrescriptionTemplat
     input: PrescriptionTemplateRepoInput,
     audit: AuditRequestContext,
   ): Promise<PrescriptionTemplate> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const createdById = audit.actor.userId;
     return this.prisma
       .runWithTenant(async (tx) => {

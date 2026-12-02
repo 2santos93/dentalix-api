@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import {
   GetReceivablesAgingUseCase,
   RECEIVABLES_CLOCK,
@@ -26,9 +26,9 @@ import { PlanBalanceModule } from '../payments/plan-balance.module';
 // moneda lo convierte `PlanBalanceCalculator`, la cuenta de `/balance`
 // (DX-472-bis).
 @Module({
-  // JwtModule.register({}): JwtAuthGuard -> TokenService -> JwtService, igual
+  // JwtAuthModule: JwtAuthGuard -> TokenService -> JwtService, igual
   // que AccountStatementModule.
-  imports: [JwtModule.register({}), PlanBalanceModule],
+  imports: [JwtAuthModule, PlanBalanceModule],
   controllers: [ReceivablesController],
   providers: [
     GetReceivablesAgingUseCase,

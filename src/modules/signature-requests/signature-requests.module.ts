@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PLAN_QUOTE_COMPOSITION } from '../treatment-plans/application/use-cases/plan-quote.use-cases';
 import { loadPlanQuoteComposition } from '../treatment-plans/application/plan-quote-composition.config';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { PublicTenantContextInterceptor } from '../../shared/tenancy/public-tenant-context.interceptor';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
@@ -50,7 +50,7 @@ import { PublicSignatureController } from './presentation/public-signature.contr
  */
 @Module({
   imports: [
-    JwtModule.register({}),
+    JwtAuthModule,
     ConsentsModule,
     DocumentTypeNamesModule,
     EmailModule,

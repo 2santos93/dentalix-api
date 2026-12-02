@@ -30,11 +30,7 @@ import {
 } from '../../auth/presentation/guards/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
-import {
-  requireAuditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+import { requireAuditRequestContext } from '../../audit/presentation/audit-request-context';
 import {
   GetFinancialLockUseCase,
   GetPeriodLockUseCase,
@@ -49,10 +45,7 @@ import {
   PeriodLockDto,
   UpdateFinancialLockDto,
 } from './dto/financial-lock.dto';
-
-interface AuthenticatedRequest extends AuditableRequest {
-  user: TenantJwtPayload;
-}
+import type { TenantAuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
 
 export const FINANCIAL_LOCK_FORBIDDEN_MESSAGE =
   'Solo administración configura el cierre contable.';
@@ -109,7 +102,7 @@ export class FinancialLockSettingsController {
   @ApiConflictResponse({ description: ZONE_CONFLICT })
   update(
     @Body() dto: UpdateFinancialLockDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<FinancialLockSettingsView> {
     return this.updateLock.execute(
       {
@@ -145,7 +138,7 @@ export class PeriodLockController {
   })
   @ApiOkResponse({ type: PeriodLockDto })
   @ApiConflictResponse({ description: ZONE_CONFLICT })
-  get(@Req() req: AuthenticatedRequest): Promise<PeriodLockView> {
+  get(@Req() req: TenantAuthenticatedHttpRequest): Promise<PeriodLockView> {
     return this.getPeriodLock.execute(req.user.role);
   }
 }

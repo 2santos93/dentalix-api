@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { StorageModule } from '../../shared/storage/storage.module';
 import { PublicTenantContextInterceptor } from '../../shared/tenancy/public-tenant-context.interceptor';
@@ -53,12 +53,7 @@ import { PublicExternalOrderCopiesController } from './presentation/public-exter
  * solo uso (email o WhatsApp) con su página pública.
  */
 @Module({
-  imports: [
-    JwtModule.register({}),
-    DocumentTypeNamesModule,
-    StorageModule,
-    EmailModule,
-  ],
+  imports: [JwtAuthModule, DocumentTypeNamesModule, StorageModule, EmailModule],
   controllers: [
     PatientExternalOrdersController,
     ExternalOrdersController,

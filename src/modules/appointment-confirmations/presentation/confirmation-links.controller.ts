@@ -28,8 +28,6 @@ import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
 import { Roles } from '../../auth/presentation/guards/roles.decorator';
 import { APPOINTMENT_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import type { TenantHostRequest } from '../../../shared/tenancy/tenant-host-request';
-import type { JwtPayload } from '../../../shared/crypto/token.service';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import {
   auditRequestContext,
@@ -49,8 +47,7 @@ import {
 } from '../../message-templates/domain/whatsapp-messages';
 import { locationRegionalOrNull } from '../../../shared/locations/location-regional';
 import { regionalFormat } from '../../../shared/format/regional-format';
-
-type AuthenticatedRequest = TenantHostRequest & { user: JwtPayload };
+import type { AuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
 
 /** DX-565: los textos de la clínica para el wa.me, leídos antes de emitir. */
 interface ClinicTexts {
@@ -90,7 +87,7 @@ export class ConfirmationLinksController {
   @ApiCreatedResponse({ type: ConfirmationLinkDto })
   async create(
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
   ): Promise<ConfirmationLinkDto> {
     // TenantContextInterceptor ya exigió que el host resuelva a la clínica
     // del JWT, pero la resolución ignora lo que va tras el `:`: se valida el

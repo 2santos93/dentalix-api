@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { DocumentTypeNamesModule } from '../document-type-names/document-type-names.module';
@@ -22,7 +22,7 @@ import {
  * impresión. NO es external-orders (DX-572: imagen, análisis, especialistas).
  */
 @Module({
-  imports: [JwtModule.register({}), PatientsModule, DocumentTypeNamesModule],
+  imports: [JwtAuthModule, PatientsModule, DocumentTypeNamesModule],
   controllers: [
     DentalLabsController,
     PatientLabOrdersController,

@@ -101,14 +101,6 @@ export class PrismaPaymentMethodRepository implements PaymentMethodRepository {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) {
-      throw new Error('No tenant in context');
-    }
-    return tenantId;
-  }
-
   list(params: {
     includeInactive: boolean;
   }): Promise<ClinicPaymentMethodEntity[]> {
@@ -161,7 +153,7 @@ export class PrismaPaymentMethodRepository implements PaymentMethodRepository {
     input: Required<PaymentMethodWriteInput>,
     userId: string,
   ): Promise<ClinicPaymentMethodEntity> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     try {
       return await this.prisma.runWithTenant(async (tx) =>
         mapToEntity(
@@ -216,7 +208,7 @@ export class PrismaPaymentMethodRepository implements PaymentMethodRepository {
     input: PaymentAdjustmentWriteInput,
     audit: AuditRequestContext,
   ): Promise<PaymentAdjustmentWriteResult> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       if (
         !(await lockRow(

@@ -151,6 +151,20 @@ describe('IssuePrescriptionUseCase', () => {
     ]);
   });
 
+  it('DX-112: si otra receta guardó antes su registro en el perfil, esta se sella con el de la fila (y su hash lo cubre)', async () => {
+    repo.issuer = makeIssuer({}, null);
+    repo.membershipLicense = 'MPPS-55501';
+    const rx = await useCase.execute(
+      PATIENT_ID,
+      input({ professionalLicense: 'MPPS-77702' }),
+      DENTIST_ID,
+    );
+    expect(rx.professionalLicense).toBe('MPPS-55501');
+    expect(rx.contentHash).toBe(expectedPrescriptionHash(rx));
+    expect(repo.membershipLicense).toBe('MPPS-55501');
+    expect(repo.savedLicenses).toEqual([]);
+  });
+
   it('con registro ya guardado (lo gestiona ADMIN) ignora el del cuerpo: ni lo sella ni pisa el perfil', async () => {
     const rx = await useCase.execute(
       PATIENT_ID,

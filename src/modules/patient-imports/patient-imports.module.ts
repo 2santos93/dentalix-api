@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { JobsModule } from '../jobs/jobs.module';
 import { DocumentTypeNamesModule } from '../document-type-names/document-type-names.module';
 import { AppointmentsModule } from '../appointments/appointments.module';
@@ -34,9 +34,9 @@ import { PrismaPatientImportRepository } from './infrastructure/prisma-patient-i
  * citas futuras (DX-263).
  */
 @Module({
-  // JwtModule.register({}): JwtAuthGuard -> TokenService -> JwtService.
+  // JwtAuthModule: JwtAuthGuard -> TokenService -> JwtService.
   imports: [
-    JwtModule.register({}),
+    JwtAuthModule,
     JobsModule,
     StorageModule,
     // DX-327 (R19): el dry-run reconoce los nombres locales de la clínica.

@@ -167,12 +167,6 @@ export class PrismaReminderRepository implements ReminderRepository {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   listSettings(): Promise<LocationReminderSettingsView[]> {
     return this.prisma.runWithTenant(async (tx) => {
       const locations = await tx.location.findMany({
@@ -205,7 +199,7 @@ export class PrismaReminderRepository implements ReminderRepository {
     input: ReminderSettingsInput,
     audit: AuditRequestContext,
   ): Promise<LocationReminderSettingsView | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       // Bajo RLS: una sede de otra clínica es invisible, igual que una que no existe.
       // DX-360: la sede bloqueada (FOR NO KEY UPDATE) serializa dos guardados
@@ -288,7 +282,7 @@ export class PrismaReminderRepository implements ReminderRepository {
   }
 
   loadSendContext(appointmentId: string): Promise<ReminderSendContext | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       // RLS: una cita de otra clínica (un id manipulado en el payload) no
       // aparece. Se leen también las retiradas para registrar el motivo.

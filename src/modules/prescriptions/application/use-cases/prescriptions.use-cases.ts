@@ -1,5 +1,6 @@
 import { TenantContextService } from '../../../../shared/tenancy/tenant-context.service';
 import { clinicFiscalToFreeze } from '../../../../shared/clinic/clinic-fiscal';
+import { todayIn } from '../../../../shared/time/civil-day';
 import {
   BadRequestException,
   ConflictException,
@@ -114,15 +115,6 @@ export interface PrescriptionIssuerView {
 function trimmedOrNull(value: string | null | undefined): string | null {
   const trimmed = value?.trim() ?? '';
   return trimmed === '' ? null : trimmed;
-}
-
-function todayIn(timeZone: string, now: Date): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(now);
 }
 
 function addDays(date: string, days: number): string {
@@ -397,21 +389,20 @@ export class IssuePrescriptionUseCase {
       safetyOverrideReason: hasBlockingAlerts(safety.alerts) ? reason : null,
       items,
     };
-    const created = await this.repo.create(
-      {
-        ...content,
-        contentHash: computePrescriptionHash(content),
-      },
+    const seal = (professionalLicense: string): CreatePrescriptionRepoInput => {
+      const sealed = { ...content, professionalLicense };
+      return { ...sealed, contentHash: computePrescriptionHash(sealed) };
+    };
+    // DX-112 (BE-021): el registro del cuerpo se guarda en la membresía en la
+    // transacción de la receta y solo si sigue vacío; la receta lleva el que
+    // quede en la fila (dos recetas a la vez no sellan registros distintos).
+    return this.repo.create(
+      seal(license as string),
       idempotency,
+      providedLicense
+        ? { userId: professionalUserId, license: providedLicense, reseal: seal }
+        : undefined,
     );
-
-    if (providedLicense) {
-      await this.repo.saveProfessionalLicense(
-        professionalUserId,
-        providedLicense,
-      );
-    }
-    return created;
   }
 }
 

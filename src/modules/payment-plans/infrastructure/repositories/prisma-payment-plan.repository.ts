@@ -198,21 +198,10 @@ export class PrismaPaymentPlanRepository implements PaymentPlanRepository {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  // Same rationale as PrismaPaymentRepository.requireTenantId: INSERT needs
-  // the tenant supplied explicitly (RLS only filters SELECT/UPDATE), read
-  // from the same request context runWithTenant sets the GUC from.
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) {
-      throw new Error('No tenant in context');
-    }
-    return tenantId;
-  }
-
   async create(
     input: CreatePaymentPlanRepoInput,
   ): Promise<PaymentPlanWithInstallments> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const row = await this.prisma.runWithTenant((tx) =>
       createPaymentPlanRowInTx(tx, tenantId, input),
     );
@@ -310,7 +299,7 @@ export class PrismaPaymentPlanRepository implements PaymentPlanRepository {
   }
 
   async planTimeZone(treatmentPlanId: string): Promise<string> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const plan = await tx.treatmentPlan.findFirst({
         where: { id: treatmentPlanId, tenantId },
@@ -326,7 +315,7 @@ export class PrismaPaymentPlanRepository implements PaymentPlanRepository {
     cancellation: PaymentPlanCancellation,
     lockActor?: LockActor | null,
   ): Promise<boolean> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     // Atomic check-and-set (mirrors PrismaPaymentRepository.softDelete):
     // UPDATE ... WHERE id AND status=ACTIVE AND deletedAt IS NULL, so two
     // concurrent cancels can't both "win".

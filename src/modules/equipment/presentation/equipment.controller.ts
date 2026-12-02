@@ -31,7 +31,6 @@ import {
   RolesDeniedMessage,
 } from '../../auth/presentation/guards/roles.decorator';
 import { EQUIPMENT_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
-import type { JwtPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import {
@@ -67,14 +66,11 @@ import {
   UpdateEquipmentDto,
   VoidMaintenanceDto,
 } from './dto/equipment.dto';
+import type { AuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 
 /** 403 en español para quien no es ADMIN (la web lo enseña tal cual). */
 export const EQUIPMENT_FORBIDDEN_MESSAGE =
   'Solo administración gestiona los equipos biomédicos.';
-
-interface AuthenticatedRequest {
-  user: JwtPayload;
-}
 
 const FORBIDDEN = `${EQUIPMENT_FORBIDDEN_MESSAGE} (o sede no permitida)`;
 

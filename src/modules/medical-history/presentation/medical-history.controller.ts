@@ -40,7 +40,6 @@ import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
 import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
 import { Roles } from '../../auth/presentation/guards/roles.decorator';
 import { CLINICAL_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
-import { JwtPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import {
@@ -48,14 +47,7 @@ import {
   CLINICAL_IDEMPOTENCY_REUSED_DESCRIPTION,
   type IdempotencySignals,
 } from '../../../shared/validation/idempotent-create';
-
-interface AuthenticatedRequest {
-  user: JwtPayload;
-  /** DX-574: la repetición de un guardado idempotente no escribe: no se audita. */
-  skipAudit?: boolean;
-  /** DX-095: los campos que cambiaron frente a la versión anterior. */
-  auditMetadata?: Record<string, unknown>;
-}
+import type { AuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 
 @ApiTags('medical-history')
 @ApiBearerAuth()

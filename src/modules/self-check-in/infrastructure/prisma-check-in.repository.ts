@@ -80,12 +80,6 @@ export class PrismaCheckInRepository implements CheckInRepository {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   findSettings(
     locationId: string,
   ): Promise<LocationCheckInSettingsView | null> {
@@ -103,7 +97,7 @@ export class PrismaCheckInRepository implements CheckInRepository {
     patch: Partial<CheckInSettings>,
     actorId: string,
   ): Promise<LocationCheckInSettingsView> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const row = await tx.locationCheckInSettings.upsert({
         where: { tenantId_locationId: { tenantId, locationId } },
@@ -126,7 +120,7 @@ export class PrismaCheckInRepository implements CheckInRepository {
     tokenHash: string | null,
     actorId: string,
   ): Promise<LocationCheckInSettingsView> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const qr = {
       qrTokenHash: tokenHash,
       qrCreatedAt: tokenHash === null ? null : new Date(),
@@ -283,7 +277,7 @@ export class PrismaCheckInRepository implements CheckInRepository {
     clientKey: string,
     rules: { maxAttempts: number; lockMinutes: number; windowMinutes: number },
   ): Promise<CheckInAttemptState> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       // Una sola sentencia ANTES de comparar: la fila queda bloqueada hasta el
       // COMMIT, así que N peticiones a la vez reciben 1..N y las que pasan del

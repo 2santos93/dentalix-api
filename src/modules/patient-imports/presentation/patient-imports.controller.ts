@@ -45,7 +45,6 @@ import {
   RolesDeniedMessage,
 } from '../../auth/presentation/guards/roles.decorator';
 import { PATIENT_IMPORT_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
-import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import { RateLimit } from '../../../shared/security/rate-limit.decorator';
@@ -91,10 +90,7 @@ import {
   ImportReadSlotInterceptor,
   ImportUploadSlotGuard,
 } from './import-read-slots';
-
-interface AuthenticatedRequest {
-  user: TenantJwtPayload;
-}
+import type { TenantAuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 
 export const PATIENT_IMPORT_FORBIDDEN_MESSAGE =
   'Solo un administrador de la clínica puede importar pacientes.';
@@ -336,7 +332,7 @@ export class PatientImportsController {
   async create(
     @UploadedFile() file: Express.Multer.File | undefined,
     @Body() dto: CreatePatientImportDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<BatchDetail> {
     return this.imports.dryRun(
       await loadUpload(file),
@@ -532,7 +528,7 @@ export class PatientImportsController {
   })
   undoBalances(
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<BatchDetail> {
     return this.imports.undoBalances(id, req.user.sub);
   }
@@ -678,7 +674,7 @@ export class PatientImportsController {
   @ApiConflictResponse({ description: 'El lote no está terminado' })
   enableAppointmentReminders(
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<BatchDetail> {
     return this.imports.enableAppointmentReminders(id, req.user.sub);
   }
@@ -705,7 +701,7 @@ export class PatientImportsController {
   confirm(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ConfirmPatientImportDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<BatchDetail> {
     return this.imports.confirm(id, dto.duplicateMode, req.user.sub);
   }
@@ -731,7 +727,7 @@ export class PatientImportsController {
   })
   undo(
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<BatchDetail> {
     return this.imports.undo(id, req.user.sub);
   }

@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { OdontogramController } from './presentation/odontogram.controller';
 import { AddToothRecordUseCase } from './application/use-cases/add-tooth-record.use-case';
 import { GetOdontogramUseCase } from './application/use-cases/get-odontogram.use-case';
@@ -19,12 +19,12 @@ import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.in
 import { PatientsModule } from '../patients/patients.module';
 
 @Module({
-  // JwtModule.register({}) mirrors ClinicalEntriesModule/PatientsModule:
+  // JwtAuthModule mirrors ClinicalEntriesModule/PatientsModule:
   // JwtAuthGuard depends on TokenService, which depends on JwtService — must
   // be available here since the guard is applied on this module's controller.
   // PatientsModule exporta PATIENT_REPOSITORY: el use-case de alta valida que el
   // paciente de la ruta sea de esta clínica antes de insertar (SEC-004).
-  imports: [JwtModule.register({}), PatientsModule],
+  imports: [JwtAuthModule, PatientsModule],
   controllers: [OdontogramController],
   providers: [
     AddToothRecordUseCase,

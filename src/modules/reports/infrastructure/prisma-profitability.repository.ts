@@ -112,16 +112,10 @@ export class PrismaProfitabilityRepository implements ProfitabilityRepository {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   async listLocations(
     allowed: AllowedLocations,
   ): Promise<ProfitabilityLocation[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const rows = await tx.location.findMany({
         where: {
@@ -174,7 +168,7 @@ export class PrismaProfitabilityRepository implements ProfitabilityRepository {
     basis: ProfitabilityBasis,
     locations: readonly ProfitabilityLocation[],
   ): Promise<ProfitabilitySums> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     if (locations.length === 0) return { income: [], expenses: [] };
     const ids = locations.map((l) => l.id);
     const branches = branchesOf(period, locations);
@@ -239,7 +233,7 @@ export class PrismaProfitabilityRepository implements ProfitabilityRepository {
   }
 
   async lines(query: ProfitabilityLinesQuery): Promise<ProfitabilityLinesPage> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     if (query.locations.length === 0) {
       return { totalCents: 0, count: 0, lines: [] };
     }

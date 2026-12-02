@@ -31,7 +31,6 @@ import {
   QUOTE_FUNNEL_REPORT_ROLES,
 } from '../../auth/presentation/guards/clinic-role-sets';
 import { Audit } from '../../audit/presentation/audit.decorator';
-import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 import { CSV_RESPONSE, sendCsv } from '../../../shared/csv/csv-response';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
@@ -52,17 +51,12 @@ import {
   QuoteFunnelQueryDto,
   QuoteFunnelReportDto,
 } from './dto/quote-funnel.dto';
-import type { PermissionAwareRequest } from '../../auth/presentation/guards/roles.guard';
+import type { TenantAuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 
 export const QUOTE_FUNNEL_FORBIDDEN_MESSAGE =
   'Solo la administración, los odontólogos y quien tenga acceso a los reportes financieros ven el embudo de presupuestos.';
 export const QUOTE_FUNNEL_CSV_FORBIDDEN_MESSAGE =
   'Solo la administración descarga el embudo de presupuestos.';
-
-interface AuthenticatedRequest extends PermissionAwareRequest {
-  // RolesGuard ya exige un token de clínica (con rol).
-  user: TenantJwtPayload;
-}
 
 const SCOPE =
   'Presupuestos PRESENTADOS en el período (la fecha de la primera presentación, en el día civil de la sede donde se presentó) y lo que pasó con ellos hasta hoy: aceptados, agendados, realizados y cobrados. ' +
@@ -93,7 +87,7 @@ export class QuoteFunnelController {
 
   private input(
     query: QuoteFunnelQueryDto,
-    req: AuthenticatedRequest,
+    req: TenantAuthenticatedRequest,
   ): QuoteFunnelInput {
     return {
       from: query.from,
@@ -122,7 +116,7 @@ export class QuoteFunnelController {
   @ApiConflictResponse({ description: CONFLICT })
   get(
     @Query() query: QuoteFunnelQueryDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<QuoteFunnelReport> {
     return this.funnel.execute(this.input(query, req));
   }
@@ -148,7 +142,7 @@ export class QuoteFunnelController {
   @ApiConflictResponse({ description: CONFLICT })
   async csv(
     @Query() query: QuoteFunnelQueryDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
     @Res({ passthrough: true }) res: Response,
   ): Promise<string> {
     const report = await this.funnel.execute(this.input(query, req));
@@ -176,7 +170,7 @@ export class QuoteFunnelController {
   @ApiConflictResponse({ description: CONFLICT })
   presentations(
     @Query() query: QuoteFunnelPresentationsQueryDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<QuoteFunnelPresentations> {
     return this.funnel.presentations({
       ...this.input(query, req),

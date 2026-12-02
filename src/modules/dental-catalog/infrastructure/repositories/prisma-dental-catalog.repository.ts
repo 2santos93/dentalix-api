@@ -62,27 +62,10 @@ export class PrismaDentalCatalogRepository implements DentalCatalogRepository {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  /**
-   * `tenantId` is NOT NULL at the DB level with no column default that
-   * autofills from the RLS GUC, so — unlike a plain SELECT/UPDATE/DELETE,
-   * which RLS filters transparently — an INSERT still needs the app to
-   * supply it explicitly. We never take it from the input (never from the
-   * client); we read it from the same request-scoped context that
-   * `runWithTenant(fn)` uses to set `app.current_tenant` (see
-   * PrismaPatientRepository for the same convention).
-   */
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) {
-      throw new Error('No tenant in context');
-    }
-    return tenantId;
-  }
-
   async create(
     input: CreateDentalCatalogItemRepoInput,
   ): Promise<DentalCatalogItem> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const item = await this.prisma.runWithTenant(async (tx) => {
       return tx.dentalCatalogItem.create({
         data: {
@@ -216,7 +199,7 @@ export class PrismaDentalCatalogRepository implements DentalCatalogRepository {
     patch: UpdateDentalCatalogItemRepoInput,
     actorUserId: string,
   ): Promise<DentalCatalogItem> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       // FOR UPDATE: un lote de «Actualizar precios» (DX-205) que corra a la
       // vez espera a esta edición (o al revés) y el historial queda en orden.

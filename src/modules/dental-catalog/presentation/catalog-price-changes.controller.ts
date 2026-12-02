@@ -24,10 +24,8 @@ import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
 import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
 import { Roles } from '../../auth/presentation/guards/roles.decorator';
 import { CATALOG_WRITE_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
-import type { JwtPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
-import type { AuditableRequest } from '../../audit/presentation/audit-request-context';
 import {
   ApplyCatalogPriceChangeUseCase,
   PreviewCatalogPriceChangeUseCase,
@@ -45,12 +43,7 @@ import {
   type CatalogPriceChangeItemDto,
   type CatalogPriceChangeTotalsDto,
 } from './dto/catalog-price-change.dto';
-
-interface AuthenticatedRequest extends AuditableRequest {
-  user: JwtPayload;
-  auditMetadata?: Record<string, unknown>;
-  skipAudit?: boolean;
-}
+import type { AuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
 
 /** Decimal(12,2) / (16,2) → number: exacto con 2 decimales. */
 const money = (value: Prisma.Decimal): number => value.toNumber();
@@ -188,7 +181,7 @@ export class CatalogPriceChangesController {
   async apply(
     @Body() dto: ApplyCatalogPriceChangeDto,
     @Headers('idempotency-key') idempotencyKey: string | undefined,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
   ): Promise<AppliedCatalogPriceChangeDto> {
     const { batch, replayed } = await this.applyChange.execute(
       dto,

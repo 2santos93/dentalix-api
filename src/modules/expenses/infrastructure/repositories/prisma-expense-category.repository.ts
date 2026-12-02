@@ -23,17 +23,11 @@ export class PrismaExpenseCategoryRepository implements ExpenseCategoryRepositor
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   async listActive(): Promise<ExpenseCategory[]> {
     const rows = await this.prisma.runWithTenant((tx) =>
       tx.expenseCategory.findMany({
         where: {
-          tenantId: this.requireTenantId(),
+          tenantId: this.tenantContext.requireTenantId(),
           deletedAt: null,
           active: true,
         },
@@ -49,7 +43,7 @@ export class PrismaExpenseCategoryRepository implements ExpenseCategoryRepositor
     key: string,
     onlyActive: boolean,
   ): Promise<ExpenseCategory | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       // `dx_search_normalize` es la misma regla que `categoryKey`.
       const rows = await tx.$queryRaw<{ id: string }[]>`
@@ -79,7 +73,7 @@ export class PrismaExpenseCategoryRepository implements ExpenseCategoryRepositor
     name: string,
     createdById: string,
   ): Promise<ExpenseCategory | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     try {
       const row = await this.prisma.runWithTenant((tx) =>
         tx.expenseCategory.create({ data: { tenantId, name, createdById } }),
@@ -99,7 +93,7 @@ export class PrismaExpenseCategoryRepository implements ExpenseCategoryRepositor
   }
 
   async retire(id: string): Promise<boolean> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const { count } = await this.prisma.runWithTenant((tx) =>
       tx.expenseCategory.updateMany({
         where: { tenantId, id, deletedAt: null },

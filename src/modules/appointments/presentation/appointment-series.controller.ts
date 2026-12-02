@@ -28,7 +28,6 @@ import { requireAuditRequestContext } from '../../audit/presentation/audit-reque
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import { RateLimit } from '../../../shared/security/rate-limit.decorator';
-import type { JwtPayload } from '../../../shared/crypto/token.service';
 import {
   AppointmentSeriesUseCase,
   type CreatedSeries,
@@ -45,12 +44,7 @@ import {
   MoveAppointmentSeriesDto,
   PreviewAppointmentSeriesDto,
 } from './dto/appointment-series.dto';
-
-interface AuthenticatedRequest {
-  user: JwtPayload;
-  ip?: string;
-  headers: Record<string, string | string[] | undefined>;
-}
+import type { AuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
 
 const STALE_DESCRIPTION =
   '`code: APPOINTMENT_SERIES_STALE` (`appointmentIds`): alguna cita cambió entre leer la serie y escribir (otra persona la movió, la canceló o la atendió); con las filas bloqueadas no coincide su estado o su hora y no se escribió nada.';
@@ -95,7 +89,7 @@ export class AppointmentSeriesController {
   })
   preview(
     @Body() dto: PreviewAppointmentSeriesDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
   ): Promise<SeriesPreview> {
     return this.series.preview(
       {
@@ -127,7 +121,7 @@ export class AppointmentSeriesController {
   })
   create(
     @Body() dto: CreateAppointmentSeriesDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
   ): Promise<CreatedSeries> {
     return this.series.createSeries(
       {
@@ -165,7 +159,7 @@ export class AppointmentSeriesController {
   cancel(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CancelAppointmentSeriesDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
   ): Promise<SeriesChangeResult> {
     return this.series.cancelFollowing(
       id,
@@ -202,7 +196,7 @@ export class AppointmentSeriesController {
   previewMove(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: MoveAppointmentSeriesDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
   ): Promise<SeriesPreview> {
     return this.series.previewMove(
       id,
@@ -232,7 +226,7 @@ export class AppointmentSeriesController {
   move(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: MoveAppointmentSeriesDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
   ): Promise<SeriesChangeResult> {
     return this.series.moveFollowing(
       id,

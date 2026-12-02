@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { PublicTenantContextInterceptor } from '../../shared/tenancy/public-tenant-context.interceptor';
 import { EmailModule } from '../notifications/email/email.module';
 import {
@@ -63,7 +63,7 @@ import { VerifyPublicPrescriptionUseCase } from './application/use-cases/public-
  * pública.
  */
 @Module({
-  imports: [JwtModule.register({}), DocumentTypeNamesModule, EmailModule],
+  imports: [JwtAuthModule, DocumentTypeNamesModule, EmailModule],
   controllers: [
     PatientPrescriptionsController,
     PrescriptionsController,

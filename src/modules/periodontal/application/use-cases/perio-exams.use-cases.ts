@@ -5,6 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { todayIn } from '../../../../shared/time/civil-day';
 import type {
   PerioComparison,
   PerioExamDetail,
@@ -62,16 +63,6 @@ export const PERIO_COMPARE_MESSAGES = {
 function normalizeNotes(notes: string | null | undefined): string | null {
   const trimmed = notes?.trim() ?? '';
   return trimmed === '' ? null : trimmed;
-}
-
-/** Fecha de calendario (`YYYY-MM-DD`) de `at` en la zona `timeZone`. */
-function clinicDate(at: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(at);
 }
 
 /**
@@ -176,7 +167,7 @@ export class CreatePerioExamUseCase {
       );
     }
     // «Hoy» en la zona de la sede activa (su horario), no la del servidor.
-    const today = clinicDate(this.now(), await this.exams.clinicTimeZone());
+    const today = todayIn(await this.exams.clinicTimeZone(), this.now());
     const examDate = input.examDate ?? today;
     // Comparación de cadenas YYYY-MM-DD = comparación de fechas.
     if (examDate > today) {

@@ -30,14 +30,8 @@ export class PrismaDiscountPolicyRepository implements DiscountPolicyRepository 
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   async find(): Promise<StoredDiscountPolicy | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const row = await this.prisma.runWithTenant((tx) =>
       tx.discountPolicy.findUnique({ where: { tenantId } }),
     );
@@ -48,7 +42,7 @@ export class PrismaDiscountPolicyRepository implements DiscountPolicyRepository 
     rules: DiscountPolicyRules,
     updatedById: string,
   ): Promise<StoredDiscountPolicy> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const data = {
       adminMaxPercent: rules.maxPercentByRole.ADMIN,
       dentistMaxPercent: rules.maxPercentByRole.DENTIST,

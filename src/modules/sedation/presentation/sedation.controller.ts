@@ -34,7 +34,6 @@ import {
   SEDATION_VITALS_ROLES,
   SEDATION_WRITE_ROLES,
 } from '../../auth/presentation/guards/clinic-role-sets';
-import { JwtPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import {
@@ -52,10 +51,7 @@ import {
   SedationSheetDto,
   SedationVitalsDto,
 } from './dto/sedation.dto';
-
-interface AuthenticatedRequest {
-  user: JwtPayload;
-}
+import type { AuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 
 /** Respuesta a cualquier intento de editar o borrar la hoja (DX-038). */
 export const SEDATION_IMMUTABLE_MESSAGE =

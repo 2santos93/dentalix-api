@@ -25,13 +25,11 @@ import {
   ApiParam,
   ApiTags,
 } from '@nestjs/swagger';
-import type { JwtPayload } from '../../../shared/crypto/token.service';
 import {
   resolvePublicWebProtocol,
   safeLinkHost,
 } from '../../../shared/tenancy/public-link';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import type { TenantHostRequest } from '../../../shared/tenancy/tenant-host-request';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import { requireAuditRequestContext } from '../../audit/presentation/audit-request-context';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
@@ -50,8 +48,7 @@ import {
   CreateAccessLinkDto,
   CreatedAccessLinkDto,
 } from './dto/patient-access.dto';
-
-type AuthenticatedRequest = TenantHostRequest & { user: JwtPayload };
+import type { AuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
 
 // «Compartir con el paciente» (DX-101): el enlace expone el saldo y los
 // presupuestos, así que lo crea quien ve el estado de cuenta (ADMIN y
@@ -104,7 +101,7 @@ export class PatientAccessLinksController {
   create(
     @Param('id', ParseUUIDPipe) patientId: string,
     @Body() dto: CreateAccessLinkDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
   ): Promise<CreatedAccessLinkDto> {
     return this.createLink.execute(
       patientId,
@@ -144,7 +141,7 @@ export class PatientAccessLinksController {
   async revoke(
     @Param('id', ParseUUIDPipe) patientId: string,
     @Param('linkId', ParseUUIDPipe) linkId: string,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: AuthenticatedHttpRequest,
   ): Promise<void> {
     await this.revokeLink.execute(
       patientId,

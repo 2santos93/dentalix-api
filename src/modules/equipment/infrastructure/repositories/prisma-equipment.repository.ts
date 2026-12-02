@@ -177,13 +177,6 @@ export class PrismaEquipmentRepository implements EquipmentRepository {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  /** El INSERT necesita el tenant explícito (sin default desde la GUC). */
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   /**
    * El último preventivo vivo y la fecha del último mantenimiento vivo de
    * cada equipo, en dos consultas para la página entera (sin N+1). Comparan
@@ -195,7 +188,7 @@ export class PrismaEquipmentRepository implements EquipmentRepository {
   ): Promise<Map<string, MaintenanceFacts>> {
     const facts = new Map<string, MaintenanceFacts>();
     if (ids.length === 0) return facts;
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const idList = Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`));
     const preventives = await tx.$queryRaw<
       { equipmentId: string; performedOn: Date; nextDueOn: Date | null }[]
@@ -283,7 +276,7 @@ export class PrismaEquipmentRepository implements EquipmentRepository {
   listMaintenanceCandidates(
     params: MaintenanceCandidatesRepoParams,
   ): Promise<EquipmentRecord[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const ids = await tx.$queryRaw<{ id: string }[]>(
         maintenanceCandidatesSql(tenantId, params),
@@ -313,7 +306,7 @@ export class PrismaEquipmentRepository implements EquipmentRepository {
   }
 
   create(input: CreateEquipmentRepoInput): Promise<EquipmentRecord> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const row = await tx.equipment.create({
         data: {
@@ -434,7 +427,7 @@ export class PrismaEquipmentRepository implements EquipmentRepository {
   addMaintenance(
     input: CreateMaintenanceRepoInput,
   ): Promise<EquipmentMaintenance | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma
       .runWithTenant(async (tx) => {
         const active = await tx.$queryRaw<{ id: string }[]>`

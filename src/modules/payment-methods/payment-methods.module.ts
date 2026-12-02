@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import {
@@ -27,7 +27,7 @@ import { PrismaPaymentMethodInstructionRepository } from './infrastructure/prism
  * referencia?» sin re-implementarlo.
  */
 @Module({
-  imports: [JwtModule.register({})],
+  imports: [JwtAuthModule],
   controllers: [PaymentMethodsController],
   providers: [
     ListPaymentMethodsUseCase,

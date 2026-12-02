@@ -109,13 +109,6 @@ export class PrismaClinicalNoteTemplateRepository implements ClinicalNoteTemplat
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  /** El INSERT necesita el tenant explícito (sin default desde la GUC). */
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   /** Filas de las preguntas en su orden (posición = índice). */
   private promptRows(prompts: NoteTemplateDraft['prompts']) {
     return prompts.map((p, position) => ({
@@ -185,7 +178,7 @@ export class PrismaClinicalNoteTemplateRepository implements ClinicalNoteTemplat
   async createMany(
     inputs: CreateNoteTemplateRepoInput[],
   ): Promise<ClinicalNoteTemplate[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const rows = await this.prisma
       .runWithTenant(async (tx) => {
         const created: PrismaTemplate[] = [];
@@ -239,7 +232,7 @@ export class PrismaClinicalNoteTemplateRepository implements ClinicalNoteTemplat
     id: string,
     input: UpdateNoteTemplateRepoInput,
   ): Promise<ClinicalNoteTemplate> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const row = await this.prisma
       .runWithTenant(async (tx) => {
         // DX-455: el candado antes que la fila, siempre en el mismo orden.

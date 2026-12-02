@@ -84,14 +84,8 @@ export class PrismaCatalogPriceChangeRepository implements CatalogPriceChangeRep
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   async candidates(): Promise<PriceChangeCandidate[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const rows = await this.prisma.runWithTenant((tx) =>
       tx.dentalCatalogItem.findMany({
         where: { tenantId, deletedAt: null },
@@ -104,7 +98,7 @@ export class PrismaCatalogPriceChangeRepository implements CatalogPriceChangeRep
   findApplied(
     idempotency: PriceChangeIdempotency,
   ): Promise<Exclude<ApplyPriceChangeOutcome, { kind: 'applied' }> | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) =>
       replayOf(
         await tx.catalogPriceBatch.findFirst({
@@ -121,7 +115,7 @@ export class PrismaCatalogPriceChangeRepository implements CatalogPriceChangeRep
     criteria: CanonicalPriceChangeCriteria,
     decide: DecidePriceChange,
   ): Promise<ApplyPriceChangeOutcome> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       // La segunda petición con la misma clave (doble clic, reintento) espera
       // aquí a la primera y, si ya aplicó, devuelve lo aplicado.
@@ -200,7 +194,7 @@ export class PrismaCatalogPriceChangeRepository implements CatalogPriceChangeRep
     catalogItemId: string,
     limit: number,
   ): Promise<CatalogPriceHistoryEntry[] | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const item = await tx.dentalCatalogItem.findFirst({
         where: { id: catalogItemId, tenantId, deletedAt: null },

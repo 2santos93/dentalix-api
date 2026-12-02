@@ -31,12 +31,6 @@ export class PrismaPatientAttendanceRepository implements PatientAttendanceRepos
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   async patientExists(patientId: string): Promise<boolean> {
     const found = await this.prisma.runWithTenant((tx) =>
       tx.patient.findFirst({
@@ -54,7 +48,7 @@ export class PrismaPatientAttendanceRepository implements PatientAttendanceRepos
   ): Promise<Map<string, PatientIncidentCounts>> {
     const ids = [...new Set(patientIds)];
     if (ids.length === 0 || locationIds?.length === 0) return new Map();
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const rows = await this.prisma.runWithTenant(
       (tx) =>
         tx.$queryRaw<
@@ -87,7 +81,7 @@ export class PrismaPatientAttendanceRepository implements PatientAttendanceRepos
     locationIds: readonly string[] | undefined,
   ): Promise<LocationAttendance[]> {
     if (locationIds?.length === 0) return [];
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(
       (tx) =>
         tx.$queryRaw<LocationAttendance[]>`

@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { StorageModule } from '../../shared/storage/storage.module';
 import { PublicTenantContextInterceptor } from '../../shared/tenancy/public-tenant-context.interceptor';
@@ -43,7 +43,7 @@ import {
  * «Enviar por WhatsApp» una copia por enlace caducable y su página pública.
  */
 @Module({
-  imports: [JwtModule.register({}), DocumentTypeNamesModule, StorageModule],
+  imports: [JwtAuthModule, DocumentTypeNamesModule, StorageModule],
   controllers: [
     PatientCertificatesController,
     CertificateSettingsController,

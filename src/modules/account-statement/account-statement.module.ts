@@ -1,7 +1,7 @@
 import { FinancialLockModule } from '../financial-lock/financial-lock.module';
 import { Module } from '@nestjs/common';
 import { DocumentTypeNamesModule } from '../document-type-names/document-type-names.module';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import {
   ACCOUNT_STATEMENT_CLOCK,
   GetAccountStatementUseCase,
@@ -24,10 +24,10 @@ import { PaymentsModule } from '../payments/payments.module';
 // (DX-472). Reutiliza la lógica pura de estados de cuota (deriveStatuses) del
 // módulo payment-plans, sin depender de su DI.
 @Module({
-  // JwtModule.register({}): JwtAuthGuard -> TokenService -> JwtService, igual
+  // JwtAuthModule: JwtAuthGuard -> TokenService -> JwtService, igual
   // que PaymentsModule.
   imports: [
-    JwtModule.register({}),
+    JwtAuthModule,
     DocumentTypeNamesModule,
     PaymentsModule,
     // DX-091: el cierre contable en el `canVoid` de cada movimiento.

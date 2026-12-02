@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { PaymentAllocationsModule } from '../payments/payment-allocations.module';
@@ -21,7 +21,7 @@ import { PrismaCancellationFeeRepository } from './infrastructure/prisma-cancell
  */
 @Module({
   // DX-051: el cargo y su anulación drenan el reparto de abonos del plan.
-  imports: [JwtModule.register({}), PaymentAllocationsModule],
+  imports: [JwtAuthModule, PaymentAllocationsModule],
   controllers: [CancellationFeeController],
   providers: [
     GetCancellationFeeUseCase,

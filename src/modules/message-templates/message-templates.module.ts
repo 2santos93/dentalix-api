@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { EmailModule } from '../notifications/email/email.module';
@@ -19,7 +19,7 @@ import { MessageTemplatesController } from './presentation/message-templates.con
 // clínica reescribe. El email los lee el outbox al encolar (su repositorio);
 // los de WhatsApp, quien crea el enlace (MessageTemplateReader).
 @Module({
-  imports: [JwtModule.register({}), EmailModule],
+  imports: [JwtAuthModule, EmailModule],
   controllers: [MessageTemplatesController],
   providers: [
     ListMessageTemplatesUseCase,

@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { AccountStatementModule } from '../account-statement/account-statement.module';
@@ -49,7 +49,7 @@ import { PublicPatientAccessController } from './presentation/public-patient-acc
  */
 @Module({
   imports: [
-    JwtModule.register({}),
+    JwtAuthModule,
     AccountStatementModule,
     TreatmentPlansModule,
     AppointmentConfirmationsModule,

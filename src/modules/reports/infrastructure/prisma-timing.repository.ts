@@ -253,14 +253,8 @@ export class PrismaTimingRepository implements TimingRepository {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   async locationInClinic(locationId: string): Promise<boolean> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const found = await this.prisma.runWithTenant((tx) =>
       tx.location.findFirst({
         where: { tenantId, id: locationId, deletedAt: null },
@@ -271,7 +265,7 @@ export class PrismaTimingRepository implements TimingRepository {
   }
 
   async listLocations(allowed: AllowedLocations): Promise<TimingLocation[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant((tx) =>
       tx.location.findMany({
         where: {
@@ -288,7 +282,7 @@ export class PrismaTimingRepository implements TimingRepository {
   async listProfessionals(
     locationIds: readonly string[],
   ): Promise<TimingProfessionalOption[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const ids = [...locationIds];
     if (ids.length === 0) return [];
     // Por las membresías (también retiradas) con dos EXISTS que paran en la
@@ -321,7 +315,7 @@ export class PrismaTimingRepository implements TimingRepository {
   }
 
   async load(period: CivilPeriod, scope: TimingScope): Promise<TimingData> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const empty: TimingData = {
       groups: [],
       booked: [],

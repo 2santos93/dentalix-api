@@ -36,14 +36,6 @@ export class PrismaClinicalEntryAddendumRepository implements ClinicalEntryAdden
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) {
-      throw new Error('No tenant in context');
-    }
-    return tenantId;
-  }
-
   async entryExists(patientId: string, entryId: string): Promise<boolean> {
     const row = await this.prisma.runWithTenant((tx) =>
       tx.clinicalEntry.findFirst({
@@ -69,7 +61,7 @@ export class PrismaClinicalEntryAddendumRepository implements ClinicalEntryAdden
   async create(
     input: CreateClinicalEntryAddendumRepoInput,
   ): Promise<ClinicalEntryAddendum> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant((tx) =>
       this.createInTransaction(tx, tenantId, input),
     );

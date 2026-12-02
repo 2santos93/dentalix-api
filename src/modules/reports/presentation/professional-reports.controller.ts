@@ -20,10 +20,7 @@ import {
 } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import {
-  RolesGuard,
-  type PermissionAwareRequest,
-} from '../../auth/presentation/guards/roles.guard';
+import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
 import {
   Roles,
   RolesDeniedMessage,
@@ -34,7 +31,6 @@ import {
   PROFESSIONAL_REPORT_ROLES,
 } from '../../auth/presentation/guards/clinic-role-sets';
 import { Audit } from '../../audit/presentation/audit.decorator';
-import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import {
@@ -65,14 +61,10 @@ import {
   ProfessionalProductivityDto,
   ProfessionalReportQueryDto,
 } from './dto/professional-reports.dto';
+import type { TenantAuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 
 export const NO_SHOWS_CSV_FORBIDDEN_MESSAGE =
   'Solo la administración puede exportar las inasistencias: llevan nombres de pacientes.';
-
-interface AuthenticatedRequest extends PermissionAwareRequest {
-  // RolesGuard ya exige un token de clínica (con rol).
-  user: TenantJwtPayload;
-}
 
 const BAD_REQUEST = `${PROFESSIONAL_REPORT_INVALID_PERIOD_MESSAGE} / ${PROFESSIONAL_REPORT_PERIOD_TOO_LONG_MESSAGE} / filtros inválidos`;
 const CONFLICT =
@@ -102,7 +94,7 @@ export class ProfessionalReportsController {
 
   private input(
     query: ProfessionalReportQueryDto,
-    req: AuthenticatedRequest,
+    req: TenantAuthenticatedRequest,
   ): ProfessionalReportInput {
     return {
       from: query.from,
@@ -134,7 +126,7 @@ export class ProfessionalReportsController {
   @ApiConflictResponse({ description: CONFLICT })
   getProductivity(
     @Query() query: ProfessionalReportQueryDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<ProfessionalProductivity> {
     return this.productivity.execute(this.input(query, req));
   }
@@ -156,7 +148,7 @@ export class ProfessionalReportsController {
   @ApiConflictResponse({ description: CONFLICT })
   async productivityCsv(
     @Query() query: ProfessionalReportQueryDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
     @Res({ passthrough: true }) res: Response,
   ): Promise<string> {
     const report = await this.productivity.execute(this.input(query, req));
@@ -186,7 +178,7 @@ export class ProfessionalReportsController {
   @ApiConflictResponse({ description: CONFLICT })
   getNoShows(
     @Query() query: NoShowsQueryDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<NoShowsReport> {
     return this.noShows.execute({
       ...this.input(query, req),
@@ -217,7 +209,7 @@ export class ProfessionalReportsController {
   @ApiConflictResponse({ description: CONFLICT })
   async noShowsCsv(
     @Query() query: ProfessionalReportQueryDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
     @Res({ passthrough: true }) res: Response,
   ): Promise<string> {
     const report = await this.noShows.exportAll(this.input(query, req));

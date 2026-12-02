@@ -82,6 +82,17 @@ export interface RecordPublicVerificationInput {
   meta: AuditRequestMeta;
 }
 
+/**
+ * DX-112 (BE-021): registro profesional que trae el cuerpo de la emisión para
+ * un perfil sin registro, con cómo re-sellar la receta (contenido y hash) si
+ * en la fila de la membresía queda otro.
+ */
+export interface ProfessionalLicenseClaim {
+  userId: string;
+  license: string;
+  reseal(license: string): CreatePrescriptionRepoInput;
+}
+
 export const PRESCRIPTION_REPOSITORY = Symbol('PRESCRIPTION_REPOSITORY');
 
 export interface PrescriptionRepository {
@@ -94,9 +105,6 @@ export interface PrescriptionRepository {
    */
   loadPatient(patientId: string): Promise<PrescriptionPatient | null>;
 
-  /** Guarda el registro profesional en la membresía del usuario. */
-  saveProfessionalLicense(userId: string, license: string): Promise<void>;
-
   /**
    * Inserta receta y medicamentos en UNA transacción, con un código de
    * verificación nuevo (DX-467; si choca con otro, repite con uno nuevo). No hay `update` de
@@ -107,6 +115,14 @@ export interface PrescriptionRepository {
     input: CreatePrescriptionRepoInput,
     /** DX-574: clave y huella de la emisión (fuera del sello: no es contenido). */
     idempotency?: IdempotencyRequest,
+    /**
+     * DX-112 (BE-021): el registro del cuerpo para un perfil que aún no lo
+     * tiene. Se guarda en la membresía en la MISMA transacción de la receta,
+     * solo si sigue vacío (`WHERE professionalLicense IS NULL`), y la receta
+     * se sella con el registro que queda en la fila: si otra receta a la vez
+     * guardó antes el suyo, este se re-sella con ese.
+     */
+    licenseClaim?: ProfessionalLicenseClaim,
   ): Promise<Prescription>;
 
   /**

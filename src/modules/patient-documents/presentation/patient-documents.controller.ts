@@ -37,7 +37,6 @@ import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
 import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
 import { Roles } from '../../auth/presentation/guards/roles.decorator';
 import { PATIENT_DOCUMENT_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
-import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import { RateLimit } from '../../../shared/security/rate-limit.decorator';
@@ -75,10 +74,7 @@ import {
   UploadSlotInterceptor,
 } from '../../../shared/storage/upload-slots';
 import { STORAGE_UNAVAILABLE_MESSAGE } from '../../../shared/storage/storage-errors';
-
-interface AuthenticatedRequest {
-  user: TenantJwtPayload;
-}
+import type { TenantAuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 
 const P = { param: 'patientId' } as const;
 
@@ -188,7 +184,7 @@ export class PatientDocumentsController {
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Body() dto: UploadPatientDocumentDto,
     @UploadedFile() file: Express.Multer.File | undefined,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<PatientDocumentView> {
     return this.uploadDocument.execute(patientId, dto, file, req.user.sub);
   }
@@ -219,7 +215,7 @@ export class PatientDocumentsController {
   uploadUrl(
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Body() dto: CreatePatientDocumentUploadDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<PatientDocumentUploadTicket> {
     return this.createUpload.execute(patientId, dto, req.user.sub);
   }
@@ -262,7 +258,7 @@ export class PatientDocumentsController {
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CompletePatientDocumentUploadDto,
-    @Req() req: AuthenticatedRequest & { skipAudit?: boolean },
+    @Req() req: TenantAuthenticatedRequest & { skipAudit?: boolean },
   ): Promise<PatientDocumentView> {
     const { view, created } = await this.completeUpload.execute(
       patientId,
@@ -381,7 +377,7 @@ export class PatientDocumentsController {
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: VoidPatientDocumentDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<PatientDocumentView> {
     return this.voidDocument.execute(patientId, id, dto.reason, {
       userId: req.user.sub,

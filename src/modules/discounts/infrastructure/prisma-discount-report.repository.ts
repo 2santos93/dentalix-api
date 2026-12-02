@@ -186,16 +186,10 @@ export class PrismaDiscountReportRepository implements DiscountReportRepository 
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   findLocation(
     locationId: string,
   ): Promise<{ id: string; name: string } | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant((tx) =>
       tx.location.findFirst({
         where: { id: locationId, tenantId },
@@ -375,7 +369,7 @@ export class PrismaDiscountReportRepository implements DiscountReportRepository 
   }
 
   summary(query: DiscountReportQuery): Promise<DiscountReportSummary> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const { cte } = await this.discounted(tx, tenantId, query);
       const rows = await tx.$queryRaw<RawTotal[]>`
@@ -422,7 +416,7 @@ export class PrismaDiscountReportRepository implements DiscountReportRepository 
     query: DiscountReportQuery,
     page?: { offset: number; limit: number },
   ): Promise<DiscountReportRow[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const { cte, zoneOf } = await this.discounted(tx, tenantId, query);
       const paging = page

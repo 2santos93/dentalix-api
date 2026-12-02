@@ -63,7 +63,6 @@ import {
   UpdateRecallTypeUseCase,
 } from '../application/use-cases/recall-types.use-cases';
 import { RECALL_APPOINTMENT_TYPE_INVALID_MESSAGE } from '../domain/recall-type-rules';
-import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import {
   ClearPhoneReviewUseCase,
@@ -111,6 +110,7 @@ import {
   SetRecallTypeTriggersDto,
   UpdateRecallTypeDto,
 } from './dto/recall.dto';
+import type { TenantAuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
 
 export { RECALL_LIST_FORBIDDEN_MESSAGE };
 export const RECALL_INTERVAL_FORBIDDEN_MESSAGE =
@@ -124,12 +124,6 @@ export const RECALL_SETTINGS_FORBIDDEN_MESSAGE =
   'Solo un administrador puede ver y cambiar los intentos de recall de las sedes.';
 export const PHONE_REVIEW_FORBIDDEN_MESSAGE =
   'Tu rol no corrige los datos de contacto del paciente.';
-
-interface AuthenticatedRequest extends AuditableRequest {
-  user: TenantJwtPayload;
-  /** DX-465: un «Agendó» que ya existía no deja otra alta en la auditoría. */
-  skipAudit?: boolean;
-}
 
 const LOCATION_HEADER = {
   name: 'X-Location-Id',
@@ -276,7 +270,7 @@ export class RecallController {
   async contact(
     @Param('recallId', ParseUUIDPipe) recallId: string,
     @Body() dto: CreateRecallContactDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
     @Res({ passthrough: true }) res: Response,
   ): Promise<RecallContactView> {
     const { contact, replayed } = await this.createContact.execute(
@@ -323,7 +317,7 @@ export class RecallController {
   })
   async batch(
     @Body() dto: CreateRecallContactsBatchDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<RecallContactsBatchDto> {
     const contacts = await this.createBatch.execute(
       {
@@ -678,7 +672,7 @@ export class PatientRecallsController {
   createDefaultRecall(
     @Param('id', ParseUUIDPipe) patientId: string,
     @Body() dto: CreateDefaultRecallDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<SetPatientRecallResult> {
     return this.createDefault.execute(
       patientId,
@@ -748,7 +742,7 @@ export class PatientRecallsController {
     @Param('id', ParseUUIDPipe) patientId: string,
     @Param('kind') kind: string,
     @Body() dto: SetPatientRecallDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedHttpRequest,
   ): Promise<SetPatientRecallResult> {
     return this.setRecall.execute(
       patientId,

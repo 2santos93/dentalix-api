@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { REFERENCE_REPOSITORY } from './domain/ports/reference-repository.port';
 import { PrismaReferenceRepository } from './infrastructure/repositories/prisma-reference.repository';
 import { ListCurrenciesUseCase } from './application/use-cases/list-currencies.use-case';
@@ -13,10 +13,10 @@ import {
 import { TokenService } from '../../shared/crypto/token.service';
 
 @Module({
-  // JwtModule.register({}) mirrors ExchangeModule/PatientsModule/StaffModule:
+  // JwtAuthModule mirrors ExchangeModule/PatientsModule/StaffModule:
   // JwtAuthGuard depends on TokenService, which depends on JwtService — must
   // be available here since the guard is applied on this module's controller.
-  imports: [JwtModule.register({})],
+  imports: [JwtAuthModule],
   controllers: [ReferenceController, PublicReferenceController],
   providers: [
     ListCurrenciesUseCase,

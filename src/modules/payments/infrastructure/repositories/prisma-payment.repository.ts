@@ -419,24 +419,6 @@ export class PrismaPaymentRepository implements PaymentRepository {
   ) {}
 
   /**
-   * `tenantId` is NOT NULL at the DB level with no column default that
-   * autofills from the RLS GUC, so — unlike a plain SELECT/UPDATE, which RLS
-   * filters transparently — an INSERT still needs the app to supply it
-   * explicitly. We never take it from the input (never from the client); we
-   * read it from the same request-scoped context that `runWithTenant(fn)`
-   * uses to set `app.current_tenant`, so the value written always matches
-   * the GUC the WITH CHECK policy validates against (same convention as
-   * PrismaSaleRepository / PrismaTreatmentPlanRepository).
-   */
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) {
-      throw new Error('No tenant in context');
-    }
-    return tenantId;
-  }
-
-  /**
    * DX-097: el período de días CIVILES (`from`..`to`, ambos inclusive) como
    * filtro de `paidAt` en la zona de CADA sede, leída de la BD en UNA consulta
    * (nunca del cliente). Con sede activa, un solo rango en su zona. Sin sede
@@ -453,7 +435,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
   ): Promise<PeriodScope> {
     // DX-089: la sede del request o, sin ella, las permitidas al miembro
     // (`undefined` = sin restricción: todas las sedes de la clínica).
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const scopeIds = this.tenantContext.scopeLocationIds();
     const zones = await loadPeriodLocationZones(
       tx,
@@ -538,7 +520,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
     if (rows.length === 0) return [];
     const zoneOf = await resolveLocationTimeZones(
       tx,
-      this.requireTenantId(),
+      this.tenantContext.requireTenantId(),
       rows.map((row) => row.locationId),
     );
     return rows.map((row) => mapToEntity(row, zoneOf(row.locationId)));
@@ -673,7 +655,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
       // DX-463 (L4): con el plan ya bloqueado, lo pendiente de AHORA.
       const guardedPlanId = input.lines[0]?.treatmentPlanId;
       if (input.excessGuardInTx && guardedPlanId) {
-        const tenantId = this.requireTenantId();
+        const tenantId = this.tenantContext.requireTenantId();
         const snapshot = await readPlanBalanceSnapshotIn(
           tx,
           tenantId,
@@ -763,7 +745,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
     input: CreatePaymentRepoInput,
     split: { id?: string; splitId: string; line: number } | null,
   ): Promise<InsertedLine> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     // DB-014: el plan se vuelve a validar DENTRO de la transacción del
     // INSERT, vivo y con el paciente del abono, y queda bloqueado (FOR NO KEY
     // UPDATE, DX-182) hasta el COMMIT: nadie puede retirarlo entre la
@@ -1033,7 +1015,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
     fallback: ReceiptPlanBalance | null,
   ): Promise<ReceiptPlanBalance | null> {
     if (!compute || !planId) return fallback;
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const snapshot = await readPlanBalanceSnapshotIn(tx, tenantId, planId);
     if (!snapshot) return null;
     return compute({
@@ -1093,7 +1075,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
     tx: Prisma.TransactionClient,
     input: CreatePaymentRepoInput,
   ): Promise<ReceiptPlanBalance> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const [balance] = await tx.$queryRaw<
       { amount: Prisma.Decimal; currency: string; locationId: string }[]
     >`
@@ -1156,7 +1138,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
     tx: Prisma.TransactionClient,
   ): Promise<CurrencyTexts> {
     const tenant = await tx.tenant.findUnique({
-      where: { id: this.requireTenantId() },
+      where: { id: this.tenantContext.requireTenantId() },
       select: { currencyTexts: true },
     });
     return tenant ? readCurrencyTexts(tenant.currencyTexts) : NO_CURRENCY_TEXTS;
@@ -1168,7 +1150,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
     id: string,
   ): Promise<RegionalFormat> {
     const location = await tx.location.findFirst({
-      where: { id, tenantId: this.requireTenantId() },
+      where: { id, tenantId: this.tenantContext.requireTenantId() },
       select: { locale: true, hourCycle: true },
     });
     return requireLocationFormat({
@@ -1180,7 +1162,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
 
   async resolvePaidOn(paidAt: Date | { civilDate: string }): Promise<string> {
     if (!(paidAt instanceof Date)) return paidAt.civilDate;
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       // La misma sede que usará `insert`.
       const locationId = await this.tenantContext.writeLocationId(tx);
@@ -1192,7 +1174,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
   }
 
   async siteToday(now: Date): Promise<SiteToday | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const locationId = await this.tenantContext.writeLocationId(tx);
       const zones = await loadLocationZones(tx, tenantId, [locationId]);
@@ -1216,7 +1198,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
   }
 
   async findProof(paymentId: string): Promise<PaymentProofRecord | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       // RLS acota a la clínica: el abono de otra no existe aquí. Un abono
       // anulado conserva su comprobante (es evidencia para conciliar).
@@ -1247,7 +1229,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
     // DX-044 (DB-019): una sentencia, una ida y vuelta.
     const [count] = await this.prisma.readWithTenant((db) => [
       db.paymentProof.count({
-        where: { tenantId: this.requireTenantId(), key },
+        where: { tenantId: this.tenantContext.requireTenantId(), key },
       }),
     ]);
     return count > 0;
@@ -1286,7 +1268,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
     planMovementsSeen: number,
   ): Promise<void> {
     if (!treatmentPlanId) return;
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     await tx.$queryRaw`
       SELECT 1 FROM "treatment_plans"
        WHERE "tenantId" = ${tenantId}::uuid AND "id" = ${treatmentPlanId}::uuid
@@ -1318,7 +1300,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
     tx: Prisma.TransactionClient,
     treatmentPlanId: string,
   ): Promise<number> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const payments = await tx.payment.count({
       where: { tenantId, treatmentPlanId },
     });
@@ -1334,7 +1316,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
     // tal como quedó.
     return this.prisma.runWithTenant(async (tx) => {
       const rows = await tx.payment.findMany({
-        where: { tenantId: this.requireTenantId(), splitId },
+        where: { tenantId: this.tenantContext.requireTenantId(), splitId },
         include: PAYMENT_INCLUDE,
         orderBy: { splitLine: 'asc' },
       });
@@ -1412,7 +1394,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
           ? () => 'UTC'
           : await resolveLocationTimeZones(
               tx,
-              this.requireTenantId(),
+              this.tenantContext.requireTenantId(),
               others.map((r) => r.locationId!),
             );
       return {
@@ -1442,7 +1424,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
       .readWithTenant((db) => [
         db.payment.findMany({
           where: {
-            tenantId: this.requireTenantId(),
+            tenantId: this.tenantContext.requireTenantId(),
             paymentMethodId: params.paymentMethodId,
             referenceNormalized: params.referenceNormalized,
             paidAt: { gte: params.from, lte: params.to },
@@ -1474,7 +1456,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
   }
 
   async findOpeningBalance(id: string): Promise<OpeningBalanceTarget | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const balance = await tx.openingBalance.findFirst({
         where: { id, tenantId, voidedAt: null },
@@ -1549,7 +1531,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
         ? (
             await tx.payment.findMany({
               where: {
-                tenantId: this.requireTenantId(),
+                tenantId: this.tenantContext.requireTenantId(),
                 splitId: payment.splitId,
                 deletedAt: null,
               },
@@ -1562,7 +1544,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
       // UTC del servidor; ver `resolveLocationTimeZones`.
       const timeZoneOf = await resolveLocationTimeZones(
         tx,
-        this.requireTenantId(),
+        this.tenantContext.requireTenantId(),
         [payment.locationId],
       );
       return {
@@ -1586,7 +1568,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
     // THIS call actually voided the row. The audit (who/when/why, SEC-013)
     // goes in the SAME statement, so a voided row never lacks it.
     return this.prisma.runWithTenant(async (tx) => {
-      const tenantId = this.requireTenantId();
+      const tenantId = this.tenantContext.requireTenantId();
       // DX-390: una línea de un cobro dividido se anula con todas sus líneas
       // vivas y su recibo único (un recibo, una anulación).
       const target = await tx.payment.findFirst({
@@ -1692,7 +1674,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
     lineId: string,
     audit: PaymentVoidAudit,
   ): Promise<boolean> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     // DX-051 (R12, pre-flight C1): plan FOR SHARE, la fila del abono, su
     // base FOR UPDATE y los ítems de sus imputaciones ANTES de anularlo. Un reparto
     // concurrente o espera a esta anulación (y al leer la liveness tras su
@@ -1713,7 +1695,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
     // DX-027: si contaba en una caja ya cerrada, la anulación es un ajuste
     // en la caja abierta de quien anula (la cerrada no cambia).
     await recordVoidAdjustment(tx, {
-      tenantId: this.requireTenantId(),
+      tenantId: this.tenantContext.requireTenantId(),
       paymentId: lineId,
       voidedById: audit.voidedById,
     });
@@ -1721,7 +1703,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
     // su moneda para el que contaba este abono, si ya no queda cubierto, vuelve a OPEN (o
     // BROKEN pasada su fecha), auditado, en esta misma transacción.
     await reopenPromiseOnVoid(tx, {
-      tenantId: this.requireTenantId(),
+      tenantId: this.tenantContext.requireTenantId(),
       paymentId: lineId,
       now: audit.voidedAt,
       actor: { userId: audit.voidedById, role: audit.voidedByRole },
@@ -1733,7 +1715,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
     // DX-571: si estaba conciliado con un movimiento del extracto, el
     // emparejado se cierra y el movimiento vuelve a «Movimiento sin abono».
     await releaseBankMatchOnVoid(tx, {
-      tenantId: this.requireTenantId(),
+      tenantId: this.tenantContext.requireTenantId(),
       paymentId: lineId,
       voidedById: audit.voidedById,
     });
@@ -1803,7 +1785,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
             FROM "payments" p
             JOIN unnest(${ids}::uuid[], ${zones}::text[]) AS z("locationId", "zone")
               ON z."locationId" = p."locationId"
-           WHERE p."tenantId" = ${this.requireTenantId()}::uuid
+           WHERE p."tenantId" = ${this.tenantContext.requireTenantId()}::uuid
              AND p."deletedAt" IS NULL
              AND ${scope.sql}
            GROUP BY 1, 2, 3, 4, 5, 6, 7, 8
@@ -1838,7 +1820,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
           params.blindViewer === true &&
           (
             await tx.tenant.findUniqueOrThrow({
-              where: { id: this.requireTenantId() },
+              where: { id: this.tenantContext.requireTenantId() },
               select: { cashBlindClose: true },
             })
           ).cashBlindClose;

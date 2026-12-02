@@ -130,14 +130,8 @@ export class PrismaPlanRepricingRepository implements PlanRepricingRepository {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   load(patientId: string, planId: string): Promise<RepricingSubject | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant((tx) =>
       loadRepricingSubjectInTx(tx, tenantId, patientId, planId),
     );
@@ -146,7 +140,7 @@ export class PrismaPlanRepricingRepository implements PlanRepricingRepository {
   findApplied(
     idempotency: RepricingIdempotency,
   ): Promise<Exclude<ApplyRepricingOutcome, { kind: 'applied' }> | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) =>
       replayOf(
         await tx.treatmentPlanRepricing.findFirst({
@@ -164,7 +158,7 @@ export class PrismaPlanRepricingRepository implements PlanRepricingRepository {
     actorUserId: string,
     decide: DecideRepricing,
   ): Promise<ApplyRepricingOutcome> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       // La segunda petición con la misma clave (doble clic, reintento) espera
       // aquí a la primera y, si ya aplicó, devuelve lo aplicado.

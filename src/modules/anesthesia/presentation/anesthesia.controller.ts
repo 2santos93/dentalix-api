@@ -33,7 +33,6 @@ import {
   ANESTHESIA_WRITE_ROLES,
   CLINICAL_ROLES,
 } from '../../auth/presentation/guards/clinic-role-sets';
-import { JwtPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import {
@@ -51,10 +50,7 @@ import {
   RecordAnesthesiaDto,
   RecordedAnesthesiaDto,
 } from './dto/anesthesia.dto';
-
-interface AuthenticatedRequest {
-  user: JwtPayload;
-}
+import type { AuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 
 /** Respuesta a cualquier intento de editar o borrar una anestesia (DX-038). */
 export const ANESTHESIA_IMMUTABLE_MESSAGE =

@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { SedationUseCases } from './application/use-cases/sedation.use-cases';
@@ -17,7 +17,7 @@ import { SedationController } from './presentation/sedation.controller';
  * clínica demo.
  */
 @Module({
-  imports: [JwtModule.register({})],
+  imports: [JwtAuthModule],
   controllers: [SedationController],
   providers: [
     SedationUseCases,

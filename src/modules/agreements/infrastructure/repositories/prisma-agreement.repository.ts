@@ -142,15 +142,6 @@ export class PrismaAgreementRepository implements AgreementRepository {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  /** El INSERT necesita el tenant explícito (sin default desde la GUC). */
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) {
-      throw new Error('No tenant in context');
-    }
-    return tenantId;
-  }
-
   list(params: { includeInactive: boolean }): Promise<Agreement[]> {
     return this.prisma.runWithTenant(async (tx) => {
       const rows = await tx.agreement.findMany({
@@ -204,7 +195,7 @@ export class PrismaAgreementRepository implements AgreementRepository {
   }
 
   async create(input: CreateAgreementRepoInput): Promise<Agreement> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const row = await this.prisma
       .runWithTenant(async (tx) => {
         await lockUsablePayer(tx, input.payerId);

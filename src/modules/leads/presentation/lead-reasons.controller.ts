@@ -32,7 +32,6 @@ import {
   LEAD_ROLES,
 } from '../../auth/presentation/guards/clinic-role-sets';
 import { Audit } from '../../audit/presentation/audit.decorator';
-import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { LeadsUseCases } from '../application/leads.use-cases';
 import { LEAD_MESSAGES, type LeadReasonKindCode } from '../domain/lead-rules';
@@ -41,10 +40,7 @@ import {
   LeadReasonDto,
   LeadReasonsQueryDto,
 } from './dto/leads.dto';
-
-interface AuthenticatedRequest {
-  user: TenantJwtPayload;
-}
+import type { TenantAuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 
 // Motivos de prospectos (DX-556): de interés y de pérdida. Leerlos (para los
 // selectores): ADMIN y recepción. Crear y retirar los propios: solo ADMIN,
@@ -87,7 +83,7 @@ export class LeadReasonsController {
   @ApiForbiddenResponse({ description: 'Solo ADMIN' })
   async create(
     @Body() dto: CreateLeadReasonDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<{
     id: string | null;
     kind: LeadReasonKindCode;

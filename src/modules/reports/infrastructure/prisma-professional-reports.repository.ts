@@ -110,16 +110,10 @@ export class PrismaProfessionalReportsRepository implements ProfessionalReportsR
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) throw new Error('No tenant in context');
-    return tenantId;
-  }
-
   async listLocations(
     allowed: AllowedLocations,
   ): Promise<ProfessionalReportLocation[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant((tx) =>
       tx.location.findMany({
         where: {
@@ -134,7 +128,7 @@ export class PrismaProfessionalReportsRepository implements ProfessionalReportsR
   }
 
   async locationInClinic(locationId: string): Promise<boolean> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const found = await this.prisma.runWithTenant((tx) =>
       tx.location.findFirst({
         where: { tenantId, id: locationId, deletedAt: null },
@@ -147,7 +141,7 @@ export class PrismaProfessionalReportsRepository implements ProfessionalReportsR
   async listProfessionals(
     locationIds: readonly string[],
   ): Promise<ProfessionalReportOption[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const ids = [...locationIds];
     if (ids.length === 0) return [];
     // Por las membresías (también retiradas) con dos EXISTS que paran en la
@@ -237,7 +231,7 @@ export class PrismaProfessionalReportsRepository implements ProfessionalReportsR
     period: CivilPeriod,
     scope: ProfessionalReportScope,
   ): Promise<ProfessionalPeriodSums> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     const empty: ProfessionalPeriodSums = {
       production: [],
       collected: [],
@@ -333,7 +327,7 @@ export class PrismaProfessionalReportsRepository implements ProfessionalReportsR
     period: CivilPeriod,
     scope: ProfessionalReportScope,
   ): Promise<ProfessionalAttendance[]> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     if (scope.locationIds.length === 0) return [];
     return this.prisma.runWithTenant(async (tx) => {
       const branches = await this.branches(
@@ -353,7 +347,7 @@ export class PrismaProfessionalReportsRepository implements ProfessionalReportsR
     scope: ProfessionalReportScope,
     page: { skip: number; take: number },
   ): Promise<{ items: MissedAppointmentRow[]; total: number }> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     if (scope.locationIds.length === 0) return { items: [], total: 0 };
     return this.prisma.runWithTenant(
       async (tx) => {

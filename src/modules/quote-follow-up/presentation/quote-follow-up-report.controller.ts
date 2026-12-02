@@ -17,17 +17,13 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import {
-  RolesGuard,
-  type PermissionAwareRequest,
-} from '../../auth/presentation/guards/roles.guard';
+import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
 import {
   Roles,
   RolesDeniedMessage,
 } from '../../auth/presentation/guards/roles.decorator';
 import { AllowPermissions } from '../../auth/presentation/guards/permissions.decorator';
 import { QUOTE_FUNNEL_REPORT_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
-import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import {
@@ -41,13 +37,10 @@ import {
   QuoteFollowUpReportDto,
   QuoteFollowUpReportQueryDto,
 } from './dto/quote-follow-up.dto';
+import type { TenantAuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 
 export const QUOTE_FOLLOW_UP_REPORT_FORBIDDEN_MESSAGE =
   'Solo la administración, los odontólogos y quien tenga acceso a los reportes financieros ven el seguimiento de presupuestos.';
-
-interface AuthenticatedRequest extends PermissionAwareRequest {
-  user: TenantJwtPayload;
-}
 
 /**
  * Reportes › Presupuestos › «Seguimiento automático» (DX-561, D5). Solo
@@ -85,7 +78,7 @@ export class QuoteFollowUpReportController {
   @ApiConflictResponse({ description: FOLLOW_UP_REPORT_NO_TIME_ZONE_MESSAGE })
   get(
     @Query() query: QuoteFollowUpReportQueryDto,
-    @Req() req: AuthenticatedRequest,
+    @Req() req: TenantAuthenticatedRequest,
   ): Promise<QuoteFollowUpReport> {
     return this.report.execute({
       from: query.from,

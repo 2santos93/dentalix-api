@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { LocationScheduleController } from './presentation/location-schedule.controller';
 import {
   GetLocationScheduleUseCase,
@@ -11,7 +11,7 @@ import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 
 @Module({
-  imports: [JwtModule.register({})],
+  imports: [JwtAuthModule],
   controllers: [LocationScheduleController],
   providers: [
     GetLocationScheduleUseCase,

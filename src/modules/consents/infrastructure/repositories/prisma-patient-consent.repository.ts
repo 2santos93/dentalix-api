@@ -172,14 +172,6 @@ export class PrismaPatientConsentRepository implements PatientConsentRepository 
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  private requireTenantId(): string {
-    const tenantId = this.tenantContext.getTenantId();
-    if (!tenantId) {
-      throw new Error('No tenant in context');
-    }
-    return tenantId;
-  }
-
   /**
    * Todo bajo `runWithTenant` (RLS): un paciente o un plan de otra clínica no
    * se ven y salen como "no encontrado". El plan se busca además por
@@ -192,7 +184,7 @@ export class PrismaPatientConsentRepository implements PatientConsentRepository 
     treatmentPlanId?: string;
     professionalUserId: string;
   }): Promise<ConsentSigningContext | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(
       async (tx) => {
         const patient = await tx.patient.findFirst({
@@ -277,7 +269,7 @@ export class PrismaPatientConsentRepository implements PatientConsentRepository 
   }
 
   async create(input: CreatePatientConsentRepoInput): Promise<PatientConsent> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     // Append-only: un INSERT. Este repositorio no tiene update ni delete, y un
     // trigger de la base rechaza ambos (20261016180000_patient_consents).
     const row = await this.prisma.runWithTenant(async (tx) => {
@@ -354,7 +346,7 @@ export class PrismaPatientConsentRepository implements PatientConsentRepository 
     input: CreateCountersignatureRepoInput,
     onCompleted?: (tx: Prisma.TransactionClient) => Promise<void>,
   ): Promise<PatientConsentSummary> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     try {
       // Un INSERT: la tabla es append-only y su trigger exige que el
       // consentimiento sea a distancia y no tenga ya la firma.
@@ -393,7 +385,7 @@ export class PrismaPatientConsentRepository implements PatientConsentRepository 
     patientId: string,
     id: string,
   ): Promise<StoredPatientConsentDocument | null> {
-    const tenantId = this.requireTenantId();
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma.runWithTenant(async (tx) => {
       const row = await tx.patientConsent.findFirst({
         where: { id, patientId },

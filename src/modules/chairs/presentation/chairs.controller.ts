@@ -33,7 +33,6 @@ import {
   APPOINTMENT_ROLES,
   CHAIR_WRITE_ROLES,
 } from '../../auth/presentation/guards/clinic-role-sets';
-import type { JwtPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import {
@@ -53,14 +52,11 @@ import {
   ReorderChairsDto,
   UpdateChairDto,
 } from './dto/chair.dto';
+import type { AuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 
 /** 403 en español para quien no es ADMIN (la web lo enseña tal cual). */
 export const CHAIR_WRITE_FORBIDDEN_MESSAGE =
   'Solo administración gestiona los sillones.';
-
-interface AuthenticatedRequest {
-  user: JwtPayload;
-}
 
 /**
  * Sillones (gabinetes) de cada sede (DX-211). Leerlos: los 4 roles de agenda
