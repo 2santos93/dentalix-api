@@ -6994,6 +6994,18 @@ entra en `prisma/append-only-tables.ts` y en el bloque DX-148 de
 listas con el catálogo). Un test que compruebe el trigger «como la app» verá
 ahora _permission denied_: el trigger se prueba como el owner.
 
+DX-477 (DB-072): cualquier otro recorte de `dentalix_app` en una migración
+(p. ej. `REVOKE ALL ON "exchange_provider_budget"`, o quitar DELETE a una
+tabla que se desactiva) entra en `APP_TABLE_PRIVILEGES` de
+`prisma/app-role-privileges.ts` (con los privilegios que la app CONSERVA, y en
+`APP_UPDATE_COLUMNS` el UPDATE por columnas) y en el bloque DX-477 de
+`create-app-role.sql`, que tras el `GRANT … ON ALL TABLES` revoca el resto.
+`test/invariants/app-role-privileges.spec.ts` falla si el script y la lista no
+coinciden o si una migración revoca en una tabla no declarada;
+`test/app-role-rerun.int-spec.ts` compara la base migrada con la lista y
+ejecuta el script dos veces sin que cambie ningún privilegio; `npm run
+db:check-force` falla (`app_restricted`) si la app recupera alguno.
+
 ### FK de `tenantId`: regla única
 
 Toda tabla de clínica nueva con columna `tenantId` lleva una FK directa

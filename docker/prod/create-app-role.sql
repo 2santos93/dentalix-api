@@ -229,6 +229,71 @@ BEGIN
 END;
 $$;
 
+-- DX-477 (DB-072): el resto de tablas cuya migración recorta a la app
+-- (prisma/app-role-privileges.ts, APP_TABLE_PRIVILEGES y APP_UPDATE_COLUMNS;
+-- test/invariants/app-role-privileges.spec.ts comprueba que esta lista es la
+-- misma). Cada línea es `tabla=privilegios que conserva=columnas con UPDATE`:
+-- se revoca el resto (también TRUNCATE) y, como un REVOKE UPDATE de tabla
+-- quita también los de columna, se vuelven a conceder las columnas. Sin esto,
+-- el GRANT … ON ALL TABLES de arriba devolvía, p. ej., todo sobre
+-- `exchange_provider_budget` (SEC-058) o DELETE en tablas que no se borran.
+-- No-op en una base vacía.
+DO $$
+DECLARE
+  entry text;
+  t text;
+  revoked text;
+  columns_ text;
+BEGIN
+  FOREACH entry IN ARRAY ARRAY[
+    'exchange_provider_budget=',
+    'exchange_provider_clinic_budgets=SELECT,INSERT,UPDATE',
+    'payments_paidat_backfill_dx097=',
+    'payment_plan_amounts=SELECT,INSERT=manual',
+    'payment_allocations=SELECT,INSERT,DELETE=amount,updatedAt',
+    'plan_allocation_rebalance_requests=SELECT,INSERT,DELETE=requestedAt',
+    'appointment_status_reversals=SELECT,INSERT',
+    'cancellation_fees=SELECT,INSERT=voidReason,voidedAt,voidedById',
+    'manual_exchange_rates=SELECT,INSERT=rate',
+    'payment_methods=SELECT,INSERT,UPDATE',
+    'payment_method_adjustments=SELECT,INSERT,UPDATE',
+    'anesthetic_products=SELECT,INSERT,UPDATE',
+    'patient_credit_refund_counters=SELECT,INSERT=lastNumber',
+    'contingency_agenda_snapshots=SELECT,INSERT,UPDATE',
+    'chairs=SELECT,INSERT,UPDATE',
+    'payment_proofs=SELECT,INSERT',
+    'equipment=SELECT,INSERT,UPDATE',
+    'patient_code_counters=SELECT,INSERT=lastNumber',
+    'patient_majority_reviews=SELECT,INSERT',
+    'treatment_plan_templates=SELECT,INSERT,UPDATE',
+    'appointment_type_online_settings=SELECT,INSERT,UPDATE',
+    'online_booking_requests=SELECT,INSERT,UPDATE',
+    'online_booking_settings=SELECT,INSERT,UPDATE',
+    'online_booking_verifications=SELECT,INSERT,UPDATE',
+    'patient_access_links=SELECT,INSERT,UPDATE',
+    'patient_sources=SELECT,INSERT,UPDATE',
+    'bank_account_payment_methods=SELECT,INSERT,DELETE',
+    'bcv_rate_snapshots=SELECT,INSERT,UPDATE',
+    'inventory_suppliers=SELECT,INSERT,UPDATE',
+    'inventory_lots=SELECT,INSERT,UPDATE'
+  ] LOOP
+    t := pg_catalog.split_part(entry, '=', 1);
+    CONTINUE WHEN pg_catalog.to_regclass('public.' || pg_catalog.quote_ident(t)) IS NULL;
+    SELECT pg_catalog.string_agg(p, ', ') INTO revoked
+      FROM pg_catalog.unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) AS p
+     WHERE p <> ALL (pg_catalog.string_to_array(pg_catalog.split_part(entry, '=', 2), ','));
+    IF revoked IS NOT NULL THEN
+      EXECUTE pg_catalog.format('REVOKE %s ON TABLE public.%I FROM dentalix_app', revoked, t);
+    END IF;
+    SELECT pg_catalog.string_agg(pg_catalog.quote_ident(c), ', ') INTO columns_
+      FROM pg_catalog.unnest(pg_catalog.string_to_array(pg_catalog.split_part(entry, '=', 3), ',')) AS c;
+    IF columns_ IS NOT NULL THEN
+      EXECUTE pg_catalog.format('GRANT UPDATE (%s) ON TABLE public.%I TO dentalix_app', columns_, t);
+    END IF;
+  END LOOP;
+END;
+$$;
+
 -- Las funciones del despachador de email (email_outbox_*: reclamar, cerrar,
 -- encolar de plataforma con su tope y purgar, DX-088/DX-113/DX-144) las
 -- concede a dentalix_app cada migración, y solo si el rol ya existía. Si esta
