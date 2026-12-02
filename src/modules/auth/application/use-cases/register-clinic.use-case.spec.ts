@@ -3,6 +3,7 @@ import {
   BadRequestException,
   ConflictException,
   GoneException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -21,6 +22,7 @@ import type {
 } from '../../domain/ports/registration-repository.port';
 import type { RegistrationNotifier } from '../../domain/ports/registration-notifier.port';
 import { hashRegistrationToken } from '../registration-token';
+import { waitFor } from '../../../../../test/support/wait-for';
 
 const createClinic = jest.fn();
 const FAKE_TX = {} as Prisma.TransactionClient;
@@ -388,6 +390,70 @@ describe('RegisterClinicUseCase (DX-029)', () => {
       );
       await expect(uc.accept(INPUT)).resolves.toBeUndefined();
       expect(password.hash).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('fallo del registro en segundo plano (DX-195, TST-023)', () => {
+    const EMAIL = 'dra.rodriguez@clinica-altamira.test';
+    const PRISMA_MESSAGE = `Unique constraint failed on the fields: (\`email\`) value ${EMAIL}`;
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    /** Lanza `accept` con un fallo en segundo plano y devuelve lo registrado. */
+    async function failedLog(failure: unknown): Promise<unknown[]> {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const notifier = makeNotifier();
+      notifier.withinRecipientQuota.mockRejectedValue(failure);
+      const uc = newUseCase(
+        makeRepo(),
+        new InMemoryPending(),
+        notifier,
+        realPassword,
+      );
+      await expect(
+        uc.accept({ ...INPUT, email: ` ${EMAIL.toUpperCase()} ` }),
+      ).resolves.toBeUndefined();
+      await waitFor(
+        () => warn.mock.calls.length > 0,
+        'el fallo en segundo plano llega al log',
+      );
+      expect(notifier.withinRecipientQuota).toHaveBeenCalledWith(EMAIL);
+      return warn.mock.calls.map((call) => call[0] as unknown);
+    }
+
+    it('registra registration.request_failed solo con el tipo de error: ni el email ni el mensaje de Prisma', async () => {
+      const logged = await failedLog(
+        new Prisma.PrismaClientKnownRequestError(PRISMA_MESSAGE, {
+          code: 'P2002',
+          clientVersion: 'test',
+          meta: { target: ['email'], value: EMAIL },
+        }),
+      );
+
+      expect(logged).toEqual([
+        {
+          event: 'registration.request_failed',
+          error: 'PrismaClientKnownRequestError',
+        },
+      ]);
+      const serialized = JSON.stringify(logged).toLowerCase();
+      expect(serialized).not.toContain(EMAIL);
+      expect(serialized).not.toContain('clinica-altamira');
+      expect(serialized).not.toContain('unique constraint');
+      expect(serialized).not.toContain('p2002');
+    });
+
+    it('un rechazo que no es un Error registra solo su tipo (typeof), nunca su contenido', async () => {
+      const logged = await failedLog(`fallo con ${EMAIL}`);
+
+      expect(logged).toEqual([
+        { event: 'registration.request_failed', error: 'string' },
+      ]);
+      expect(JSON.stringify(logged)).not.toContain(EMAIL);
     });
   });
 
