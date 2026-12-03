@@ -281,6 +281,12 @@ export class WhatsappLocationStatsDto {
   estimatedCostUsd!: number;
 
   @ApiProperty({
+    enum: ['USD'],
+    description: 'Moneda del coste estimado: la de la tarifa de Meta (USD)',
+  })
+  costCurrency!: 'USD';
+
+  @ApiProperty({
     type: Number,
     nullable: true,
     description: 'Tope mensual de la sede; null = sin tope',

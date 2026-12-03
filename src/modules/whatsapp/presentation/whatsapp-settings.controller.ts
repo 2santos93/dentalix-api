@@ -191,6 +191,7 @@ export class WhatsappSettingsController {
     return rows.map((r) => ({
       ...r,
       capReached: monthlyCapReached(r.sent + r.pending, r.monthlyCap),
+      costCurrency: 'USD' as const,
     }));
   }
 }
