@@ -5,6 +5,7 @@ import { PrismaExpensePayablesRepository } from '../src/modules/expenses/infrast
 import type { PayableSupplierRow } from '../src/modules/expenses/domain/ports/expense-payables-repository.port';
 import { resetDatabase } from './support/e2e-fixtures';
 import { ReportSeeder } from './support/reports-fixtures';
+import { purgeTenantsAndMembersBySubdomain } from './support/tenant-purge';
 
 // DX-411 · cuentas por pagar por proveedor contra Postgres de verdad, como
 // dentalix_app (DATABASE_URL, sin BYPASSRLS) con la clínica fijada por
@@ -169,8 +170,9 @@ describe('Cuentas por pagar por proveedor en la BD (DX-411, int)', () => {
 
   afterAll(async () => {
     await prisma.onModuleDestroy();
+    await purgeTenantsAndMembersBySubdomain(raw, ['dx411-a', 'dx411-b']);
     await raw.$disconnect();
-  });
+  }, 60_000);
 
   it('las tablas que lee tienen RLS forzada', async () => {
     const rows = await raw.$queryRaw<

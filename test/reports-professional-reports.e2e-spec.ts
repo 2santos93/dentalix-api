@@ -199,6 +199,7 @@ describe('Reportes de profesionales e inasistencias (DX-304)', () => {
 
   afterAll(async () => {
     await app.close();
+    await resetDatabase(raw);
     await raw.$disconnect();
   });
 

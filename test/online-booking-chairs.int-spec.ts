@@ -12,6 +12,7 @@ import {
 } from './support/e2e-fixtures';
 import { ONLINE_BOOKING_CLOCK } from '../src/modules/online-booking/application/use-cases/public-booking.use-cases';
 import { ONLINE_BOOKING_MESSAGES } from '../src/modules/online-booking/domain/online-booking-errors';
+import { purgeTenantsAndMembersBySubdomain } from './support/tenant-purge';
 
 // DX-583 contra Postgres real: en una sede con sillones, la reserva online
 // (1) no ofrece un hueco sin sillón libre, (2) la cita nace con el primer
@@ -243,8 +244,9 @@ describe('Reserva online con sillones contra Postgres (int, DX-583)', () => {
 
   afterAll(async () => {
     await app.close();
+    await purgeTenantsAndMembersBySubdomain(raw, ['dx583-sillon']);
     await raw.$disconnect();
-  });
+  }, 60_000);
 
   it('un solo sillón libre y dos reservas del mismo hueco con profesionales distintos: solo una, con el sillón', async () => {
     const [slot] = await slots(dentistId);

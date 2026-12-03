@@ -179,6 +179,7 @@ describe('Avisos de mantenimiento de equipos en «Mi día» (e2e, DX-543)', () =
 
   afterAll(async () => {
     await app.close();
+    await resetDatabase(raw);
     await raw.$disconnect();
   });
 

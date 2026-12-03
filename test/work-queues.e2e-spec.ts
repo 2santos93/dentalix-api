@@ -394,6 +394,7 @@ describe('«Mi día»: GET /work-queues/summary (DX-503, e2e)', () => {
 
   afterAll(async () => {
     await app.close();
+    await resetDatabase(raw);
     await raw.$disconnect();
   });
 

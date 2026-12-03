@@ -269,6 +269,7 @@ describe('Citas futuras — hoja de citas del importador (DX-263, e2e)', () => {
 
   afterAll(async () => {
     await app.close();
+    await resetDatabase(raw);
     await raw.$disconnect();
   });
 

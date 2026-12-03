@@ -182,6 +182,7 @@ describe('Control postoperatorio (DX-566, e2e)', () => {
 
   afterAll(async () => {
     await app.close();
+    await resetDatabase(raw);
     await raw.$disconnect();
   });
 

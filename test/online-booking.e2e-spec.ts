@@ -195,6 +195,7 @@ describe('Reserva online (e2e, DX-016)', () => {
 
   afterAll(async () => {
     await app.close();
+    await resetDatabase(raw);
     await raw.$disconnect();
   });
 

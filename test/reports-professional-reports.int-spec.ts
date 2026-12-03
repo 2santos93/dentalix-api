@@ -7,6 +7,7 @@ import { GetProfessionalProductivityUseCase } from '../src/modules/reports/appli
 import { GetNoShowsUseCase } from '../src/modules/reports/application/use-cases/get-no-shows.use-case';
 import { resetDatabase } from './support/e2e-fixtures';
 import { ReportSeeder } from './support/reports-fixtures';
+import { purgeTenantsAndMembersBySubdomain } from './support/tenant-purge';
 
 // DX-304 · «Profesionales» e «Inasistencias» contra Postgres de verdad, como
 // dentalix_app (DATABASE_URL, sin BYPASSRLS) con la clínica fijada por
@@ -245,8 +246,9 @@ describe('«Profesionales» e «Inasistencias» en la BD (DX-304, int)', () => {
 
   afterAll(async () => {
     await prisma.onModuleDestroy();
+    await purgeTenantsAndMembersBySubdomain(raw, ['dx304-a', 'dx304-b']);
     await raw.$disconnect();
-  });
+  }, 60_000);
 
   it('corre como dentalix_app, sin BYPASSRLS, y las tablas que lee tienen RLS forzada', async () => {
     const [who] = await prisma.$queryRaw<{ role: string; bypass: boolean }[]>`

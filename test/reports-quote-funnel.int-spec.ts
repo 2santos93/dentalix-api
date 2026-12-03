@@ -62,8 +62,15 @@ const SOURCE_TABLES = [
   'clinic_memberships',
 ];
 
-const { plan, scheduleItem, allocate, formerMember, clinic, withoutTriggers } =
-  quoteFunnelSeeding(raw);
+const {
+  plan,
+  scheduleItem,
+  allocate,
+  formerMember,
+  clinic,
+  withoutTriggers,
+  purge,
+} = quoteFunnelSeeding(raw);
 
 const step = (r: QuoteFunnelReport, key: string) => {
   const found = r.steps.find((s) => s.key === key);
@@ -481,8 +488,8 @@ describe('Embudo de presupuestos en la BD (DX-558, int)', () => {
 
   afterAll(async () => {
     await prisma.onModuleDestroy();
-    await raw.$disconnect();
-  });
+    await purge();
+  }, 60_000);
 
   it('corre como dentalix_app, sin BYPASSRLS', async () => {
     const [who] = await prisma.$queryRaw<
@@ -1103,8 +1110,9 @@ describe('Embudo de presupuestos con 20 000 planes en 12 meses (DX-558, int)', (
   afterAll(async () => {
     jest.restoreAllMocks();
     await prisma.onModuleDestroy();
+    await purge();
     await raw.$disconnect();
-  });
+  }, 120_000);
 
   /**
    * Las consultas con la CTE del embudo que manda el repositorio durante

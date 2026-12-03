@@ -230,3 +230,53 @@ export async function purgeTenantsBySubdomain(
     rows.map((r) => r.id),
   );
 }
+
+/**
+ * `purgeTenants` y, después, las cuentas que eran miembros de esas clínicas y
+ * ya no lo son de ninguna otra: las suites las siembran a la vez que la clínica
+ * (`ReportSeeder`, `registerClinic`…), pero `users` es global, sin tenant, y
+ * `purgeTenants` no las toca (DX-495-quinquies). Los emails de plataforma
+ * (`email_outbox` sin tenant, p. ej. el código del registro) no se tocan: no
+ * hay forma de atarlos a la clínica sin el destinatario en claro.
+ */
+export async function purgeTenantsAndMembers(
+  db: SqlRunner,
+  tenantIds: string[],
+): Promise<void> {
+  if (tenantIds.length === 0) return;
+  const members = await db.$queryRawUnsafe<{ id: string }[]>(
+    `SELECT DISTINCT "userId"::text AS id FROM clinic_memberships
+      WHERE "tenantId" = ANY($1::uuid[])`,
+    tenantIds,
+  );
+  await purgeTenants(db, tenantIds);
+  if (members.length === 0) return;
+  const gone = await db.$queryRawUnsafe<{ id: string }[]>(
+    `DELETE FROM users u WHERE u.id = ANY($1::uuid[])
+       AND NOT EXISTS (SELECT 1 FROM clinic_memberships m WHERE m."userId" = u.id)
+     RETURNING u.id::text AS id`,
+    members.map((m) => m.id),
+  );
+  // `refresh_sessions` cuelga de la cuenta sin FK (sesiones de login): se
+  // borra a mano; el resto de tablas de la cuenta caen en cascada.
+  if (gone.length === 0) return;
+  await db.$executeRawUnsafe(
+    `DELETE FROM refresh_sessions WHERE "userId" = ANY($1::uuid[])`,
+    gone.map((u) => u.id),
+  );
+}
+
+/** `purgeTenantsAndMembers` de las clínicas con esos subdominios (las que existan). */
+export async function purgeTenantsAndMembersBySubdomain(
+  db: SqlRunner,
+  subdomains: string[],
+): Promise<void> {
+  const rows = await db.$queryRawUnsafe<{ id: string }[]>(
+    `SELECT id::text AS id FROM tenants WHERE subdomain = ANY($1::text[])`,
+    subdomains,
+  );
+  await purgeTenantsAndMembers(
+    db,
+    rows.map((r) => r.id),
+  );
+}

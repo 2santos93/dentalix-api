@@ -19,6 +19,7 @@ import {
   type LinkClinic,
 } from './support/patient-links-fixtures';
 import { analyzeTables } from './support/analyze-tables';
+import { purgeTenantsAndMembersBySubdomain } from './support/tenant-purge';
 
 // DX-424 · «Enlaces del paciente» contra Postgres de verdad, como dentalix_app
 // (DATABASE_URL, sin BYPASSRLS) con la clínica fijada por runWithTenant.
@@ -267,7 +268,8 @@ describe('Enlaces del paciente en la BD (DX-424, int)', () => {
 
   afterAll(async () => {
     await prisma.onModuleDestroy();
-  });
+    await purgeTenantsAndMembersBySubdomain(raw, ['dx424-a', 'dx424-b']);
+  }, 60_000);
 
   it('firma: enviada, abierta y firmada cuenta en su sede; la anulada no es «caducada»', async () => {
     const r = await report(a.tenantId);
@@ -569,8 +571,9 @@ describe('Enlaces del paciente con 50 000 enlaces en 12 meses (DX-424, int)', ()
 
   afterAll(async () => {
     await prisma.onModuleDestroy();
+    await purgeTenantsAndMembersBySubdomain(raw, ['dx424-perf']);
     await raw.$disconnect();
-  });
+  }, 120_000);
 
   it('el informe de 12 meses con 50 000 enlaces sale en menos de 500 ms como dentalix_app', async () => {
     const run = () =>

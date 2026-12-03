@@ -154,6 +154,7 @@ describe('Reportes › Tiempos (DX-275)', () => {
 
   afterAll(async () => {
     await app.close();
+    await resetDatabase(raw);
     await raw.$disconnect();
   });
 

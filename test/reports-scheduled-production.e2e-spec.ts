@@ -147,6 +147,7 @@ describe('GET /reports/scheduled-production (DX-567)', () => {
 
   afterAll(async () => {
     await app.close();
+    await resetDatabase(raw);
     await raw.$disconnect();
   });
 

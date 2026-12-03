@@ -11,6 +11,7 @@ import { utcTimestamp } from '../src/modules/reports/infrastructure/zoned-period
 import { resetDatabase } from './support/e2e-fixtures';
 import { ReportSeeder } from './support/reports-fixtures';
 import { analyzeTables } from './support/analyze-tables';
+import { purgeTenantsAndMembersBySubdomain } from './support/tenant-purge';
 
 // DX-436 · «Huecos recuperados» contra Postgres de verdad, como dentalix_app
 // (DATABASE_URL, sin BYPASSRLS) con la clínica fijada por runWithTenant.
@@ -426,8 +427,13 @@ describe('Huecos recuperados en la BD (DX-436, int)', () => {
 
   afterAll(async () => {
     await prisma.onModuleDestroy();
+    await purgeTenantsAndMembersBySubdomain(raw, [
+      'dx436-a',
+      'dx436-b',
+      'dx436-bis',
+    ]);
     await raw.$disconnect();
-  });
+  }, 60_000);
 
   it('corre como dentalix_app, sin BYPASSRLS', async () => {
     const [who] = await prisma.$queryRaw<
@@ -699,7 +705,9 @@ describe('Huecos recuperados con 10 000 citas (DX-436, int)', () => {
 
   afterAll(async () => {
     await prisma.onModuleDestroy();
-  });
+    await purgeTenantsAndMembersBySubdomain(raw, ['dx436-perf']);
+    await raw.$disconnect();
+  }, 120_000);
 
   it('el informe de un mes con más de 10 000 citas sale en tiempo acotado', async () => {
     const total = await raw.appointment.count({ where: { tenantId } });

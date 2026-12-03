@@ -24,6 +24,7 @@ import {
 } from '../src/modules/auth/domain/login-lockout';
 import { LoginLockoutService } from '../src/modules/auth/application/login-lockout.service';
 import { loadSecuritySettings } from '../src/shared/security/security-settings';
+import { purgeTenantsAndMembersBySubdomain } from './support/tenant-purge';
 
 /**
  * DX-048 (SEC-028): el login se bloquea por FALLOS, en la BD (vale entre
@@ -193,7 +194,11 @@ describe('Bloqueo del login por fallos (DX-048, e2e)', () => {
   afterAll(async () => {
     await clearThrottles();
     await (api ? api.close() : app?.close());
-  });
+    await purgeTenantsAndMembersBySubdomain(raw, [
+      `lock-a-${RUN}`,
+      `lock-b-${RUN}`,
+    ]);
+  }, 60_000);
 
   it('10 logins correctos seguidos del mismo usuario desde la misma IP nunca dan 429', async () => {
     for (let i = 0; i < 10; i++) {
@@ -638,7 +643,8 @@ describe('Balde por IP del login (DX-048, e2e)', () => {
   afterAll(async () => {
     await clearThrottles();
     await (api ? api.close() : app?.close());
-  });
+    await purgeTenantsAndMembersBySubdomain(raw, [`lock-ip-${RUN}`]);
+  }, 60_000);
 
   it('solo cuenta los fallos: los aciertos desde la IP de la clínica no la bloquean', async () => {
     const owner = `owner@${clinic.subdomain}.test`;

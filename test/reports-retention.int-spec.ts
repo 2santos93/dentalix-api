@@ -26,6 +26,7 @@ import {
   type RetentionClinic,
 } from './support/retention-fixtures';
 import { vacuumAnalyzeTables } from './support/analyze-tables';
+import { purgeTenantsAndMembersBySubdomain } from './support/tenant-purge';
 
 // DX-260 · «Retención» contra Postgres de verdad, como dentalix_app
 // (DATABASE_URL, sin BYPASSRLS) con la clínica fijada por runWithTenant.
@@ -90,8 +91,9 @@ describe('«Retención» en la BD (DX-260, int)', () => {
 
   afterAll(async () => {
     await prisma.onModuleDestroy();
+    await purgeTenantsAndMembersBySubdomain(raw, ['dx260-a', 'dx260-b']);
     await raw.$disconnect();
-  });
+  }, 60_000);
 
   it('corre como dentalix_app, sin BYPASSRLS, y las tablas que lee tienen RLS forzada', async () => {
     const [who] = await prisma.$queryRaw<{ role: string; bypass: boolean }[]>`

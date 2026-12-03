@@ -271,6 +271,7 @@ describe('DX-273 salida de «Completada» y reservas en otra cita', () => {
 
   afterAll(async () => {
     await app?.close();
+    await resetDatabase(raw);
     await raw.$disconnect();
   });
 
