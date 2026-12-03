@@ -399,6 +399,35 @@ describe('WhatsApp, porción 2 (e2e, DX-126-bis)', () => {
       ).toBe(1);
     });
 
+    // ISOLATION_COVERS: POST /appointments/:id/whatsapp-reply/resolve
+    it('aislamiento: otra clínica no puede marcar «Atendida» la cita de A (404) y nada cambia', async () => {
+      const other = await registerClinic(app, 'dx126bis-e2e-b');
+      await raw.appointment.update({
+        where: { id: appointmentId },
+        data: { whatsappReplyAt: new Date(), whatsappReplyText: 'De A' },
+      });
+      const res = await api()
+        .post(`/api/v1/appointments/${appointmentId}/whatsapp-reply/resolve`)
+        .set('X-Tenant-Host', other.host)
+        .set('Authorization', `Bearer ${other.adminToken}`)
+        .expect(404);
+      expect((res.body as { message: string }).message).toBe(
+        WHATSAPP_REPLY_APPOINTMENT_NOT_FOUND,
+      );
+      const row = await raw.appointment.findUniqueOrThrow({
+        where: { id: appointmentId },
+      });
+      expect(row.whatsappReplyText).toBe('De A');
+      expect(
+        await raw.auditEvent.count({
+          where: {
+            tenantId: other.tenantId,
+            metadata: { path: ['reason'], equals: 'WHATSAPP_REPLY_RESOLVED' },
+          },
+        }),
+      ).toBe(0);
+    });
+
     it('la pueden usar los roles de la agenda (dentista y asistente)', async () => {
       for (const token of [tokens.DENTIST, tokens.ASSISTANT]) {
         await raw.appointment.update({
