@@ -107,7 +107,7 @@ CREATE TABLE "whatsapp_channels" (
              AND "verifyTokenEnc" ~ '^v1\.[A-Za-z0-9_-]+$'
              AND length("accessTokenLast4") = 4),
     CONSTRAINT "whatsapp_channels_template_check"
-      CHECK ("templateName" ~ '^[a-z0-9_]{1,512}$'
+      CHECK ("templateName" ~ '^[a-z0-9_]+$' AND length("templateName") <= 512
              AND ("templateLanguage" IS NULL OR "templateLanguage" ~ '^[a-z]{2,3}(_[A-Za-z]{2,4})?$')),
     CONSTRAINT "whatsapp_channels_rate_check"
       CHECK ("utilityRateUsd" IS NULL OR ("utilityRateUsd" >= 0 AND "utilityRateUsd" <= 10)),

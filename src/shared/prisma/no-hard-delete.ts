@@ -115,6 +115,15 @@ const HARD_DELETE_ALLOWLIST: ReadonlySet<string> = new Set<string>([
   // cuenta la reemplaza en la misma transacción que su evento de audit_events
   // (UPDATE de BANK_ACCOUNT).
   'bankAccountPaymentMethod',
+  // DX-126: el canal de WhatsApp de la clínica son credenciales cifradas
+  // (token, app secret, verify token) sin datos de pacientes ni nada que las
+  // referencie: quitar el canal DEBE destruirlas (conservarlas «en blando»
+  // dejaría secretos vivos en la BD). Queda en audit_events
+  // (WHATSAPP_CHANNEL_REMOVED).
+  'whatsappChannel',
+  // DX-126: el reclamo técnico de un wamid entrante (solo ids) se libera si
+  // aplicar la respuesta falló, para que el reintento de Meta la procese.
+  'whatsappInboundMessage',
 ]);
 
 const FORBIDDEN_OPERATIONS: ReadonlySet<string> = new Set([
