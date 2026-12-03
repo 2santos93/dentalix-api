@@ -47,6 +47,12 @@ ALTER TABLE "commission_settlements" DROP CONSTRAINT "commission_settlements_clo
 ALTER TABLE "commission_settlements" DROP CONSTRAINT "commission_settlements_membership_fkey";
 
 -- DropForeignKey
+ALTER TABLE "location_whatsapp_settings" DROP CONSTRAINT "location_whatsapp_settings_tenantId_locationId_fkey";
+
+-- DropForeignKey
+ALTER TABLE "outbound_messages" DROP CONSTRAINT "outbound_messages_tenantId_locationId_fkey";
+
+-- DropForeignKey
 ALTER TABLE "patient_implants" DROP CONSTRAINT "patient_implants_tenantId_fkey";
 
 -- DropForeignKey

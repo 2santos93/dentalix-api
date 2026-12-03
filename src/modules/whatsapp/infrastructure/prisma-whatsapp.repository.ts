@@ -112,11 +112,11 @@ const COUNTED_FOR_CAP: OutboundMessageStatus[] = [
 ];
 
 const LOCATION_SETTINGS_SELECT = {
-  whatsappEnabled: true,
-  whatsappLeadHours: true,
-  whatsappMonthlyCap: true,
+  enabled: true,
+  leadHours: true,
+  monthlyCap: true,
   updatedAt: true,
-} as const satisfies Prisma.LocationReminderSettingsSelect;
+} as const satisfies Prisma.LocationWhatsappSettingsSelect;
 
 @Injectable()
 export class PrismaWhatsappRepository implements WhatsappRepository {
@@ -152,24 +152,34 @@ export class PrismaWhatsappRepository implements WhatsappRepository {
         select: { tenantId: true },
       });
       if (!channel) return [];
-      const settings = await tx.locationReminderSettings.findMany({
-        where: {
-          tenantId,
-          whatsappEnabled: true,
-          location: { deletedAt: null },
-        },
+      // Tabla propia sin relación Prisma con locations (la FK está en SQL):
+      // las sedes retiradas se quitan aquí.
+      const live = new Set(
+        (
+          await tx.location.findMany({
+            where: { deletedAt: null },
+            select: { id: true },
+          })
+        ).map((l) => l.id),
+      );
+      const settings = await tx.locationWhatsappSettings.findMany({
+        where: { tenantId, enabled: true },
         orderBy: { locationId: 'asc' },
-        select: { locationId: true, whatsappLeadHours: true },
+        select: { locationId: true, leadHours: true },
       });
       const t = now.getTime();
-      const windows = settings.flatMap(({ locationId, whatsappLeadHours }) =>
-        [...new Set(whatsappLeadHours)].map((lead) => ({
-          locationId,
-          leadHours: lead,
-          lo: new Date(Math.max(t, t + lead * HOUR_MS - REMINDER_CATCH_UP_MS)),
-          hi: new Date(t + lead * HOUR_MS + REMINDER_LOOKAHEAD_MS),
-        })),
-      );
+      const windows = settings
+        .filter((row) => live.has(row.locationId))
+        .flatMap(({ locationId, leadHours }) =>
+          [...new Set(leadHours)].map((lead) => ({
+            locationId,
+            leadHours: lead,
+            lo: new Date(
+              Math.max(t, t + lead * HOUR_MS - REMINDER_CATCH_UP_MS),
+            ),
+            hi: new Date(t + lead * HOUR_MS + REMINDER_LOOKAHEAD_MS),
+          })),
+        );
       if (windows.length === 0) return [];
       const selects = windows.map(
         (w) => Prisma.sql`
@@ -237,13 +247,9 @@ export class PrismaWhatsappRepository implements WhatsappRepository {
       });
       if (!appointment) return null;
       const [settings, channel] = await Promise.all([
-        tx.locationReminderSettings.findFirst({
+        tx.locationWhatsappSettings.findFirst({
           where: { locationId: appointment.locationId },
-          select: {
-            whatsappEnabled: true,
-            whatsappLeadHours: true,
-            whatsappMonthlyCap: true,
-          },
+          select: { enabled: true, leadHours: true, monthlyCap: true },
         }),
         tx.whatsappChannel.findFirst({ select: CHANNEL_SELECT }),
       ]);
@@ -271,7 +277,13 @@ export class PrismaWhatsappRepository implements WhatsappRepository {
             ? appointment.location.hourCycle
             : null,
         },
-        settings,
+        settings: settings
+          ? {
+              whatsappEnabled: settings.enabled,
+              whatsappLeadHours: settings.leadHours,
+              whatsappMonthlyCap: settings.monthlyCap,
+            }
+          : null,
         channel: channel ? toChannel(channel) : null,
       };
     });
@@ -514,23 +526,25 @@ export class PrismaWhatsappRepository implements WhatsappRepository {
 
   listLocationSettings(): Promise<LocationWhatsappSettingsView[]> {
     return this.prisma.runWithTenant(async (tx) => {
-      const locations = await tx.location.findMany({
-        where: { deletedAt: null },
-        orderBy: [{ createdAt: 'asc' }, { name: 'asc' }],
-        select: {
-          id: true,
-          name: true,
-          reminderSettings: { select: LOCATION_SETTINGS_SELECT },
-        },
-      });
+      const [locations, rows] = await Promise.all([
+        tx.location.findMany({
+          where: { deletedAt: null },
+          orderBy: [{ createdAt: 'asc' }, { name: 'asc' }],
+          select: { id: true, name: true },
+        }),
+        tx.locationWhatsappSettings.findMany({
+          select: { locationId: true, ...LOCATION_SETTINGS_SELECT },
+        }),
+      ]);
+      const byLocation = new Map(rows.map((row) => [row.locationId, row]));
       return locations.map((l) => {
-        const s = l.reminderSettings[0];
+        const s = byLocation.get(l.id);
         return {
           locationId: l.id,
           locationName: l.name,
-          enabled: s?.whatsappEnabled ?? false,
-          leadHours: s?.whatsappLeadHours ?? [...DEFAULT_WHATSAPP_LEAD_HOURS],
-          monthlyCap: s?.whatsappMonthlyCap ?? null,
+          enabled: s?.enabled ?? false,
+          leadHours: s?.leadHours ?? [...DEFAULT_WHATSAPP_LEAD_HOURS],
+          monthlyCap: s?.monthlyCap ?? null,
           updatedAt: s?.updatedAt ?? null,
         };
       });
@@ -538,8 +552,8 @@ export class PrismaWhatsappRepository implements WhatsappRepository {
   }
 
   /**
-   * La fila de recordatorios de la sede (la del email, DX-026), solo las
-   * columnas de WhatsApp. Sin fila, nace con el email desactivado. Auditado
+   * La fila de WhatsApp de la sede (location_whatsapp_settings, tabla propia
+   * de DX-126; la sede se bloquea para serializar dos guardados). Auditado
    * como REMINDER_SETTINGS con el antes y el después; sin evento si nada
    * cambia.
    */
@@ -555,25 +569,24 @@ export class PrismaWhatsappRepository implements WhatsappRepository {
       }
       const location = await tx.location.findFirst({
         where: { id: locationId, deletedAt: null },
-        select: {
-          id: true,
-          name: true,
-          reminderSettings: { select: LOCATION_SETTINGS_SELECT },
-        },
+        select: { id: true, name: true },
       });
       if (!location) return null;
-      const before = location.reminderSettings[0] ?? {
-        whatsappEnabled: false,
-        whatsappLeadHours: [...DEFAULT_WHATSAPP_LEAD_HOURS],
-        whatsappMonthlyCap: null,
+      const before = (await tx.locationWhatsappSettings.findFirst({
+        where: { locationId },
+        select: LOCATION_SETTINGS_SELECT,
+      })) ?? {
+        enabled: false,
+        leadHours: [...DEFAULT_WHATSAPP_LEAD_HOURS],
+        monthlyCap: null,
       };
       const data = {
-        whatsappEnabled: input.enabled,
-        whatsappLeadHours: input.leadHours,
-        whatsappMonthlyCap: input.monthlyCap,
+        enabled: input.enabled,
+        leadHours: input.leadHours,
+        monthlyCap: input.monthlyCap,
         updatedById: audit.actor.userId,
       };
-      const saved = await tx.locationReminderSettings.upsert({
+      const saved = await tx.locationWhatsappSettings.upsert({
         where: { tenantId_locationId: { tenantId, locationId } },
         create: { tenantId, locationId, ...data },
         update: data,
@@ -586,23 +599,23 @@ export class PrismaWhatsappRepository implements WhatsappRepository {
         locationId,
         reason: 'WHATSAPP_REMINDER_SETTINGS_UPDATED',
         before: {
-          whatsappEnabled: before.whatsappEnabled,
-          whatsappLeadHours: before.whatsappLeadHours,
-          whatsappMonthlyCap: before.whatsappMonthlyCap,
+          whatsappEnabled: before.enabled,
+          whatsappLeadHours: before.leadHours,
+          whatsappMonthlyCap: before.monthlyCap,
         },
         after: {
-          whatsappEnabled: saved.whatsappEnabled,
-          whatsappLeadHours: saved.whatsappLeadHours,
-          whatsappMonthlyCap: saved.whatsappMonthlyCap,
+          whatsappEnabled: saved.enabled,
+          whatsappLeadHours: saved.leadHours,
+          whatsappMonthlyCap: saved.monthlyCap,
         },
       });
       if (event) await writeAuditEvent(tx, event);
       return {
         locationId: location.id,
         locationName: location.name,
-        enabled: saved.whatsappEnabled,
-        leadHours: saved.whatsappLeadHours,
-        monthlyCap: saved.whatsappMonthlyCap,
+        enabled: saved.enabled,
+        leadHours: saved.leadHours,
+        monthlyCap: saved.monthlyCap,
         updatedAt: saved.updatedAt,
       };
     });
@@ -618,13 +631,15 @@ export class PrismaWhatsappRepository implements WhatsappRepository {
       const locations = await tx.location.findMany({
         where: { deletedAt: null },
         orderBy: [{ createdAt: 'asc' }, { name: 'asc' }],
-        select: {
-          id: true,
-          name: true,
-          timeZone: true,
-          reminderSettings: { select: { whatsappMonthlyCap: true } },
-        },
+        select: { id: true, name: true, timeZone: true },
       });
+      const caps = new Map(
+        (
+          await tx.locationWhatsappSettings.findMany({
+            select: { locationId: true, monthlyCap: true },
+          })
+        ).map((c) => [c.locationId, c.monthlyCap]),
+      );
       const out: LocationMonthStats[] = [];
       for (const l of locations) {
         const range = sedeMonthRange(now, l.timeZone || 'UTC');
@@ -661,7 +676,7 @@ export class PrismaWhatsappRepository implements WhatsappRepository {
             cost('DELIVERED'),
             cost('READ'),
           ]),
-          monthlyCap: l.reminderSettings[0]?.whatsappMonthlyCap ?? null,
+          monthlyCap: caps.get(l.id) ?? null,
         });
       }
       return out;

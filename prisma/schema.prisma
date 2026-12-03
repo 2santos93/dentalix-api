@@ -237,6 +237,7 @@ model Tenant {
   // DX-126: canal de WhatsApp Business y respuestas entrantes procesadas.
   whatsappChannel                         WhatsappChannel?
   whatsappInboundMessages                 WhatsappInboundMessage[]
+  whatsappLocationSettings                LocationWhatsappSettings[]
   scheduleBlocks                          ScheduleBlock[]
   waitlistEntries                         AppointmentWaitlistEntry[]
   // DX-210: ofertas de huecos libres a candidatos.
@@ -755,8 +756,6 @@ model Location {
   waitlistEntries            AppointmentWaitlistEntry[]
   waitlistOffers             WaitlistOffer[]
   reminderSettings           LocationReminderSettings[]
-  // DX-126: recordatorios por WhatsApp enviados desde la sede.
-  outboundMessages           OutboundMessage[]
   // DX-561: ajustes y avisos del seguimiento automático de presupuestos.
   quoteFollowUpSettings      LocationQuoteFollowUpSettings[]
   quoteFollowUpMessages      QuoteFollowUpMessage[]
@@ -5736,8 +5735,8 @@ model OutboundMessage {
   tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   // FK COMPUESTA (SEC-004): la cita tiene que ser del MISMO tenant.
   appointment Appointment? @relation(fields: [tenantId, appointmentId], references: [tenantId, id], onDelete: Cascade)
-  // DX-126: FK COMPUESTA, la sede del MISMO tenant.
-  location    Location?    @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict, map: "outbound_messages_tenantId_locationId_fkey")
+  // DX-126: la FK compuesta (tenantId, locationId) → locations solo existe en
+  // SQL (outbound_messages_tenantId_locationId_fkey): así Location no cambia.
 
   reminders       AppointmentReminder[]
   inboundMessages WhatsappInboundMessage[]
@@ -5773,13 +5772,6 @@ model LocationReminderSettings {
   /// DX-290: el recordatorio lleva el enlace de anamnesis a los pacientes
   /// nuevos o con la anamnesis caducada el día de la cita.
   sendAnamnesis      Boolean  @default(false)
-  /// DX-126: recordatorio por WhatsApp de la sede (con el canal de la
-  /// clínica configurado): activo, antelaciones (1..168, hasta 3; por
-  /// defecto 48 y 2) y tope de mensajes por mes civil de la sede (NULL = sin
-  /// tope). CHECK en la migración.
-  whatsappEnabled    Boolean  @default(false)
-  whatsappLeadHours  Int[]    @default([48, 2])
-  whatsappMonthlyCap Int?
   updatedById        String?  @db.Uuid
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
@@ -10855,4 +10847,26 @@ model WhatsappInboundMessage {
   // PARCIAL: whatsapp_inbound_messages_tenant_outbound_idx ("tenantId",
   //   "outboundMessageId") WHERE "outboundMessageId" IS NOT NULL.
   @@map("whatsapp_inbound_messages")
+}
+
+/// DX-126: WhatsApp de una sede, en tabla propia (no toca Location ni los
+/// ajustes del email): activo, antelaciones (1..168, hasta 3; por defecto 48 y
+/// 2) y tope de mensajes por mes civil de la sede (NULL = sin tope). Sin fila =
+/// desactivado. La FK compuesta (tenantId, locationId) → locations solo está en
+/// SQL (20270214100100), como otras FK por tenant: así Location no lleva la
+/// relación inversa. RLS FORCE.
+model LocationWhatsappSettings {
+  tenantId    String   @db.Uuid
+  locationId  String   @db.Uuid
+  enabled     Boolean  @default(false)
+  leadHours   Int[]    @default([48, 2])
+  monthlyCap  Int?
+  updatedById String?  @db.Uuid
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@id([tenantId, locationId])
+  @@map("location_whatsapp_settings")
 }

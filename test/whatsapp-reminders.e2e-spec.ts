@@ -73,7 +73,9 @@ describe('Recordatorios por WhatsApp Business (e2e, DX-126)', () => {
 
   const api = () => request(app.getHttpServer());
   const as = (req: request.Test, token = clinic.adminToken) =>
-    req.set('X-Tenant-Host', clinic.host).set('Authorization', `Bearer ${token}`);
+    req
+      .set('X-Tenant-Host', clinic.host)
+      .set('Authorization', `Bearer ${token}`);
 
   async function createPatient(doc: string, phone = MOBILE): Promise<string> {
     const res = await as(api().post('/api/v1/patients'))
@@ -112,7 +114,11 @@ describe('Recordatorios por WhatsApp Business (e2e, DX-126)', () => {
       select: { id: true },
     });
     await raw.clinicMembership.create({
-      data: { tenantId: clinic.tenantId, userId: user.id, role: ClinicRole.DENTIST },
+      data: {
+        tenantId: clinic.tenantId,
+        userId: user.id,
+        role: ClinicRole.DENTIST,
+      },
     });
     return user.id;
   }
@@ -131,7 +137,10 @@ describe('Recordatorios por WhatsApp Business (e2e, DX-126)', () => {
   }
 
   async function appointment(id: string): Promise<AppointmentBody> {
-    const res = await as(api().get(`/api/v1/appointments/${id}`), receptionToken).expect(200);
+    const res = await as(
+      api().get(`/api/v1/appointments/${id}`),
+      receptionToken,
+    ).expect(200);
     return res.body as AppointmentBody;
   }
 
@@ -203,7 +212,10 @@ describe('Recordatorios por WhatsApp Business (e2e, DX-126)', () => {
   /** Una cita a 48 h (más unos minutos, dentro de la ventana) ya recordada. */
   async function remindedAppointment(doc: string, extraMinutes = 5) {
     const patientId = await createPatient(doc);
-    const id = await book(patientId, new Date(Date.now() + 48 * HOUR + extraMinutes * MIN));
+    const id = await book(
+      patientId,
+      new Date(Date.now() + 48 * HOUR + extraMinutes * MIN),
+    );
     await runWhatsapp();
     const [sent] = await outbound(id);
     expect(sent?.status).toBe('SENT');
@@ -216,7 +228,9 @@ describe('Recordatorios por WhatsApp Business (e2e, DX-126)', () => {
     clinic = await registerClinic(app, 'dx126-e2e');
     const reception = await seedMember(raw, clinic, ClinicRole.RECEPTION);
     receptionToken = await loginAs(app, clinic.host, reception.email);
-    await as(api().put('/api/v1/locations/schedule')).send({ ranges: [] }).expect(200);
+    await as(api().put('/api/v1/locations/schedule'))
+      .send({ ranges: [] })
+      .expect(200);
     provider = app.get<FakeMessagingProvider>(MESSAGING_PROVIDER);
     expect(provider).toBeInstanceOf(FakeMessagingProvider);
   });
@@ -231,38 +245,73 @@ describe('Recordatorios por WhatsApp Business (e2e, DX-126)', () => {
 
   describe('sin canal configurado (todo como antes)', () => {
     it('el canal sale «no configurado», el panel vacío y ningún WhatsApp aunque el paciente lo prefiera', async () => {
-      const channel = await as(api().get('/api/v1/whatsapp/channel')).expect(200);
-      expect(channel.body).toMatchObject({ configured: false, accessTokenLast4: null });
-      const locations = await as(api().get('/api/v1/whatsapp/locations')).expect(200);
-      const rows = locations.body as { locationId: string; enabled: boolean; leadHours: number[] }[];
-      expect(rows.map((r) => [r.enabled, r.leadHours])).toEqual([[false, [48, 2]]]);
+      const channel = await as(api().get('/api/v1/whatsapp/channel')).expect(
+        200,
+      );
+      expect(channel.body).toMatchObject({
+        configured: false,
+        accessTokenLast4: null,
+      });
+      const locations = await as(
+        api().get('/api/v1/whatsapp/locations'),
+      ).expect(200);
+      const rows = locations.body as {
+        locationId: string;
+        enabled: boolean;
+        leadHours: number[];
+      }[];
+      expect(rows.map((r) => [r.enabled, r.leadHours])).toEqual([
+        [false, [48, 2]],
+      ]);
       locationId = rows[0].locationId;
 
       const patientId = await createPatient('V-10000001');
-      const id = await book(patientId, new Date(Date.now() + 48 * HOUR + 5 * MIN));
+      const id = await book(
+        patientId,
+        new Date(Date.now() + 48 * HOUR + 5 * MIN),
+      );
       await runWhatsapp();
       expect(await outbound(id)).toEqual([]);
       expect(provider.sent).toEqual([]);
       // Fuera del resto del spec: con el canal ya activo, esta cita también
       // recibiría el suyo en el barrido siguiente (es lo correcto).
-      await raw.appointment.update({ where: { id }, data: { deletedAt: new Date() } });
+      await raw.appointment.update({
+        where: { id },
+        data: { deletedAt: new Date() },
+      });
       const stats = await as(api().get('/api/v1/whatsapp/stats')).expect(200);
-      expect((stats.body as StatsBody[])[0]).toMatchObject({ sent: 0, failed: 0, capped: 0, capReached: false });
+      expect((stats.body as StatsBody[])[0]).toMatchObject({
+        sent: 0,
+        failed: 0,
+        capped: 0,
+        capReached: false,
+      });
     });
 
     it('activar una sede sin canal: 409 en español', async () => {
-      const res = await as(api().put(`/api/v1/whatsapp/locations/${locationId}`))
+      const res = await as(
+        api().put(`/api/v1/whatsapp/locations/${locationId}`),
+      )
         .send({ enabled: true, leadHours: [48, 2], monthlyCap: null })
         .expect(409);
-      expect((res.body as { message: string }).message).toMatch(/canal de WhatsApp/);
+      expect((res.body as { message: string }).message).toMatch(
+        /canal de WhatsApp/,
+      );
     });
   });
 
   describe('Ajustes del canal', () => {
     it('solo ADMIN: recepción recibe 403 en español', async () => {
-      const res = await as(api().get('/api/v1/whatsapp/channel'), receptionToken).expect(403);
-      expect((res.body as { message: string }).message).toBe(WHATSAPP_SETTINGS_FORBIDDEN_MESSAGE);
-      await as(api().put('/api/v1/whatsapp/channel'), receptionToken).send({}).expect(403);
+      const res = await as(
+        api().get('/api/v1/whatsapp/channel'),
+        receptionToken,
+      ).expect(403);
+      expect((res.body as { message: string }).message).toBe(
+        WHATSAPP_SETTINGS_FORBIDDEN_MESSAGE,
+      );
+      await as(api().put('/api/v1/whatsapp/channel'), receptionToken)
+        .send({})
+        .expect(403);
     });
 
     it('valida en español y exige los tres secretos al dar de alta', async () => {
@@ -276,7 +325,9 @@ describe('Recordatorios por WhatsApp Business (e2e, DX-126)', () => {
           utilityRateUsd: null,
         })
         .expect(400);
-      expect((res.body as { message: string }).message).toMatch(/token de acceso, el app secret y el verify token/);
+      expect((res.body as { message: string }).message).toMatch(
+        /token de acceso, el app secret y el verify token/,
+      );
     });
 
     it('guarda el canal: nunca devuelve los secretos y los guarda cifrados', async () => {
@@ -303,13 +354,19 @@ describe('Recordatorios por WhatsApp Business (e2e, DX-126)', () => {
       expect(text).not.toContain(ACCESS_TOKEN);
       expect(text).not.toContain(APP_SECRET);
       expect(text).not.toContain(VERIFY_TOKEN);
-      const stored = await raw.whatsappChannel.findUniqueOrThrow({ where: { tenantId: clinic.tenantId } });
-      expect(JSON.stringify(stored)).not.toMatch(new RegExp(`${ACCESS_TOKEN}|${APP_SECRET}|${VERIFY_TOKEN}`));
+      const stored = await raw.whatsappChannel.findUniqueOrThrow({
+        where: { tenantId: clinic.tenantId },
+      });
+      expect(JSON.stringify(stored)).not.toMatch(
+        new RegExp(`${ACCESS_TOKEN}|${APP_SECRET}|${VERIFY_TOKEN}`),
+      );
       const audit = await raw.auditEvent.findFirst({
         where: { tenantId: clinic.tenantId, resourceType: 'CLINIC_SETTINGS' },
         orderBy: { occurredAt: 'desc' },
       });
-      expect(audit?.metadata).toMatchObject({ reason: 'WHATSAPP_CHANNEL_UPDATED' });
+      expect(audit?.metadata).toMatchObject({
+        reason: 'WHATSAPP_CHANNEL_UPDATED',
+      });
       expect(JSON.stringify(audit?.metadata)).not.toContain(ACCESS_TOKEN);
     });
 
@@ -324,44 +381,73 @@ describe('Recordatorios por WhatsApp Business (e2e, DX-126)', () => {
           utilityRateUsd: '0.0100',
         })
         .expect(200);
-      const channel = await as(api().get('/api/v1/whatsapp/channel')).expect(200);
-      expect(channel.body).toMatchObject({ configured: true, accessTokenLast4: 'Ab12' });
+      const channel = await as(api().get('/api/v1/whatsapp/channel')).expect(
+        200,
+      );
+      expect(channel.body).toMatchObject({
+        configured: true,
+        accessTokenLast4: 'Ab12',
+      });
     });
 
     it('alta del webhook (GET): devuelve el challenge solo con el verify token', async () => {
       const ok = await api()
         .get('/api/v1/public/whatsapp/webhook')
-        .query({ 'hub.mode': 'subscribe', 'hub.verify_token': VERIFY_TOKEN, 'hub.challenge': '1158201444' })
+        .query({
+          'hub.mode': 'subscribe',
+          'hub.verify_token': VERIFY_TOKEN,
+          'hub.challenge': '1158201444',
+        })
         .expect(200);
       expect(ok.text).toBe('1158201444');
       expect(ok.headers['cache-control']).toMatch(/no-store/);
       await api()
         .get('/api/v1/public/whatsapp/webhook')
-        .query({ 'hub.mode': 'subscribe', 'hub.verify_token': 'otro-token-cualquiera', 'hub.challenge': '1' })
+        .query({
+          'hub.mode': 'subscribe',
+          'hub.verify_token': 'otro-token-cualquiera',
+          'hub.challenge': '1',
+        })
         .expect(403);
     });
 
     it('activa la sede con 48 h y 2 h', async () => {
-      const res = await as(api().put(`/api/v1/whatsapp/locations/${locationId}`))
+      const res = await as(
+        api().put(`/api/v1/whatsapp/locations/${locationId}`),
+      )
         .send({ enabled: true, leadHours: [2, 48], monthlyCap: null })
         .expect(200);
-      expect(res.body).toMatchObject({ enabled: true, leadHours: [48, 2], monthlyCap: null });
-      const bad = await as(api().put(`/api/v1/whatsapp/locations/${locationId}`))
+      expect(res.body).toMatchObject({
+        enabled: true,
+        leadHours: [48, 2],
+        monthlyCap: null,
+      });
+      const bad = await as(
+        api().put(`/api/v1/whatsapp/locations/${locationId}`),
+      )
         .send({ enabled: true, leadHours: [48], monthlyCap: 0 })
         .expect(400);
-      expect((bad.body as { message: string[] | string }).message.toString()).toMatch(/tope mensual/);
+      expect(
+        (bad.body as { message: string[] | string }).message.toString(),
+      ).toMatch(/tope mensual/);
     });
   });
 
   describe('envío', () => {
     it('una cita a 48 h genera exactamente un envío aunque el trabajo corra dos veces, sin datos clínicos', async () => {
       const patientId = await createPatient('V-10000002');
-      const id = await book(patientId, new Date(Date.now() + 48 * HOUR + 5 * MIN));
+      const id = await book(
+        patientId,
+        new Date(Date.now() + 48 * HOUR + 5 * MIN),
+      );
       await runWhatsapp();
       await runWhatsapp();
       // El mismo trabajo, ejecutado otra vez a mano (entrega «al menos una vez»).
       await raw.job.updateMany({
-        where: { name: SEND_WHATSAPP_JOB, payload: { path: ['appointmentId'], equals: id } },
+        where: {
+          name: SEND_WHATSAPP_JOB,
+          payload: { path: ['appointmentId'], equals: id },
+        },
         data: {
           state: 'PENDING',
           runAt: new Date(Date.now() - MIN),
@@ -383,7 +469,9 @@ describe('Recordatorios por WhatsApp Business (e2e, DX-126)', () => {
       expect(Number(rows[0].costEstimateUsd)).toBe(0.01);
       expect(rows[0].recipientHash).toMatch(/^[0-9a-f]{64}$/);
       expect(rows[0].confirmationId).not.toBeNull();
-      const mine = provider.sent.filter((m) => m.providerMessageId === rows[0].providerMessageId);
+      const mine = provider.sent.filter(
+        (m) => m.providerMessageId === rows[0].providerMessageId,
+      );
       expect(mine).toHaveLength(1);
       expect(provider.sent).toHaveLength(1);
       const message = JSON.stringify(mine[0].message);
@@ -392,13 +480,21 @@ describe('Recordatorios por WhatsApp Business (e2e, DX-126)', () => {
       expect(mine[0].message).toMatchObject({
         to: MOBILE,
         templateName: 'recordatorio_cita',
-        bodyParams: ['Ana Lucía', expect.any(String), expect.any(String), expect.any(String)],
+        bodyParams: [
+          'Ana Lucía',
+          expect.any(String),
+          expect.any(String),
+          expect.any(String),
+        ],
       });
     });
 
     it('cancelada antes de la hora de envío: no sale', async () => {
       const patientId = await createPatient('V-10000003');
-      const id = await book(patientId, new Date(Date.now() + 48 * HOUR + 5 * MIN));
+      const id = await book(
+        patientId,
+        new Date(Date.now() + 48 * HOUR + 5 * MIN),
+      );
       const worker = app.get(JobWorker);
       await worker.runOnce();
       await raw.jobSchedule.updateMany({
@@ -416,7 +512,10 @@ describe('Recordatorios por WhatsApp Business (e2e, DX-126)', () => {
 
     it('reprogramada antes del envío: no sale el de la hora vieja y la nueva genera el suyo', async () => {
       const patientId = await createPatient('V-10000004');
-      const id = await book(patientId, new Date(Date.now() + 48 * HOUR + 5 * MIN));
+      const id = await book(
+        patientId,
+        new Date(Date.now() + 48 * HOUR + 5 * MIN),
+      );
       const worker = app.get(JobWorker);
       await worker.runOnce();
       await raw.jobSchedule.updateMany({
@@ -426,84 +525,135 @@ describe('Recordatorios por WhatsApp Business (e2e, DX-126)', () => {
       await worker.drain();
       const newStart = new Date(Date.now() + 48 * HOUR + 8 * MIN);
       await as(api().patch(`/api/v1/appointments/${id}`), receptionToken)
-        .send({ start: newStart.toISOString(), end: new Date(newStart.getTime() + 30 * MIN).toISOString() })
+        .send({
+          start: newStart.toISOString(),
+          end: new Date(newStart.getTime() + 30 * MIN).toISOString(),
+        })
         .expect(200);
       await releaseSends();
       expect(await outbound(id)).toEqual([]);
       await runWhatsapp();
       const rows = await outbound(id);
       expect(rows).toHaveLength(1);
-      expect(rows[0].reminderStart?.toISOString()).toBe(new Date(Math.floor(newStart.getTime())).toISOString());
+      expect(rows[0].reminderStart?.toISOString()).toBe(
+        new Date(Math.floor(newStart.getTime())).toISOString(),
+      );
       expect(rows[0].status).toBe('SENT');
     });
 
     it('fallo permanente del proveedor: FAILED con el motivo en español', async () => {
       provider.failNext(
-        new MessagingProviderError('131026', 'El número del paciente no tiene WhatsApp o no puede recibir el mensaje.', true),
+        new MessagingProviderError(
+          '131026',
+          'El número del paciente no tiene WhatsApp o no puede recibir el mensaje.',
+          true,
+        ),
       );
       const patientId = await createPatient('V-10000005');
-      const id = await book(patientId, new Date(Date.now() + 48 * HOUR + 5 * MIN));
+      const id = await book(
+        patientId,
+        new Date(Date.now() + 48 * HOUR + 5 * MIN),
+      );
       await runWhatsapp();
       const [row] = await outbound(id);
       expect(row).toMatchObject({
         status: 'FAILED',
         attempts: 1,
         payload: null,
-        lastError: 'El número del paciente no tiene WhatsApp o no puede recibir el mensaje.',
+        lastError:
+          'El número del paciente no tiene WhatsApp o no puede recibir el mensaje.',
       });
     });
 
     it('fallo transitorio en todos los intentos: FAILED tras N reintentos', async () => {
       provider.failNext(
-        new MessagingProviderError('130429', 'Meta limitó los envíos por volumen; se reintentará.', false),
+        new MessagingProviderError(
+          '130429',
+          'Meta limitó los envíos por volumen; se reintentará.',
+          false,
+        ),
         10,
       );
       const patientId = await createPatient('V-10000006');
-      const id = await book(patientId, new Date(Date.now() + 48 * HOUR + 5 * MIN));
+      const id = await book(
+        patientId,
+        new Date(Date.now() + 48 * HOUR + 5 * MIN),
+      );
       await runWhatsapp();
       for (let i = 0; i < 3; i += 1) await releaseSends();
       const [row] = await outbound(id);
-      expect(row).toMatchObject({ status: 'FAILED', attempts: 3, lastError: 'Meta limitó los envíos por volumen.' });
+      expect(row).toMatchObject({
+        status: 'FAILED',
+        attempts: 3,
+        lastError: 'Meta limitó los envíos por volumen.',
+      });
     });
   });
 
   describe('respuestas por el webhook firmado', () => {
     it('Confirmar deja la cita CONFIRMED al momento, auditado con origen WHATSAPP; repetido no duplica', async () => {
       const { id, wamid } = await remindedAppointment('V-20000001');
-      await webhook(button('CONFIRM', wamid, 'wamid.in.confirm.1')).expect(200, { received: true });
+      await webhook(button('CONFIRM', wamid, 'wamid.in.confirm.1')).expect(
+        200,
+        { received: true },
+      );
       expect((await appointment(id)).status).toBe('CONFIRMED');
       await webhook(button('CONFIRM', wamid, 'wamid.in.confirm.1')).expect(200);
       const events = await raw.auditEvent.findMany({
-        where: { resourceId: id, metadata: { path: ['origin'], equals: 'WHATSAPP' } },
+        where: {
+          resourceId: id,
+          metadata: { path: ['origin'], equals: 'WHATSAPP' },
+        },
       });
       expect(events).toHaveLength(1);
-      expect(events[0]).toMatchObject({ actorUserId: null, action: 'UPDATE', resourceType: 'APPOINTMENT' });
-      expect(events[0].metadata).toMatchObject({ reason: 'CONFIRMATION_LINK_CONFIRMED' });
+      expect(events[0]).toMatchObject({
+        actorUserId: null,
+        action: 'UPDATE',
+        resourceType: 'APPOINTMENT',
+      });
+      expect(events[0].metadata).toMatchObject({
+        reason: 'CONFIRMATION_LINK_CONFIRMED',
+      });
     });
 
     it('Cancelar la cancela; Llamarme crea el aviso de DX-005', async () => {
       const cancel = await remindedAppointment('V-20000002');
-      await webhook(button('CANCEL', cancel.wamid, 'wamid.in.cancel.1')).expect(200);
+      await webhook(button('CANCEL', cancel.wamid, 'wamid.in.cancel.1')).expect(
+        200,
+      );
       expect((await appointment(cancel.id)).status).toBe('CANCELLED');
 
       const call = await remindedAppointment('V-20000003');
-      await webhook(button('CALL_ME', call.wamid, 'wamid.in.call.1')).expect(200);
+      await webhook(button('CALL_ME', call.wamid, 'wamid.in.call.1')).expect(
+        200,
+      );
       const after = await appointment(call.id);
       expect(after.status).toBe('SCHEDULED');
       expect(after.callbackRequestedAt).not.toBeNull();
       const reasons = (
         await raw.auditEvent.findMany({
-          where: { resourceId: { in: [cancel.id, call.id] }, metadata: { path: ['origin'], equals: 'WHATSAPP' } },
+          where: {
+            resourceId: { in: [cancel.id, call.id] },
+            metadata: { path: ['origin'], equals: 'WHATSAPP' },
+          },
         })
       ).map((e) => (e.metadata as { reason: string }).reason);
-      expect(reasons.sort()).toEqual(['CONFIRMATION_LINK_CALL_REQUESTED', 'CONFIRMATION_LINK_CANCELLED']);
+      expect(reasons.sort()).toEqual([
+        'CONFIRMATION_LINK_CALL_REQUESTED',
+        'CONFIRMATION_LINK_CANCELLED',
+      ]);
     });
 
     it('firma inválida: 401 y no cambia nada', async () => {
       const { id, wamid } = await remindedAppointment('V-20000004');
       const before = await raw.appointment.findUniqueOrThrow({ where: { id } });
-      await webhook(button('CONFIRM', wamid, 'wamid.in.bad.1'), 'f'.repeat(32)).expect(401);
-      const rawBody = JSON.stringify(button('CONFIRM', wamid, 'wamid.in.bad.2'));
+      await webhook(
+        button('CONFIRM', wamid, 'wamid.in.bad.1'),
+        'f'.repeat(32),
+      ).expect(401);
+      const rawBody = JSON.stringify(
+        button('CONFIRM', wamid, 'wamid.in.bad.2'),
+      );
       await api()
         .post('/api/v1/public/whatsapp/webhook')
         .set('Content-Type', 'application/json')
@@ -511,7 +661,11 @@ describe('Recordatorios por WhatsApp Business (e2e, DX-126)', () => {
         .expect(401);
       const after = await raw.appointment.findUniqueOrThrow({ where: { id } });
       expect(after).toEqual(before);
-      expect(await raw.whatsappInboundMessage.count({ where: { providerMessageId: { startsWith: 'wamid.in.bad' } } })).toBe(0);
+      expect(
+        await raw.whatsappInboundMessage.count({
+          where: { providerMessageId: { startsWith: 'wamid.in.bad' } },
+        }),
+      ).toBe(0);
     });
 
     it('un texto libre marca «Respondió por WhatsApp» con el texto, sin cambiar el estado', async () => {
@@ -519,12 +673,21 @@ describe('Recordatorios por WhatsApp Business (e2e, DX-126)', () => {
       await webhook(
         value({
           messages: [
-            { from: MOBILE.slice(1), id: 'wamid.in.text.1', type: 'text', text: { body: 'Llego 10 minutos tarde' }, context: { id: wamid } },
+            {
+              from: MOBILE.slice(1),
+              id: 'wamid.in.text.1',
+              type: 'text',
+              text: { body: 'Llego 10 minutos tarde' },
+              context: { id: wamid },
+            },
           ],
         }),
       ).expect(200);
       const after = await appointment(id);
-      expect(after).toMatchObject({ status: 'SCHEDULED', whatsappReplyText: 'Llego 10 minutos tarde' });
+      expect(after).toMatchObject({
+        status: 'SCHEDULED',
+        whatsappReplyText: 'Llego 10 minutos tarde',
+      });
       expect(after.whatsappReplyAt).not.toBeNull();
     });
 
@@ -533,13 +696,27 @@ describe('Recordatorios por WhatsApp Business (e2e, DX-126)', () => {
       await webhook(
         value({
           statuses: [
-            { id: wamid, status: 'delivered', timestamp: String(Math.floor(Date.now() / 1000)) },
-            { id: wamid, status: 'read', timestamp: String(Math.floor(Date.now() / 1000)) },
-            { id: wamid, status: 'delivered', timestamp: String(Math.floor(Date.now() / 1000)) },
+            {
+              id: wamid,
+              status: 'delivered',
+              timestamp: String(Math.floor(Date.now() / 1000)),
+            },
+            {
+              id: wamid,
+              status: 'read',
+              timestamp: String(Math.floor(Date.now() / 1000)),
+            },
+            {
+              id: wamid,
+              status: 'delivered',
+              timestamp: String(Math.floor(Date.now() / 1000)),
+            },
           ],
         }),
       ).expect(200);
-      const row = await raw.outboundMessage.findFirstOrThrow({ where: { providerMessageId: wamid } });
+      const row = await raw.outboundMessage.findFirstOrThrow({
+        where: { providerMessageId: wamid },
+      });
       expect(row.status).toBe('READ');
       expect(row.readAt).not.toBeNull();
     });
@@ -547,7 +724,8 @@ describe('Recordatorios por WhatsApp Business (e2e, DX-126)', () => {
 
   describe('tope mensual y panel', () => {
     it('al llegar al tope deja de enviar y el panel lo avisa', async () => {
-      const stats0 = (await as(api().get('/api/v1/whatsapp/stats')).expect(200)).body as StatsBody[];
+      const stats0 = (await as(api().get('/api/v1/whatsapp/stats')).expect(200))
+        .body as StatsBody[];
       const used = stats0[0].sent;
       await as(api().put(`/api/v1/whatsapp/locations/${locationId}`))
         .send({ enabled: true, leadHours: [48, 2], monthlyCap: used + 1 })
@@ -559,11 +737,18 @@ describe('Recordatorios por WhatsApp Business (e2e, DX-126)', () => {
       await runWhatsapp();
       const rows = [...(await outbound(a)), ...(await outbound(b))];
       expect(rows.map((r) => r.status).sort()).toEqual(['CANCELLED', 'SENT']);
-      expect(rows.find((r) => r.status === 'CANCELLED')?.lastError).toBe(MONTHLY_CAP_REASON);
+      expect(rows.find((r) => r.status === 'CANCELLED')?.lastError).toBe(
+        MONTHLY_CAP_REASON,
+      );
       expect(provider.sent).toHaveLength(1);
 
-      const stats = (await as(api().get('/api/v1/whatsapp/stats')).expect(200)).body as StatsBody[];
-      expect(stats[0]).toMatchObject({ monthlyCap: used + 1, capReached: true, capped: 1 });
+      const stats = (await as(api().get('/api/v1/whatsapp/stats')).expect(200))
+        .body as StatsBody[];
+      expect(stats[0]).toMatchObject({
+        monthlyCap: used + 1,
+        capReached: true,
+        capped: 1,
+      });
       expect(stats[0].failed).toBeGreaterThanOrEqual(2);
       expect(stats[0].delivered).toBeGreaterThanOrEqual(1);
       expect(stats[0].estimatedCostUsd).toBeGreaterThan(0);
@@ -573,7 +758,9 @@ describe('Recordatorios por WhatsApp Business (e2e, DX-126)', () => {
   describe('quitar el canal', () => {
     it('DELETE: ningún recordatorio vuelve a salir y el ruteo del webhook desaparece', async () => {
       await as(api().delete('/api/v1/whatsapp/channel')).expect(204);
-      const tenant = await raw.tenant.findUniqueOrThrow({ where: { id: clinic.tenantId } });
+      const tenant = await raw.tenant.findUniqueOrThrow({
+        where: { id: clinic.tenantId },
+      });
       expect(tenant.whatsappPhoneNumberId).toBeNull();
       await webhook(value({ statuses: [] })).expect(401);
       await as(api().delete('/api/v1/whatsapp/channel')).expect(404);

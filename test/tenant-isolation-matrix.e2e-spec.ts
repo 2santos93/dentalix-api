@@ -1618,6 +1618,15 @@ describe('Tenant isolation matrix (e2e, DX-068)', () => {
       body: () => ({ enabled: false, leadHours: [] }),
       status: 404,
     },
+    // DX-126: WhatsApp de la sede (B con la sede de A: «Sede no encontrada»).
+    {
+      name: 'PUT /whatsapp/locations/:locationId',
+      verb: 'put',
+      path: () => `/whatsapp/locations/${a.locationId}`,
+      body: () => ({ enabled: false, leadHours: [48, 2], monthlyCap: null }),
+      status: 404,
+      message: 'Sede no encontrada',
+    },
     // DX-561: seguimiento automático de presupuestos por sede.
     {
       name: 'PUT /quote-follow-up-settings/:locationId',

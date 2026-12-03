@@ -12,8 +12,9 @@
 --            plantilla utility aprobada (nombre e idioma), tarifa propia y
 --            las credenciales CIFRADAS (AES-256-GCM, la clínica como AAD):
 --            token de acceso, app secret y verify token. RLS FORCE.
---   location_reminder_settings   + WhatsApp por sede: activo, antelaciones
---            (por defecto 48 h y 2 h) y tope mensual de mensajes.
+--   location_whatsapp_settings   WhatsApp por sede, en tabla propia (no se
+--            toca locations ni location_reminder_settings): activo,
+--            antelaciones (por defecto 48 h y 2 h) y tope mensual. RLS FORCE.
 --   outbound_messages   el registro de salientes de DX-085 es también la
 --            cola de WhatsApp (sin tabla message_outbox aparte): sede, clave
 --            del recordatorio (antelación + hora de inicio), hash del
@@ -42,10 +43,10 @@
 -- escribe nada de esto y el CHECK de actor solo admite una escritura más.
 --
 -- Vuelta atrás: desplegar la API anterior y
---   DROP TABLE "whatsapp_inbound_messages", "whatsapp_channels";
+--   DROP TABLE "whatsapp_inbound_messages", "whatsapp_channels",
+--     "location_whatsapp_settings";
 --   ALTER TABLE "outbound_messages" DROP las columnas nuevas, sus índices y
 --     CHECK, y restaurar "outbound_messages_sent_at_check" de DX-085;
---   ALTER TABLE "location_reminder_settings" DROP las tres columnas;
 --   ALTER TABLE "appointments" DROP las dos columnas y su CHECK;
 --   ALTER TABLE "tenants" DROP las dos columnas;
 --   restaurar el CHECK de actor de 20270202090000 (NOT VALID).
@@ -122,23 +123,43 @@ CREATE POLICY tenant_isolation ON "whatsapp_channels"
   WITH CHECK ("tenantId" = NULLIF(current_setting('app.current_tenant', true), '')::uuid);
 
 -- ---------------------------------------------------------------------------
--- 3. WhatsApp por sede (la fila de los recordatorios por email de DX-026)
+-- 3. WhatsApp por sede (tabla propia de DX-126, FK compuesta a locations)
 -- ---------------------------------------------------------------------------
-ALTER TABLE "location_reminder_settings"
-  ADD COLUMN "whatsappEnabled" BOOLEAN NOT NULL DEFAULT false,
-  ADD COLUMN "whatsappLeadHours" INTEGER[] NOT NULL DEFAULT ARRAY[48, 2]::INTEGER[],
-  ADD COLUMN "whatsappMonthlyCap" INTEGER;
-ALTER TABLE "location_reminder_settings"
-  ADD CONSTRAINT "location_reminder_settings_whatsapp_check"
-  CHECK (
-    cardinality("whatsappLeadHours") <= 3
-    AND (cardinality("whatsappLeadHours") = 0 OR array_ndims("whatsappLeadHours") = 1)
-    AND array_position("whatsappLeadHours", NULL) IS NULL
-    AND 1 <= ALL ("whatsappLeadHours")
-    AND 168 >= ALL ("whatsappLeadHours")
-    AND (NOT "whatsappEnabled" OR cardinality("whatsappLeadHours") >= 1)
-    AND ("whatsappMonthlyCap" IS NULL OR "whatsappMonthlyCap" BETWEEN 1 AND 1000000)
-  ) NOT VALID;
+CREATE TABLE "location_whatsapp_settings" (
+    "tenantId" UUID NOT NULL,
+    "locationId" UUID NOT NULL,
+    "enabled" BOOLEAN NOT NULL DEFAULT false,
+    "leadHours" INTEGER[] NOT NULL DEFAULT ARRAY[48, 2]::INTEGER[],
+    "monthlyCap" INTEGER,
+    "updatedById" UUID,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "location_whatsapp_settings_pkey" PRIMARY KEY ("tenantId", "locationId"),
+    -- La API responde 400 en español antes; esto es la red: como mucho 3
+    -- antelaciones de 1 h a 7 días, activo exige al menos una, tope 1..1e6.
+    CONSTRAINT "location_whatsapp_settings_check" CHECK (
+      cardinality("leadHours") <= 3
+      AND (cardinality("leadHours") = 0 OR array_ndims("leadHours") = 1)
+      AND array_position("leadHours", NULL) IS NULL
+      AND 1 <= ALL ("leadHours")
+      AND 168 >= ALL ("leadHours")
+      AND (NOT "enabled" OR cardinality("leadHours") >= 1)
+      AND ("monthlyCap" IS NULL OR "monthlyCap" BETWEEN 1 AND 1000000)
+    ),
+    CONSTRAINT "location_whatsapp_settings_tenantId_fkey"
+      FOREIGN KEY ("tenantId") REFERENCES "tenants"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+    -- FK COMPUESTA (SEC-004): la sede es de la MISMA clínica.
+    CONSTRAINT "location_whatsapp_settings_tenantId_locationId_fkey"
+      FOREIGN KEY ("tenantId", "locationId") REFERENCES "locations"("tenantId", "id")
+      ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+ALTER TABLE "location_whatsapp_settings" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "location_whatsapp_settings" FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON "location_whatsapp_settings"
+  USING ("tenantId" = NULLIF(current_setting('app.current_tenant', true), '')::uuid)
+  WITH CHECK ("tenantId" = NULLIF(current_setting('app.current_tenant', true), '')::uuid);
 
 -- ---------------------------------------------------------------------------
 -- 4. outbound_messages como cola de WhatsApp
