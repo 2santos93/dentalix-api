@@ -134,8 +134,14 @@ describe('DX-256 integridad real y concurrencia', () => {
   });
   afterAll(async () => {
     await prisma.$disconnect();
+    await purgeTenantsAndMembersBySubdomain(owner, [
+      'visits-int',
+      'visits-int-other',
+    ]);
+    // El profesional se siembra sin membresía: se borra aparte.
+    await owner.user.deleteMany({ where: { email: 'visits-int@example.com' } });
     await owner.$disconnect();
-  });
+  }, 60_000);
   it('backfill/default visita1 y FK paciente y tenant impiden vínculos ajenos', async () => {
     expect(
       (
@@ -361,6 +367,7 @@ import {
   REGIONAL_CARACAS_FIXTURE,
   locationData,
 } from './support/location-fixtures';
+import { purgeTenantsAndMembersBySubdomain } from './support/tenant-purge';
 const appointmentRepo = new PrismaAppointmentRepository(prisma, context);
 describe('DX-256 carreras de edición de vínculos', () => {
   let tenantId: string,
@@ -463,9 +470,13 @@ describe('DX-256 carreras de edición de vínculos', () => {
     }
   });
   afterAll(async () => {
+    await purgeTenantsAndMembersBySubdomain(owner, ['visits-race']);
+    await owner.user.deleteMany({
+      where: { email: 'race-visits@example.com' },
+    });
     await owner.$disconnect();
     await prisma.$disconnect();
-  });
+  }, 60_000);
   it('retiene FOR UPDATE sobre la cita al reemplazar solo enlaces', async () => {
     let entered!: () => void;
     let release!: () => void;

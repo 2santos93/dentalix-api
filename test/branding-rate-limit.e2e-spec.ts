@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common';
+import { Prisma, PrismaClient } from '@prisma/client';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
@@ -19,6 +20,7 @@ import {
   registerBody,
 } from './support/location-fixtures';
 import { createAppValidationPipe } from '../src/shared/validation/app-validation-pipe';
+import { purgeTenantsAndMembersBySubdomain } from './support/tenant-purge';
 
 // DX-555: la marca por host que pide el servidor web en el render. Todas sus
 // llamadas salen de UNA IP (la del servidor web): aquí cada «cliente» es una
@@ -91,7 +93,16 @@ describe('Marca por host: límites propios (DX-555, e2e)', () => {
 
   afterAll(async () => {
     await app.close();
-  });
+    // DX-495-quinquies: la clínica registrada no se queda en la BD de test.
+    const raw = new PrismaClient<Prisma.PrismaClientOptions>({
+      datasources: { db: { url: process.env.DIRECT_URL } },
+    });
+    try {
+      await purgeTenantsAndMembersBySubdomain(raw, [subdomain]);
+    } finally {
+      await raw.$disconnect();
+    }
+  }, 60_000);
 
   it('un aluvión de hosts inventados desde el servidor web NO deja sin marca a una clínica real', async () => {
     const warn = jest.spyOn(brandingRejections, 'record');

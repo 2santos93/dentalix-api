@@ -156,6 +156,7 @@ describe('GET /reports/quote-funnel (DX-558)', () => {
 
   afterAll(async () => {
     await app.close();
+    await resetDatabase(raw);
     await raw.$disconnect();
   });
 

@@ -209,6 +209,7 @@ describe('Oferta de hueco por enlace con sillones (e2e, DX-480)', () => {
 
   afterAll(async () => {
     await app.close();
+    await resetDatabase(raw);
     await raw.$disconnect();
   });
 

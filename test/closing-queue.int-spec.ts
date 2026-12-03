@@ -4,6 +4,7 @@ import { TenantContextService } from '../src/shared/tenancy/tenant-context.servi
 import { PrismaClosingQueueRepository } from '../src/modules/closing-queue/infrastructure/prisma-closing-queue.repository';
 import { ClosingQueueUseCases } from '../src/modules/closing-queue/application/closing-queue.use-cases';
 import { resetDatabase } from './support/e2e-fixtures';
+import { purgeTenantsAndMembersBySubdomain } from './support/tenant-purge';
 import {
   locationData,
   type RegionalFixture,
@@ -314,8 +315,9 @@ describe('«Pendiente de cerrar» en la BD (DX-439, int)', () => {
 
   afterAll(async () => {
     await prisma.onModuleDestroy();
+    await purgeTenantsAndMembersBySubdomain(raw, ['dx439-a', 'dx439-b']);
     await raw.$disconnect();
-  });
+  }, 60_000);
 
   it('corre como dentalix_app, sin BYPASSRLS, y las tablas que lee tienen RLS forzada', async () => {
     const [who] = await prisma.$queryRaw<{ role: string; bypass: boolean }[]>`

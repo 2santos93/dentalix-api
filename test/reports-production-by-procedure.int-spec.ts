@@ -5,6 +5,7 @@ import { PrismaProductionByProcedureRepository } from '../src/modules/reports/in
 import { GetProductionByProcedureUseCase } from '../src/modules/reports/application/use-cases/get-production-by-procedure.use-case';
 import { resetDatabase } from './support/e2e-fixtures';
 import { ReportSeeder } from './support/reports-fixtures';
+import { purgeTenantsAndMembersBySubdomain } from './support/tenant-purge';
 
 // DX-423 · las consultas de «Producción por procedimiento» contra Postgres de
 // verdad, como dentalix_app (DATABASE_URL, sin BYPASSRLS) con la clínica
@@ -126,8 +127,9 @@ describe('Producción por procedimiento en la BD (DX-423, int)', () => {
 
   afterAll(async () => {
     await prisma.onModuleDestroy();
+    await purgeTenantsAndMembersBySubdomain(raw, ['dx423-a', 'dx423-b']);
     await raw.$disconnect();
-  });
+  }, 60_000);
 
   it('corre como dentalix_app, sin BYPASSRLS', async () => {
     const [who] = await prisma.$queryRaw<

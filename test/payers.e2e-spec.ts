@@ -116,8 +116,9 @@ describe('Pagadores (e2e, DX-153)', () => {
   });
 
   afterAll(async () => {
-    await raw.$disconnect();
     await app.close();
+    await resetDatabase(raw);
+    await raw.$disconnect();
   });
 
   it('ADMIN crea un pagador: la respuesta lleva el tipo genérico y ninguna clave country', async () => {

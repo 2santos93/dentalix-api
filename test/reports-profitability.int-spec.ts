@@ -6,6 +6,7 @@ import type { ProfitabilityLocation } from '../src/modules/reports/domain/profit
 import type { ProfitabilitySums } from '../src/modules/reports/domain/ports/profitability-repository.port';
 import { resetDatabase } from './support/e2e-fixtures';
 import { ReportSeeder } from './support/reports-fixtures';
+import { purgeTenantsAndMembersBySubdomain } from './support/tenant-purge';
 
 // DX-410 · las consultas de «Rentabilidad por sede» contra Postgres de
 // verdad, como dentalix_app (DATABASE_URL, sin BYPASSRLS) con la clínica
@@ -178,8 +179,9 @@ describe('Rentabilidad por sede en la BD (DX-410, int)', () => {
 
   afterAll(async () => {
     await prisma.onModuleDestroy();
+    await purgeTenantsAndMembersBySubdomain(raw, ['dx410-a', 'dx410-b']);
     await raw.$disconnect();
-  });
+  }, 60_000);
 
   it('las tablas que lee tienen RLS forzada', async () => {
     const rows = await raw.$queryRaw<

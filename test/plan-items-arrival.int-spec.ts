@@ -12,6 +12,7 @@ import {
   REGIONAL_CARACAS_FIXTURE,
   locationData,
 } from './support/location-fixtures';
+import { purgeTenantsAndMembersBySubdomain } from './support/tenant-purge';
 
 /**
  * DX-271 (BE-038, BE-039): la sincronización de reservas al cambiar el estado
@@ -191,8 +192,11 @@ describe('DX-271 triggers de reserva de ítems', () => {
   });
   afterAll(async () => {
     await prisma.$disconnect();
+    await purgeTenantsAndMembersBySubdomain(owner, ['dx271-int']);
+    // El profesional se siembra sin membresía: se borra aparte.
+    await owner.user.deleteMany({ where: { email: 'dx271-int@example.com' } });
     await owner.$disconnect();
-  });
+  }, 60_000);
 
   it('el cambio de estado no reactiva un vínculo que choca: la reserva se queda en la cita futura', async () => {
     // A: hoy, empezó hace 20 min y el paciente no ha llegado (reserva vencida).

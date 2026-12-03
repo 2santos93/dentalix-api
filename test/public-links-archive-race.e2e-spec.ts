@@ -175,6 +175,7 @@ describe('Crear un enlace a la vez que se archiva (e2e, DX-476)', () => {
 
   afterAll(async () => {
     await app.close();
+    await resetDatabase(raw);
     await raw.$disconnect();
   });
 

@@ -12,6 +12,7 @@ import { PrismaService } from '../src/shared/prisma/prisma.service';
 import { ONLINE_BOOKING_CLOCK } from '../src/modules/online-booking/application/use-cases/public-booking.use-cases';
 import { OnlineSlotService } from '../src/modules/online-booking/application/online-slot.service';
 import * as bookingSecurity from '../src/modules/online-booking/domain/booking-security';
+import { purgeTenantsAndMembersBySubdomain } from './support/tenant-purge';
 
 // DX-016 contra Postgres real: (1) dos (o más) reservas del MISMO hueco a la
 // vez → solo una lo consigue, la BD lo arbitra (EXCLUDE por profesional) y
@@ -155,8 +156,12 @@ describe('Reserva online contra Postgres (int, DX-016)', () => {
 
   afterAll(async () => {
     await app.close();
+    await purgeTenantsAndMembersBySubdomain(raw, [
+      'dx016-carrera',
+      'dx016-vecina',
+    ]);
     await raw.$disconnect();
-  });
+  }, 60_000);
 
   it('seis reservas del mismo hueco a la vez: una cita, cinco 409 claros, sin fichas duplicadas al reintentar', async () => {
     const [slot] = await slots();

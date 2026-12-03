@@ -270,6 +270,7 @@ describe('GET /reports/locations-comparison (DX-014)', () => {
 
   afterAll(async () => {
     await app.close();
+    await resetDatabase(raw);
     await raw.$disconnect();
   });
 

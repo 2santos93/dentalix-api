@@ -30,6 +30,7 @@ import { PrismaAppointmentRepository } from '../src/modules/appointments/infrast
 import { completedWithoutTimes } from '../src/modules/appointments/application/use-cases/list-in-clinic.use-case';
 import { resetDatabase } from './support/e2e-fixtures';
 import { ReportSeeder } from './support/reports-fixtures';
+import { purgeTenantsAndMembersBySubdomain } from './support/tenant-purge';
 
 // DX-275 · «Tiempos» contra Postgres de verdad, como dentalix_app
 // (DATABASE_URL, sin BYPASSRLS) con la clínica fijada por runWithTenant.
@@ -495,8 +496,9 @@ describe('«Tiempos» en la BD (DX-275, int)', () => {
 
   afterAll(async () => {
     await prisma.onModuleDestroy();
+    await purgeTenantsAndMembersBySubdomain(raw, ['dx275-a', 'dx275-b']);
     await raw.$disconnect();
-  });
+  }, 60_000);
 
   it('corre como dentalix_app, sin BYPASSRLS, y las tablas que lee tienen RLS forzada', async () => {
     const [who] = await prisma.$queryRaw<{ role: string; bypass: boolean }[]>`

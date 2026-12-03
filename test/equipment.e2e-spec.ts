@@ -147,6 +147,7 @@ describe('Equipos biomédicos por sede y hoja de vida (e2e, DX-542)', () => {
 
   afterAll(async () => {
     await app.close();
+    await resetDatabase(raw);
     await raw.$disconnect();
   });
 
