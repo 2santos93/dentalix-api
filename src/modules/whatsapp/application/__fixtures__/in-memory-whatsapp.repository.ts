@@ -205,7 +205,7 @@ export class InMemoryWhatsappRepository implements WhatsappRepository {
     return Promise.resolve(this.tenantsByPhone.get(phoneNumberId) ?? null);
   }
 
-  tenantByVerifyTokenHash(): Promise<string | null> {
+  tenantByVerifyTokenHash(_hash: string): Promise<string | null> {
     return Promise.resolve(null);
   }
 

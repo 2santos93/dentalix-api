@@ -230,7 +230,9 @@ describe('webhook de WhatsApp (DX-126)', () => {
   });
 
   it('un error al aplicar libera el wamid para que el reintento de Meta lo procese', async () => {
-    const respond = useCase['respond'] as { execute: () => Promise<unknown> };
+    const respond = useCase['respond'] as unknown as {
+      execute: () => Promise<unknown>;
+    };
     respond.execute = () => Promise.reject(new Error('BD caída'));
     await expect(send(body(PHONE_A, button('CONFIRM')))).rejects.toThrow(
       'BD caída',
