@@ -54,6 +54,8 @@ export interface RespondConfirmationInput {
    * SIEMPRE su evento de auditoría en la misma transacción.
    */
   request?: AuditRequestMeta | null;
+  /** DX-126: LINK (por defecto) o WHATSAPP (botones del recordatorio). */
+  origin?: 'LINK' | 'WHATSAPP';
 }
 
 /**
@@ -106,6 +108,12 @@ export interface AppointmentConfirmationRepository {
   issue(input: IssueConfirmationInput): Promise<void>;
 
   findByTokenHash(tokenHash: string): Promise<ConfirmationLookup | null>;
+
+  /**
+   * DX-126: el mismo resultado por el id del enlace (los botones de WhatsApp
+   * guardan el id del enlace que emitió el recordatorio, nunca su token).
+   */
+  findById(confirmationId: string): Promise<ConfirmationLookup | null>;
 
   findClinicBranding(): Promise<ClinicBranding | null>;
 

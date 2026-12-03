@@ -11,6 +11,19 @@ import { json } from 'express';
  */
 export const CONSENT_SIGN_BODY_LIMIT = '700kb';
 
+/**
+ * DX-126: el webhook de WhatsApp necesita el cuerpo CRUDO (los bytes tal como
+ * llegan) para comprobar la firma HMAC de Meta (`X-Hub-Signature-256`): el
+ * JSON re-serializado no da el mismo hash. Tope de 1 MB (Meta agrupa eventos).
+ */
+export const WHATSAPP_WEBHOOK_PATH = '/api/v1/public/whatsapp/webhook';
+export const WHATSAPP_WEBHOOK_BODY_LIMIT = '1mb';
+
+/** Petición con el cuerpo crudo que guardó el parser del webhook. */
+export interface RawBodyRequest extends Request {
+  rawBody?: Buffer;
+}
+
 const SIGNED_POST_PATHS = [
   /^\/api\/v1\/patients\/[^/]+\/consents\/?$/,
   /^\/api\/v1\/patients\/[^/]+\/treatment-plans\/[^/]+\/acceptance\/?$/,
@@ -29,11 +42,24 @@ const SIGNED_POST_PATHS = [
 export function applyBodyLimits(app: INestApplication): void {
   const express = app.getHttpAdapter().getInstance() as Application;
   const signedBodyParser = json({ limit: CONSENT_SIGN_BODY_LIMIT });
+  const webhookBodyParser = json({
+    limit: WHATSAPP_WEBHOOK_BODY_LIMIT,
+    verify: (req, _res, buf) => {
+      (req as RawBodyRequest).rawBody = Buffer.from(buf);
+    },
+  });
   express.use(function signedPostBodyParser(
     req: Request,
     res: Response,
     next: NextFunction,
   ) {
+    if (
+      req.method === 'POST' &&
+      req.path.replace(/\/+$/, '') === WHATSAPP_WEBHOOK_PATH
+    ) {
+      webhookBodyParser(req, res, next);
+      return;
+    }
     if (
       req.method === 'POST' &&
       SIGNED_POST_PATHS.some((path) => path.test(req.path))

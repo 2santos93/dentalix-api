@@ -124,6 +124,23 @@ export class AppointmentDto {
   callbackRequestedAt!: Date | null;
 
   @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description:
+      'DX-126: el paciente respondió al recordatorio de WhatsApp con texto libre («Respondió por WhatsApp»). Se limpia con `callbackRequestedAt`.',
+  })
+  whatsappReplyAt!: Date | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'DX-126: lo que escribió el paciente (hasta 1000 caracteres), para contestarle por wa.me.',
+  })
+  whatsappReplyText!: string | null;
+
+  @ApiProperty({
     description:
       'DX-210: «Adelantar si hay hueco». Se apaga al moverla a un hueco libre.',
   })

@@ -137,7 +137,17 @@ export class InMemoryAppointmentConfirmationRepository implements AppointmentCon
   }
 
   findByTokenHash(tokenHash: string): Promise<ConfirmationLookup | null> {
-    const found = this.confirmations.find((c) => c.tokenHash === tokenHash);
+    return this.lookup((c) => c.tokenHash === tokenHash);
+  }
+
+  findById(confirmationId: string): Promise<ConfirmationLookup | null> {
+    return this.lookup((c) => c.id === confirmationId);
+  }
+
+  private lookup(
+    match: (c: StoredConfirmation) => boolean,
+  ): Promise<ConfirmationLookup | null> {
+    const found = this.confirmations.find(match);
     if (!found) return Promise.resolve(null);
     return Promise.resolve({
       confirmation: {

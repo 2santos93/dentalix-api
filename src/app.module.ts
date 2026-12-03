@@ -96,6 +96,7 @@ import { AuditModule } from './modules/audit/audit.module';
 import { JobsModule } from './modules/jobs/jobs.module';
 import { OutboundMessagesModule } from './modules/notifications/outbound/outbound-messages.module';
 import { RemindersModule } from './modules/reminders/reminders.module';
+import { WhatsappModule } from './modules/whatsapp/whatsapp.module';
 import { SecurityModule } from './shared/security/security.module';
 import { VerifiedDomainOriginsModule } from './shared/security/verified-domain-origins.module';
 import { SupportAccessesModule } from './modules/support-accesses/support-accesses.module';
@@ -239,6 +240,8 @@ import { TenantHostMiddleware } from './shared/tenancy/tenant-host.middleware';
     OutboundMessagesModule,
     // Recordatorio automático de cita por email, por sede (DX-026).
     RemindersModule,
+    // DX-126: recordatorios automáticos por WhatsApp Business.
+    WhatsappModule,
     // DX-503: «Mi día», los recuentos de las listas de trabajo por rol y sede.
     // El ÚLTIMO: importa seis módulos y, si fuera antes, adelantaría el registro
     // de sus rutas (y cambiaría el orden del OpenAPI sin cambiar nada más).

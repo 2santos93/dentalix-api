@@ -27,6 +27,8 @@ function fakeAppointment(id: string): Appointment {
     appointmentType: null,
     confirmationSentAt: null,
     callbackRequestedAt: null,
+    whatsappReplyAt: null,
+    whatsappReplyText: null,
     wantsEarlier: false,
     earlierWindow: null,
     earlierRequestedAt: null,

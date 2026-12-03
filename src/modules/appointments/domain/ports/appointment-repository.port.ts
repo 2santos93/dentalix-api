@@ -102,6 +102,9 @@ export interface UpdateAppointmentRepoInput {
   /** Solo para limpiarlos (DX-005): los fija el flujo de confirmación, no el PATCH. */
   confirmationSentAt?: null;
   callbackRequestedAt?: null;
+  /** DX-126: «Respondió por WhatsApp», solo para limpiarla con el aviso de llamada. */
+  whatsappReplyAt?: null;
+  whatsappReplyText?: null;
   /**
    * DX-005/DX-121: revoca, en la MISMA transacción, los enlaces de confirmación
    * aún sin responder. Hace falta además de limpiar `confirmationSentAt`: el

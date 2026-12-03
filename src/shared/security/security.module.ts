@@ -149,6 +149,8 @@ function throttlers(
     strict('waiting-room'),
     // DX-265: el QR de llegada de la sede, por IP.
     strict('check-in'),
+    // DX-126: el webhook de WhatsApp (Meta), por IP.
+    strict('whatsapp-webhook'),
     {
       ...strict('waiting-room-token'),
       generateKey: (context, _ip, name) =>
