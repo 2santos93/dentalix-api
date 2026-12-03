@@ -243,6 +243,9 @@ export const ID_INPUTS_IN_MATRIX: readonly string[] = [
 
 /** Ids cuyo caso «B manda el id de A» ya está en otro spec (se cita cuál). */
 export const ID_INPUTS_COVERED_ELSEWHERE: Record<string, string> = {
+  // DX-126-bis: el detalle del panel «Mensajes» con la sede de otra clínica:
+  // 404 «Sede no encontrada» y ni un mensaje de A.
+  'GET /whatsapp/messages ?locationId': 'whatsapp-reply-resolve.e2e-spec.ts',
   // DX-465: el recall de otra clínica en el lote de intentos: 404 con su id y
   // no se registra ninguno (ni los de la propia clínica del mismo lote).
   'POST /recall/contacts/batch body.items[].recallId':

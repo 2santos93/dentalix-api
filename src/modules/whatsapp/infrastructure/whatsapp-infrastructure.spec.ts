@@ -107,23 +107,80 @@ describe('adaptador de la Cloud API de Meta (DX-126)', () => {
     expect((error as Error).message).not.toContain('584141234567');
   });
 
-  it('un 5xx o un fallo de red es transitorio', async () => {
-    const f = fakeFetch(503, null);
+  it('DX-126-bis: un 4xx o no poder conectar es REJECTED (no salió, se puede reintentar)', async () => {
+    const f = fakeFetch(429, { error: { code: 130429 } });
     const provider = new MetaCloudApiProvider(
       'https://graph.example',
       1000,
       f.impl,
     );
     await expect(provider.sendTemplate(CREDS, MESSAGE)).rejects.toMatchObject({
+      code: '130429',
+      permanent: false,
+      outcome: 'REJECTED',
+    });
+    const refused = new MetaCloudApiProvider(
+      'https://graph.example',
+      1000,
+      () =>
+        Promise.reject(
+          Object.assign(new TypeError('fetch failed'), {
+            cause: { code: 'ECONNREFUSED' },
+          }),
+        ),
+    );
+    await expect(refused.sendTemplate(CREDS, MESSAGE)).rejects.toMatchObject({
       code: 'NETWORK',
       permanent: false,
+      outcome: 'REJECTED',
     });
-    const down = new MetaCloudApiProvider('https://graph.example', 1000, () =>
-      Promise.reject(new Error('ECONNRESET')),
+  });
+
+  it('DX-126-bis: un 5xx, un tiempo de espera, una conexión cortada o un 2xx sin id es UNKNOWN (pudo salir: nunca se reintenta)', async () => {
+    const cases: Array<
+      () => Promise<{ status: number; json(): Promise<unknown> }>
+    > = [
+      () => Promise.resolve({ status: 503, json: () => Promise.resolve(null) }),
+      () =>
+        Promise.resolve({
+          status: 500,
+          json: () => Promise.resolve({ error: { code: 131000 } }),
+        }),
+      () =>
+        Promise.resolve({
+          status: 200,
+          json: () => Promise.resolve({ messages: [] }),
+        }),
+      () =>
+        Promise.reject(
+          Object.assign(new Error('timeout'), { name: 'TimeoutError' }),
+        ),
+      () =>
+        Promise.reject(
+          Object.assign(new TypeError('fetch failed'), {
+            cause: { code: 'ECONNRESET' },
+          }),
+        ),
+    ];
+    for (const impl of cases) {
+      const provider = new MetaCloudApiProvider(
+        'https://graph.example',
+        1000,
+        impl,
+      );
+      await expect(provider.sendTemplate(CREDS, MESSAGE)).rejects.toMatchObject(
+        { permanent: false, outcome: 'UNKNOWN' },
+      );
+    }
+  });
+
+  it('DX-126-bis: manda el id de la fila como biz_opaque_callback_data', () => {
+    expect(
+      metaTemplateBody({ ...MESSAGE, callbackData: 'fila-1' }),
+    ).toMatchObject({ biz_opaque_callback_data: 'fila-1' });
+    expect(metaTemplateBody(MESSAGE)).not.toHaveProperty(
+      'biz_opaque_callback_data',
     );
-    await expect(down.sendTemplate(CREDS, MESSAGE)).rejects.toMatchObject({
-      permanent: false,
-    });
   });
 });
 

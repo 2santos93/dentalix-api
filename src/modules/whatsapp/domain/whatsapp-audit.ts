@@ -1,7 +1,12 @@
 import type { AuditEventDraft } from '../../audit/domain/audit-event';
-import type { AuditRequestMeta } from '../../audit/domain/audit-request-context';
+import {
+  auditDraftFromContext,
+  type AuditRequestContext,
+  type AuditRequestMeta,
+} from '../../audit/domain/audit-request-context';
 
 export const WHATSAPP_REPLY_RECEIVED = 'WHATSAPP_REPLY_RECEIVED';
+export const WHATSAPP_REPLY_RESOLVED = 'WHATSAPP_REPLY_RESOLVED';
 
 /**
  * DX-126: el paciente respondió al recordatorio de WhatsApp con texto libre
@@ -29,5 +34,29 @@ export function whatsappReplyAuditEvent(
       reason: WHATSAPP_REPLY_RECEIVED,
       changedFields: ['whatsappReplyAt', 'whatsappReplyText'],
     },
+  };
+}
+
+/**
+ * DX-126-bis: el personal marcó «Atendida» la respuesta por WhatsApp: UPDATE
+ * de la cita (solo se limpian la fecha y el texto), con la sede de la cita.
+ * El texto NO va en el evento.
+ */
+export function whatsappReplyResolvedAuditEvent(
+  audit: AuditRequestContext,
+  input: { appointmentId: string; locationId: string },
+): AuditEventDraft {
+  return {
+    ...auditDraftFromContext(audit, {
+      action: 'UPDATE',
+      resourceType: 'APPOINTMENT',
+      resourceId: input.appointmentId,
+      metadata: {
+        reason: WHATSAPP_REPLY_RESOLVED,
+        changedFields: ['whatsappReplyAt', 'whatsappReplyText'],
+      },
+    }),
+    locationId: input.locationId,
+    patient: { kind: 'appointment', id: input.appointmentId },
   };
 }

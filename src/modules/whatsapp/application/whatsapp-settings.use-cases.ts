@@ -13,8 +13,11 @@ import {
   type LocationMonthStats,
   type LocationWhatsappSettingsView,
   type StoredWhatsappChannel,
+  type WhatsappChannelProblem,
+  type WhatsappMessagePage,
   type WhatsappRepository,
 } from '../domain/ports/whatsapp-repository.port';
+import { CHANNEL_CONFIG_REASONS } from '../domain/whatsapp-failure';
 import { parseRateUsd } from '../domain/whatsapp-cost';
 import {
   CHANNEL_REQUIRED_MESSAGE,
@@ -47,7 +50,17 @@ export interface WhatsappChannelView {
   platformUtilityRateUsd: string | null;
   accessTokenLast4: string | null;
   updatedAt: Date | null;
+  /**
+   * DX-126-bis: fallos permanentes recientes de autenticación o plantilla
+   * (7 días, posteriores al último cambio del canal); null si no hay.
+   */
+  configProblem: WhatsappChannelProblem | null;
 }
+
+/** DX-126-bis: ventana de los fallos que avisan en la tarjeta del canal. */
+export const CHANNEL_PROBLEM_WINDOW_MS = 7 * 24 * 3_600_000;
+/** DX-126-bis: tamaño de página del detalle del panel. */
+export const MESSAGES_PAGE_SIZE = 20;
 
 export const PHONE_NUMBER_TAKEN_MESSAGE =
   'Ese número de WhatsApp ya está configurado en otra clínica.';
@@ -68,7 +81,10 @@ export class WhatsappSettingsUseCases {
     private readonly clock: WhatsappClock,
   ) {}
 
-  private view(channel: StoredWhatsappChannel | null): WhatsappChannelView {
+  private view(
+    channel: StoredWhatsappChannel | null,
+    configProblem: WhatsappChannelProblem | null = null,
+  ): WhatsappChannelView {
     return {
       configured: channel !== null,
       provider: 'META',
@@ -81,11 +97,25 @@ export class WhatsappSettingsUseCases {
       platformUtilityRateUsd: rateText(this.config.platformUtilityRateUsd),
       accessTokenLast4: channel?.accessTokenLast4 ?? null,
       updatedAt: channel?.updatedAt ?? null,
+      configProblem,
     };
   }
 
   async getChannel(): Promise<WhatsappChannelView> {
-    return this.view(await this.repo.findChannel());
+    const channel = await this.repo.findChannel();
+    if (!channel) return this.view(null);
+    // Lo de antes del último cambio del canal ya no cuenta: la clínica
+    // pudo arreglar el token o la plantilla.
+    const since = new Date(
+      Math.max(
+        this.clock.now().getTime() - CHANNEL_PROBLEM_WINDOW_MS,
+        channel.updatedAt.getTime(),
+      ),
+    );
+    return this.view(
+      channel,
+      await this.repo.channelProblem(since, CHANNEL_CONFIG_REASONS),
+    );
   }
 
   /**
@@ -218,5 +248,20 @@ export class WhatsappSettingsUseCases {
 
   monthStats(): Promise<LocationMonthStats[]> {
     return this.repo.monthStats(this.clock.now());
+  }
+
+  /** DX-126-bis: el detalle del mes de una sede, paginado (desde 1). */
+  async listMessages(
+    locationId: string,
+    page: number,
+  ): Promise<WhatsappMessagePage & { page: number; pageSize: number }> {
+    const found = await this.repo.listMessages(
+      locationId,
+      this.clock.now(),
+      (page - 1) * MESSAGES_PAGE_SIZE,
+      MESSAGES_PAGE_SIZE,
+    );
+    if (!found) throw new NotFoundException('Sede no encontrada');
+    return { ...found, page, pageSize: MESSAGES_PAGE_SIZE };
   }
 }

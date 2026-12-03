@@ -4722,6 +4722,12 @@ describe('Tenant isolation matrix (e2e, DX-068)', () => {
    */
   const COVERED_ELSEWHERE: readonly IsolationExemption[] = [
     {
+      spec: 'whatsapp-reply-resolve.e2e-spec.ts',
+      checks:
+        'B → 404 «La cita no existe en esta clínica» al marcar «Atendida» la cita de A; su respuesta por WhatsApp sigue y no hay evento (DX-126-bis)',
+      routes: ['POST /appointments/:id/whatsapp-reply/resolve'],
+    },
+    {
       spec: 'recall-attempts.e2e-spec.ts',
       checks:
         'B → 404 «Sede no encontrada» al guardar los intentos de recall en la sede de A, sin evento ni fila; 404 en «Ya está corregido» con el paciente de A, sin tocar su marca (DX-465)',

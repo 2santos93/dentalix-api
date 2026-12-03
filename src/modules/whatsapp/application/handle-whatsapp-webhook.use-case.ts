@@ -122,24 +122,32 @@ export class HandleWhatsappWebhookUseCase {
       const tenantId = tenants.get(event.phoneNumberId)!;
       await this.tenantContext.run(tenantId, () =>
         event.kind === 'STATUS'
-          ? this.applyStatus(event)
+          ? this.applyStatus(tenantId, event)
           : this.applyMessage(tenantId, event, request),
       );
     }
     return 'OK';
   }
 
-  private async applyStatus(event: StatusEvent): Promise<void> {
+  private async applyStatus(
+    tenantId: string,
+    event: StatusEvent,
+  ): Promise<void> {
     const reason =
       event.status === 'failed'
         ? finalFailureReason(failureReasonFor(event.errorCode).reason)
         : null;
-    const result = await this.repo.applyStatus(
-      event.providerMessageId,
-      event.status,
-      event.at ?? this.clock.now(),
-      reason,
-    );
+    const result = await this.repo.applyStatus({
+      providerMessageId: event.providerMessageId,
+      status: event.status,
+      at: event.at ?? this.clock.now(),
+      failureReason: reason,
+      // DX-126-bis: reconoce un envío sin confirmar por el id de su fila.
+      callbackId: event.callbackId,
+      recipientHash: event.recipientId
+        ? this.cipher.hashPhone(`+${event.recipientId}`, tenantId)
+        : null,
+    });
     this.logger.log({
       event: 'whatsapp.status',
       status: event.status,
@@ -198,6 +206,16 @@ export class HandleWhatsappWebhookUseCase {
         text: action.text,
         requestId: request.requestId,
       });
+      // DX-126-bis: si responde el RESPONSIBLE a un recordatorio del menor,
+      // su móvil no es el del paciente: la baja es la del paciente de esa
+      // cita (el responsable no quiere más recordatorios de él).
+      if (target?.recipientKind === 'RESPONSIBLE' && target.patientId) {
+        await this.optOut.optOutPatient({
+          tenantId,
+          patientId: target.patientId,
+          requestId: request.requestId,
+        });
+      }
       return;
     }
     if (!target) return;

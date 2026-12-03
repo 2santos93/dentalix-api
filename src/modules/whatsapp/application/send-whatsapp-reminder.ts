@@ -30,8 +30,11 @@ import {
 import {
   decideWhatsappReminder,
   sedeMonthRange,
+  whatsappRecipient,
+  type WhatsappRecipient,
   type WhatsappSkipReason,
 } from '../domain/whatsapp-reminder-decision';
+import { civilDateIn } from '../../../shared/time/civil-day';
 import { buildReminderTemplate } from '../domain/whatsapp-template';
 import { effectiveRateUsd } from '../domain/whatsapp-cost';
 import { finalFailureReason } from '../domain/whatsapp-failure';
@@ -64,7 +67,16 @@ const SKIP_TEXT: Record<WhatsappSkipReason, string> = {
   CHANNEL_NOT_WHATSAPP: 'No se envió: el paciente ya no prefiere WhatsApp.',
   NO_OPT_IN: 'No se envió: el paciente no aceptó recibir WhatsApp.',
   NO_MOBILE: 'No se envió: el paciente no tiene un móvil válido.',
+  RESPONSIBLE_NO_MOBILE:
+    'No se envió: el responsable que recibe los avisos del paciente no tiene un móvil válido.',
 };
+
+/**
+ * DX-126-bis: plazo del envío en curso (SENDING). Holgado frente al tiempo de
+ * espera del proveedor (≤ 60 s): al vencer sin confirmación la fila queda
+ * «envío sin confirmar» y nunca se reenvía.
+ */
+export const SENDING_LEASE_MS = 15 * 60_000;
 
 const INTERNAL_FAILURE = 'Error interno al preparar el mensaje de WhatsApp.';
 
@@ -106,9 +118,21 @@ function assertLeaseHeld(signal?: AbortSignal): void {
  *
  * Idempotente (la cola entrega «al menos una vez»): la fila de
  * outbound_messages, única por (cita, antelación, hora de inicio), es el
- * reclamo y la cola del mensaje. Un intento caído se retoma donde quedó: con
- * la fila PENDING se reenvía; en cualquier otro estado ya terminó. El tope
- * mensual de la sede se comprueba al reclamar, con el candado de la sede.
+ * reclamo y la cola del mensaje. El tope mensual de la sede se comprueba al
+ * reclamar, con el candado de la sede.
+ *
+ * DX-126-bis, candado de envío por fila: antes de llamar al proveedor la
+ * fila pasa de PENDING a SENDING con un UPDATE condicional; solo quien lo
+ * gana envía. De SENDING solo se sale con lo que se SABE: SENT (wamid),
+ * FAILED (rechazo permanente o último intento) o de vuelta a PENDING cuando
+ * el proveedor RECHAZÓ el envío (no salió) y quedan intentos. Si el
+ * resultado es desconocido (tiempo de espera, 5xx, el worker muere a mitad)
+ * la fila se queda SENDING: la decide el webhook de estado (por el wamid o
+ * por el id de la fila que viaja como dato opaco) o, al vencer el plazo,
+ * queda FAILED «envío sin confirmar». Nunca un doble envío.
+ *
+ * DX-126-bis, destinatario: la regla de DX-203 (la del email): un menor o un
+ * paciente sin móvil va al móvil del responsable que recibe avisos.
  *
  * Fallo del proveedor: uno permanente (número sin WhatsApp, plantilla no
  * aprobada, credenciales) deja el mensaje FAILED sin más intentos; uno
@@ -168,6 +192,12 @@ export class SendWhatsappReminder {
       leadHours,
       start,
     );
+    if (existing?.status === 'SENDING') {
+      // Otro intento (quizá de un worker muerto) ya llamó al proveedor: este
+      // no reenvía. Vencido el plazo, queda «envío sin confirmar».
+      await this.settleStale(existing);
+      return;
+    }
     if (existing && existing.status !== 'PENDING') return;
 
     const ctx = await this.repo.loadSendContext(appointmentId);
@@ -185,19 +215,46 @@ export class SendWhatsappReminder {
       id: ctx.appointment.locationId,
       timeZone: ctx.location.timeZone,
     });
+    const recipient = whatsappRecipient({
+      patient: {
+        ...ctx.notice.patient,
+        mobileE164: ctx.contact.mobileE164,
+      },
+      responsibles: ctx.notice.responsibles,
+      majorityAge: ctx.notice.majorityAge,
+      today: civilDateIn(now, timeZone),
+      timeZone,
+      majorityReview: ctx.notice.majorityReview,
+      automatic: true,
+    });
     const decision = decideWhatsappReminder({
       appointment: ctx.appointment,
       expectedStart: start,
       leadHours,
       settings: ctx.settings,
       channelConfigured: ctx.channel !== null,
-      contact: ctx.contact,
+      contact: {
+        ...ctx.contact,
+        mobileE164: recipient.mobileE164,
+        responsibleWithoutMobile: recipient.responsibleWithoutMobile,
+      },
       timeZone,
       now,
     });
     if (decision.action === 'SKIP') {
       if (existing) {
         await this.repo.cancelPending(existing.id, SKIP_TEXT[decision.reason]);
+      } else if (decision.reason === 'RESPONSIBLE_NO_MOBILE') {
+        // El motivo queda en el registro (panel «Mensajes»), sin teléfono.
+        await this.repo.recordSkipped({
+          id: randomUUID(),
+          appointmentId,
+          locationId: ctx.appointment.locationId,
+          leadHours,
+          start,
+          recipientKind: recipient.kind,
+          reason: SKIP_TEXT.RESPONSIBLE_NO_MOBILE,
+        });
       }
       this.logger.log({
         event: 'whatsapp.skipped',
@@ -212,7 +269,15 @@ export class SendWhatsappReminder {
     assertLeaseHeld(signal);
     const row =
       existing ??
-      (await this.claim(ctx, tenantId, timeZone, leadHours, start, now));
+      (await this.claim(
+        ctx,
+        recipient,
+        tenantId,
+        timeZone,
+        leadHours,
+        start,
+        now,
+      ));
     if (!row) return;
     onRow(row.id);
     if (row.status !== 'PENDING') return;
@@ -233,25 +298,44 @@ export class SendWhatsappReminder {
       }
     }
 
-    const blob = await this.repo.loadPayload(row.id);
-    if (!blob) return;
-    const message = this.cipher.decryptPayload<PendingPayload>(
-      blob,
-      tenantId,
-      row.id,
-    );
     const accessToken = this.cipher.decryptSecret(
       channel.accessTokenEnc,
       tenantId,
       'accessToken',
     );
 
-    // Última puerta antes del efecto externo.
+    // Última puerta antes del efecto externo, y el candado: solo quien pasa
+    // la fila de PENDING a SENDING sigue.
     assertLeaseHeld(signal);
+    const blob = await this.repo.beginSend(
+      row.id,
+      new Date(this.clock.now().getTime() + SENDING_LEASE_MS),
+    );
+    if (!blob) {
+      this.logger.log({
+        event: 'whatsapp.send_lost',
+        appointmentId,
+        outboundId: row.id,
+      });
+      return;
+    }
+    let message: PendingPayload;
+    try {
+      message = this.cipher.decryptPayload<PendingPayload>(
+        blob,
+        tenantId,
+        row.id,
+      );
+    } catch (error) {
+      // No llegó al proveedor: se devuelve la fila (y cuenta el intento).
+      if (final) await this.repo.failSend(row.id, INTERNAL_FAILURE, now);
+      else await this.repo.releaseSend(row.id, INTERNAL_FAILURE);
+      throw error;
+    }
     try {
       const sent = await this.provider.sendTemplate(
         { phoneNumberId: channel.phoneNumberId, accessToken },
-        message,
+        { ...message, callbackData: row.id },
       );
       await this.repo.markSent(
         row.id,
@@ -264,16 +348,40 @@ export class SendWhatsappReminder {
         leadHours,
         outboundId: row.id,
         provider: this.provider.name,
+        recipientKind: recipient.kind,
       });
     } catch (error) {
-      if (!(error instanceof MessagingProviderError)) throw error;
+      if (!(error instanceof MessagingProviderError)) {
+        // Después de llamar al proveedor (p. ej. la BD falló al guardar el
+        // wamid): pudo salir. La fila se queda SENDING; la decide el webhook.
+        this.logger.warn({
+          event: 'whatsapp.send_unconfirmed',
+          appointmentId,
+          outboundId: row.id,
+          error: error instanceof Error ? error.name : 'Error',
+        });
+        return;
+      }
+      if (error.outcome === 'UNKNOWN') {
+        // Pudo salir: nunca se reintenta (ni se lanza: la cola no repite).
+        this.logger.warn({
+          event: 'whatsapp.send_unconfirmed',
+          appointmentId,
+          outboundId: row.id,
+          code: error.code,
+        });
+        return;
+      }
       const isFinal = error.permanent || final;
-      await this.repo.markAttemptFailed(
-        row.id,
-        isFinal ? finalFailureReason(error.reason) : error.reason,
-        isFinal,
-        this.clock.now(),
-      );
+      if (isFinal) {
+        await this.repo.failSend(
+          row.id,
+          finalFailureReason(error.reason),
+          this.clock.now(),
+        );
+      } else {
+        await this.repo.releaseSend(row.id, error.reason);
+      }
       this.logger.warn({
         event: isFinal ? 'whatsapp.failed' : 'whatsapp.retry',
         appointmentId,
@@ -287,11 +395,28 @@ export class SendWhatsappReminder {
   }
 
   /**
+   * Un SENDING que otro intento dejó: con el plazo vencido, «envío sin
+   * confirmar» (el barrido hace lo mismo con todos los de la clínica).
+   */
+  private async settleStale(row: WhatsappOutboundRow): Promise<void> {
+    const now = this.clock.now();
+    if (row.sendingUntil && row.sendingUntil.getTime() <= now.getTime()) {
+      const expired = await this.repo.expireSending(now);
+      this.logger.warn({
+        event: 'whatsapp.send_expired',
+        outboundId: row.id,
+        expired,
+      });
+    }
+  }
+
+  /**
    * Prepara el mensaje (plantilla con sus variables cerradas, cifrada) y lo
    * reclama. null = el tope mensual de la sede lo dejó sin enviar.
    */
   private async claim(
     ctx: WhatsappSendContext,
+    recipient: WhatsappRecipient,
     tenantId: string,
     timeZone: string,
     leadHours: number,
@@ -304,7 +429,8 @@ export class SendWhatsappReminder {
       locale: ctx.location.locale,
       hourCycle: ctx.location.hourCycle,
     });
-    const to = ctx.contact.mobileE164!;
+    // El móvil al que va: el del paciente o el de su responsable (DX-203).
+    const to = recipient.mobileE164!;
     const message = buildReminderTemplate({
       to,
       patientFirstName: ctx.patientFirstName,
@@ -326,6 +452,7 @@ export class SendWhatsappReminder {
       start,
       recipientMasked: maskRecipient('WHATSAPP', to),
       recipientHash: this.cipher.hashPhone(to, tenantId),
+      recipientKind: recipient.kind,
       payload: this.cipher.encryptPayload(message, tenantId, id),
       language: message.languageCode.replace('_', '-'),
       costEstimateUsd: effectiveRateUsd(

@@ -3,6 +3,7 @@ import {
   isSameDayReminder,
   monthlyCapReached,
   sedeMonthRange,
+  whatsappRecipient,
   whatsappReminderIdempotencyKey,
   type WhatsappDecisionInput,
 } from './whatsapp-reminder-decision';
@@ -189,5 +190,115 @@ describe('tope mensual por sede (DX-126)', () => {
     expect(range.month).toBe('2026-12');
     expect(range.from.toISOString()).toBe('2026-12-01T04:00:00.000Z');
     expect(range.to.toISOString()).toBe('2027-01-01T04:00:00.000Z');
+  });
+});
+
+describe('DX-126-bis · destinatario del WhatsApp (regla de DX-203)', () => {
+  const MOM = '+584249876543';
+  const OWN = '+584141234567';
+  const base = {
+    majorityAge: 18,
+    today: '2026-12-15',
+    timeZone: 'America/Caracas',
+    majorityReview: null,
+    automatic: true,
+  };
+  const resp = (over: Record<string, unknown> = {}) => ({
+    id: 'r1',
+    name: 'María González',
+    email: 'maria@example.com',
+    mobileE164: MOM,
+    isPayer: false,
+    receivesNotices: true,
+    optedOut: false,
+    createdAt: new Date('2020-01-01T00:00:00Z'),
+    ...over,
+  });
+  const patient = (birthDate: string, mobileE164: string | null) => ({
+    firstName: 'Sofía',
+    birthDate: new Date(birthDate),
+    emergencyContactName: null,
+    mobileE164,
+  });
+
+  it('menor → móvil del responsable de avisos (primero el pagador)', () => {
+    expect(
+      whatsappRecipient({
+        ...base,
+        patient: patient('2015-01-01', OWN),
+        responsibles: [
+          resp(),
+          resp({ id: 'r2', mobileE164: '+584121112233', isPayer: true }),
+        ],
+      }),
+    ).toEqual({
+      kind: 'RESPONSIBLE',
+      mobileE164: '+584121112233',
+      responsibleWithoutMobile: false,
+    });
+  });
+
+  it('menor con responsable sin móvil (aunque tenga email): no al móvil del menor', () => {
+    expect(
+      whatsappRecipient({
+        ...base,
+        patient: patient('2015-01-01', OWN),
+        responsibles: [resp({ mobileE164: null })],
+      }),
+    ).toEqual({
+      kind: 'RESPONSIBLE',
+      mobileE164: null,
+      responsibleWithoutMobile: true,
+    });
+  });
+
+  it('adulto con móvil → el suyo; sin móvil → el del responsable', () => {
+    expect(
+      whatsappRecipient({
+        ...base,
+        patient: patient('1980-01-01', OWN),
+        responsibles: [resp()],
+      }).mobileE164,
+    ).toBe(OWN);
+    expect(
+      whatsappRecipient({
+        ...base,
+        patient: patient('1980-01-01', null),
+        responsibles: [resp()],
+      }),
+    ).toMatchObject({ kind: 'RESPONSIBLE', mobileE164: MOM });
+  });
+
+  it('decide RESPONSIBLE_NO_MOBILE después del canal y el consentimiento del paciente', () => {
+    const input = {
+      appointment: {
+        status: 'SCHEDULED' as const,
+        start: new Date('2026-12-17T14:00:00Z'),
+        deleted: false,
+      },
+      expectedStart: new Date('2026-12-17T14:00:00Z'),
+      leadHours: 48,
+      settings: { whatsappEnabled: true, whatsappLeadHours: [48] },
+      channelConfigured: true,
+      timeZone: 'America/Caracas',
+      now: new Date('2026-12-15T14:00:00Z'),
+    };
+    const contact = {
+      contactChannel: 'WHATSAPP' as const,
+      whatsappOptInAt: new Date('2026-01-01'),
+      reminderOptOutAt: null,
+      mobileE164: null,
+      responsibleWithoutMobile: true,
+    };
+    expect(decideWhatsappReminder({ ...input, contact })).toEqual({
+      action: 'SKIP',
+      reason: 'RESPONSIBLE_NO_MOBILE',
+    });
+    expect(
+      decideWhatsappReminder({
+        ...input,
+        contact: { ...contact, whatsappOptInAt: null },
+      }),
+    ).toEqual({ action: 'SKIP', reason: 'NO_OPT_IN' });
   });
 });

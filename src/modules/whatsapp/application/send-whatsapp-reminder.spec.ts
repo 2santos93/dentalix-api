@@ -5,12 +5,20 @@ import type { AppointmentConfirmationRepository } from '../../appointment-confir
 import type { JobContext } from '../../jobs/domain/job';
 import { MessagingProviderError } from '../domain/messaging-provider.port';
 import type { WhatsappSendContext } from '../domain/ports/whatsapp-repository.port';
-import { MONTHLY_CAP_REASON } from '../domain/whatsapp-failure';
+import {
+  MONTHLY_CAP_REASON,
+  UNCONFIRMED_SEND_REASON,
+  UNKNOWN_OUTCOME_REASON,
+} from '../domain/whatsapp-failure';
+import type { NoticeResponsible } from '../../patients/domain/communication/notice-recipient';
 import { FakeMessagingProvider } from '../infrastructure/fake-messaging.provider';
 import { WhatsappCipher } from '../infrastructure/whatsapp-cipher';
 import type { WhatsappConfig } from '../infrastructure/whatsapp-config';
 import { InMemoryWhatsappRepository } from './__fixtures__/in-memory-whatsapp.repository';
-import { SendWhatsappReminder } from './send-whatsapp-reminder';
+import {
+  SENDING_LEASE_MS,
+  SendWhatsappReminder,
+} from './send-whatsapp-reminder';
 
 const HOUR = 3_600_000;
 const TENANT = '11111111-1111-4111-8111-111111111111';
@@ -47,6 +55,16 @@ describe('envío del recordatorio por WhatsApp (DX-126)', () => {
         locationId: LOCATION,
       },
       patientFirstName: 'Ana',
+      notice: {
+        patient: {
+          firstName: 'Ana',
+          birthDate: new Date('1990-05-10'),
+          emergencyContactName: null,
+        },
+        responsibles: [],
+        majorityAge: 18,
+        majorityReview: null,
+      },
       contact: {
         contactChannel: 'WHATSAPP',
         whatsappOptInAt: new Date('2026-01-01T00:00:00Z'),
@@ -297,5 +315,188 @@ describe('envío del recordatorio por WhatsApp (DX-126)', () => {
       }),
     ).rejects.toThrow('payload inválido');
     expect(repo.outbound).toHaveLength(0);
+  });
+
+  describe('DX-126-bis · candado de envío por fila', () => {
+    /** Un proveedor que tarda: los dos workers se solapan de verdad. */
+    function slowProvider(ms: number) {
+      const original = provider.sendTemplate.bind(provider);
+      provider.sendTemplate = async (...args) => {
+        await new Promise((r) => setTimeout(r, ms));
+        return original(...args);
+      };
+    }
+
+    it('dos workers con el mismo recordatorio a la vez: UN solo envío', async () => {
+      slowProvider(20);
+      await Promise.all([run(payload(), job(1)), run(payload(), job(1))]);
+      expect(provider.sent).toHaveLength(1);
+      expect(repo.outbound).toHaveLength(1);
+      expect(repo.outbound[0]).toMatchObject({
+        status: 'SENT',
+        sendingUntil: null,
+        payload: null,
+      });
+    });
+
+    it('lleva el id de la fila como dato opaco para el webhook', async () => {
+      await run();
+      expect(provider.sent[0].message.callbackData).toBe(repo.outbound[0].id);
+    });
+
+    it('worker muerto a mitad (fila SENDING): otro intento NO reenvía; al vencer, «envío sin confirmar»', async () => {
+      // Un primer intento reclama y gana el candado, y «muere» sin terminar.
+      provider.failNext(
+        new MessagingProviderError('X', 'x; se reintentará.', false),
+      );
+      await expect(run(payload(), job(1))).rejects.toThrow();
+      const row = repo.outbound[0];
+      await repo.beginSend(row.id, new Date(now.getTime() + SENDING_LEASE_MS));
+      expect(row.status).toBe('SENDING');
+
+      await run(payload(), job(2));
+      expect(provider.sent).toHaveLength(0);
+      expect(row.status).toBe('SENDING');
+
+      now = new Date(now.getTime() + SENDING_LEASE_MS + 1);
+      await run(payload(), job(3));
+      expect(provider.sent).toHaveLength(0);
+      expect(row).toMatchObject({
+        status: 'FAILED',
+        payload: null,
+        sendingUntil: null,
+        lastError: UNCONFIRMED_SEND_REASON,
+      });
+    });
+
+    it('resultado desconocido del proveedor: no reintenta ni lanza; queda SENDING', async () => {
+      provider.failNext(
+        new MessagingProviderError(
+          'TIMEOUT',
+          UNKNOWN_OUTCOME_REASON,
+          false,
+          'UNKNOWN',
+        ),
+      );
+      await expect(run(payload(), job(1))).resolves.toBeUndefined();
+      expect(repo.outbound[0].status).toBe('SENDING');
+      await run(payload(), job(2));
+      expect(provider.sent).toHaveLength(0);
+    });
+
+    it('rechazo transitorio (no salió): la fila vuelve a PENDING y la cola reintenta', async () => {
+      provider.failNext(
+        new MessagingProviderError(
+          '130429',
+          'Meta limitó los envíos por volumen; se reintentará.',
+          false,
+        ),
+      );
+      await expect(run(payload(), job(1))).rejects.toThrow(
+        MessagingProviderError,
+      );
+      expect(repo.outbound[0]).toMatchObject({
+        status: 'PENDING',
+        sendingUntil: null,
+      });
+      await run(payload(), job(2));
+      expect(provider.sent).toHaveLength(1);
+      expect(repo.outbound[0].status).toBe('SENT');
+    });
+  });
+
+  describe('DX-126-bis · responsable del menor', () => {
+    const MOM = '+584249876543';
+    const responsible = (
+      over: Partial<NoticeResponsible> = {},
+    ): NoticeResponsible => ({
+      id: 'r-1',
+      name: 'María González',
+      email: null,
+      mobileE164: MOM,
+      isPayer: true,
+      receivesNotices: true,
+      optedOut: false,
+      createdAt: new Date('2020-01-01T00:00:00Z'),
+      ...over,
+    });
+    const minor = (responsibles: NoticeResponsible[]) =>
+      context({
+        notice: {
+          patient: {
+            firstName: 'Sofía',
+            birthDate: new Date('2016-03-01'),
+            emergencyContactName: null,
+          },
+          responsibles,
+          majorityAge: 18,
+          majorityReview: null,
+        },
+      });
+
+    it('un menor con responsable de avisos: va al móvil del responsable', async () => {
+      repo.context = minor([responsible()]);
+      await run();
+      expect(provider.sent).toHaveLength(1);
+      expect(provider.sent[0].message.to).toBe(MOM);
+      expect(repo.outbound[0]).toMatchObject({
+        status: 'SENT',
+        recipientKind: 'RESPONSIBLE',
+        recipientHash: cipher.hashPhone(MOM, TENANT),
+      });
+    });
+
+    it('el responsable sin móvil válido: no sale y queda el motivo', async () => {
+      repo.context = minor([responsible({ mobileE164: null })]);
+      await run();
+      await run();
+      expect(provider.sent).toHaveLength(0);
+      expect(repo.outbound).toHaveLength(1);
+      expect(repo.outbound[0]).toMatchObject({
+        status: 'CANCELLED',
+        recipientKind: 'RESPONSIBLE',
+        recipientHash: null,
+        lastError:
+          'No se envió: el responsable que recibe los avisos del paciente no tiene un móvil válido.',
+      });
+    });
+
+    it('la baja del responsable (paciente dado de baja) lo saca, como en el email: sin móvil del menor, no sale', async () => {
+      repo.context = {
+        ...minor([responsible({ optedOut: true })]),
+        contact: { ...context().contact, mobileE164: null },
+      };
+      await run();
+      expect(provider.sent).toHaveLength(0);
+      expect(repo.outbound).toHaveLength(0);
+    });
+
+    it('el canal y el consentimiento que cuentan son los del paciente', async () => {
+      repo.context = {
+        ...minor([responsible()]),
+        contact: { ...context().contact, whatsappOptInAt: null },
+      };
+      await run();
+      expect(provider.sent).toHaveLength(0);
+      expect(repo.outbound).toHaveLength(0);
+    });
+
+    it('un adulto con móvil propio lo recibe él aunque tenga responsable', async () => {
+      repo.context = context({
+        notice: { ...context().notice, responsibles: [responsible()] },
+      });
+      await run();
+      expect(provider.sent[0].message.to).toBe('+584141234567');
+      expect(repo.outbound[0].recipientKind).toBe('PATIENT');
+    });
+
+    it('un adulto sin móvil válido con responsable: al del responsable', async () => {
+      repo.context = context({
+        notice: { ...context().notice, responsibles: [responsible()] },
+        contact: { ...context().contact, mobileE164: null },
+      });
+      await run();
+      expect(provider.sent[0].message.to).toBe(MOM);
+    });
   });
 });
