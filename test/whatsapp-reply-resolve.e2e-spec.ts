@@ -487,6 +487,16 @@ describe('WhatsApp, porción 2 (e2e, DX-126-bis)', () => {
       ).expect(404);
     });
 
+    it('aislamiento: otra clínica con la sede de A → 404 y ningún mensaje de A', async () => {
+      const other = await registerClinic(app, 'dx126bis-e2e-c');
+      const res = await api()
+        .get(`/api/v1/whatsapp/messages?locationId=${locationId}`)
+        .set('X-Tenant-Host', other.host)
+        .set('Authorization', `Bearer ${other.adminToken}`)
+        .expect(404);
+      expect(JSON.stringify(res.body)).not.toMatch(/Rojas|\*\*\*/);
+    });
+
     it('un fallo permanente de credenciales avisa en la tarjeta del canal; el de un número de paciente no', async () => {
       const ok = await as(api().get('/api/v1/whatsapp/channel')).expect(200);
       expect((ok.body as { configProblem: unknown }).configProblem).toBeNull();
