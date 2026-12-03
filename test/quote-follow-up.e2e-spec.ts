@@ -181,6 +181,7 @@ describe('Seguimiento automático de presupuestos (e2e, DX-561)', () => {
 
   afterAll(async () => {
     await app?.close();
+    await resetDatabase(raw);
     await raw.$disconnect();
   });
 

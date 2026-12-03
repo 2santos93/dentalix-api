@@ -216,6 +216,7 @@ describe('Recall: lista de llamada (DX-015, e2e)', () => {
 
   afterAll(async () => {
     await app.close();
+    await resetDatabase(raw);
     await raw.$disconnect();
   });
 

@@ -152,6 +152,7 @@ describe('GET /reports/patient-links (DX-424)', () => {
 
   afterAll(async () => {
     await app.close();
+    await resetDatabase(raw);
     await raw.$disconnect();
   });
 

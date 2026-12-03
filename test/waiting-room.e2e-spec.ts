@@ -273,6 +273,7 @@ describe('Pantalla de sala de espera (e2e, DX-588)', () => {
 
   afterAll(async () => {
     await app.close();
+    await resetDatabase(raw);
     await raw.$disconnect();
   });
 

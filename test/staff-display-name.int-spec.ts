@@ -8,6 +8,7 @@ import {
   type UpdateStaffInput,
 } from '../src/modules/staff/application/use-cases/update-staff.use-case';
 import type { AuditRequestContext } from '../src/modules/audit/domain/audit-request-context';
+import { purgeTenantsAndMembersBySubdomain } from './support/tenant-purge';
 
 /**
  * SEC-015: `PATCH /staff/:userId` escribía `users.fullName`, una fila GLOBAL
@@ -112,8 +113,9 @@ describe('SEC-015 · el ADMIN de una clínica no renombra a la persona en otra (
 
   afterAll(async () => {
     await prisma.$disconnect();
+    await purgeTenantsAndMembersBySubdomain(raw, SUBDOMAINS);
     await raw.$disconnect();
-  });
+  }, 60_000);
 
   it('PATCH con fullName desde A: A ve el nuevo nombre; B y la cuenta, el de siempre', async () => {
     await patchFromA({ userId: shared, fullName: 'NO CONTRATAR' });

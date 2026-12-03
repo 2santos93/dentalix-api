@@ -139,6 +139,7 @@ describe('Exportación de los datos de la clínica (e2e, DX-053)', () => {
 
   afterAll(async () => {
     await app.close();
+    await resetDatabase(raw);
     await raw.$disconnect();
   });
 

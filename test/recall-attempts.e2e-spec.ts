@@ -229,6 +229,7 @@ describe('Recall con intentos (DX-465, e2e)', () => {
 
   afterAll(async () => {
     await app.close();
+    await resetDatabase(raw);
     await raw.$disconnect();
   });
 

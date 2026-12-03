@@ -5,6 +5,7 @@ import { PrismaLocationsComparisonRepository } from '../src/modules/reports/infr
 import type { ComparisonLocation } from '../src/modules/reports/domain/ports/locations-comparison-repository.port';
 import { resetDatabase } from './support/e2e-fixtures';
 import { ReportSeeder } from './support/reports-fixtures';
+import { purgeTenantsAndMembersBySubdomain } from './support/tenant-purge';
 
 // DX-014 · las consultas de «Comparar sedes» contra Postgres de verdad, como
 // dentalix_app (DATABASE_URL, sin BYPASSRLS) con la clínica fijada por
@@ -151,8 +152,9 @@ describe('Comparar sedes en la BD (DX-014, int)', () => {
 
   afterAll(async () => {
     await prisma.onModuleDestroy();
+    await purgeTenantsAndMembersBySubdomain(raw, ['dx014-a', 'dx014-b']);
     await raw.$disconnect();
-  });
+  }, 60_000);
 
   it('las tablas que lee tienen RLS forzada', async () => {
     const rows = await raw.$queryRaw<

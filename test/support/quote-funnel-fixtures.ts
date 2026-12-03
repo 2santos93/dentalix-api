@@ -8,7 +8,7 @@ import {
   TreatmentPlanStatus,
 } from '@prisma/client';
 import { ReportSeeder } from './reports-fixtures';
-import { purgeTenants } from './tenant-purge';
+import { purgeTenantsAndMembers } from './tenant-purge';
 
 /**
  * DX-558: presupuestos fijos para el «Embudo de presupuestos», sembrados por
@@ -288,15 +288,16 @@ export function quoteFunnelSeeding(raw: PrismaClient) {
    * las suites que cuentan filas globales.
    */
   async function purge(): Promise<void> {
-    if (tenantIds.length === 0) return;
-    const memberships = await raw.clinicMembership.findMany({
-      where: { tenantId: { in: tenantIds } },
-      select: { userId: true },
-    });
-    await purgeTenants(raw, tenantIds);
-    await raw.user.deleteMany({
-      where: { id: { in: memberships.map((m) => m.userId) } },
-    });
+    // `allocate` siembra imputaciones con un abono inventado (sin fila en
+    // `payments`): el trigger de borrado de `payment_allocations` escribiría
+    // un movimiento con FK a ese abono y la purga fallaría. Se quitan antes,
+    // con los triggers apagados, igual que se sembraron.
+    await withoutTriggers((tx) =>
+      tx.paymentAllocation.deleteMany({
+        where: { tenantId: { in: tenantIds } },
+      }),
+    );
+    await purgeTenantsAndMembers(raw, tenantIds);
     tenantIds.length = 0;
   }
 

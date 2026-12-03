@@ -9,6 +9,7 @@ import { resetDatabase } from './support/e2e-fixtures';
 import { locationData } from './support/location-fixtures';
 import { sedeTodayFixture } from './support/sede-clock';
 import { backendPid, waitForLockWaiters } from './support/postgres-concurrency';
+import { purgeTenantsAndMembersBySubdomain } from './support/tenant-purge';
 
 /**
  * DX-288: «Traer a esta cita» (DX-273) es atómico. Con varias peticiones de
@@ -252,8 +253,15 @@ describe('DX-288 «Traer a esta cita» con peticiones concurrentes (int)', () =>
   });
   afterAll(async () => {
     await prisma.onModuleDestroy();
+    await purgeTenantsAndMembersBySubdomain(owner, ['dx288-int']);
+    // Las profesionales se siembran sin membresía: se borran aparte.
+    await owner.user.deleteMany({
+      where: {
+        email: { startsWith: 'dx288-int', endsWith: '@example.com' },
+      },
+    });
     await owner.$disconnect();
-  });
+  }, 60_000);
 
   it('la petición que llega cuando la primera ya confirmó no se lleva el tratamiento: 409 en español', async () => {
     const {

@@ -246,6 +246,7 @@ describe('DX-293 aviso de reserva en otra cita con heldInClinic', () => {
 
   afterAll(async () => {
     await app?.close();
+    await resetDatabase(raw);
     await raw.$disconnect();
   });
 

@@ -119,6 +119,7 @@ describe('Reportes › Retención (DX-260)', () => {
 
   afterAll(async () => {
     await app.close();
+    await resetDatabase(raw);
     await raw.$disconnect();
   });
 

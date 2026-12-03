@@ -28,6 +28,7 @@ import {
   type ScheduledClinic,
 } from './support/scheduled-production-fixtures';
 import { analyzeTables } from './support/analyze-tables';
+import { purgeTenantsAndMembersBySubdomain } from './support/tenant-purge';
 
 // DX-567 · «Producción agendada y previsión del mes» contra Postgres de
 // verdad, como dentalix_app (DATABASE_URL, sin BYPASSRLS) con la clínica
@@ -222,7 +223,8 @@ describe('Producción agendada y previsión del mes en la BD (DX-567, int)', () 
 
   afterAll(async () => {
     await prisma.onModuleDestroy();
-  });
+    await purgeTenantsAndMembersBySubdomain(raw, ['dx567-a', 'dx567-b']);
+  }, 60_000);
 
   it('ADMIN: 40 + 60 = 100 al día y al profesional; cancelada e inasistencia no suman', async () => {
     const r = await report(a);
@@ -588,7 +590,8 @@ describe('Producción agendada: casos de borde (DX-567, int)', () => {
 
   afterAll(async () => {
     await prisma.onModuleDestroy();
-  });
+    await purgeTenantsAndMembersBySubdomain(raw, ['dx567-edge']);
+  }, 60_000);
 
   it('las citas de un paciente archivado cuentan; la sin tratamiento se lista con patientArchived', async () => {
     const r = await report();
@@ -733,7 +736,8 @@ describe('Producción agendada con dos sedes en zonas distintas (DX-567, int)', 
 
   afterAll(async () => {
     await prisma.onModuleDestroy();
-  });
+    await purgeTenantsAndMembersBySubdomain(raw, ['dx567-zones']);
+  }, 60_000);
 
   it('cada cita cae en el día civil de su sede', async () => {
     const r = await report();
@@ -882,8 +886,9 @@ describe('Producción agendada: 12 profesionales y 62 días en una sede (DX-567,
   afterAll(async () => {
     jest.restoreAllMocks();
     await prisma.onModuleDestroy();
+    await purgeTenantsAndMembersBySubdomain(raw, ['dx567-perf']);
     await raw.$disconnect();
-  });
+  }, 120_000);
 
   async function best<T>(
     run: () => Promise<T>,

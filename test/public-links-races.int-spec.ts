@@ -38,6 +38,7 @@ import {
   waitForTransactionWaiters,
 } from './support/postgres-concurrency';
 import { waitFor } from './support/wait-for';
+import { purgeTenantsAndMembersBySubdomain } from './support/tenant-purge';
 
 // DX-476 (DB-070, DB-071) contra Postgres (rol dentalix_app, RLS FORCE), con
 // la concurrencia FORZADA: sin pausas por tiempo, las transacciones se
@@ -116,9 +117,10 @@ describe('enlaces públicos y ofertas sin carreras (int, DX-476)', () => {
   });
 
   afterAll(async () => {
-    await owner.$disconnect();
     await prisma.onModuleDestroy();
-  });
+    await purgeTenantsAndMembersBySubdomain(owner, ['dx476']);
+    await owner.$disconnect();
+  }, 60_000);
 
   async function newPatient(name: string): Promise<string> {
     return (

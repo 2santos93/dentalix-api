@@ -257,6 +257,7 @@ describe('«Ya llegué» (e2e, DX-265)', () => {
 
   afterAll(async () => {
     await app.close();
+    await resetDatabase(raw);
     await raw.$disconnect();
   });
 

@@ -246,6 +246,7 @@ describe('Origen del paciente y captación (DX-172, e2e)', () => {
 
   afterAll(async () => {
     await app.close();
+    await resetDatabase(raw);
     await raw.$disconnect();
   });
 

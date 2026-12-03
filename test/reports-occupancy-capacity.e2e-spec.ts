@@ -231,6 +231,7 @@ describe('Comparar sedes: capacidad, fechas y producción sin atribuir (DX-305)'
 
   afterAll(async () => {
     await app.close();
+    await resetDatabase(raw);
     await raw.$disconnect();
   });
 

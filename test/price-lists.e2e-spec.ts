@@ -161,8 +161,9 @@ describe('Listas de precios (e2e, DX-105)', () => {
   }, 120_000);
 
   afterAll(async () => {
-    await raw.$disconnect();
     await app.close();
+    await resetDatabase(raw);
+    await raw.$disconnect();
   });
 
   describe('alta, roles y validación', () => {

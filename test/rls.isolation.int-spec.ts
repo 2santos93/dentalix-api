@@ -2,6 +2,7 @@ import { Prisma, PrismaClient, ClinicRole } from '@prisma/client';
 import { PrismaService } from '../src/shared/prisma/prisma.service';
 import { TenantContextService } from '../src/shared/tenancy/tenant-context.service';
 import { resetDatabase } from './support/e2e-fixtures';
+import { purgeTenantsAndMembersBySubdomain } from './support/tenant-purge';
 
 // `raw` es una conexión de ADMINISTRACIÓN exclusiva para fixtures (seed/cleanup
 // entre tests) — usa DIRECT_URL (rol owner `dentalix`, superuser) porque, con RLS
@@ -43,8 +44,9 @@ describe('RLS cross-tenant isolation', () => {
 
   afterAll(async () => {
     await prisma.onModuleDestroy();
+    await purgeTenantsAndMembersBySubdomain(raw, ['clinica-a', 'clinica-b']);
     await raw.$disconnect();
-  });
+  }, 60_000);
 
   it('only returns memberships of the tenant in context', async () => {
     const inA = await prisma.runWithTenant(tenantA.id, (tx) =>
@@ -75,8 +77,12 @@ describe('runWithTenant resolves tenant from TenantContextService', () => {
 
   afterAll(async () => {
     await prisma.onModuleDestroy();
+    await purgeTenantsAndMembersBySubdomain(raw, [
+      'clinica-ctx-a',
+      'clinica-ctx-b',
+    ]);
     await raw.$disconnect();
-  });
+  }, 60_000);
 
   it('inside tenantContext.run(tenantA), returns only tenant A rows without passing tenantId', async () => {
     const rows = await tenantContext.run(tenantA.id, () =>
