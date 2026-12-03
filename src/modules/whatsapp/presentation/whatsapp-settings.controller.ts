@@ -8,6 +8,7 @@ import {
   Param,
   ParseUUIDPipe,
   Put,
+  Query,
   Req,
   UseGuards,
   UseInterceptors,
@@ -44,6 +45,8 @@ import {
   UpdateWhatsappChannelDto,
   WhatsappChannelDto,
   WhatsappLocationStatsDto,
+  WhatsappMessagePageDto,
+  WhatsappMessagesQueryDto,
 } from './dto/whatsapp-settings.dto';
 
 export const WHATSAPP_SETTINGS_FORBIDDEN_MESSAGE =
@@ -193,5 +196,21 @@ export class WhatsappSettingsController {
       capReached: monthlyCapReached(r.sent + r.pending, r.monthlyCap),
       costCurrency: 'USD' as const,
     }));
+  }
+
+  @Get('messages')
+  @ApiOperation({
+    summary: 'Panel «Mensajes»: el detalle del mes de una sede',
+    description:
+      'DX-126-bis: cada mensaje del mes civil de la sede, más reciente primero, 20 por página: fecha, cita, teléfono enmascarado, estado y motivo en español. Nunca el hash del teléfono ni el contenido.',
+  })
+  @ApiOkResponse({ type: WhatsappMessagePageDto })
+  @ApiBadRequestResponse({ description: 'Sede o página no válidas' })
+  @ApiForbiddenResponse({ description: WHATSAPP_SETTINGS_FORBIDDEN_MESSAGE })
+  @ApiNotFoundResponse({ description: 'Sede no encontrada en esta clínica' })
+  messages(
+    @Query() query: WhatsappMessagesQueryDto,
+  ): Promise<WhatsappMessagePageDto> {
+    return this.settings.listMessages(query.locationId, query.page ?? 1);
   }
 }

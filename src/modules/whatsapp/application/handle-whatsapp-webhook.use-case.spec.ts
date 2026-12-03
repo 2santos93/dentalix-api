@@ -61,6 +61,7 @@ describe('webhook de WhatsApp (DX-126)', () => {
   }[];
   let outcome: ChannelResponseOutcome;
   let optOuts: { tenantId: string; fromPhone: string; text: string }[];
+  let patientOptOuts: { tenantId: string; patientId: string }[];
   let useCase: HandleWhatsappWebhookUseCase;
   const tenantContext = new TenantContextService();
 
@@ -89,10 +90,14 @@ describe('webhook de WhatsApp (DX-126)', () => {
       attempts: 1,
       lastError: null,
       recipientHash: cipher.hashPhone('+584141234567', TENANT_A),
+      recipientKind: 'PATIENT',
+      sendingUntil: null,
       createdAt: new Date(),
     });
+    repo.patientOf.set('appt-A', 'patient-A');
     responses = [];
     optOuts = [];
+    patientOptOuts = [];
     outcome = 'OK';
     const respond = {
       execute: (input: { confirmationId: string; response: string }) => {
@@ -108,6 +113,13 @@ describe('webhook de WhatsApp (DX-126)', () => {
       }) => {
         optOuts.push(reply);
         return Promise.resolve({ isOptOut: true, optedOut: [] });
+      },
+      optOutPatient: (input: { tenantId: string; patientId: string }) => {
+        patientOptOuts.push({
+          tenantId: input.tenantId,
+          patientId: input.patientId,
+        });
+        return Promise.resolve(true);
       },
     } as unknown as OptOutByMessageUseCase;
     useCase = new HandleWhatsappWebhookUseCase(
@@ -214,6 +226,63 @@ describe('webhook de WhatsApp (DX-126)', () => {
         requestId: 'r1',
       },
     ]);
+    // Al propio paciente: la búsqueda por teléfono basta.
+    expect(patientOptOuts).toEqual([]);
+  });
+
+  it('DX-126-bis: «BAJA» desde el móvil del RESPONSABLE da de baja al paciente de esa cita', async () => {
+    const mom = '+584249876543';
+    repo.outbound.push({
+      ...repo.outbound[0],
+      id: 'out-2',
+      appointmentId: 'appt-minor',
+      providerMessageId: 'wamid.MINOR',
+      recipientHash: cipher.hashPhone(mom, TENANT_A),
+      recipientKind: 'RESPONSIBLE',
+    });
+    repo.patientOf.set('appt-minor', 'patient-minor');
+    await send(
+      body(PHONE_A, {
+        messages: [
+          {
+            from: '584249876543',
+            id: 'wamid.BAJA.MOM',
+            type: 'text',
+            text: { body: 'BAJA' },
+          },
+        ],
+      }),
+    );
+    expect(optOuts).toHaveLength(1);
+    expect(patientOptOuts).toEqual([
+      { tenantId: TENANT_A, patientId: 'patient-minor' },
+    ]);
+  });
+
+  it('DX-126-bis: un texto libre desde el móvil del responsable se ata al recordatorio del menor', async () => {
+    repo.outbound.push({
+      ...repo.outbound[0],
+      id: 'out-3',
+      appointmentId: 'appt-minor',
+      providerMessageId: 'wamid.MINOR2',
+      recipientHash: cipher.hashPhone('+584249876543', TENANT_A),
+      recipientKind: 'RESPONSIBLE',
+    });
+    await send(
+      body(PHONE_A, {
+        messages: [
+          {
+            from: '584249876543',
+            id: 'wamid.TXT.MOM',
+            type: 'text',
+            text: { body: 'Llegamos 10 min tarde' },
+          },
+        ],
+      }),
+    );
+    expect(repo.textReplies).toEqual([
+      { appointmentId: 'appt-minor', text: 'Llegamos 10 min tarde' },
+    ]);
   });
 
   it('Cancelar fuera de plazo (pide aceptar la política): queda para recepción', async () => {
@@ -250,14 +319,48 @@ describe('webhook de WhatsApp (DX-126)', () => {
       }),
     );
     expect(repo.statusCalls).toEqual([
-      { id: 'wamid.OUT', status: 'delivered', reason: null },
+      {
+        id: 'wamid.OUT',
+        status: 'delivered',
+        reason: null,
+        callbackId: null,
+      },
       {
         id: 'wamid.OUT',
         status: 'failed',
         reason:
           'El número del paciente no tiene WhatsApp o no puede recibir el mensaje.',
+        callbackId: null,
       },
     ]);
+  });
+
+  it('DX-126-bis: un estado con nuestro id de fila reconoce un envío sin confirmar', async () => {
+    const id = '0f8fad5b-d9cb-469f-a165-70867728950e';
+    repo.outbound.push({
+      ...repo.outbound[0],
+      id,
+      status: 'SENDING',
+      providerMessageId: null,
+      sendingUntil: new Date(Date.now() + 60_000),
+    });
+    await send(
+      body(PHONE_A, {
+        statuses: [
+          {
+            id: 'wamid.LATE',
+            status: 'delivered',
+            timestamp: '1765900000',
+            biz_opaque_callback_data: id,
+          },
+        ],
+      }),
+    );
+    expect(repo.outbound.find((o) => o.id === id)).toMatchObject({
+      status: 'DELIVERED',
+      providerMessageId: 'wamid.LATE',
+      sendingUntil: null,
+    });
   });
 
   it('verificación GET: solo con subscribe, un challenge simple y un token conocido', async () => {

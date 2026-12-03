@@ -339,4 +339,34 @@ export class OptOutByMessageUseCase {
       return { isOptOut: true, optedOut };
     });
   }
+
+  /**
+   * DX-126-bis: la baja de UN paciente concreto por una palabra de baja que
+   * llegó desde el móvil de su RESPONSABLE (el recordatorio del menor se le
+   * mandó a él): ese móvil no es el de la ficha del paciente y la búsqueda
+   * por teléfono no lo encontraría. Misma baja y misma auditoría (MESSAGE).
+   * false = ya estaba dado de baja o está retirado.
+   */
+  async optOutPatient(input: {
+    tenantId: string;
+    patientId: string;
+    requestId?: string | null;
+  }): Promise<boolean> {
+    return this.tenantContext.run(input.tenantId, async () => {
+      const done = await this.repo.optOut(input.patientId, {
+        source: 'MESSAGE',
+        at: this.clock.now(),
+      });
+      if (done === true) {
+        await this.audit.record(
+          patientOptOutAudit(input.tenantId, input.patientId, 'MESSAGE', {
+            ip: null,
+            userAgent: null,
+            requestId: input.requestId ?? null,
+          }),
+        );
+      }
+      return done === true;
+    });
+  }
 }

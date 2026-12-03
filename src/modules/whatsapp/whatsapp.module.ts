@@ -25,6 +25,8 @@ import { HandleWhatsappWebhookUseCase } from './application/handle-whatsapp-webh
 import { WhatsappSettingsUseCases } from './application/whatsapp-settings.use-cases';
 import { WhatsappSettingsController } from './presentation/whatsapp-settings.controller';
 import { PublicWhatsappWebhookController } from './presentation/public-whatsapp-webhook.controller';
+import { WhatsappReplyController } from './presentation/whatsapp-reply.controller';
+import { ResolveWhatsappReplyUseCase } from './application/resolve-whatsapp-reply.use-case';
 
 /**
  * DX-126: recordatorios automáticos de cita por WhatsApp Business, con
@@ -46,7 +48,11 @@ import { PublicWhatsappWebhookController } from './presentation/public-whatsapp-
     // DX-128: la baja por mensaje («BAJA»).
     RemindersModule,
   ],
-  controllers: [WhatsappSettingsController, PublicWhatsappWebhookController],
+  controllers: [
+    WhatsappSettingsController,
+    PublicWhatsappWebhookController,
+    WhatsappReplyController,
+  ],
   providers: [
     {
       provide: WHATSAPP_CONFIG,
@@ -73,6 +79,7 @@ import { PublicWhatsappWebhookController } from './presentation/public-whatsapp-
     WhatsappJobs,
     HandleWhatsappWebhookUseCase,
     WhatsappSettingsUseCases,
+    ResolveWhatsappReplyUseCase,
     TenantContextInterceptor,
     TokenService,
   ],

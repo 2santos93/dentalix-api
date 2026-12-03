@@ -46,6 +46,16 @@ export class PlanWhatsappReminders {
     let failed = 0;
     for (const tenantId of await this.repo.tenantIdsWithChannel()) {
       try {
+        // DX-126-bis: los envíos sin confirmar cuyo plazo venció quedan
+        // FAILED «envío sin confirmar» (nunca se reenvían).
+        const expired = await this.repo.expireSending(now, tenantId);
+        if (expired > 0) {
+          this.logger.warn({
+            event: 'whatsapp.send_expired',
+            tenantId,
+            expired,
+          });
+        }
         const candidates = await this.repo.dueCandidates(tenantId, now);
         for (const c of candidates) {
           const due = reminderDueAt(c.start, c.leadHours);

@@ -164,4 +164,21 @@ describe('Catálogo de la exportación (DX-053)', () => {
       expect(sql).not.toMatch(/;/);
     }
   });
+
+  it('DX-126-bis: mensajes de WhatsApp sin hash del teléfono ni payload, solo el canal WHATSAPP, y citas con la respuesta', () => {
+    const table = EXPORT_CATALOG.find(
+      (t) => t.file === 'mensajes-whatsapp.csv',
+    );
+    expect(table).toBeDefined();
+    const sql = [table!.from, ...table!.columns.map((c) => c.sql)].join(' ');
+    expect(sql).not.toMatch(/recipientHash|payload|providerMessageId/);
+    expect(table!.columns.map((c) => c.header)).toContain(
+      'Teléfono (enmascarado)',
+    );
+    expect(pageQuery(table!)).toContain(`AND (t."channel" = 'WHATSAPP')`);
+    const citas = EXPORT_CATALOG.find((t) => t.file === 'citas.csv')!;
+    expect(citas.columns.map((c) => c.sql)).toEqual(
+      expect.arrayContaining(['t."whatsappReplyAt"', 't."whatsappReplyText"']),
+    );
+  });
 });

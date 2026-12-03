@@ -1,4 +1,5 @@
-import type { Prisma } from '@prisma/client';
+import type { ContactChannel, Prisma } from '@prisma/client';
+import { parsePhone } from '../../../../shared/phone/phone-number';
 import {
   locationTimeZoneRequired,
   requireLocationTimeZone,
@@ -10,16 +11,24 @@ import type {
 } from '../../domain/communication/notice-recipient';
 import type { MajorityReviewRecord } from '../../domain/responsible-parties/majority-review';
 
+/** Móvil E.164 válido (de tipo móvil) o null. */
+function validMobile(e164: string | null | undefined): string | null {
+  const phone = parsePhone(e164 ?? null, null);
+  return phone?.mobile ? phone.e164 : null;
+}
+
 /**
  * Los responsables VIVOS del paciente para la regla de destinatario
  * (notice-recipient.ts), en orden de alta, dentro de la transacción del
  * llamador (bajo su RLS). Un paciente responsable retirado no cuenta; su
- * email es el de su ficha y su baja o su canal distinto de EMAIL (DX-128)
+ * email (y su móvil) es el de su ficha y su baja o su canal distinto del
+ * del envío (`channel`: EMAIL por defecto; WHATSAPP en DX-126-bis) (DX-128)
  * lo sacan de los envíos automáticos.
  */
 export async function loadNoticeResponsibles(
   tx: Prisma.TransactionClient,
   patientId: string,
+  channel: Extract<ContactChannel, 'EMAIL' | 'WHATSAPP'> = 'EMAIL',
 ): Promise<NoticeResponsible[]> {
   const rows = await tx.patientResponsibleParty.findMany({
     where: { patientId, deletedAt: null },
@@ -28,6 +37,7 @@ export async function loadNoticeResponsibles(
       id: true,
       fullName: true,
       email: true,
+      phoneE164: true,
       isPayer: true,
       receivesNotices: true,
       createdAt: true,
@@ -36,6 +46,7 @@ export async function loadNoticeResponsibles(
           firstName: true,
           lastName: true,
           email: true,
+          phoneE164: true,
           deletedAt: true,
           contactChannel: true,
           reminderOptOutAt: true,
@@ -51,10 +62,11 @@ export async function loadNoticeResponsibles(
       id: row.id,
       name: p ? `${p.firstName} ${p.lastName}` : (row.fullName ?? ''),
       email: p ? p.email : row.email,
+      mobileE164: validMobile(p ? p.phoneE164 : row.phoneE164),
       isPayer: row.isPayer,
       receivesNotices: row.receivesNotices,
       optedOut: p
-        ? p.reminderOptOutAt !== null || p.contactChannel !== 'EMAIL'
+        ? p.reminderOptOutAt !== null || p.contactChannel !== channel
         : false,
       createdAt: row.createdAt,
     });

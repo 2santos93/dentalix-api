@@ -143,6 +143,7 @@ describe('DX-126 · recordatorios por WhatsApp (int)', () => {
         start,
         recipientMasked: '+58***4567',
         recipientHash: cipher.hashPhone('+584141234567', tenant.id),
+        recipientKind: 'PATIENT',
         payload: Buffer.from('cifrado'),
         language: 'es',
         costEstimateUsd: 0.01,
@@ -153,9 +154,11 @@ describe('DX-126 · recordatorios por WhatsApp (int)', () => {
     );
     expect(claim.kind).toBe('CLAIMED');
     const wamid = `wamid.${subdomain}`;
-    await tenantContext.run(tenant.id, () =>
-      repo.markSent(outboundId, wamid, new Date()),
-    );
+    await tenantContext.run(tenant.id, async () => {
+      // DX-126-bis: solo se marca enviado lo que ganó el candado.
+      await repo.beginSend(outboundId, new Date(Date.now() + HOUR));
+      await repo.markSent(outboundId, wamid, new Date());
+    });
     // El enlace de confirmación que responden los botones (DX-005).
     await tenantContext.run(tenant.id, async () => {
       const link = await moduleRef
@@ -259,6 +262,7 @@ describe('DX-126 · recordatorios por WhatsApp (int)', () => {
           start: appt.start,
           recipientMasked: '+58***4567',
           recipientHash: 'f'.repeat(64),
+          recipientKind: 'PATIENT',
           payload: Buffer.from('x'),
           language: 'es',
           costEstimateUsd: null,
@@ -320,6 +324,7 @@ describe('DX-126 · recordatorios por WhatsApp (int)', () => {
           start: appt.start,
           recipientMasked: '+58***4567',
           recipientHash: 'd'.repeat(64),
+          recipientKind: 'PATIENT',
           payload: Buffer.from('x'),
           language: 'es',
           costEstimateUsd: 0.01,

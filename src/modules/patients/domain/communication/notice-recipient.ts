@@ -16,6 +16,12 @@ export interface NoticeResponsible {
   /** Nombre completo (del contacto o de la ficha del paciente responsable). */
   name: string;
   email: string | null;
+  /**
+   * DX-126-bis: su móvil E.164 válido (del contacto o, si el responsable es
+   * otro paciente, de su ficha), para el recordatorio por WhatsApp; null sin
+   * móvil válido. Solo lo cargan los envíos por WhatsApp.
+   */
+  mobileE164?: string | null;
   isPayer: boolean;
   receivesNotices: boolean;
   /**
@@ -171,5 +177,52 @@ export function noticeRecipient(input: NoticeRecipientInput): NoticeRecipient {
     email: own,
     minor,
     responsiblePartyId: null,
+  };
+}
+
+/** DX-126-bis: el destinatario de un aviso por WhatsApp (por móvil). */
+export interface MobileNoticeRecipient {
+  kind: NoticeRecipientKind;
+  /** E.164 del móvil al que va; null = no hay a quién mandarlo. */
+  mobileE164: string | null;
+  minor: boolean;
+  responsiblePartyId: string | null;
+}
+
+export type MobileNoticeRecipientInput = Omit<
+  NoticeRecipientInput,
+  'patient'
+> & {
+  patient: Omit<NoticePatientFields, 'email'> & { mobileE164: string | null };
+};
+
+/**
+ * DX-126-bis: la MISMA regla de `noticeRecipient` (DX-203 y DX-342), con el
+ * móvil en el papel del email: un menor o un paciente sin móvil válido lo
+ * recibe en el móvil del responsable que recibe avisos (primero el pagador,
+ * luego por alta); un adulto con móvil, en el suyo. No es una regla aparte:
+ * se llama a la del email con los móviles, para que no se separen.
+ *
+ * `GUARDIAN` (menor con responsable de avisos pero ninguno con móvil) deja
+ * `mobileE164` = el del propio menor, como el email; quien envía decide si
+ * eso vale (WhatsApp no lo manda: «responsable sin móvil válido»).
+ */
+export function mobileNoticeRecipient(
+  input: MobileNoticeRecipientInput,
+): MobileNoticeRecipient {
+  const { mobileE164, ...patient } = input.patient;
+  const r = noticeRecipient({
+    ...input,
+    patient: { ...patient, email: mobileE164 },
+    responsibles: input.responsibles.map((x) => ({
+      ...x,
+      email: x.mobileE164 ?? null,
+    })),
+  });
+  return {
+    kind: r.kind,
+    mobileE164: r.email,
+    minor: r.minor,
+    responsiblePartyId: r.responsiblePartyId,
   };
 }

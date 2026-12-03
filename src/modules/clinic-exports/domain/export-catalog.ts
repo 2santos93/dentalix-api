@@ -55,6 +55,12 @@ export interface ExportTable {
   description: string;
   /** Tabla base (`t`) y sus uniones, sin WHERE. */
   from: string;
+  /**
+   * DX-126-bis: filtro CONSTANTE de las filas de `t` que entran en el fichero
+   * (p. ej. solo el canal WHATSAPP de outbound_messages), además del de la
+   * clínica. Nada del usuario.
+   */
+  where?: string;
   /** Zona IANA de la fila para los instantes; sin ella, UTC. */
   zone?: string;
   columns: ExportColumn[];
@@ -858,9 +864,50 @@ export const EXPORT_CATALOG: readonly ExportTable[] = [
       text('Detalle de la cancelación', 't."cancelReasonText"'),
       bool('Cancelación tardía', 't."lateCancellation"'),
       instant('Inasistencia marcada el', 't."noShowMarkedAt"'),
+      // DX-126-bis: la respuesta de texto libre al recordatorio por WhatsApp.
+      instant('Respondió por WhatsApp el', 't."whatsappReplyAt"'),
+      text('Respuesta por WhatsApp', 't."whatsappReplyText"'),
       text('Serie (id)', 't."seriesId"'),
       instant('Creada el', 't."createdAt"'),
       instant('Retirada el', 't."deletedAt"'),
+    ],
+  },
+  {
+    // DX-126-bis: el registro de los recordatorios por WhatsApp. Sin el hash
+    // del teléfono ni el payload cifrado: solo el número enmascarado.
+    file: 'mensajes-whatsapp.csv',
+    description:
+      'Recordatorios por WhatsApp: cita, destinatario (enmascarado), estado, motivo del fallo y coste estimado.',
+    from: `"outbound_messages" t ${LOCATION_JOIN}
+      LEFT JOIN "appointments" ap ON ap."id" = t."appointmentId" AND ap."tenantId" = t."tenantId"
+      LEFT JOIN "patients" p ON p."id" = ap."patientId" AND p."tenantId" = t."tenantId"`,
+    where: `t."channel" = 'WHATSAPP'`,
+    zone: LOCATION_ZONE,
+    columns: [
+      text('Id', 't."id"'),
+      text('Cita (id)', 't."appointmentId"'),
+      text('Paciente (id)', 'ap."patientId"'),
+      int('Código de paciente', 'p."patientCode"'),
+      text(
+        'Paciente',
+        `NULLIF(btrim(concat_ws(' ', p."firstName", p."lastName")), '')`,
+      ),
+      LOCATION_COLUMN,
+      instant('Inicio de la cita', 't."reminderStart"'),
+      int('Antelación (horas)', 't."reminderLeadHours"'),
+      text('Destinatario', 't."recipientKind"::text'),
+      text('Teléfono (enmascarado)', 't."recipientMasked"'),
+      text('Estado', 't."status"::text'),
+      text('Motivo', 't."lastError"'),
+      int('Intentos', 't."attempts"'),
+      text('Idioma', 't."language"'),
+      text('Categoría', 't."costCategory"'),
+      decimal('Coste estimado (USD)', 't."costEstimateUsd"'),
+      instant('Creado el', 't."createdAt"'),
+      instant('Enviado el', 't."sentAt"'),
+      instant('Entregado el', 't."deliveredAt"'),
+      instant('Leído el', 't."readAt"'),
+      instant('Falló el', 't."failedAt"'),
     ],
   },
   {
@@ -1291,7 +1338,7 @@ export function pageQuery(table: ExportTable): string {
   const zone = table.zone ? `${table.zone}` : 'NULL::text';
   return `SELECT t."id"::text AS "k", ${zone} AS "z", ${select.join(', ')}
 FROM ${table.from}
-WHERE t."tenantId" = $1::uuid AND ($2::uuid IS NULL OR t."id" > $2::uuid)
+WHERE t."tenantId" = $1::uuid AND ($2::uuid IS NULL OR t."id" > $2::uuid)${table.where ? ` AND (${table.where})` : ''}
 ORDER BY t."id"
 LIMIT $3`;
 }
