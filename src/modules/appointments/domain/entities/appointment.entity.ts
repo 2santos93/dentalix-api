@@ -55,6 +55,13 @@ export interface Appointment {
   /** DX-005: el paciente pidió que lo llamen desde el enlace (la cita sigue SCHEDULED). */
   callbackRequestedAt: Date | null;
   /**
+   * DX-126: el paciente respondió al recordatorio de WhatsApp con texto libre
+   * («Respondió por WhatsApp»), y el texto. Mismo aviso que
+   * `callbackRequestedAt`; se limpian juntos.
+   */
+  whatsappReplyAt: Date | null;
+  whatsappReplyText: string | null;
+  /**
    * DX-210: «Adelantar si hay hueco». La cita sale como candidata para los
    * huecos libres de días anteriores; al moverla a uno se apaga.
    */

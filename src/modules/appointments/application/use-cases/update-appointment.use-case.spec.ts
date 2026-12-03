@@ -78,6 +78,8 @@ function fakeAppointment(overrides: Partial<Appointment> = {}): Appointment {
     appointmentType: null,
     confirmationSentAt: null,
     callbackRequestedAt: null,
+    whatsappReplyAt: null,
+    whatsappReplyText: null,
     wantsEarlier: false,
     earlierWindow: null,
     earlierRequestedAt: null,
@@ -279,6 +281,8 @@ describe('UpdateAppointmentUseCase', () => {
       status: AppointmentStatus.CONFIRMED,
       confirmationSentAt: null,
       callbackRequestedAt: null,
+      whatsappReplyAt: null,
+      whatsappReplyText: null,
       // DX-200: el cambio va condicionado al estado leído.
       expectStatus: AppointmentStatus.SCHEDULED,
     });
@@ -853,6 +857,8 @@ describe('UpdateAppointmentUseCase', () => {
         status: AppointmentStatus.COMPLETED,
         confirmationSentAt: null,
         callbackRequestedAt: null,
+        whatsappReplyAt: null,
+        whatsappReplyText: null,
         expectStatus: AppointmentStatus.SCHEDULED,
       });
     });
@@ -1068,6 +1074,8 @@ describe('UpdateAppointmentUseCase', () => {
         providerId: PROV2,
         confirmationSentAt: null,
         callbackRequestedAt: null,
+        whatsappReplyAt: null,
+        whatsappReplyText: null,
         revokeConfirmations: true,
       });
     });
@@ -2293,6 +2301,8 @@ describe('UpdateAppointmentUseCase · horario de la sede al reagendar (DX-069)',
         expectStatus: AppointmentStatus.SCHEDULED,
         confirmationSentAt: null,
         callbackRequestedAt: null,
+        whatsappReplyAt: null,
+        whatsappReplyText: null,
         revokeConfirmations: true,
         overbooked: false,
         audit,
@@ -2314,6 +2324,8 @@ describe('UpdateAppointmentUseCase · horario de la sede al reagendar (DX-069)',
         status: AppointmentStatus.CANCELLED,
         confirmationSentAt: null,
         callbackRequestedAt: null,
+        whatsappReplyAt: null,
+        whatsappReplyText: null,
         audit,
         cancel: { byKind: 'STAFF_FOR_PATIENT', reasonCode: 'ILLNESS' },
       });

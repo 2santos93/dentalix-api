@@ -151,6 +151,8 @@ export function mapToEntity(
     appointmentType: toAppointmentTypeSummary(appointment.appointmentType),
     confirmationSentAt: appointment.confirmationSentAt,
     callbackRequestedAt: appointment.callbackRequestedAt,
+    whatsappReplyAt: appointment.whatsappReplyAt,
+    whatsappReplyText: appointment.whatsappReplyText,
     wantsEarlier: appointment.wantsEarlier,
     earlierWindow: appointment.earlierWindow,
     earlierRequestedAt: appointment.earlierRequestedAt,

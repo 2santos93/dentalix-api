@@ -382,6 +382,8 @@ export class UpdateAppointmentUseCase {
       ...cancellationPatch,
       confirmationSentAt: null,
       callbackRequestedAt: null,
+      whatsappReplyAt: null,
+      whatsappReplyText: null,
       audit: auditContext,
     };
   }
@@ -469,6 +471,8 @@ export class UpdateAppointmentUseCase {
       expectStatus: existing.status,
       confirmationSentAt: null,
       callbackRequestedAt: null,
+      whatsappReplyAt: null,
+      whatsappReplyText: null,
       revokeConfirmations: true,
       ...(existing.overbooked ? { overbooked: false as const } : {}),
       audit: auditContext,
@@ -694,7 +698,12 @@ export class UpdateAppointmentUseCase {
       ...flowPatch,
       ...cancellationPatch,
       ...(clearsConfirmation
-        ? { confirmationSentAt: null, callbackRequestedAt: null }
+        ? {
+            confirmationSentAt: null,
+            callbackRequestedAt: null,
+            whatsappReplyAt: null,
+            whatsappReplyText: null,
+          }
         : {}),
       ...(isReschedule ? { revokeConfirmations: true } : {}),
       // DX-267-bis: reactivar también toma el candado de la agenda y vuelve a
