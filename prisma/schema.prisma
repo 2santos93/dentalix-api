@@ -5688,6 +5688,9 @@ enum OutboundMessageStatus {
   /// DX-126: el webhook del proveedor lo dio por entregado o leído.
   DELIVERED
   READ
+  /// DX-126-bis: WhatsApp en curso; un worker ganó la fila con un UPDATE
+  /// condicional y llama al proveedor (`sendingUntil` es su plazo).
+  SENDING
 }
 
 /// DX-085: registro de mensajes salientes por clínica (RLS forzada). Solo el
@@ -5731,6 +5734,9 @@ model OutboundMessage {
   deliveredAt          DateTime?
   readAt               DateTime?
   failedAt             DateTime?
+  /// DX-126-bis: plazo del envío en curso (solo en SENDING). Al vencer sin
+  /// confirmación, FAILED «envío sin confirmar»; nunca vuelve a PENDING.
+  sendingUntil         DateTime?
 
   tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   // FK COMPUESTA (SEC-004): la cita tiene que ser del MISMO tenant.
@@ -5754,6 +5760,8 @@ model OutboundMessage {
   //     createdAt) WHERE locationId IS NOT NULL
   //   outbound_messages_whatsapp_recipient_idx (tenantId, recipientHash,
   //     createdAt DESC) WHERE channel = 'WHATSAPP'
+  //   outbound_messages_whatsapp_sending_idx (tenantId, sendingUntil)
+  //     WHERE status = 'SENDING' (DX-126-bis, 20270215090100)
   @@map("outbound_messages")
 }
 
