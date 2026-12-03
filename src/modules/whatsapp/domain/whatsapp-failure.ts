@@ -92,3 +92,32 @@ export function finalFailureReason(reason: string): string {
 /** El tope mensual de la sede cortó el envío (no es un fallo del proveedor). */
 export const MONTHLY_CAP_REASON =
   'No se envió: la sede llegó a su tope mensual de mensajes de WhatsApp.';
+
+/**
+ * DX-126-bis: códigos permanentes que dicen que el CANAL está mal
+ * configurado (credenciales, permisos, cuenta o plantilla), no el número de
+ * un paciente. Con uno reciente, la tarjeta del canal avisa.
+ */
+const CHANNEL_CONFIG_CODES = [
+  '0',
+  '190',
+  '10',
+  '368',
+  '131031',
+  '132000',
+  '132001',
+  '132005',
+  '132007',
+  '132012',
+  '132015',
+  '132016',
+] as const;
+
+/** Los motivos (tal como quedan en el registro) de esos códigos. */
+export const CHANNEL_CONFIG_REASONS: readonly string[] = [
+  ...new Set(
+    CHANNEL_CONFIG_CODES.map((code) =>
+      finalFailureReason(failureReasonFor(code).reason),
+    ),
+  ),
+];

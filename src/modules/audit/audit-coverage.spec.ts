@@ -2739,6 +2739,10 @@ const AUDITED_IN_USE_CASE: Record<string, string> = {
   // REMINDER_OPT_OUT de DX-128. Los estados de entrega no son de la cita.
   'POST /public/whatsapp/webhook':
     'handle-whatsapp-webhook.use-case.spec.ts y whatsapp-reminders.e2e-spec.ts',
+  // DX-126-bis: «Atendida» (UPDATE APPOINTMENT, WHATSAPP_REPLY_RESOLVED, sin
+  // el texto), en la transacción que limpia el aviso.
+  'POST /appointments/:id/whatsapp-reply/resolve':
+    'whatsapp-reply-resolve.e2e-spec.ts',
   // DX-512: la edición de una sede (UPDATE LOCATION, LOCATION_UPDATED, en la
   // propia sede) y los sillones (CHAIR_CREATED, CHAIR_UPDATED,
   // CHAIR_DEACTIVATED, CHAIR_REACTIVATED y CHAIR_ORDER, en la sede del

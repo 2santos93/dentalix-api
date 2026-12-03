@@ -32,7 +32,10 @@ import {
   type WhatsappLocationSettingsInput,
 } from '../domain/whatsapp-settings';
 import type { ProviderStatus } from '../domain/whatsapp-webhook-payload';
-import { whatsappReplyAuditEvent } from '../domain/whatsapp-audit';
+import {
+  whatsappReplyAuditEvent,
+  whatsappReplyResolvedAuditEvent,
+} from '../domain/whatsapp-audit';
 import type {
   LocationMonthStats,
   LocationWhatsappSettingsView,
@@ -45,6 +48,8 @@ import type {
   WhatsappClaimResult,
   WhatsappOutboundRow,
   WhatsappRepository,
+  WhatsappChannelProblem,
+  WhatsappMessagePage,
   WhatsappSendContext,
   WhatsappSkipRecordInput,
 } from '../domain/ports/whatsapp-repository.port';
@@ -843,6 +848,110 @@ export class PrismaWhatsappRepository implements WhatsappRepository {
     });
   }
 
+  /**
+   * DX-126-bis: el detalle del panel. El mes civil de la sede (su zona), por
+   * el índice outbound_messages_whatsapp_location_idx; el paciente por la
+   * cita. Nunca el hash del teléfono ni el payload.
+   */
+  listMessages(
+    locationId: string,
+    now: Date,
+    offset: number,
+    limit: number,
+  ): Promise<WhatsappMessagePage | null> {
+    return this.prisma.runWithTenant(async (tx) => {
+      const location = await tx.location.findFirst({
+        where: { id: locationId, deletedAt: null },
+        select: { id: true, name: true, timeZone: true },
+      });
+      if (!location) return null;
+      const range = sedeMonthRange(now, location.timeZone || 'UTC');
+      const where = {
+        channel: 'WHATSAPP' as const,
+        locationId: location.id,
+        createdAt: { gte: range.from, lt: range.to },
+      };
+      const [total, rows] = await Promise.all([
+        tx.outboundMessage.count({ where }),
+        tx.outboundMessage.findMany({
+          where,
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          skip: offset,
+          take: limit,
+          select: {
+            id: true,
+            createdAt: true,
+            appointmentId: true,
+            reminderStart: true,
+            reminderLeadHours: true,
+            recipientMasked: true,
+            recipientKind: true,
+            status: true,
+            lastError: true,
+            sentAt: true,
+            deliveredAt: true,
+            readAt: true,
+            failedAt: true,
+            appointment: {
+              select: {
+                patient: { select: { firstName: true, lastName: true } },
+              },
+            },
+          },
+        }),
+      ]);
+      return {
+        locationId: location.id,
+        locationName: location.name,
+        month: range.month,
+        total,
+        items: rows.map((r) => {
+          const p = r.appointment?.patient;
+          return {
+            id: r.id,
+            createdAt: r.createdAt,
+            appointmentId: r.appointmentId,
+            appointmentStart: r.reminderStart,
+            patientName: p ? `${p.firstName} ${p.lastName}`.trim() : null,
+            leadHours: r.reminderLeadHours,
+            recipientMasked: r.recipientMasked,
+            recipientKind: r.recipientKind,
+            status: r.status,
+            reason: r.lastError,
+            sentAt: r.sentAt,
+            deliveredAt: r.deliveredAt,
+            readAt: r.readAt,
+            failedAt: r.failedAt,
+          };
+        }),
+      };
+    });
+  }
+
+  async channelProblem(
+    since: Date,
+    reasons: readonly string[],
+  ): Promise<WhatsappChannelProblem | null> {
+    if (reasons.length === 0) return null;
+    return this.prisma.runWithTenant(async (tx) => {
+      const where = {
+        channel: 'WHATSAPP' as const,
+        status: 'FAILED' as const,
+        // Por (tenantId, createdAt): el fallo llega poco después de crearse.
+        createdAt: { gte: since },
+        lastError: { in: [...reasons] },
+      };
+      const last = await tx.outboundMessage.findFirst({
+        where,
+        orderBy: [{ failedAt: 'desc' }, { createdAt: 'desc' }],
+        select: { lastError: true, failedAt: true },
+      });
+      if (!last?.lastError || !last.failedAt) return null;
+      const count = await tx.outboundMessage.count({ where });
+      return { reason: last.lastError, count, lastAt: last.failedAt };
+    });
+  }
+
   // -------------------------------------------------------------------------
   // Webhook
   // -------------------------------------------------------------------------
@@ -1047,6 +1156,35 @@ export class PrismaWhatsappRepository implements WhatsappRepository {
       patientId: row.appointment?.patientId ?? null,
       recipientKind: row.recipientKind,
     };
+  }
+
+  resolveTextReply(
+    appointmentId: string,
+    audit: AuditRequestContext,
+    assertLocation: (locationId: string) => void,
+  ): Promise<'RESOLVED' | 'NONE' | 'NOT_FOUND'> {
+    return this.prisma.runWithTenant(async (tx) => {
+      const appointment = await tx.appointment.findFirst({
+        where: { id: appointmentId, deletedAt: null },
+        select: { id: true, locationId: true, whatsappReplyAt: true },
+      });
+      if (!appointment) return 'NOT_FOUND';
+      assertLocation(appointment.locationId);
+      // Condicional: dos clics a la vez escriben un solo evento.
+      const { count } = await tx.appointment.updateMany({
+        where: { id: appointment.id, whatsappReplyAt: { not: null } },
+        data: { whatsappReplyAt: null, whatsappReplyText: null },
+      });
+      if (count === 0) return 'NONE';
+      await writeAuditEvent(
+        tx,
+        whatsappReplyResolvedAuditEvent(audit, {
+          appointmentId: appointment.id,
+          locationId: appointment.locationId,
+        }),
+      );
+      return 'RESOLVED';
+    });
   }
 
   recordTextReply(

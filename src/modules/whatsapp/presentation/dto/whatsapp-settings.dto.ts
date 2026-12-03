@@ -1,4 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import type {
+  OutboundMessageStatus,
+  OutboundRecipientKind,
+} from '@prisma/client';
 import {
   ArrayMaxSize,
   IsArray,
@@ -6,6 +11,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  IsUUID,
   Max,
   MaxLength,
   Min,
@@ -23,6 +29,22 @@ import {
   MAX_MONTHLY_CAP,
   MONTHLY_CAP_MESSAGE,
 } from '../../domain/whatsapp-settings';
+
+/** DX-126-bis: el canal mal configurado según sus fallos recientes. */
+export class WhatsappChannelProblemDto {
+  @ApiProperty({
+    description: 'Motivo en español del fallo más reciente',
+    example:
+      'El token de acceso del canal caducó o no es válido: cámbialo en Ajustes.',
+  })
+  reason!: string;
+
+  @ApiProperty({ description: 'Mensajes que fallaron por la configuración' })
+  count!: number;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  lastAt!: Date;
+}
 
 /** DX-126: el canal de WhatsApp de la clínica, sin secretos. */
 export class WhatsappChannelDto {
@@ -83,6 +105,14 @@ export class WhatsappChannelDto {
 
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   updatedAt!: Date | null;
+
+  @ApiProperty({
+    type: WhatsappChannelProblemDto,
+    nullable: true,
+    description:
+      'DX-126-bis: errores permanentes de autenticación, permisos o plantilla en los últimos 7 días (después del último cambio del canal); null si no hay',
+  })
+  configProblem!: WhatsappChannelProblemDto | null;
 }
 
 const NULLABLE_TEXT = (o: object, key: string) =>
@@ -306,4 +336,120 @@ export class WhatsappLocationStatsDto {
     description: 'La sede llegó a su tope: los recordatorios dejaron de salir',
   })
   capReached!: boolean;
+}
+
+/** DX-126-bis: `GET /whatsapp/messages`. */
+export class WhatsappMessagesQueryDto {
+  @ApiProperty({ format: 'uuid', description: 'Sede' })
+  @IsUUID('all', { message: 'El identificador de la sede no es válido.' })
+  locationId!: string;
+
+  @ApiPropertyOptional({
+    description: 'Página, desde 1 (por defecto 1)',
+    minimum: 1,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'La página tiene que ser un número entero.' })
+  @Min(1, { message: 'La página empieza en 1.' })
+  @Max(10_000, { message: 'La página no es válida.' })
+  page?: number;
+}
+
+/** DX-126-bis: un mensaje del panel «Mensajes». */
+export class WhatsappMessageDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  createdAt!: Date;
+
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  appointmentId!: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'Inicio de la cita con el que se programó el recordatorio',
+  })
+  appointmentStart!: Date | null;
+
+  @ApiProperty({ type: String, nullable: true, example: 'Ana Pérez' })
+  patientName!: string | null;
+
+  @ApiProperty({ type: Number, nullable: true, example: 48 })
+  leadHours!: number | null;
+
+  @ApiProperty({
+    description: 'Teléfono enmascarado («***» si no había móvil)',
+    example: '+58******4567',
+  })
+  recipientMasked!: string;
+
+  @ApiProperty({
+    enum: ['PATIENT', 'RESPONSIBLE'],
+    description: 'Al paciente o a su responsable (DX-203)',
+  })
+  recipientKind!: OutboundRecipientKind;
+
+  @ApiProperty({
+    enum: [
+      'PENDING',
+      'QUEUED',
+      'SENDING',
+      'SENT',
+      'DELIVERED',
+      'READ',
+      'FAILED',
+      'CANCELLED',
+    ],
+  })
+  status!: OutboundMessageStatus;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Motivo en español del fallo o de por qué no salió',
+  })
+  reason!: string | null;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  sentAt!: Date | null;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  deliveredAt!: Date | null;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  readAt!: Date | null;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  failedAt!: Date | null;
+}
+
+/** DX-126-bis: el detalle del mes de una sede, paginado. */
+export class WhatsappMessagePageDto {
+  @ApiProperty({ format: 'uuid' })
+  locationId!: string;
+
+  @ApiProperty({ example: 'Sede Altamira' })
+  locationName!: string;
+
+  @ApiProperty({
+    description: 'Mes civil de la sede (AAAA-MM)',
+    example: '2026-12',
+  })
+  month!: string;
+
+  @ApiProperty()
+  page!: number;
+
+  @ApiProperty()
+  pageSize!: number;
+
+  @ApiProperty()
+  total!: number;
+
+  @ApiProperty({ type: [WhatsappMessageDto] })
+  items!: WhatsappMessageDto[];
 }

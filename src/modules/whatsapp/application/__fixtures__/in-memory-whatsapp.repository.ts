@@ -14,6 +14,8 @@ import type {
   WhatsappClaimResult,
   WhatsappOutboundRow,
   WhatsappRepository,
+  WhatsappChannelProblem,
+  WhatsappMessagePage,
   WhatsappSendContext,
   WhatsappSkipRecordInput,
 } from '../../domain/ports/whatsapp-repository.port';
@@ -307,6 +309,14 @@ export class InMemoryWhatsappRepository implements WhatsappRepository {
     throw new Error('no usado');
   }
 
+  listMessages(): Promise<WhatsappMessagePage | null> {
+    throw new Error('no usado');
+  }
+
+  channelProblem(): Promise<WhatsappChannelProblem | null> {
+    throw new Error('no usado');
+  }
+
   tenantByPhoneNumberId(phoneNumberId: string): Promise<string | null> {
     return Promise.resolve(this.tenantsByPhone.get(phoneNumberId) ?? null);
   }
@@ -388,6 +398,10 @@ export class InMemoryWhatsappRepository implements WhatsappRepository {
           }
         : null,
     );
+  }
+
+  resolveTextReply(): Promise<'RESOLVED' | 'NONE' | 'NOT_FOUND'> {
+    throw new Error('no usado');
   }
 
   recordTextReply(appointmentId: string, text: string): Promise<boolean> {

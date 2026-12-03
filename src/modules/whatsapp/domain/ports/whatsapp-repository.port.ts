@@ -147,6 +147,42 @@ export interface LocationMonthStats {
   monthlyCap: number | null;
 }
 
+/** DX-126-bis: un mensaje del panel «Mensajes» (sin hash ni payload). */
+export interface WhatsappMessageView {
+  id: string;
+  createdAt: Date;
+  appointmentId: string | null;
+  /** Inicio de la cita con el que se planificó el recordatorio. */
+  appointmentStart: Date | null;
+  patientName: string | null;
+  leadHours: number | null;
+  recipientMasked: string;
+  recipientKind: OutboundRecipientKind;
+  status: OutboundMessageStatus;
+  /** Motivo en español (fallo o no enviado); null si salió bien. */
+  reason: string | null;
+  sentAt: Date | null;
+  deliveredAt: Date | null;
+  readAt: Date | null;
+  failedAt: Date | null;
+}
+
+export interface WhatsappMessagePage {
+  locationId: string;
+  locationName: string;
+  /** «2026-12», en la zona de la sede. */
+  month: string;
+  total: number;
+  items: WhatsappMessageView[];
+}
+
+/** DX-126-bis: el canal mal configurado según los fallos recientes. */
+export interface WhatsappChannelProblem {
+  reason: string;
+  count: number;
+  lastAt: Date;
+}
+
 /** El mensaje nuestro al que responde un entrante. */
 export interface ReplyTarget {
   outboundMessageId: string;
@@ -263,6 +299,24 @@ export interface WhatsappRepository {
     audit: AuditRequestContext,
   ): Promise<LocationWhatsappSettingsView | null>;
   monthStats(now: Date): Promise<LocationMonthStats[]>;
+  /**
+   * DX-126-bis: los mensajes del mes civil de la sede, más recientes
+   * primero, paginados. null = la sede no existe (o está retirada).
+   */
+  listMessages(
+    locationId: string,
+    now: Date,
+    offset: number,
+    limit: number,
+  ): Promise<WhatsappMessagePage | null>;
+  /**
+   * DX-126-bis: el fallo de configuración más reciente (desde `since`) entre
+   * los motivos dados, con cuántos hubo; null si ninguno.
+   */
+  channelProblem(
+    since: Date,
+    reasons: readonly string[],
+  ): Promise<WhatsappChannelProblem | null>;
 
   tenantByPhoneNumberId(phoneNumberId: string): Promise<string | null>;
   tenantByVerifyTokenHash(hash: string): Promise<string | null>;
@@ -281,6 +335,17 @@ export interface WhatsappRepository {
     recipientHash: string,
     now: Date,
   ): Promise<ReplyTarget | null>;
+  /**
+   * DX-126-bis, botón «Atendida»: quita «Respondió por WhatsApp» (fecha y
+   * texto) sin tocar el estado de la cita, auditado, en una transacción.
+   * `assertLocation` corre con la sede de la cita antes de escribir (lanza
+   * si el miembro no la tiene). NONE = no había aviso (idempotente).
+   */
+  resolveTextReply(
+    appointmentId: string,
+    audit: AuditRequestContext,
+    assertLocation: (locationId: string) => void,
+  ): Promise<'RESOLVED' | 'NONE' | 'NOT_FOUND'>;
   /** «Respondió por WhatsApp» + su auditoría, en una transacción. */
   recordTextReply(
     appointmentId: string,
