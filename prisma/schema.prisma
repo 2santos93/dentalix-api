@@ -19,6 +19,12 @@ model Tenant {
   logoKey                                 String?                          @map("logoUrl")
   // DX-128: canal de los avisos automáticos con el que nace cada paciente.
   defaultContactChannel                   ContactChannel                   @default(EMAIL)
+  /// DX-126: ruteo del webhook de WhatsApp a la clínica ANTES de conocerla:
+  /// el phone_number_id de su número (destino de los mensajes) y el HMAC del
+  /// verify token del alta GET. Únicos (índices parciales en la migración
+  /// 20270214100100). Sin secretos: las credenciales van en whatsapp_channels.
+  whatsappPhoneNumberId                   String?
+  whatsappVerifyTokenHash                 String?
   // DX-027: ajustes de caja de la clínica. Por defecto, el comportamiento de
   // antes de la caja por turno: se cobra en efectivo sin caja abierta y el
   // cierre enseña el esperado mientras se cuenta.
@@ -228,6 +234,10 @@ model Tenant {
   paymentAdjustments                      PaymentAdjustment[]
   jobs                                    Job[]
   outboundMessages                        OutboundMessage[]
+  // DX-126: canal de WhatsApp Business y respuestas entrantes procesadas.
+  whatsappChannel                         WhatsappChannel?
+  whatsappInboundMessages                 WhatsappInboundMessage[]
+  whatsappLocationSettings                LocationWhatsappSettings[]
   scheduleBlocks                          ScheduleBlock[]
   waitlistEntries                         AppointmentWaitlistEntry[]
   // DX-210: ofertas de huecos libres a candidatos.
@@ -1861,6 +1871,11 @@ model Appointment {
   // DX-005: el paciente pulsó "Quiero que me llamen" en el enlace. Se limpia
   // cuando recepción reagenda o cambia el estado de la cita.
   callbackRequestedAt    DateTime?
+  // DX-126 (absorbe DX-127): el paciente respondió al recordatorio de
+  // WhatsApp con texto libre. Mismo aviso que `callbackRequestedAt`; se
+  // limpian juntos. Las dos o ninguna (CHECK), texto de 1 a 1000.
+  whatsappReplyAt        DateTime?
+  whatsappReplyText      String?
   // DX-210: «Adelantar si hay hueco». La cita es candidata para ocupar un
   // hueco libre anterior; al moverla a uno se apaga.
   wantsEarlier           Boolean                   @default(false)
@@ -5652,6 +5667,8 @@ enum OutboundChannel {
   EMAIL
   WHATSAPP_LINK
   SMS
+  /// DX-126: envío automático por la API de WhatsApp Business.
+  WHATSAPP
 }
 
 /// DX-085: PENDING (registrado), QUEUED (entregado al transporte, p. ej.
@@ -5662,6 +5679,9 @@ enum OutboundMessageStatus {
   SENT
   FAILED
   CANCELLED
+  /// DX-126: el webhook del proveedor lo dio por entregado o leído.
+  DELIVERED
+  READ
 }
 
 /// DX-085: registro de mensajes salientes por clínica (RLS forzada). Solo el
@@ -5688,17 +5708,46 @@ model OutboundMessage {
   /// DX-497: idioma del paciente sin traducción (el mensaje salió en
   /// `language`, el de la clínica): «sin traducción: ca → es».
   languageFallbackFrom String?
+  /// DX-126 (canal WHATSAPP): este registro es también su cola. Sede, clave
+  /// del recordatorio (antelación + hora de inicio, única por cita), HMAC del
+  /// teléfono, payload cifrado mientras está PENDING (se borra al terminar),
+  /// wamid del proveedor, enlace de confirmación de los botones (puntero
+  /// suave), coste estimado y fechas de entrega, lectura y fallo.
+  locationId           String?               @db.Uuid
+  reminderLeadHours    Int?
+  reminderStart        DateTime?
+  recipientHash        String?
+  payload              Bytes?
+  providerMessageId    String?
+  confirmationId       String?               @db.Uuid
+  costCategory         String?
+  costEstimateUsd      Decimal?              @db.Decimal(10, 4)
+  deliveredAt          DateTime?
+  readAt               DateTime?
+  failedAt             DateTime?
 
   tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   // FK COMPUESTA (SEC-004): la cita tiene que ser del MISMO tenant.
   appointment Appointment? @relation(fields: [tenantId, appointmentId], references: [tenantId, id], onDelete: Cascade)
+  // DX-126: la FK compuesta (tenantId, locationId) → locations solo existe en
+  // SQL (outbound_messages_tenantId_locationId_fkey): así Location no cambia.
 
-  reminders AppointmentReminder[]
+  reminders       AppointmentReminder[]
+  inboundMessages WhatsappInboundMessage[]
 
   // Destino de la FK compuesta de appointment_reminders (DX-026).
   @@unique([tenantId, id], map: "outbound_messages_tenant_id_key")
   @@index([tenantId, appointmentId, createdAt(sort: Desc)])
   @@index([tenantId, createdAt(sort: Desc)])
+  // PARCIALES (no declarables en Prisma), ver 20270214100100:
+  //   outbound_messages_whatsapp_reminder_key UNIQUE (tenantId, appointmentId,
+  //     reminderLeadHours, reminderStart) WHERE channel = 'WHATSAPP'
+  //   outbound_messages_provider_message_key UNIQUE (tenantId,
+  //     providerMessageId) WHERE providerMessageId IS NOT NULL
+  //   outbound_messages_whatsapp_location_idx (tenantId, locationId,
+  //     createdAt) WHERE locationId IS NOT NULL
+  //   outbound_messages_whatsapp_recipient_idx (tenantId, recipientHash,
+  //     createdAt DESC) WHERE channel = 'WHATSAPP'
   @@map("outbound_messages")
 }
 
@@ -10739,4 +10788,79 @@ model LocationCheckInAttempt {
 
   @@id([tenantId, locationId, clientKey], map: "location_check_in_attempts_pkey")
   @@map("location_check_in_attempts")
+}
+
+// ---------------------------------------------------------------------------
+// Recordatorios por WhatsApp Business (DX-126)
+// ---------------------------------------------------------------------------
+
+/// DX-126: canal de WhatsApp Business de la clínica (uno por clínica, Cloud
+/// API de Meta). Las credenciales van CIFRADAS (AES-256-GCM, la clínica como
+/// AAD) y nunca salen de la API: la web solo ve «configurado» y los últimos 4
+/// del token. RLS FORCE. El ruteo del webhook está en `tenants`.
+model WhatsappChannel {
+  tenantId          String   @id @db.Uuid
+  provider          String   @default("META")
+  phoneNumberId     String
+  businessAccountId String?
+  displayPhone      String?
+  accessTokenEnc    String
+  appSecretEnc      String
+  verifyTokenEnc    String
+  accessTokenLast4  String
+  templateName      String
+  /// Código de idioma de Meta; NULL = el del locale de la sede de la cita.
+  templateLanguage  String?
+  /// Tarifa propia por mensaje utility; NULL = la de la plataforma.
+  utilityRateUsd    Decimal? @db.Decimal(10, 4)
+  updatedById       String?  @db.Uuid
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("whatsapp_channels")
+}
+
+/// DX-126: mensaje ENTRANTE de WhatsApp ya procesado (idempotencia del
+/// webhook por wamid). Solo ids y el tipo de respuesta, nunca el texto.
+model WhatsappInboundMessage {
+  id                String   @id @default(uuid()) @db.Uuid
+  tenantId          String   @db.Uuid
+  providerMessageId String
+  outboundMessageId String?  @db.Uuid
+  /// CONFIRM, CANCEL, CALL_ME, TEXT, OPT_OUT o UNMATCHED (CHECK).
+  kind              String
+  receivedAt        DateTime @default(now())
+
+  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  // FK COMPUESTA al recordatorio respondido, del MISMO tenant.
+  outboundMessage OutboundMessage? @relation(fields: [tenantId, outboundMessageId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, providerMessageId], map: "whatsapp_inbound_messages_tenant_provider_key")
+  // PARCIAL: whatsapp_inbound_messages_tenant_outbound_idx ("tenantId",
+  //   "outboundMessageId") WHERE "outboundMessageId" IS NOT NULL.
+  @@map("whatsapp_inbound_messages")
+}
+
+/// DX-126: WhatsApp de una sede, en tabla propia (no toca Location ni los
+/// ajustes del email): activo, antelaciones (1..168, hasta 3; por defecto 48 y
+/// 2) y tope de mensajes por mes civil de la sede (NULL = sin tope). Sin fila =
+/// desactivado. La FK compuesta (tenantId, locationId) → locations solo está en
+/// SQL (20270214100100), como otras FK por tenant: así Location no lleva la
+/// relación inversa. RLS FORCE.
+model LocationWhatsappSettings {
+  tenantId    String   @db.Uuid
+  locationId  String   @db.Uuid
+  enabled     Boolean  @default(false)
+  leadHours   Int[]    @default([48, 2])
+  monthlyCap  Int?
+  updatedById String?  @db.Uuid
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@id([tenantId, locationId])
+  @@map("location_whatsapp_settings")
 }

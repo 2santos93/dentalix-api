@@ -2726,6 +2726,19 @@ const AUDITED_IN_USE_CASE: Record<string, string> = {
   'PUT /locations/schedule':
     'location-schedule-audit.spec.ts y config-audit.e2e-spec.ts',
   'PUT /reminder-settings/:locationId': 'config-audit.e2e-spec.ts',
+  // DX-126: canal de WhatsApp (UPDATE CLINIC_SETTINGS, WHATSAPP_CHANNEL_UPDATED
+  // con los nombres de los campos cambiados, nunca los secretos;
+  // WHATSAPP_CHANNEL_REMOVED al quitarlo) y WhatsApp de la sede (UPDATE
+  // REMINDER_SETTINGS con antes y después), en la transacción del cambio.
+  'PUT /whatsapp/channel': 'whatsapp-reminders.e2e-spec.ts',
+  'DELETE /whatsapp/channel': 'whatsapp-reminders.e2e-spec.ts',
+  'PUT /whatsapp/locations/:locationId': 'whatsapp-reminders.e2e-spec.ts',
+  // DX-126: el webhook firmado de Meta. Los botones dejan el UPDATE de la cita
+  // del enlace de confirmación (origen WHATSAPP) y el texto libre
+  // WHATSAPP_REPLY_RECEIVED, en la transacción de cada cambio; la baja, el
+  // REMINDER_OPT_OUT de DX-128. Los estados de entrega no son de la cita.
+  'POST /public/whatsapp/webhook':
+    'handle-whatsapp-webhook.use-case.spec.ts y whatsapp-reminders.e2e-spec.ts',
   // DX-512: la edición de una sede (UPDATE LOCATION, LOCATION_UPDATED, en la
   // propia sede) y los sillones (CHAIR_CREATED, CHAIR_UPDATED,
   // CHAIR_DEACTIVATED, CHAIR_REACTIVATED y CHAIR_ORDER, en la sede del

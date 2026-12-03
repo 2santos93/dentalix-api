@@ -145,6 +145,11 @@
  *                  usuario y con UN balde para las dos rutas. 10/min sobra
  *                  para quien pide una y la descarga; frena el martilleo. El
  *                  historial (que la web sondea) no cuenta.
+ * - whatsapp-webhook: el webhook de WhatsApp Business (DX-126, `GET` y
+ *                  `POST /public/whatsapp/webhook`), por IP. Lo llama Meta
+ *                  desde pocas IPs con ráfagas de estados (enviado,
+ *                  entregado, leído por mensaje): 600/min. Lo que de verdad
+ *                  protege es la firma HMAC, que se comprueba antes de nada.
  * - waiting-room:  el tablero público de la pantalla de sala de espera
  *                  (DX-588, `GET /public/waiting-room/:token`), por IP. Cada
  *                  televisor sondea cada ~8 s (7,5/min); 120/min deja hasta
@@ -201,7 +206,8 @@ export type RateLimitPolicy =
   | 'waiting-room'
   | 'waiting-room-token'
   | 'check-in'
-  | 'clinic-export';
+  | 'clinic-export'
+  | 'whatsapp-webhook';
 
 export interface RateLimitRule {
   limit: number;
@@ -256,6 +262,7 @@ export const DEFAULT_RATE_LIMITS: RateLimitConfig = {
   'waiting-room-token': { limit: 30, ttlMs: MINUTE },
   'check-in': { limit: 20, ttlMs: MINUTE },
   'clinic-export': { limit: 10, ttlMs: MINUTE },
+  'whatsapp-webhook': { limit: 600, ttlMs: MINUTE },
 };
 
 type EnvReader = (key: string) => string | undefined;
@@ -323,5 +330,6 @@ export function loadRateLimitConfig(env: EnvReader): RateLimitConfig {
     'waiting-room-token': rule('waiting-room-token'),
     'check-in': rule('check-in'),
     'clinic-export': rule('clinic-export'),
+    'whatsapp-webhook': rule('whatsapp-webhook'),
   };
 }

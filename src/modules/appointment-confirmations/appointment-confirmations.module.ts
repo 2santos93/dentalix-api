@@ -7,6 +7,7 @@ import { PublicAppointmentConfirmationsController } from './presentation/public-
 import { CreateConfirmationLinkUseCase } from './application/use-cases/create-confirmation-link.use-case';
 import { GetPublicConfirmationUseCase } from './application/use-cases/get-public-confirmation.use-case';
 import { RespondConfirmationUseCase } from './application/use-cases/respond-confirmation.use-case';
+import { RespondConfirmationByChannelUseCase } from './application/use-cases/respond-confirmation-by-channel.use-case';
 import { SetWantsEarlierFromLinkUseCase } from './application/use-cases/set-wants-earlier-from-link.use-case';
 import { GetConfirmationCalendarUseCase } from './application/use-cases/get-confirmation-calendar.use-case';
 import { APPOINTMENT_CONFIRMATION_REPOSITORY } from './domain/ports/appointment-confirmation-repository.port';
@@ -37,6 +38,7 @@ import { PublicTenantContextInterceptor } from '../../shared/tenancy/public-tena
     CreateConfirmationLinkUseCase,
     GetPublicConfirmationUseCase,
     RespondConfirmationUseCase,
+    RespondConfirmationByChannelUseCase,
     SetWantsEarlierFromLinkUseCase,
     GetConfirmationCalendarUseCase,
     TokenService,
@@ -51,9 +53,11 @@ import { PublicTenantContextInterceptor } from '../../shared/tenancy/public-tena
   // de uso que recepción.
   // DX-101: el portal del paciente confirma por este mismo flujo.
   // DX-265: «Ya llegué» resuelve el enlace con el mismo repositorio.
+  // DX-126: los botones del recordatorio de WhatsApp responden por él.
   exports: [
     CreateConfirmationLinkUseCase,
     RespondConfirmationUseCase,
+    RespondConfirmationByChannelUseCase,
     APPOINTMENT_CONFIRMATION_REPOSITORY,
   ],
 })

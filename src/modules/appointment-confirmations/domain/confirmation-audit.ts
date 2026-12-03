@@ -113,16 +113,24 @@ export interface ConfirmationResponseAudit {
   statusBefore: AppointmentStatus;
   /** Solo al cancelar: minutos de aviso y si fue tardía (DX-291). */
   notice: CancellationNotice | null;
+  /**
+   * DX-126: por dónde respondió: el enlace (LINK, por defecto) o los botones
+   * del recordatorio de WhatsApp (WHATSAPP).
+   */
+  origin?: 'LINK' | 'WHATSAPP';
 }
 
-/** El paciente responde desde el enlace: confirmar, cancelar o «llamarme». */
+/**
+ * El paciente responde desde el enlace (o, DX-126, con los botones del
+ * recordatorio de WhatsApp): confirmar, cancelar o «llamarme».
+ */
 export function confirmationResponseAuditEvent(
   request: AuditRequestMeta | null,
   input: ConfirmationResponseAudit,
 ): AuditEventDraft {
   const after = STATUS_AFTER[input.response];
   const metadata: AuditMetadata = {
-    origin: 'LINK',
+    origin: input.origin ?? 'LINK',
     reason: CONFIRMATION_LINK_REASONS[input.response],
   };
   if (after && after !== input.statusBefore) {
