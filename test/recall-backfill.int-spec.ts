@@ -28,8 +28,8 @@ import {
 //  - congela la base: sobre los MISMOS datos, la lista con la regla nueva
 //    después del relleno es exactamente la que daba la regla vieja (la última
 //    cita atendida reiniciaba el reloj) antes: nadie entra ni sale, con los
-//    mismos vencimientos, en sedes de zonas extremas (UTC+14 y UTC−11) y en
-//    una sin zona; lo fijado antes queda en "preBackfillDoneAt";
+//    mismos vencimientos, en sedes de zonas extremas (UTC+14 y UTC−11); lo
+//    fijado antes queda en "preBackfillDoneAt";
 //  - aplica el historial de DONE de los disparadores (greatest);
 //  - crea los recalls de source BACKFILL de pacientes vivos con un DONE de un
 //    disparador en los últimos 24 meses (D3), y solo esos.
@@ -47,14 +47,13 @@ const EMAIL = `odontologa@${SUBDOMAINS[0]}.test`;
 const DAY_MS = 86_400_000;
 const NOW = new Date('2027-04-10T11:30:00.000Z');
 /**
- * Tres zonas extremas y una sede SIN zona (una réplica sin barrer: la lista
- * vieja contaba su día en UTC, y la congelación lo reproduce).
+ * Tres zonas extremas. (La sede SIN zona de la fase 1 de G1 ya no puede
+ * existir: la zona es NOT NULL desde DX-351.)
  */
-const ZONES: (string | null)[] = [
+const ZONES: string[] = [
   'Pacific/Kiritimati',
   'America/Caracas',
   'Pacific/Pago_Pago',
-  null,
 ];
 const civil = (d: Date) => d.toISOString().slice(0, 10);
 const DAY = (d: string) => new Date(`${d}T00:00:00.000Z`);
@@ -364,23 +363,7 @@ describe('DX-015-bis · relleno del despliegue (int)', () => {
         frontera: await patient('Frontera'),
         antiguo: await patient('Antiguo'),
         archivado: await patient('Archivado', true),
-        sinZona: await patient('SinZona'),
       };
-      // Fijado el 01/01/2026 y una visita atendida el 01/09 a las 02:00 UTC
-      // en la sede sin zona: la lista vieja la contaba en UTC (01/09) y la
-      // base congelada es esa; lo fijado queda en preBackfillDoneAt.
-      await manualRecall(ids.sinZona, '2026-01-01');
-      await raw.appointment.create({
-        data: {
-          tenantId: f.tenantId,
-          locationId: f.sedes[3],
-          patientId: ids.sinZona,
-          providerId: userId,
-          start: new Date('2026-09-01T02:00:00.000Z'),
-          end: new Date('2026-09-01T02:30:00.000Z'),
-          status: 'COMPLETED',
-        },
-      });
       // Recall fijado el 01/06/2026 y una profilaxis posterior (01/02/2027
       // 10:30 UTC = 02/02 00:30 en Kiritimati): la base pasa al día civil de
       // la sede del DONE, no al UTC.
@@ -428,17 +411,6 @@ describe('DX-015-bis · relleno del despliegue (int)', () => {
         expect.objectContaining({
           lastDoneAt: DAY('2026-12-01'),
           lastDoneItemId: null,
-        }),
-      ]);
-    });
-
-    it('una visita en una sede sin zona congela su día en UTC, como la lista vieja; lo fijado queda aparte', async () => {
-      expect(await recalls(ids.sinZona)).toEqual([
-        expect.objectContaining({
-          lastDoneAt: DAY('2026-09-01'),
-          manualDoneAt: DAY('2026-09-01'),
-          preBackfillDoneAt: DAY('2026-01-01'),
-          dueAt: DAY('2027-03-01'),
         }),
       ]);
     });

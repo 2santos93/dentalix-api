@@ -1925,13 +1925,13 @@ describe('DX-113 · migraciones de datos con un owner sin superusuario (owner-no
     ).toBe(0);
     expect(
       await scalar<number>(
-        `SELECT (SELECT count(*) FROM pg_proc
+        `SELECT ((SELECT count(*) FROM pg_proc
                   WHERE proname IN ('dx_g1_backfill_location_regional',
                                     'dx_g1b_backfill_location_hour_cycle'))
               + (SELECT count(*) FROM information_schema.columns
                   WHERE table_schema = 'public' AND table_name = 'location_schedules'
                     AND column_name = 'timezone')
-              + (SELECT count(*) FROM pg_constraint WHERE conname LIKE '%\\_not\\_null')
+              + (SELECT count(*) FROM pg_constraint WHERE conname LIKE '%\\_not\\_null'))::int
               AS v`,
       ),
     ).toBe(0);

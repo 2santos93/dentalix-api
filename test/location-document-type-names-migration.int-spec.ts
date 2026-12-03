@@ -47,8 +47,10 @@ describe('migración DX-524: nombre de documento por sede', () => {
 
   const insert = (column: string, value: string | null) =>
     raw.$executeRawUnsafe(
-      `INSERT INTO "locations" ("id", "tenantId", "name", "countryCode", "updatedAt", "${column}")
-       VALUES ($1::uuid, $2::uuid, 'Sede', 'VE', now(), $3)`,
+      `INSERT INTO "locations" ("id", "tenantId", "name", "countryCode", "currency",
+                               "timeZone", "locale", "hourCycle", "updatedAt", "${column}")
+       VALUES ($1::uuid, $2::uuid, 'Sede', 'VE', 'USD', 'America/Caracas', 'es-VE',
+               'h23', now(), $3)`,
       randomUUID(),
       tenantId,
       value,

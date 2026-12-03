@@ -16,6 +16,7 @@ import { Prisma, PrismaClient } from '@prisma/client';
 
 const DX329 = '20261103120400_dx329_location_default_phone_region';
 const DX329_M2 = '20261103120500_dx329_location_default_phone_region_backfill';
+const DX351 = '20270214140000_dx351_location_regional_close';
 const ROOT = join(__dirname, '..');
 
 // El relleno del runbook (spec §10.4), copiado tal cual.
@@ -162,7 +163,9 @@ describe('DX-329 · migraciones del prefijo telefónico de la sede (int)', () =>
       datasources: { db: { url: urlFor(db) } },
     });
     for (const sql of SEED) await target.$executeRawUnsafe(sql);
-    for (const name of all.filter((n) => n >= DX329)) copy(name);
+    // Hasta antes de DX-351: la siembra deja sedes con datos regionales NULL
+    // (fase 1 de G1), que DX-351 ya no admite.
+    for (const name of all.filter((n) => n >= DX329 && n < DX351)) copy(name);
     migrateDeploy(dir, urlFor(db));
   }, 240_000);
 

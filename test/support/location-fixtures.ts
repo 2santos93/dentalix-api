@@ -85,10 +85,21 @@ export const REGIONAL_BERLIN_FIXTURE: RegionalFixture = {
   defaultPhoneRegion: 'DE',
 };
 
+/**
+ * DX-351: los campos regionales son NOT NULL en la BD; el tipo lo exige
+ * también a lo que pase el test (un `null` no compila).
+ */
+type RegionalOverrides = {
+  currency?: string;
+  timeZone?: string;
+  locale?: string;
+  hourCycle?: string;
+};
+
 /** `data` de `prisma.location.create`: los valores del fixture más lo que pase el test. */
 export function locationData<T extends object>(
   regional: RegionalFixture,
-  overrides?: T,
+  overrides?: T & RegionalOverrides,
 ): RegionalFixture & T {
   return { ...regional, ...overrides } as RegionalFixture & T;
 }

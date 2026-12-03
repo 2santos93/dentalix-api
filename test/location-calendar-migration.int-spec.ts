@@ -34,6 +34,7 @@ import {
 
 const DX316 = '20261028170000_dx316_enums';
 const DEFAULT_MIGRATION = '20261028170300_dx316_location_calendar_default';
+const DX351 = '20270214140000_dx351_location_regional_close';
 const ROOT = join(__dirname, '..');
 const MONDAY_TO_FRIDAY = [1, 2, 3, 4, 5];
 
@@ -130,7 +131,9 @@ describe('DX-316 · migraciones del calendario de la sede (int)', () => {
       datasources: { db: { url: urlFor(db) } },
     });
     for (const sql of SEED) await target.$executeRawUnsafe(sql);
-    for (const name of all.filter((n) => n >= DX316)) copy(name);
+    // Hasta antes de DX-351: la siembra deja sedes con datos regionales NULL
+    // (fase 1 de G1), que DX-351 ya no admite.
+    for (const name of all.filter((n) => n >= DX316 && n < DX351)) copy(name);
     migrateDeploy(dir, urlFor(db));
   }, 240_000);
 
