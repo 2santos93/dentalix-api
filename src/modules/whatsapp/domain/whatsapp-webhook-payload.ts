@@ -18,6 +18,13 @@ export interface StatusEvent {
   at: Date | null;
   /** Código numérico del error del proveedor (solo `failed`). */
   errorCode: string | null;
+  /**
+   * DX-126-bis: `biz_opaque_callback_data`, el id de NUESTRA fila (UUID) que
+   * mandamos al enviar; null si no viene o no es un UUID.
+   */
+  callbackId: string | null;
+  /** Teléfono del destinatario (dígitos, sin `+`), si viene. */
+  recipientId: string | null;
 }
 
 export type InboundContent =
@@ -41,6 +48,7 @@ export interface MessageEvent {
 export type WebhookEvent = StatusEvent | MessageEvent;
 
 const MAX_ID = 200;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_TEXT = 4096;
 const PHONE_NUMBER_ID = /^[0-9]{5,30}$/;
 const STATUSES: readonly ProviderStatus[] = [
@@ -82,6 +90,8 @@ function statusEvent(phoneNumberId: string, raw: unknown): StatusEvent | null {
   if (!s || !id || !status) return null;
   const firstError = obj(arr(s.errors)[0]);
   const code = firstError?.code;
+  const callback = str(s.biz_opaque_callback_data, 512);
+  const recipient = str(s.recipient_id, 32);
   return {
     kind: 'STATUS',
     phoneNumberId,
@@ -94,6 +104,8 @@ function statusEvent(phoneNumberId: string, raw: unknown): StatusEvent | null {
       /^\d{1,10}$/.test(String(code))
         ? String(code)
         : null,
+    callbackId: callback && UUID.test(callback) ? callback.toLowerCase() : null,
+    recipientId: recipient && /^\d{6,20}$/.test(recipient) ? recipient : null,
   };
 }
 

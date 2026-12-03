@@ -16,7 +16,15 @@ import {
   REMINDER_CATCH_UP_MS,
   REMINDER_LOOKAHEAD_MS,
 } from '../../reminders/domain/reminder-window';
-import { MONTHLY_CAP_REASON } from '../domain/whatsapp-failure';
+import {
+  MONTHLY_CAP_REASON,
+  UNCONFIRMED_SEND_REASON,
+} from '../domain/whatsapp-failure';
+import {
+  loadMajorityReview,
+  loadNoticeResponsibles,
+  loadTenantMajorityAge,
+} from '../../patients/infrastructure/notices/notice-context';
 import { REMINDER_CATEGORY, sumCostsUsd } from '../domain/whatsapp-cost';
 import { sedeMonthRange } from '../domain/whatsapp-reminder-decision';
 import {
@@ -29,6 +37,7 @@ import type {
   LocationMonthStats,
   LocationWhatsappSettingsView,
   ReplyTarget,
+  StatusApplyInput,
   StatusApplyResult,
   StoredWhatsappChannel,
   WhatsappCandidate,
@@ -37,10 +46,13 @@ import type {
   WhatsappOutboundRow,
   WhatsappRepository,
   WhatsappSendContext,
+  WhatsappSkipRecordInput,
 } from '../domain/ports/whatsapp-repository.port';
 
 const HOUR_MS = 3_600_000;
 const TEMPLATE = 'appointment-reminder';
+/** DX-126-bis: lo que se ve en el registro cuando no había móvil al que enviar. */
+const NO_PHONE_MASK = '***';
 /** Una respuesta sin contexto se ata al último recordatorio de los 7 días. */
 const UNSOLICITED_REPLY_WINDOW_MS = 7 * 24 * HOUR_MS;
 
@@ -80,6 +92,7 @@ const OUTBOUND_SELECT = {
   confirmationId: true,
   attempts: true,
   payload: true,
+  sendingUntil: true,
 } as const satisfies Prisma.OutboundMessageSelect;
 
 function toRow(
@@ -92,6 +105,7 @@ function toRow(
     confirmationId: row.confirmationId,
     attempts: row.attempts,
     hasPayload: row.payload !== null,
+    sendingUntil: row.sendingUntil,
   };
 }
 
@@ -103,9 +117,20 @@ const STATUS_RANK: Partial<Record<OutboundMessageStatus, number>> = {
   READ: 3,
 };
 
+function targetStatus(
+  status: Exclude<ProviderStatus, 'failed'>,
+): OutboundMessageStatus {
+  return status === 'read'
+    ? 'READ'
+    : status === 'delivered'
+      ? 'DELIVERED'
+      : 'SENT';
+}
+
 /** Lo que cuenta para el tope: lo que salió o está saliendo. */
 const COUNTED_FOR_CAP: OutboundMessageStatus[] = [
   'PENDING',
+  'SENDING',
   'SENT',
   'DELIVERED',
   'READ',
@@ -142,8 +167,9 @@ export class PrismaWhatsappRepository implements WhatsappRepository {
    * Mismas ventanas que el email (reminder-window.ts), con las antelaciones
    * de WhatsApp de cada sede activa: un SELECT por ventana con sus cotas como
    * constantes (DX-225), unidos con UNION ALL. Solo los pacientes que pueden
-   * recibirlo (canal WHATSAPP, con opt-in, sin baja y con móvil E.164); el
-   * envío vuelve a revisarlo todo. Sin las citas de un lote importado cuyos
+   * recibirlo (canal WHATSAPP, con opt-in, sin baja y con móvil E.164 o,
+   * DX-126-bis, con un responsable que recibe avisos: va a su móvil o deja
+   * el motivo); el envío vuelve a revisarlo todo. Sin las citas de un lote importado cuyos
    * recordatorios no activó el ADMIN (DX-263).
    */
   dueCandidates(tenantId: string, now: Date): Promise<WhatsappCandidate[]> {
@@ -197,7 +223,12 @@ export class PrismaWhatsappRepository implements WhatsappRepository {
            AND p."contactChannel" = 'WHATSAPP'
            AND p."whatsappOptInAt" IS NOT NULL
            AND p."reminderOptOutAt" IS NULL
-           AND p."phoneE164" IS NOT NULL
+           AND (p."phoneE164" IS NOT NULL OR EXISTS (
+                 SELECT 1 FROM "patient_responsible_parties" r
+                  WHERE r."tenantId" = a."tenantId"
+                    AND r."patientId" = p."id"
+                    AND r."deletedAt" IS NULL
+                    AND r."receivesNotices"))
            AND (a."import_batch_id" IS NULL OR EXISTS (
                  SELECT 1 FROM "patient_import_batches" b
                   WHERE b."tenantId" = a."tenantId"
@@ -228,7 +259,10 @@ export class PrismaWhatsappRepository implements WhatsappRepository {
           locationId: true,
           patient: {
             select: {
+              id: true,
               firstName: true,
+              birthDate: true,
+              emergencyContactName: true,
               contactChannel: true,
               whatsappOptInAt: true,
               reminderOptOutAt: true,
@@ -246,13 +280,20 @@ export class PrismaWhatsappRepository implements WhatsappRepository {
         },
       });
       if (!appointment) return null;
-      const [settings, channel] = await Promise.all([
-        tx.locationWhatsappSettings.findFirst({
-          where: { locationId: appointment.locationId },
-          select: { enabled: true, leadHours: true, monthlyCap: true },
-        }),
-        tx.whatsappChannel.findFirst({ select: CHANNEL_SELECT }),
-      ]);
+      const patientId = appointment.patient.id;
+      const [settings, channel, responsibles, majorityReview, majorityAge] =
+        await Promise.all([
+          tx.locationWhatsappSettings.findFirst({
+            where: { locationId: appointment.locationId },
+            select: { enabled: true, leadHours: true, monthlyCap: true },
+          }),
+          tx.whatsappChannel.findFirst({ select: CHANNEL_SELECT }),
+          // DX-126-bis: la regla de destinatario de DX-203, con los móviles
+          // y la baja de WhatsApp de cada responsable.
+          loadNoticeResponsibles(tx, patientId, 'WHATSAPP'),
+          loadMajorityReview(tx, patientId),
+          loadTenantMajorityAge(tx, tenantId),
+        ]);
       const phone = parsePhone(appointment.patient.phoneE164, null);
       return {
         appointment: {
@@ -263,6 +304,16 @@ export class PrismaWhatsappRepository implements WhatsappRepository {
           locationId: appointment.locationId,
         },
         patientFirstName: appointment.patient.firstName,
+        notice: {
+          patient: {
+            firstName: appointment.patient.firstName,
+            birthDate: appointment.patient.birthDate,
+            emergencyContactName: appointment.patient.emergencyContactName,
+          },
+          responsibles,
+          majorityAge,
+          majorityReview,
+        },
         contact: {
           contactChannel: appointment.patient.contactChannel,
           whatsappOptInAt: appointment.patient.whatsappOptInAt,
@@ -351,6 +402,7 @@ export class PrismaWhatsappRepository implements WhatsappRepository {
           template: TEMPLATE,
           recipientMasked: input.recipientMasked,
           recipientHash: input.recipientHash,
+          recipientKind: input.recipientKind,
           appointmentId: input.appointmentId,
           locationId: input.locationId,
           reminderLeadHours: input.leadHours,
@@ -370,14 +422,31 @@ export class PrismaWhatsappRepository implements WhatsappRepository {
     });
   }
 
-  async loadPayload(outboundId: string): Promise<Buffer | null> {
-    const row = await this.prisma.runWithTenant((tx) =>
-      tx.outboundMessage.findFirst({
-        where: { id: outboundId, status: 'PENDING' },
-        select: { payload: true },
-      }),
+  /**
+   * DX-126-bis: el recordatorio que no salió deja su fila CANCELLED con el
+   * motivo y sin teléfono (el CHECK lo admite solo en CANCELLED). Si ya hay
+   * una para ese recordatorio, no se toca.
+   */
+  async recordSkipped(input: WhatsappSkipRecordInput): Promise<boolean> {
+    const tenantId = this.tenantContext.requireTenantId();
+    const rows = await this.prisma.runWithTenant(
+      (tx) =>
+        tx.$queryRaw<{ id: string }[]>`
+        INSERT INTO "outbound_messages"
+          ("id", "tenantId", "channel", "template", "recipientMasked",
+           "recipientKind", "status", "lastError", "appointmentId",
+           "locationId", "reminderLeadHours", "reminderStart", "updatedAt")
+        VALUES (${input.id}::uuid, ${tenantId}::uuid, 'WHATSAPP', ${TEMPLATE},
+                ${NO_PHONE_MASK}, ${input.recipientKind}::"OutboundRecipientKind",
+                'CANCELLED', ${input.reason.slice(0, 200)},
+                ${input.appointmentId}::uuid, ${input.locationId}::uuid,
+                ${input.leadHours}, ${utc(input.start)}, now())
+        ON CONFLICT ("tenantId", "appointmentId", "reminderLeadHours", "reminderStart")
+          WHERE "channel" = 'WHATSAPP'
+        DO NOTHING
+        RETURNING "id"`,
     );
-    return row?.payload ? Buffer.from(row.payload) : null;
+    return rows.length > 0;
   }
 
   async attachConfirmation(
@@ -392,6 +461,30 @@ export class PrismaWhatsappRepository implements WhatsappRepository {
     );
   }
 
+  /**
+   * DX-126-bis, el candado de envío: UN UPDATE condicional (WHERE status =
+   * 'PENDING'). Con dos workers a la vez, Postgres serializa las dos
+   * escrituras sobre la fila: el segundo espera, relee la fila (ya SENDING),
+   * no cumple el WHERE y no actualiza nada. Solo quien gana recibe el
+   * payload y llama al proveedor.
+   */
+  async beginSend(outboundId: string, until: Date): Promise<Buffer | null> {
+    const rows = await this.prisma.runWithTenant(
+      (tx) =>
+        tx.$queryRaw<{ payload: Uint8Array | null }[]>`
+        UPDATE "outbound_messages"
+           SET "status" = 'SENDING', "sendingUntil" = ${utc(until)},
+               "updatedAt" = now()
+         WHERE "id" = ${outboundId}::uuid
+           AND "channel" = 'WHATSAPP'
+           AND "status" = 'PENDING'
+           AND "payload" IS NOT NULL
+        RETURNING "payload"`,
+    );
+    const payload = rows[0]?.payload;
+    return payload ? Buffer.from(payload) : null;
+  }
+
   async markSent(
     outboundId: string,
     providerMessageId: string,
@@ -399,10 +492,11 @@ export class PrismaWhatsappRepository implements WhatsappRepository {
   ): Promise<void> {
     await this.prisma.runWithTenant((tx) =>
       tx.outboundMessage.updateMany({
-        where: { id: outboundId, status: 'PENDING' },
+        where: { id: outboundId, status: 'SENDING' },
         data: {
           status: 'SENT',
           sentAt: now,
+          sendingUntil: null,
           providerMessageId,
           payload: null,
           lastError: null,
@@ -410,6 +504,59 @@ export class PrismaWhatsappRepository implements WhatsappRepository {
         },
       }),
     );
+  }
+
+  async releaseSend(outboundId: string, reason: string): Promise<void> {
+    await this.prisma.runWithTenant((tx) =>
+      tx.outboundMessage.updateMany({
+        where: { id: outboundId, status: 'SENDING' },
+        data: {
+          status: 'PENDING',
+          sendingUntil: null,
+          attempts: { increment: 1 },
+          lastError: reason.slice(0, 200),
+        },
+      }),
+    );
+  }
+
+  async failSend(outboundId: string, reason: string, now: Date): Promise<void> {
+    await this.prisma.runWithTenant((tx) =>
+      tx.outboundMessage.updateMany({
+        where: { id: outboundId, status: 'SENDING' },
+        data: {
+          status: 'FAILED',
+          failedAt: now,
+          sendingUntil: null,
+          payload: null,
+          attempts: { increment: 1 },
+          lastError: reason.slice(0, 200),
+        },
+      }),
+    );
+  }
+
+  async expireSending(now: Date, tenantId?: string): Promise<number> {
+    const expire = (tx: Prisma.TransactionClient) =>
+      tx.outboundMessage.updateMany({
+        where: {
+          channel: 'WHATSAPP',
+          status: 'SENDING',
+          sendingUntil: { lte: now },
+        },
+        data: {
+          status: 'FAILED',
+          failedAt: now,
+          sendingUntil: null,
+          payload: null,
+          attempts: { increment: 1 },
+          lastError: UNCONFIRMED_SEND_REASON,
+        },
+      });
+    const { count } = tenantId
+      ? await this.prisma.runWithTenant(tenantId, expire)
+      : await this.prisma.runWithTenant(expire);
+    return count;
   }
 
   async cancelPending(outboundId: string, reason: string): Promise<void> {
@@ -659,6 +806,20 @@ export class PrismaWhatsappRepository implements WhatsappRepository {
           rows.find((r) => r.status === s)?._sum.costEstimateUsd ?? null;
         const read = count('READ');
         const delivered = count('DELIVERED') + read;
+        // DX-126-bis: CANCELLED es el tope O la revisión antes de enviar
+        // (cita cancelada, responsable sin móvil...): se cuentan aparte.
+        const capped =
+          count('CANCELLED') === 0
+            ? 0
+            : await tx.outboundMessage.count({
+                where: {
+                  channel: 'WHATSAPP',
+                  locationId: l.id,
+                  status: 'CANCELLED',
+                  lastError: MONTHLY_CAP_REASON,
+                  createdAt: { gte: range.from, lt: range.to },
+                },
+              });
         out.push({
           locationId: l.id,
           locationName: l.name,
@@ -667,8 +828,9 @@ export class PrismaWhatsappRepository implements WhatsappRepository {
           delivered,
           read,
           failed: count('FAILED'),
-          capped: count('CANCELLED'),
-          pending: count('PENDING'),
+          capped,
+          skipped: count('CANCELLED') - capped,
+          pending: count('PENDING') + count('SENDING'),
           estimatedCostUsd: sumCostsUsd([
             cost('SENT'),
             cost('DELIVERED'),
@@ -714,19 +876,21 @@ export class PrismaWhatsappRepository implements WhatsappRepository {
    * Estado del proveedor por wamid, bajo la clínica ya resuelta. Solo avanza
    * (SENT → DELIVERED → READ): un «delivered» repetido o que llega después
    * de «read» no cambia nada. «failed» solo desde SENT (Meta no lo entregó).
+   *
+   * DX-126-bis: un wamid que no conocemos pero que trae nuestro id de fila
+   * (`biz_opaque_callback_data`) es un envío cuyo resultado no supimos: la
+   * fila sigue SENDING o ya quedó FAILED «envío sin confirmar». El webhook
+   * lo decide (ADOPTED): guarda el wamid y el estado. Si trae el teléfono,
+   * tiene que ser el de la fila.
    */
-  applyStatus(
-    providerMessageId: string,
-    status: ProviderStatus,
-    at: Date,
-    failureReason: string | null,
-  ): Promise<StatusApplyResult> {
+  applyStatus(input: StatusApplyInput): Promise<StatusApplyResult> {
+    const { providerMessageId, status, at, failureReason } = input;
     return this.prisma.runWithTenant(async (tx) => {
       const row = await tx.outboundMessage.findFirst({
         where: { providerMessageId },
         select: { id: true, status: true },
       });
-      if (!row) return 'UNKNOWN';
+      if (!row) return this.adoptUnconfirmed(tx, input);
       if (status === 'failed') {
         const { count } = await tx.outboundMessage.updateMany({
           where: { id: row.id, status: 'SENT' },
@@ -741,12 +905,7 @@ export class PrismaWhatsappRepository implements WhatsappRepository {
         });
         return count > 0 ? 'UPDATED' : 'UNCHANGED';
       }
-      const target: OutboundMessageStatus =
-        status === 'read'
-          ? 'READ'
-          : status === 'delivered'
-            ? 'DELIVERED'
-            : 'SENT';
+      const target = targetStatus(status);
       const from = STATUS_RANK[row.status];
       if (from === undefined || from === 0 || from >= STATUS_RANK[target]!) {
         return 'UNCHANGED';
@@ -768,6 +927,52 @@ export class PrismaWhatsappRepository implements WhatsappRepository {
       });
       return count > 0 ? 'UPDATED' : 'UNCHANGED';
     });
+  }
+
+  private async adoptUnconfirmed(
+    tx: Prisma.TransactionClient,
+    input: StatusApplyInput,
+  ): Promise<StatusApplyResult> {
+    if (!input.callbackId) return 'UNKNOWN';
+    const { count } = await tx.outboundMessage.updateMany({
+      where: {
+        id: input.callbackId,
+        channel: 'WHATSAPP',
+        providerMessageId: null,
+        ...(input.recipientHash ? { recipientHash: input.recipientHash } : {}),
+        OR: [
+          { status: 'SENDING' },
+          { status: 'FAILED', lastError: UNCONFIRMED_SEND_REASON },
+        ],
+      },
+      data:
+        input.status === 'failed'
+          ? {
+              status: 'FAILED',
+              providerMessageId: input.providerMessageId,
+              failedAt: input.at,
+              sentAt: null,
+              sendingUntil: null,
+              payload: null,
+              lastError: (
+                input.failureReason ?? 'WhatsApp no entregó el mensaje.'
+              ).slice(0, 200),
+            }
+          : {
+              status: targetStatus(input.status),
+              providerMessageId: input.providerMessageId,
+              sentAt: input.at,
+              failedAt: null,
+              sendingUntil: null,
+              payload: null,
+              lastError: null,
+              ...(input.status === 'delivered' || input.status === 'read'
+                ? { deliveredAt: input.at }
+                : {}),
+              ...(input.status === 'read' ? { readAt: input.at } : {}),
+            },
+    });
+    return count > 0 ? 'ADOPTED' : 'UNKNOWN';
   }
 
   async claimInbound(
@@ -810,6 +1015,8 @@ export class PrismaWhatsappRepository implements WhatsappRepository {
       id: true,
       appointmentId: true,
       confirmationId: true,
+      recipientKind: true,
+      appointment: { select: { patientId: true } },
     } as const;
     const row = await this.prisma.runWithTenant(async (tx) => {
       if (contextId) {
@@ -837,6 +1044,8 @@ export class PrismaWhatsappRepository implements WhatsappRepository {
       outboundMessageId: row.id,
       appointmentId: row.appointmentId,
       confirmationId: row.confirmationId,
+      patientId: row.appointment?.patientId ?? null,
+      recipientKind: row.recipientKind,
     };
   }
 

@@ -6,7 +6,42 @@ import {
   type SendResult,
   type TemplateMessage,
 } from '../domain/messaging-provider.port';
-import { NETWORK_FAILURE, failureReasonFor } from '../domain/whatsapp-failure';
+import {
+  NETWORK_FAILURE,
+  UNKNOWN_OUTCOME_REASON,
+  failureReasonFor,
+} from '../domain/whatsapp-failure';
+
+/**
+ * DX-126-bis: errores de red en los que la petición NO llegó a Meta (no se
+ * resolvió el nombre o nadie aceptó la conexión): reintentar no duplica. Un
+ * tiempo de espera o una conexión cortada a mitad sí pudieron llegar.
+ */
+const NOT_SENT_NETWORK_CODES = new Set([
+  'ECONNREFUSED',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'ENETUNREACH',
+  'EHOSTUNREACH',
+]);
+
+function networkErrorCode(error: unknown): string | null {
+  const cause =
+    error instanceof Error && typeof error.cause === 'object' && error.cause
+      ? (error.cause as { code?: unknown })
+      : null;
+  const code = cause?.code ?? (error as { code?: unknown } | null)?.code;
+  return typeof code === 'string' ? code : null;
+}
+
+function unknownOutcome(code: string): MessagingProviderError {
+  return new MessagingProviderError(
+    code,
+    UNKNOWN_OUTCOME_REASON,
+    false,
+    'UNKNOWN',
+  );
+}
 
 /** El cuerpo de `POST /{phone-number-id}/messages` para una plantilla. */
 export function metaTemplateBody(message: TemplateMessage): object {
@@ -34,6 +69,10 @@ export function metaTemplateBody(message: TemplateMessage): object {
         })),
       ],
     },
+    // DX-126-bis: Meta lo devuelve en los webhooks de estado.
+    ...(message.callbackData
+      ? { biz_opaque_callback_data: message.callbackData }
+      : {}),
   };
 }
 
@@ -83,12 +122,18 @@ export class MetaCloudApiProvider implements MessagingProvider {
       });
       status = res.status;
       body = await res.json().catch(() => null);
-    } catch {
-      throw new MessagingProviderError(
-        NETWORK_FAILURE.code,
-        NETWORK_FAILURE.reason,
-        false,
-      );
+    } catch (error) {
+      const code = networkErrorCode(error);
+      if (code && NOT_SENT_NETWORK_CODES.has(code)) {
+        throw new MessagingProviderError(
+          NETWORK_FAILURE.code,
+          NETWORK_FAILURE.reason,
+          false,
+        );
+      }
+      // Tiempo de espera, conexión cortada o cuerpo ilegible: pudo salir.
+      this.logger.warn({ event: 'whatsapp.provider_unknown', code });
+      throw unknownOutcome('TIMEOUT');
     }
     const root =
       typeof body === 'object' && body !== null
@@ -100,11 +145,8 @@ export class MetaCloudApiProvider implements MessagingProvider {
         : undefined;
       const id = typeof first?.id === 'string' ? first.id : null;
       if (id && id.length <= 200) return { providerMessageId: id };
-      throw new MessagingProviderError(
-        'NO_MESSAGE_ID',
-        'WhatsApp aceptó la petición pero no devolvió el id del mensaje; se reintentará.',
-        false,
-      );
+      // Aceptado sin id: salió (o saldrá). Nunca se reintenta.
+      throw unknownOutcome('NO_MESSAGE_ID');
     }
     const error =
       typeof root.error === 'object' && root.error !== null
@@ -115,8 +157,17 @@ export class MetaCloudApiProvider implements MessagingProvider {
       typeof rawCode === 'number' || typeof rawCode === 'string'
         ? String(rawCode)
         : null;
-    const failure =
-      code === null && status >= 500 ? NETWORK_FAILURE : failureReasonFor(code);
+    // Un 5xx de Meta no dice si el mensaje salió: no se reintenta.
+    if (status >= 500) {
+      this.logger.warn({
+        event: 'whatsapp.provider_error',
+        status,
+        code: code ?? 'HTTP_5XX',
+        outcome: 'UNKNOWN',
+      });
+      throw unknownOutcome(code ?? 'HTTP_5XX');
+    }
+    const failure = failureReasonFor(code);
     this.logger.warn({
       event: 'whatsapp.provider_error',
       status,
@@ -126,7 +177,7 @@ export class MetaCloudApiProvider implements MessagingProvider {
     throw new MessagingProviderError(
       failure.code,
       failure.reason,
-      failure.permanent && status < 500,
+      failure.permanent,
     );
   }
 }

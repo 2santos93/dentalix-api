@@ -62,12 +62,27 @@ export function failureReasonFor(code: string | null): FailureReason {
   };
 }
 
-/** Sin respuesta del proveedor (red, tiempo de espera, 5xx). */
+/** No se pudo ni conectar con el proveedor: el mensaje no salió. */
 export const NETWORK_FAILURE: FailureReason = {
   code: 'NETWORK',
   reason: 'No pudimos conectar con WhatsApp; se reintentará.',
   permanent: false,
 };
+
+/**
+ * DX-126-bis: el proveedor no contestó (tiempo de espera, conexión cortada,
+ * 5xx o 2xx sin id): el mensaje PUDO salir. No se reintenta.
+ */
+export const UNKNOWN_OUTCOME_REASON =
+  'WhatsApp no confirmó el envío; esperamos su aviso de estado y no se reintenta para no duplicarlo.';
+
+/**
+ * DX-126-bis: venció el plazo del envío sin que el proveedor ni su webhook
+ * lo confirmaran (p. ej. el worker murió a mitad). Queda FAILED con esto y
+ * NO se reenvía: un doble recordatorio al paciente es peor que uno perdido.
+ */
+export const UNCONFIRMED_SEND_REASON =
+  'Envío sin confirmar: no sabemos si WhatsApp lo entregó y no se reintentó para no enviarlo dos veces.';
 
 /** Tras el último intento, lo que queda en el registro. */
 export function finalFailureReason(reason: string): string {

@@ -33,12 +33,30 @@ export interface TemplateMessage {
   bodyParams: string[];
   /** Un botón quick-reply por payload, en el orden de la plantilla. */
   quickReplies: readonly QuickReplyPayload[];
+  /**
+   * DX-126-bis: dato opaco que el proveedor devuelve en los webhooks de
+   * estado (en Meta, `biz_opaque_callback_data`): el id de la fila de
+   * outbound_messages. Con él, un envío cuyo resultado no supimos (el worker
+   * murió o el proveedor no respondió) se reconoce por el webhook. No va en
+   * el payload cifrado: se pone al enviar.
+   */
+  callbackData?: string;
 }
 
 export interface SendResult {
   /** wamid del proveedor. */
   providerMessageId: string;
 }
+
+/**
+ * DX-126-bis: ¿sabemos que el proveedor NO envió el mensaje?
+ * - `REJECTED`: respondió con un error (4xx, 429) o no se pudo ni conectar:
+ *   el mensaje no salió y reintentar no duplica nada.
+ * - `UNKNOWN`: pudo salir (tiempo de espera agotado, conexión cortada a
+ *   mitad, 5xx, 2xx sin id). NUNCA se reintenta: lo decide el webhook de
+ *   estado o, al vencer el plazo, queda «envío sin confirmar».
+ */
+export type SendOutcome = 'REJECTED' | 'UNKNOWN';
 
 /**
  * Fallo del proveedor. `permanent` = reintentar no lo arregla (número no
@@ -51,6 +69,7 @@ export class MessagingProviderError extends Error {
     readonly code: string,
     readonly reason: string,
     readonly permanent: boolean,
+    readonly outcome: SendOutcome = 'REJECTED',
   ) {
     super(reason);
     this.name = 'MessagingProviderError';

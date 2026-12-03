@@ -59,6 +59,8 @@ describe('cuerpo del webhook de Meta (DX-126)', () => {
         status: 'delivered',
         at: new Date(1765900000 * 1000),
         errorCode: null,
+        callbackId: null,
+        recipientId: '584141234567',
       },
       {
         kind: 'STATUS',
@@ -67,7 +69,29 @@ describe('cuerpo del webhook de Meta (DX-126)', () => {
         status: 'failed',
         at: new Date(1765900001 * 1000),
         errorCode: '131026',
+        callbackId: null,
+        recipientId: null,
       },
+    ]);
+  });
+
+  it('DX-126-bis: lee biz_opaque_callback_data solo si es un UUID', () => {
+    const id = '0F8FAD5B-D9CB-469F-A165-70867728950E';
+    const events = parseWebhookEvents(
+      body({
+        statuses: [
+          { id: 'wamid.A', status: 'sent', biz_opaque_callback_data: id },
+          {
+            id: 'wamid.B',
+            status: 'sent',
+            biz_opaque_callback_data: "x' OR 1=1",
+          },
+        ],
+      }),
+    );
+    expect(events.map((e) => e.kind === 'STATUS' && e.callbackId)).toEqual([
+      id.toLowerCase(),
+      null,
     ]);
   });
 

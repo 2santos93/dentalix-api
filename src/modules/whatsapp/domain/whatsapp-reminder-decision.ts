@@ -1,4 +1,12 @@
-import type { AppointmentStatus, ContactChannel } from '@prisma/client';
+import type {
+  AppointmentStatus,
+  ContactChannel,
+  OutboundRecipientKind,
+} from '@prisma/client';
+import {
+  mobileNoticeRecipient,
+  type MobileNoticeRecipientInput,
+} from '../../patients/domain/communication/notice-recipient';
 import {
   REMINDER_CATCH_UP_MS,
   reminderDueAt,
@@ -12,6 +20,7 @@ import {
 /**
  * DX-126: por qué un recordatorio de WhatsApp no sale. Solo se registra en
  * el log (el envío no crea fila): el panel cuenta mensajes, no decisiones.
+ * DX-126-bis: salvo RESPONSIBLE_NO_MOBILE, que deja su fila con el motivo.
  */
 export type WhatsappSkipReason =
   | 'DELETED'
@@ -27,15 +36,65 @@ export type WhatsappSkipReason =
   | 'OPTED_OUT'
   | 'CHANNEL_NOT_WHATSAPP'
   | 'NO_OPT_IN'
-  | 'NO_MOBILE';
+  | 'NO_MOBILE'
+  /** DX-126-bis: menor con responsable de avisos, ninguno con móvil válido. */
+  | 'RESPONSIBLE_NO_MOBILE';
 
 /** Lo que decide si el paciente recibe el recordatorio por WhatsApp. */
 export interface WhatsappContact {
   contactChannel: ContactChannel;
   whatsappOptInAt: Date | null;
   reminderOptOutAt: Date | null;
-  /** E.164 del móvil si es válido y de tipo móvil; si no, null. */
+  /**
+   * E.164 del móvil AL QUE VA (el del paciente o, DX-126-bis, el de su
+   * responsable) si es válido y de tipo móvil; si no, null.
+   */
   mobileE164: string | null;
+  /** DX-126-bis: debía ir al responsable y ninguno tiene móvil válido. */
+  responsibleWithoutMobile?: boolean;
+}
+
+/** DX-126-bis: a quién y a qué móvil va el recordatorio por WhatsApp. */
+export interface WhatsappRecipient {
+  kind: OutboundRecipientKind;
+  mobileE164: string | null;
+  /** Menor cuyo responsable de avisos no tiene móvil válido: no sale. */
+  responsibleWithoutMobile: boolean;
+}
+
+/**
+ * DX-126-bis: el destinatario del recordatorio con la regla de DX-203 (la del
+ * email, ver `mobileNoticeRecipient`): un menor o un paciente sin móvil
+ * válido, al móvil del responsable que recibe avisos. Un menor cuyo
+ * responsable no tiene móvil válido NO lo recibe en su propio móvil (el
+ * email sí cae en el del menor saludando al responsable; un WhatsApp al
+ * teléfono de un niño no): no sale y queda el motivo. El canal, el
+ * consentimiento y la baja que cuentan son los del PACIENTE (los aplica
+ * `decideWhatsappReminder`); la baja del responsable que es paciente, la suya.
+ */
+export function whatsappRecipient(
+  input: MobileNoticeRecipientInput,
+): WhatsappRecipient {
+  const r = mobileNoticeRecipient(input);
+  if (r.kind === 'RESPONSIBLE') {
+    return {
+      kind: 'RESPONSIBLE',
+      mobileE164: r.mobileE164,
+      responsibleWithoutMobile: false,
+    };
+  }
+  if (r.kind === 'GUARDIAN') {
+    return {
+      kind: 'RESPONSIBLE',
+      mobileE164: null,
+      responsibleWithoutMobile: true,
+    };
+  }
+  return {
+    kind: 'PATIENT',
+    mobileE164: r.mobileE164,
+    responsibleWithoutMobile: false,
+  };
 }
 
 export interface WhatsappDecisionInput {
@@ -123,6 +182,9 @@ export function decideWhatsappReminder(
     return { action: 'SKIP', reason: 'CHANNEL_NOT_WHATSAPP' };
   }
   if (!contact.whatsappOptInAt) return { action: 'SKIP', reason: 'NO_OPT_IN' };
+  if (contact.responsibleWithoutMobile) {
+    return { action: 'SKIP', reason: 'RESPONSIBLE_NO_MOBILE' };
+  }
   if (!contact.mobileE164) return { action: 'SKIP', reason: 'NO_MOBILE' };
   return { action: 'SEND' };
 }

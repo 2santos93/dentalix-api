@@ -274,7 +274,13 @@ export class WhatsappLocationStatsDto {
   @ApiProperty({ description: 'No enviados por el tope mensual' })
   capped!: number;
 
-  @ApiProperty({ description: 'Pendientes de salir' })
+  @ApiProperty({
+    description:
+      'No enviados por la revisión antes de enviar (cita cancelada o reprogramada, responsable sin móvil válido...)',
+  })
+  skipped!: number;
+
+  @ApiProperty({ description: 'Pendientes de salir o saliendo' })
   pending!: number;
 
   @ApiProperty({

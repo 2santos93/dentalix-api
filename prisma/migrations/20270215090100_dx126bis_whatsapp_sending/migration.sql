@@ -15,7 +15,9 @@
 --   outbound_messages_whatsapp_check  igual que en DX-126, salvo que un
 --            recordatorio NO enviado (CANCELLED) puede no tener hash de
 --            teléfono: el responsable del menor sin móvil válido deja su fila
---            con el motivo y sin número.
+--            con el motivo y sin número. El NULL se trata aparte: con
+--            `NULL ~ '...'` el CHECK de DX-126 daba NULL y dejaba pasar una
+--            fila sin hash en cualquier estado.
 --   outbound_messages_whatsapp_sending_idx   el barrido de los envíos
 --            vencidos (solo filas SENDING: pocas y efímeras).
 --
@@ -58,7 +60,7 @@ ALTER TABLE "outbound_messages" ADD CONSTRAINT "outbound_messages_whatsapp_check
         AND "appointmentId" IS NOT NULL
         AND "reminderLeadHours" BETWEEN 1 AND 168
         AND "reminderStart" IS NOT NULL
-        AND ("recipientHash" ~ '^[0-9a-f]{64}$'
+        AND (("recipientHash" IS NOT NULL AND "recipientHash" ~ '^[0-9a-f]{64}$')
              OR ("recipientHash" IS NULL AND "status" = 'CANCELLED'))
         AND ("costCategory" IS NULL OR "costCategory" IN ('UTILITY'))
         AND ("costEstimateUsd" IS NULL OR "costEstimateUsd" >= 0))
