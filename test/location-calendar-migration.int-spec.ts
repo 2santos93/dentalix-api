@@ -14,7 +14,7 @@ import { TenantContextService } from '../src/shared/tenancy/tenant-context.servi
 import {
   REGIONAL_BERLIN_FIXTURE,
   REGIONAL_TOKYO_FIXTURE,
-  g1LocationInsert,
+  regionalLocationInsert,
   locationData,
 } from './support/location-fixtures';
 
@@ -304,7 +304,7 @@ describe('DX-316 · trigger y reglas de la BD del calendario de la sede (int)', 
   });
 
   it('a location inserted without the API (old replica) gets a Monday–Friday calendar', async () => {
-    const id = await g1LocationInsert(
+    const id = await regionalLocationInsert(
       raw,
       tenantA,
       'Sede de réplica antigua',
@@ -344,7 +344,7 @@ describe('DX-316 · trigger y reglas de la BD del calendario de la sede (int)', 
   });
 
   it('deleting a location (test cleanup) removes its calendar row', async () => {
-    const id = await g1LocationInsert(
+    const id = await regionalLocationInsert(
       raw,
       tenantA,
       'Sede que se borra',
@@ -365,7 +365,7 @@ describe('DX-316 · trigger y reglas de la BD del calendario de la sede (int)', 
         data: { name: 'Clínica DX-316 C', subdomain: SUBDOMAINS[2] },
       })
     ).id;
-    const id = await g1LocationInsert(
+    const id = await regionalLocationInsert(
       raw,
       tenantC,
       'Sede de la clínica que se borra',
@@ -392,7 +392,7 @@ describe('DX-316 · trigger y reglas de la BD del calendario de la sede (int)', 
   });
 
   it('a location with holidays cannot be hard-deleted', async () => {
-    const id = await g1LocationInsert(
+    const id = await regionalLocationInsert(
       raw,
       tenantA,
       'Sede con festivo',
@@ -505,7 +505,7 @@ describe('DX-316 · trigger y reglas de la BD del calendario de la sede (int)', 
         FROM "location_holidays"
        WHERE "locationId" = ${locationA}::uuid AND "date" = '2027-08-01'::date`;
     expect(holiday.drift).toBeLessThan(60);
-    const id = await g1LocationInsert(
+    const id = await regionalLocationInsert(
       raw,
       tenantA,
       'Sede para la hora de alta',
