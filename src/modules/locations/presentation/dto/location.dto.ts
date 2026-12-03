@@ -124,13 +124,13 @@ export class CreateLocationDto {
   @TextMaxLength(INPUT_CODE_MAX)
   locale?: string;
 
-  // Opcional SOLO en fase 1: la web de G1 no lo envía y la sede se crea con
-  // el reloj de la función de backfill. La web de G1-B lo envía siempre.
-  @ApiPropertyOptional({
+  // Obligatorio desde la fase 2 (G1-B §12, DX-351). Presencia y mensaje los
+  // comprueba el caso de uso, como los otros cuatro.
+  @ApiProperty({
     type: String,
     enum: [...HOUR_CYCLES],
     example: 'h23',
-    description: `${HOUR_CYCLE_DOC} Fase 1: sin él (forma de la web anterior) la sede se crea con el reloj que rellena la función de backfill; fase 2: obligatorio.`,
+    description: HOUR_CYCLE_DOC,
   })
   @IsOptional()
   @IsString({ message: REGIONAL_MESSAGES.hourCycleMissing })
@@ -360,35 +360,23 @@ export class LocationDto {
   })
   docTypeNames!: DocumentTypeNamesValuesDto;
   @ApiProperty() isActive!: boolean;
+  @ApiProperty({ type: String, description: CURRENCY_DOC })
+  currency!: string;
   @ApiProperty({
     type: String,
-    nullable: true,
-    description: `${CURRENCY_DOC} null = sede sin configurar (fase 1).`,
-  })
-  currency!: string | null;
-  @ApiProperty({
-    type: String,
-    nullable: true,
     example: 'Europe/Madrid',
-    description: `${TIME_ZONE_DOC} null = sede sin configurar (fase 1).`,
+    description: TIME_ZONE_DOC,
   })
-  timeZone!: string | null;
+  timeZone!: string;
+  @ApiProperty({ type: String, example: 'es-ES', description: LOCALE_DOC })
+  locale!: string;
   @ApiProperty({
     type: String,
-    nullable: true,
-    example: 'es-ES',
-    description: `${LOCALE_DOC} null = sede sin configurar (fase 1).`,
-  })
-  locale!: string | null;
-  @ApiProperty({
-    type: String,
-    // OpenAPI 3.0: con `enum`, `nullable` solo admite null si está en la lista.
-    enum: [...HOUR_CYCLES, null] as unknown as string[],
-    nullable: true,
+    enum: [...HOUR_CYCLES],
     example: 'h23',
-    description: `${HOUR_CYCLE_DOC} null = sede sin reloj (fase 1, réplica anterior aún sin barrer).`,
+    description: HOUR_CYCLE_DOC,
   })
-  hourCycle!: 'h12' | 'h23' | null;
+  hourCycle!: 'h12' | 'h23';
   @ApiProperty({
     type: String,
     format: 'date-time',

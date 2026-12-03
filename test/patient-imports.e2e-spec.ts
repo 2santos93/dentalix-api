@@ -18,6 +18,7 @@ import {
   seedMember,
 } from './support/e2e-fixtures';
 import { MISSING_FILE_MESSAGE } from '../src/modules/patient-imports/application/patient-imports.use-cases';
+import { UNSUPPORTED_LOCALE } from './support/location-fixtures';
 
 // DX-107 · Importación de pacientes desde CSV/XLSX en HTTP real: plantilla,
 // inspección, dry-run sin escribir, confirmación en segundo plano mientras la
@@ -679,10 +680,10 @@ describe('Importación de pacientes — /patient-imports (DX-107, e2e)', () => {
       expect((tooMany.body as { message: string }).message).toBe(
         'El archivo tiene más de 10,000 filas de pacientes. Divídelo en varios archivos.',
       );
-      // Sin reloj: 409 solo porque este texto lleva cifras (I4).
+      // Con un formato no soportado: 409 solo porque este texto lleva cifras (I4).
       await raw.location.update({
         where: { id: mainLocationId },
-        data: { hourCycle: null },
+        data: { locale: UNSUPPORTED_LOCALE },
       });
       const unclocked = await upload(
         '',
@@ -754,7 +755,7 @@ describe('Importación de pacientes — /patient-imports (DX-107, e2e)', () => {
       expect(await messageAt('fr-FR', 'h23')).toContain('más de 16 384 celdas');
       await raw.location.update({
         where: { id: mainLocationId },
-        data: { hourCycle: null },
+        data: { locale: UNSUPPORTED_LOCALE },
       });
       const unclocked = await send().expect(409);
       expect(unclocked.body).toMatchObject({

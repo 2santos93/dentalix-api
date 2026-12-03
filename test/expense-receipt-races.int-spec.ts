@@ -82,7 +82,7 @@ describeWithMinio(
         })
       ).id;
       await raw.locationSchedule.create({
-        data: { tenantId, locationId, timezone: 'Asia/Tokyo' },
+        data: { tenantId, locationId },
       });
     });
 
@@ -260,11 +260,7 @@ describeWithMinio(
           })
         ).id;
         await raw.locationSchedule.create({
-          data: {
-            tenantId,
-            locationId: previousDayLocation,
-            timezone: 'America/Los_Angeles',
-          },
+          data: { tenantId, locationId: previousDayLocation },
         });
       });
       it('PATCH solo sede no deja en el destino una factura futura, y conserva el gasto', async () => {

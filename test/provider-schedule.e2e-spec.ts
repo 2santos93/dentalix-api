@@ -14,7 +14,9 @@ import {
 import { PasswordService } from '../src/shared/crypto/password.service';
 import {
   REGIONAL_CARACAS_FIXTURE,
-  legacyLocationInsert,
+  UNKNOWN_TIME_ZONE,
+  UNSUPPORTED_LOCALE,
+  unconfiguredLocationInsert,
   locationBody,
 } from './support/location-fixtures';
 
@@ -225,7 +227,7 @@ describe('Horario de los profesionales por sede (e2e, DX-233)', () => {
       );
     });
 
-    it('DX-354: el solape sale en 12 h con una sede de la petición h12, y 409 si esa sede no tiene reloj', async () => {
+    it('DX-354: el solape sale en 12 h con una sede de la petición h12, y 409 si esa sede no tiene un formato soportado', async () => {
       const body = ROTATION();
       body.locations[1].ranges.push({
         weekday: 1,
@@ -249,7 +251,7 @@ describe('Horario de los profesionales por sede (e2e, DX-233)', () => {
         );
         await raw.location.update({
           where: { id: sedeB },
-          data: { hourCycle: null },
+          data: { locale: UNSUPPORTED_LOCALE },
         });
         const noClock = await putSchedule(body)
           .set('X-Location-Id', sedeB)
@@ -383,11 +385,11 @@ describe('Horario de los profesionales por sede (e2e, DX-233)', () => {
         );
 
       it('roster without locationId ignores an unconfigured location without ranges', async () => {
-        const legacy = await legacyLocationInsert(
+        const legacy = await unconfiguredLocationInsert(
           raw,
           clinic.tenantId,
-          'Réplica antigua',
-          REGIONAL_CARACAS_FIXTURE.country,
+          'Sin configurar',
+          REGIONAL_CARACAS_FIXTURE,
         );
         try {
           const res = await roster().expect(200);
@@ -403,9 +405,10 @@ describe('Horario de los profesionales por sede (e2e, DX-233)', () => {
       });
 
       it('roster with ranges at an unconfigured location is 409 LOCATION_TIMEZONE_REQUIRED', async () => {
-        // La Dra. X atiende los jueves en B: B sin zona no se puede omitir.
+        // La Dra. X atiende los jueves en B: B sin zona válida no se puede
+        // omitir.
         await raw.$executeRaw`
-          UPDATE "locations" SET "timeZone" = NULL WHERE "id" = ${sedeB}::uuid`;
+          UPDATE "locations" SET "timeZone" = ${UNKNOWN_TIME_ZONE} WHERE "id" = ${sedeB}::uuid`;
         try {
           const res = await roster().expect(409);
           expect(res.body).toMatchObject({

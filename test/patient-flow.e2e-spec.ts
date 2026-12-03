@@ -14,9 +14,10 @@ import {
   REGIONAL_BERLIN_FIXTURE,
   REGIONAL_CARACAS_FIXTURE,
   REGIONAL_NEW_YORK_FIXTURE,
-  g1LocationInsert,
-  legacyLocationInsert,
+  UNSUPPORTED_LOCALE,
   locationBody,
+  locationData,
+  unconfiguredLocationInsert,
 } from './support/location-fixtures';
 
 // DX-200 en HTTP real: flujo del paciente en la clínica. Recepción marca
@@ -643,13 +644,16 @@ describe('Flujo del paciente en la clínica (e2e, DX-200)', () => {
     });
   });
 
-  it('in-clinic for a location without hourCycle is 409 LOCATION_LOCALE_REQUIRED', async () => {
-    const g1 = await g1LocationInsert(
-      raw,
-      clinic.tenantId,
-      'Réplica G1 sin reloj',
-      REGIONAL_BERLIN_FIXTURE,
-    );
+  it('in-clinic for a location with an unsupported locale is 409 LOCATION_LOCALE_REQUIRED', async () => {
+    const g1 = (
+      await raw.location.create({
+        data: locationData(REGIONAL_BERLIN_FIXTURE, {
+          tenantId: clinic.tenantId,
+          name: 'Sede con formato no soportado',
+          locale: UNSUPPORTED_LOCALE,
+        }),
+      })
+    ).id;
     const res = await panel(clinic.adminToken, g1).expect(409);
     expect(res.body).toMatchObject({
       code: 'LOCATION_LOCALE_REQUIRED',
@@ -657,12 +661,12 @@ describe('Flujo del paciente en la clínica (e2e, DX-200)', () => {
         'Configura el formato regional y el reloj de la sede y vuelve a intentarlo.',
       locationId: g1,
     });
-    // Sin zona tampoco: gana el 409 de zona.
-    const legacy = await legacyLocationInsert(
+    // Con una zona no reconocida tampoco: gana el 409 de zona.
+    const legacy = await unconfiguredLocationInsert(
       raw,
       clinic.tenantId,
-      'Réplica antigua',
-      REGIONAL_CARACAS_FIXTURE.country,
+      'Sin configurar',
+      REGIONAL_CARACAS_FIXTURE,
     );
     const noZone = await panel(clinic.adminToken, legacy).expect(409);
     expect(noZone.body).toMatchObject({

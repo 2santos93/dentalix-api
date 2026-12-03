@@ -24,6 +24,7 @@ import {
   parseQuoteContent,
 } from '../src/modules/treatment-plans/domain/plan-quote';
 import {
+  UNSUPPORTED_LOCALE,
   REGIONAL_CARACAS_FIXTURE,
   locationBody,
   registerBody,
@@ -420,7 +421,7 @@ describe('Presupuesto imprimible y aceptación firmada — /patients/:id/treatme
       });
     });
 
-    it('DX-354: lleva el regional de la sede del request, no el de la principal; null sin reloj (200)', async () => {
+    it('DX-354: lleva el regional de la sede del request, no el de la principal; null con un formato no soportado (200)', async () => {
       const north = await raw.location.findUniqueOrThrow({
         where: { id: northLocationA },
         select: { timeZone: true, locale: true, hourCycle: true },
@@ -454,7 +455,7 @@ describe('Presupuesto imprimible y aceptación firmada — /patients/:id/treatme
         });
         await raw.location.update({
           where: { id: northLocationA },
-          data: { hourCycle: null },
+          data: { locale: UNSUPPORTED_LOCALE },
         });
         expect(await regionalAt(northLocationA)).toBeNull();
       } finally {

@@ -21,6 +21,7 @@ import { blockConflictMessage } from '../src/modules/schedule-blocks/domain/sche
 import { regionalFormat } from '../src/shared/format/regional-format';
 import { zonedStartOfDay } from '../src/shared/time/civil-day';
 import {
+  UNSUPPORTED_LOCALE,
   REGIONAL_CARACAS_FIXTURE,
   REGIONAL_NEW_YORK_FIXTURE,
 } from './support/location-fixtures';
@@ -797,7 +798,7 @@ describe('Bloqueos de agenda y pendientes por agendar (e2e, DX-122)', () => {
     const NEXT_THU = addDays(TUE, 9);
     /** Ajustes de la sede durante `run`; después, los de siempre. */
     async function withLocationSettings(
-      data: { locale: string; hourCycle: string | null },
+      data: { locale: string; hourCycle: string },
       run: () => Promise<void>,
     ) {
       const before = await raw.location.findUniqueOrThrow({
@@ -858,7 +859,7 @@ describe('Bloqueos de agenda y pendientes por agendar (e2e, DX-122)', () => {
       }
     });
 
-    it('block at a location without hourCycle is 409 LOCATION_LOCALE_REQUIRED', async () => {
+    it('block at a location with an unsupported locale is 409 LOCATION_LOCALE_REQUIRED', async () => {
       const created = await block(reception.token, {
         providerId: dentist2.userId,
         start: local(NEXT_WED, '09:00'),
@@ -867,7 +868,7 @@ describe('Bloqueos de agenda y pendientes por agendar (e2e, DX-122)', () => {
       }).expect(201);
       try {
         await withLocationSettings(
-          { locale: REGIONAL_NEW_YORK_FIXTURE.locale, hourCycle: null },
+          { locale: UNSUPPORTED_LOCALE, hourCycle: 'h12' },
           async () => {
             const rejected = await book(
               dentist2.userId,

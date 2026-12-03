@@ -19,6 +19,7 @@ import {
   type PayerType,
 } from '../src/modules/payers/domain/payer-type';
 import { CANCELLATION_FEE_MESSAGES } from '../src/modules/cancellation-fees/domain/cancellation-fee';
+import { UNKNOWN_TIME_ZONE } from './support/location-fixtures';
 
 // DX-291 (porción 2 de DX-279): la política en el enlace público con
 // aceptación al cancelar tarde, el cargo por inasistencia o cancelación
@@ -526,7 +527,7 @@ describe('Cargo por inasistencia y política en el enlace (DX-291)', () => {
     });
   });
 
-  it('GET …/cancellation-fee for an appointment at a location without time zone is 200 (DX-321)', async () => {
+  it('GET …/cancellation-fee for an appointment at a location with an unknown time zone is 200 (DX-321)', async () => {
     // Ningún cálculo del cargo depende del día: la sede sin zona no lo bloquea.
     const id = await appointment(-100, { status: 'NO_SHOW' });
     const { timeZone } = await raw.location.findUniqueOrThrow({
@@ -534,7 +535,7 @@ describe('Cargo por inasistencia y política en el enlace (DX-291)', () => {
       select: { timeZone: true },
     });
     await raw.$executeRaw`
-      UPDATE "locations" SET "timeZone" = NULL WHERE "id" = ${principal}::uuid`;
+      UPDATE "locations" SET "timeZone" = ${UNKNOWN_TIME_ZONE} WHERE "id" = ${principal}::uuid`;
     try {
       const view = (
         await admin().get(`/appointments/${id}/cancellation-fee`).expect(200)

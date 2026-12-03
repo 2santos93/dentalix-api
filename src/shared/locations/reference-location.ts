@@ -20,33 +20,15 @@ export function locationRequired(): ConflictException {
 }
 
 /**
- * 409 `LOCATION_CURRENCY_REQUIRED`: la sede no tiene moneda (fila sin barrer,
- * «sede sin configurar»). Nunca se sustituye por otra moneda.
- */
-export function locationCurrencyRequired(
-  locationId?: string,
-): ConflictException {
-  return new ConflictException({
-    statusCode: 409,
-    error: 'Conflict',
-    code: 'LOCATION_CURRENCY_REQUIRED',
-    message: 'Configura la moneda de la sede y vuelve a intentarlo.',
-    ...(locationId ? { locationId } : {}),
-  });
-}
-
-/**
- * Sede de referencia y sus datos regionales. `currency`, `locale` y
- * `hourCycle` pueden ser null en fase 1 (fila de una réplica antigua aún sin
- * barrer): quien los necesite responde su propio 409
- * (`LOCATION_CURRENCY_REQUIRED`; `requireLocationFormat(ref)` solo quien
- * formatea, G1-B I4), nunca otro valor.
+ * Sede de referencia y sus datos regionales (NOT NULL desde DX-351). El
+ * formato se comprueba solo al formatear (`requireLocationFormat(ref)`, G1-B
+ * I4): un locale que este runtime no soporta es 409 `LOCATION_LOCALE_REQUIRED`.
  */
 export interface ReferenceLocation {
   id: string;
   timeZone: string;
-  currency: string | null;
-  locale: string | null;
+  currency: string;
+  locale: string;
   hourCycle: HourCycle | null;
 }
 

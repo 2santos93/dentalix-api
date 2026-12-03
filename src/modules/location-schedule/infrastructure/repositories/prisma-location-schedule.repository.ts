@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../../shared/tenancy/tenant-context.service';
@@ -7,7 +7,6 @@ import {
   LocationHolidays,
   LocationScheduleRepository,
   ReplaceScheduleInput,
-  SCHEDULE_TIME_ZONE_MOVED,
 } from '../../domain/ports/location-schedule-repository.port';
 import type { LocationFormatSource } from '../../../../shared/locations/location-regional';
 import { BusinessHours } from '../../application/business-hours';
@@ -27,8 +26,7 @@ type ScheduleWithRanges = Prisma.LocationScheduleGetPayload<{
   include: typeof LIVE_RANGES;
 }>;
 
-/// G1 (R4): la zona del horario es la de su sede, nunca la columna legada
-/// `location_schedules.timezone` (R20: el código nuevo no la lee).
+/// G1 (R4): la zona del horario es la de su sede (`Location.timeZone`).
 function mapToBusinessHours(
   row: ScheduleWithRanges,
   timeZone: string,
@@ -142,24 +140,14 @@ export class PrismaLocationScheduleRepository implements LocationScheduleReposit
       // principal sin restricción): la misma en la que se agenda.
       const locationId = await this.tenantContext.writeLocationId(tx);
       // FOR NO KEY UPDATE: choca con el FOR UPDATE de un cambio de zona en curso
-      // (PATCH /locations/:id), así que aquí se lee la zona ya confirmada y la
-      // columna legada no vuelve a la anterior (R20).
+      // (PATCH /locations/:id), así que aquí se lee la zona ya confirmada.
       // DX-360: y con otro reemplazo del horario de la misma sede, que espera:
       // el antes de su evento es la semana que deja este.
-      const [location] = await tx.$queryRaw<
-        { id: string; timeZone: string | null }[]
-      >`
+      const [location] = await tx.$queryRaw<{ id: string; timeZone: string }[]>`
         SELECT l."id", l."timeZone"
           FROM "locations" l
          WHERE l."id" = ${locationId}::uuid AND l."tenantId" = ${tenantId}::uuid
            FOR NO KEY UPDATE`;
-      // R15: una web antigua manda la zona; solo vale si es la de la sede.
-      if (
-        input.legacyTimeZone !== undefined &&
-        input.legacyTimeZone.trim() !== location?.timeZone
-      ) {
-        throw new BadRequestException(SCHEDULE_TIME_ZONE_MOVED);
-      }
       const timeZone = requireLocationTimeZone(
         location ?? { id: locationId, timeZone: null },
       );
@@ -174,17 +162,12 @@ export class PrismaLocationScheduleRepository implements LocationScheduleReposit
         ? existing.id
         : (
             await tx.locationSchedule.create({
-              // R20: la columna legada nace igual a la zona de la sede.
-              data: { tenantId, locationId, timezone: timeZone },
+              data: { tenantId, locationId },
               select: { id: true },
             })
           ).id;
 
       if (existing) {
-        await tx.locationSchedule.update({
-          where: { id: scheduleId },
-          data: { timezone: timeZone },
-        });
         // Reemplazo completo de la semana: los tramos viejos se RETIRAN (borrado
         // blando) y se insertan los nuevos, todo en la misma transacción. No se
         // borran de verdad — así el horario que regía en cualquier fecha pasada

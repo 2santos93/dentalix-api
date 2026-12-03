@@ -11,15 +11,14 @@ import {
 } from './support/e2e-fixtures';
 import {
   REGIONAL_TOKYO_FIXTURE,
-  legacyLocationInsert,
+  unconfiguredLocationInsert,
   locationBody,
   REGIONAL_CARACAS_FIXTURE,
 } from './support/location-fixtures';
 
-// GLOBAL-G1 fase 1 (spec §3.4, R15, R20): la zona es un dato de la sede. El
-// PUT del horario ya no la guarda; una web antigua que aún la envía solo pasa
-// si es la de la sede. La columna legada del horario se mantiene igual a la
-// zona de la sede para las réplicas antiguas.
+// GLOBAL-G1 (spec §3.4, R15): la zona es un dato de la sede. El PUT del
+// horario no la guarda: desde la fase 2 (DX-351) `timezone` en el cuerpo es
+// siempre 400 y la columna legada del horario ya no existe.
 const raw = new PrismaClient<Prisma.PrismaClientOptions>({
   datasources: { db: { url: process.env.DIRECT_URL } },
 });
@@ -44,14 +43,6 @@ describe('Horario de la sede sin zona propia (e2e, G1)', () => {
       .set('Authorization', `Bearer ${clinic.adminToken}`);
     return locationId ? authed.set('X-Location-Id', locationId) : authed;
   };
-  const legacyZone = async (locationId: string) =>
-    (
-      await raw.locationSchedule.findFirstOrThrow({
-        where: { locationId, deletedAt: null },
-        select: { timezone: true },
-      })
-    ).timezone;
-
   beforeAll(async () => {
     app = await createE2eApp();
     await resetDatabase(raw);
@@ -77,20 +68,16 @@ describe('Horario de la sede sin zona propia (e2e, G1)', () => {
     expect(res.body).toEqual({ timezone: 'America/Caracas', ranges: WEEK });
   });
 
-  it("PUT schedule with the location's zone is 200 (old web)", async () => {
-    await as(api().put('/api/v1/locations/schedule'), mainId)
-      .send({ timezone: 'America/Caracas', ranges: [] })
-      .expect(200);
-  });
-
-  it('PUT schedule with another zone is 400 and changes nothing', async () => {
+  it('DX-351: PUT schedule with any timezone (even the location one) is 400 and changes nothing', async () => {
     await as(api().put('/api/v1/locations/schedule'), mainId)
       .send({ ranges: WEEK })
       .expect(200);
-    const res = await as(api().put('/api/v1/locations/schedule'), mainId)
-      .send({ timezone: 'Europe/Madrid', ranges: [] })
-      .expect(400);
-    expect((res.body as { message: string }).message).toBe(MOVED);
+    for (const timezone of ['America/Caracas', 'Europe/Madrid']) {
+      const res = await as(api().put('/api/v1/locations/schedule'), mainId)
+        .send({ timezone, ranges: [] })
+        .expect(400);
+      expect((res.body as { message: string }).message).toBe(MOVED);
+    }
     const after = await as(
       api().get('/api/v1/locations/schedule'),
       mainId,
@@ -106,45 +93,29 @@ describe('Horario de la sede sin zona propia (e2e, G1)', () => {
     ).toBe('America/Caracas');
   });
 
-  it('creating a location writes location_schedules.timezone equal to its zone', async () => {
+  it('GET schedule returns the location zone (DX-351: the legacy column is gone)', async () => {
     const res = await as(api().post('/api/v1/locations'))
       .send(locationBody(REGIONAL_TOKYO_FIXTURE, { name: 'Tokio' }))
       .expect(201);
     const tokyoId = (res.body as { id: string }).id;
-    expect(await legacyZone(tokyoId)).toBe('Asia/Tokyo');
-  });
-
-  it('GET schedule returns the location zone, never the legacy column', async () => {
-    const tokyoId = (
-      await raw.location.findFirstOrThrow({
-        where: { tenantId: clinic.tenantId, name: 'Tokio' },
-        select: { id: true },
-      })
-    ).id;
-    // Una réplica antigua (o un dato viejo) dejó otra zona en el horario.
-    await raw.locationSchedule.updateMany({
-      where: { locationId: tokyoId },
-      data: { timezone: 'America/Caracas' },
-    });
-    const res = await as(
+    const schedule = await as(
       api().get('/api/v1/locations/schedule'),
       tokyoId,
     ).expect(200);
-    expect((res.body as { timezone: string }).timezone).toBe('Asia/Tokyo');
-
-    // Guardar el horario vuelve a alinear la columna legada (R20).
-    await as(api().put('/api/v1/locations/schedule'), tokyoId)
-      .send({ ranges: WEEK })
-      .expect(200);
-    expect(await legacyZone(tokyoId)).toBe('Asia/Tokyo');
+    expect((schedule.body as { timezone: string }).timezone).toBe('Asia/Tokyo');
+    const [{ count }] = await raw.$queryRaw<{ count: bigint }[]>`
+      SELECT count(*) AS count FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'location_schedules'
+         AND column_name = 'timezone'`;
+    expect(Number(count)).toBe(0);
   });
 
-  it('una sede sin zona (réplica antigua sin barrer): el PUT es 409 LOCATION_TIMEZONE_REQUIRED, y con timezone 400', async () => {
-    const legacyId = await legacyLocationInsert(
+  it('una sede con una zona no reconocida: el PUT es 409 LOCATION_TIMEZONE_REQUIRED, y con timezone 400', async () => {
+    const legacyId = await unconfiguredLocationInsert(
       raw,
       clinic.tenantId,
-      'Antigua',
-      REGIONAL_CARACAS_FIXTURE.country,
+      'Sin configurar',
+      REGIONAL_CARACAS_FIXTURE,
     );
     const res = await as(api().put('/api/v1/locations/schedule'), legacyId)
       .send({ ranges: WEEK })

@@ -167,8 +167,6 @@ export class PrismaContingencyAgendaRepository implements ContingencyAgendaRepos
           tenantId,
           deletedAt: null,
           isActive: true,
-          timeZone: { not: null },
-          locale: { not: null },
         },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         select: {
@@ -179,12 +177,10 @@ export class PrismaContingencyAgendaRepository implements ContingencyAgendaRepos
         },
       }),
     );
-    // Sin zona válida o sin reloj no se puede pintar: el trabajo fallaría con
-    // el 409 de la sede. Se saltan hasta que el ADMIN la configure.
+    // Una zona que este runtime no reconoce no se puede pintar: el trabajo
+    // fallaría con el 409 de la sede. Se salta hasta que el ADMIN la cambie.
     return rows.flatMap((row) =>
-      row.timeZone !== null &&
-      isValidTimeZone(row.timeZone) &&
-      isHourCycle(row.hourCycle)
+      isValidTimeZone(row.timeZone) && isHourCycle(row.hourCycle)
         ? [
             {
               locationId: row.id,

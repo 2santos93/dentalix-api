@@ -47,13 +47,8 @@ export class PrismaPlanCurrencySource implements PlanCurrencySource {
           },
           select: { currency: true },
         });
-        const currencies = new Set<string>();
-        let unconfigured = false;
-        for (const l of locations) {
-          if (l.currency) currencies.add(l.currency);
-          else unconfigured = true;
-        }
-        return { kind: 'clinic', currencies: [...currencies], unconfigured };
+        const currencies = new Set(locations.map((l) => l.currency));
+        return { kind: 'clinic', currencies: [...currencies] };
       },
     );
   }

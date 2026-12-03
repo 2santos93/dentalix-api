@@ -98,13 +98,11 @@ describe('Tareas programadas iniciales (e2e, DX-085)', () => {
           cron: '* * * * *',
           job: 'payment-allocations.sweep',
         },
-        // GLOBAL-G1 fase 1: sedes que una réplica antigua dejó sin configurar.
-        {
-          name: 'locations.regional-backfill.every-5-min',
-          cron: '*/5 * * * *',
-          job: 'locations.regional-backfill',
-        },
       ]),
+    );
+    // DX-351: el barrido de sedes de la fase 1 de G1 ya no existe.
+    expect(schedules.map((s) => s.job)).not.toContain(
+      'locations.regional-backfill',
     );
   });
 
@@ -158,6 +156,11 @@ describe('Tareas programadas iniciales (e2e, DX-085)', () => {
         createdAt: ago(2 * DAY),
         expiresAt:
           kind === 'vencido' ? ago(60_000) : new Date(Date.now() + DAY),
+        locationCountry: 'VE',
+        locationCurrency: 'USD',
+        locationTimeZone: 'America/Caracas',
+        locationLocale: 'es-VE',
+        locationHourCycle: 'h23',
       })),
     });
 

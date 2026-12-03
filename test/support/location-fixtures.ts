@@ -173,29 +173,43 @@ export function legacyEnumRegionalSql(regional: RegionalFixture): {
 }
 
 /**
- * INSERT crudo de una sede sin datos regionales, como la de una réplica
- * anterior a G1; el país lo da quien llama (`updatedAt` no tiene default en
- * la BD; Prisma lo envía). Escribe "countryCode" (el trigger de DX-312 da la
- * columna antigua) y deja moneda, zona, formato y revisión en NULL. Devuelve
- * el id.
+ * DX-351: desde la fase 2 de G1 ninguna sede tiene moneda, zona, formato ni
+ * reloj NULL (NOT NULL en la BD). Los 409 de sede sin configurar siguen
+ * vivos para una zona que este runtime no reconoce
+ * (`LOCATION_TIMEZONE_REQUIRED`) y un locale que no soporta
+ * (`LOCATION_LOCALE_REQUIRED`): son los valores con los que se prueban.
  */
-export async function legacyLocationInsert(
+export const UNKNOWN_TIME_ZONE = 'Mars/Olympus';
+/** Etiqueta BCP 47 bien formada que `Intl` no soporta (ver arriba). */
+export const UNSUPPORTED_LOCALE = 'zz-ZZ';
+
+/**
+ * INSERT crudo de una sede «sin configurar» (DX-351): país, moneda y reloj
+ * del fixture, zona que el runtime no reconoce y locale que no soporta, sin
+ * revisar. Devuelve el id.
+ */
+export async function unconfiguredLocationInsert(
   prisma: Pick<PrismaClient, '$queryRaw'>,
   tenantId: string,
   name: string,
-  country: string,
+  regional: RegionalFixture,
 ): Promise<string> {
   const rows = await prisma.$queryRaw<{ id: string }[]>`
-    INSERT INTO "locations" ("id", "tenantId", "name", "countryCode", "updatedAt")
-    VALUES (gen_random_uuid(), ${tenantId}::uuid, ${name}, ${country}, now())
+    INSERT INTO "locations" ("id", "tenantId", "name", "countryCode", "currency",
+                             "timeZone", "locale", "hourCycle", "updatedAt")
+    VALUES (gen_random_uuid(), ${tenantId}::uuid, ${name}, ${regional.country},
+            ${regional.currency}, ${UNKNOWN_TIME_ZONE}, ${UNSUPPORTED_LOCALE},
+            ${regional.hourCycle}, now())
     RETURNING "id"`;
   return rows[0].id;
 }
 
 /**
- * INSERT crudo con moneda, zona y formato y SIN reloj: lo que hace una réplica
- * de G1 (anterior a G1-B) al crear una sede. Deja `hourCycle` en NULL y
- * `regionalSettingsReviewedAt` sin poner. Devuelve el id.
+ * INSERT crudo con moneda, zona y formato y SIN reloj: lo que hacía una
+ * réplica de G1 (anterior a G1-B) al crear una sede. Deja `hourCycle` en NULL
+ * y `regionalSettingsReviewedAt` sin poner. Solo para los int de migración
+ * sobre una BD desechable en una etapa anterior a DX-351 (después, el reloj
+ * es NOT NULL). Devuelve el id.
  */
 export async function g1LocationInsert(
   prisma: Pick<PrismaClient, '$queryRaw'>,
@@ -266,10 +280,7 @@ export async function legacyEnumG1LocationInsert(
   return rows[0].id;
 }
 
-/**
- * Cambia la zona de una sede dejando `location_schedules.timezone` igual
- * (doble escritura de fase 1, R20).
- */
+/** Cambia la zona de una sede (la única fuente de su zona, R4). */
 export async function setLocationZone(
   prisma: Pick<PrismaClient, '$executeRaw'>,
   tenantId: string,
@@ -279,7 +290,4 @@ export async function setLocationZone(
   await prisma.$executeRaw`
     UPDATE "locations" SET "timeZone" = ${zone}
     WHERE "id" = ${locationId}::uuid AND "tenantId" = ${tenantId}::uuid`;
-  await prisma.$executeRaw`
-    UPDATE "location_schedules" SET "timezone" = ${zone}
-    WHERE "locationId" = ${locationId}::uuid AND "tenantId" = ${tenantId}::uuid`;
 }

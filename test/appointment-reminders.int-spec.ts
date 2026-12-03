@@ -40,7 +40,7 @@ import { waitFor } from './support/wait-for';
 import {
   REGIONAL_CARACAS_FIXTURE,
   REGIONAL_TOKYO_FIXTURE,
-  g1LocationInsert,
+  UNSUPPORTED_LOCALE,
   locationData,
   type RegionalFixture,
 } from './support/location-fixtures';
@@ -1643,22 +1643,6 @@ describe('DX-026 · recordatorios automáticos por email (int)', () => {
       return { ...clinicA, locationId: location.id };
     }
 
-    /** Sede creada por una réplica de G1 (sin reloj), como la deja la migración antes del relleno. */
-    async function g1Site(name: string, backfill: boolean): Promise<Clinic> {
-      const locationId = await g1LocationInsert(
-        owner,
-        clinicA.tenantId,
-        name,
-        REGIONAL_TOKYO_FIXTURE,
-      );
-      if (backfill) {
-        // La función que llama la migración (y el barrido): el único relleno.
-        await owner.$queryRaw`
-          SELECT dx_g1b_backfill_location_hour_cycle(${clinicA.tenantId}::uuid)`;
-      }
-      return { ...clinicA, locationId };
-    }
-
     /** El envío del trabajo, bajo la clínica de la cita (sin la cola: sin barridos en medio). */
     async function send(site: Clinic, email: string): Promise<string> {
       await configure(site, [2]);
@@ -1708,13 +1692,17 @@ describe('DX-026 · recordatorios automáticos por email (int)', () => {
       expect(text).toContain('un cargo de JPY\u00a03,000.');
     });
 
-    it('reminder for a location without hourCycle is not sent', async () => {
-      const site = await g1Site('Sin reloj', false);
+    it('reminder for a location with an unsupported locale is not sent', async () => {
+      const site = await siteWith(
+        { ...REGIONAL_TOKYO_FIXTURE, locale: UNSUPPORTED_LOCALE },
+        'Sin formato',
+      );
       const error = await send(site, 'sinreloj@example.com').catch(
         (e: unknown) => e,
       );
-      // Mismo camino que una zona NULL: falla el intento (la cola reintenta)
-      // y no se reclama ni se encola nada; nunca sale con otro reloj.
+      // Mismo camino que una zona no reconocida: falla el intento (la cola
+      // reintenta) y no se reclama ni se encola nada; nunca sale con otro
+      // formato.
       expect(error).toBeInstanceOf(ConflictException);
       expect((error as ConflictException).getResponse()).toMatchObject({
         code: 'LOCATION_LOCALE_REQUIRED',
@@ -1728,14 +1716,8 @@ describe('DX-026 · recordatorios automáticos por email (int)', () => {
       expect(await reminderEmails(site.tenantId)).toBe(0);
     });
 
-    it('a location backfilled by the migration renders reminder times in 24 h (ruled change, DX-350)', async () => {
-      const site = await g1Site('Rellenada', true);
-      expect(
-        await owner.location.findUniqueOrThrow({
-          where: { id: site.locationId },
-          select: { hourCycle: true },
-        }),
-      ).toEqual({ hourCycle: 'h23' });
+    it('an h23 location renders reminder times in 24 h (DX-350)', async () => {
+      const site = await siteWith(REGIONAL_TOKYO_FIXTURE, 'Rellenada');
       await send(site, 'rellenada@example.com');
 
       const text = await mailTo('rellenada@example.com');
@@ -1743,8 +1725,8 @@ describe('DX-026 · recordatorios automáticos por email (int)', () => {
       expect(text).not.toContain('3:05 p. m.');
     });
 
-    it('policy email preview of a backfilled location is 24 h', async () => {
-      const site = await g1Site('Vista previa', true);
+    it('policy email preview of an h23 location is 24 h', async () => {
+      const site = await siteWith(REGIONAL_TOKYO_FIXTURE, 'Vista previa');
       // La vista previa pinta la cita de ejemplo 24 h después de `now`.
       const now = new Date(START.getTime() - 24 * HOUR);
       const rendered = await a

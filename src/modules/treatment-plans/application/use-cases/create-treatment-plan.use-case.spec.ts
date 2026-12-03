@@ -203,7 +203,6 @@ describe('CreateTreatmentPlanUseCase', () => {
       planCurrencySource({
         kind: 'clinic',
         currencies: ['VES', 'JPY'],
-        unconfigured: false,
       }),
     );
 
@@ -223,7 +222,6 @@ describe('CreateTreatmentPlanUseCase', () => {
       planCurrencySource({
         kind: 'clinic',
         currencies: ['JPY'],
-        unconfigured: false,
       }),
     );
 
@@ -232,45 +230,11 @@ describe('CreateTreatmentPlanUseCase', () => {
     expect(captured()?.currency).toBe('JPY');
   });
 
-  it('plan at a location with NULL currency is 409 LOCATION_CURRENCY_REQUIRED', async () => {
-    const { uc, captured } = makeUc(
-      planCurrencySource({
-        kind: 'location',
-        locationId: 'loc-9',
-        currency: null,
-      }),
-    );
-
-    const err = await uc.execute({ patientId: 'p1' }).catch((e: unknown) => e);
-
-    expect(err).toBeInstanceOf(ConflictException);
-    expect((err as ConflictException).getResponse()).toMatchObject({
-      code: 'LOCATION_CURRENCY_REQUIRED',
-      locationId: 'loc-9',
-    });
-    expect(captured()).toBeUndefined();
-  });
-
-  it('no location and an unconfigured sede is 409, never a guess', async () => {
-    const { uc } = makeUc(
-      planCurrencySource({
-        kind: 'clinic',
-        currencies: ['VES'],
-        unconfigured: true,
-      }),
-    );
-
-    await expect(uc.execute({ patientId: 'p1' })).rejects.toBeInstanceOf(
-      ConflictException,
-    );
-  });
-
   it('no location and no active sede is 409 LOCATION_REQUIRED', async () => {
     const { uc } = makeUc(
       planCurrencySource({
         kind: 'clinic',
         currencies: [],
-        unconfigured: false,
       }),
     );
 

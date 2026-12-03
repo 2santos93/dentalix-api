@@ -258,6 +258,7 @@ describe('CreateLocationUseCase', () => {
         currency: 'jpy',
         timeZone: 'Asia/Tokyo',
         locale: 'JA-jp',
+        hourCycle: 'h23',
       },
       AUDIT,
     );
@@ -312,23 +313,18 @@ describe('CreateLocationUseCase', () => {
     }
   });
 
-  it('G1-B fase 1: sin reloj y con los otros tres (web de G1) pasa hourCycle null al repositorio, nunca un valor inventado', async () => {
-    const create = jest.fn((input: Partial<Location>) =>
-      Promise.resolve(makeLocation(input)),
-    );
-    const { hourCycle: _omitted, ...g1Body } = NEW_YORK;
-    await createUseCase(makeRepo({ create })).execute(
-      {
-        name: 'Web G1',
-        ...g1Body,
-        currency: 'EUR',
-      },
-      AUDIT,
-    );
-    expect(create).toHaveBeenCalledWith(
-      expect.objectContaining({ locale: 'en-US', hourCycle: null }),
-      AUDIT,
-    );
+  it('DX-351: sin reloj es 400 con su campo y no crea nada', async () => {
+    const create = jest.fn();
+    const { hourCycle: _omitted, ...withoutClock } = NEW_YORK;
+    const error = await createUseCase(makeRepo({ create }))
+      .execute({ name: 'Sin reloj', ...withoutClock, currency: 'EUR' }, AUDIT)
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(BadRequestException);
+    expect((error as BadRequestException).getResponse()).toMatchObject({
+      message: 'Elige el reloj de la sede: 12 h o 24 h.',
+      field: 'hourCycle',
+    });
+    expect(create).not.toHaveBeenCalled();
   });
 
   it('G1-B: un reloj inválido es 400 con su mensaje y su campo, y no crea nada', async () => {
@@ -487,6 +483,7 @@ describe('país de la sede (DX-013)', () => {
         currency: 'EUR',
         timeZone: 'Europe/Madrid',
         locale: 'es-ES',
+        hourCycle: 'h23',
       },
       AUDIT,
     );
@@ -795,35 +792,6 @@ describe('teléfono de la sede (DX-222)', () => {
       expect(probe).not.toHaveBeenCalled();
     });
 
-    it('rellenar un NULL no es un cambio: ni caja ni confirmación, y queda revisada', async () => {
-      const written: object[] = [];
-      const uc = updateUseCase(
-        regionalRepo({
-          current: { currency: null, timeZone: null, locale: null },
-          openCash: true,
-          history: true,
-          written,
-        }),
-      );
-      await uc.execute(
-        'loc-1',
-        {
-          currency: 'VES',
-          timeZone: 'America/Caracas',
-          locale: 'es-VE',
-        },
-        AUDIT,
-      );
-      expect(written).toEqual([
-        {
-          currency: 'VES',
-          timeZone: 'America/Caracas',
-          locale: 'es-VE',
-          reviewed: true,
-        },
-      ]);
-    });
-
     it('confirmRegionalSettings sin cambios marca revisada y no escribe valores', async () => {
       const written: object[] = [];
       const uc = updateUseCase(regionalRepo({ written }));
@@ -835,38 +803,6 @@ describe('teléfono de la sede (DX-222)', () => {
           locale: undefined,
           reviewed: true,
         },
-      ]);
-    });
-
-    it('confirmar una sede con algún campo NULL es 400 con el primero que falta y no escribe', async () => {
-      const written: object[] = [];
-      const uc = updateUseCase(
-        regionalRepo({
-          written,
-          current: { currency: 'VES', timeZone: null, locale: null },
-        }),
-      );
-      await expect(
-        uc.execute('loc-1', { confirmRegionalSettings: true }, AUDIT),
-      ).rejects.toMatchObject({
-        response: {
-          field: 'timeZone',
-          message:
-            'La sede tiene que tener moneda, zona horaria, formato regional y reloj.',
-        },
-      });
-      // Rellenando lo que falta sí se confirma.
-      await uc.execute(
-        'loc-1',
-        {
-          timeZone: 'Asia/Tokyo',
-          locale: 'ja-JP',
-          confirmRegionalSettings: true,
-        },
-        AUDIT,
-      );
-      expect(written).toEqual([
-        expect.objectContaining({ timeZone: 'Asia/Tokyo', reviewed: true }),
       ]);
     });
 
@@ -1035,11 +971,11 @@ describe('teléfono de la sede (DX-222)', () => {
       });
     });
 
-    it('rellenar un reloj NULL no pide confirmación y queda revisada', async () => {
+    it('cambiar el reloj no pide confirmación ni mira la caja, y queda revisada', async () => {
       const written: object[] = [];
       const uc = updateUseCase(
         regionalRepo({
-          current: { hourCycle: null },
+          current: { hourCycle: 'h23' },
           openCash: true,
           history: true,
           written,
@@ -1048,19 +984,6 @@ describe('teléfono de la sede (DX-222)', () => {
       await uc.execute('loc-1', { hourCycle: 'h12' }, AUDIT);
       expect(written).toEqual([
         expect.objectContaining({ hourCycle: 'h12', reviewed: true }),
-      ]);
-    });
-
-    it('G1 web confirming D5 on a location without clock is 200', async () => {
-      // M6: en fase 1 el reloj no entra en «revisar exige campos completos»;
-      // una web de G1 no puede enviarlo y la función lo rellena.
-      const written: object[] = [];
-      const uc = updateUseCase(
-        regionalRepo({ current: { hourCycle: null }, written }),
-      );
-      await uc.execute('loc-1', { confirmRegionalSettings: true }, AUDIT);
-      expect(written).toEqual([
-        expect.objectContaining({ hourCycle: undefined, reviewed: true }),
       ]);
     });
 

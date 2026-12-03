@@ -170,7 +170,7 @@ describe('salida de caja frente al cierre de su caja (int, DX-274)', () => {
       })
     ).id;
     await raw.locationSchedule.create({
-      data: { tenantId, locationId, timezone: 'Asia/Tokyo' },
+      data: { tenantId, locationId },
     });
   });
 

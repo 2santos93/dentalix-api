@@ -32,13 +32,15 @@ describe('validateRegionalSettings (G1)', () => {
     ).resolves.toEqual({ ...valid, hourCycle: 'h12' });
   });
 
-  // G1-B fase 1 (spec §4.1, §4.3): la web de G1 no envía el reloj; lo
-  // rellena la función de backfill, nunca este validador.
-  it('sin reloj (forma de la web de G1) devuelve hourCycle null, sin inventarlo', async () => {
+  // DX-351 (G1-B §12): el reloj es obligatorio; nunca se inventa uno.
+  it('sin reloj (ausente o null) es el error del reloj', async () => {
     for (const hourCycle of [undefined, null]) {
       await expect(
         validateRegionalSettings({ ...valid, hourCycle }, currencies),
-      ).resolves.toEqual({ ...valid, hourCycle: null });
+      ).resolves.toEqual({
+        field: 'hourCycle',
+        message: 'Elige el reloj de la sede: 12 h o 24 h.',
+      });
     }
   });
 

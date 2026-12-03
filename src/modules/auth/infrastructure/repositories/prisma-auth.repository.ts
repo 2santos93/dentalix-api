@@ -1,5 +1,5 @@
 import { seedInitialPaymentMethods } from '../../../payment-methods/infrastructure/prisma-payment-method.repository';
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { NEW_CLINIC_REQUIRES_ADMIN_MFA } from '../../domain/user-mfa';
 import { writeAuditEvent } from '../../../audit/infrastructure/prisma-audit-event.repository';
 import { clinicRegisteredAuditEvent } from '../../domain/registration-audit';
@@ -33,8 +33,6 @@ import {
 
 @Injectable()
 export class PrismaAuthRepository implements AuthRepository {
-  private readonly logger = new Logger('Auth');
-
   constructor(
     private readonly prisma: PrismaService,
     @Inject(CLINICAL_RETENTION_CONFIG)
@@ -138,12 +136,7 @@ export class PrismaAuthRepository implements AuthRepository {
       );
       // La sede nace con un horario de atención por defecto (editable en
       // /settings/horarios). En la misma tx para que no pueda quedar a medias.
-      await seedDefaultBusinessHours(
-        tx,
-        tenant.id,
-        location.id,
-        location.timeZone,
-      );
+      await seedDefaultBusinessHours(tx, tenant.id, location.id);
       // La clínica arranca con el catálogo semilla de procedimientos y
       // diagnósticos. Va DENTRO de la misma tx (tras setear el GUC de tenant)
       // para que el WITH CHECK de RLS acepte las filas del tenant recién creado.
@@ -176,16 +169,14 @@ export class PrismaAuthRepository implements AuthRepository {
   }
 
   /**
-   * G1: la «Sede principal» con país, moneda, zona y formato del registro, ya
-   * revisada (R11). G1-B fase 1 (spec §4.3): el reloj del registro se escribe
-   * si viene. Sin él (web o réplica de G1) lo pone
-   * `dx_g1b_backfill_location_hour_cycle` en esta misma transacción.
+   * G1: la «Sede principal» con país, moneda, zona, formato y reloj del
+   * registro, ya revisada (R11).
    */
   private async createMainLocation(
     tx: Prisma.TransactionClient,
     tenantId: string,
     settings: ClinicLocationSettings,
-  ): Promise<{ id: string; timeZone: string }> {
+  ): Promise<{ id: string }> {
     const location = await tx.location.create({
       data: {
         tenantId,
@@ -198,24 +189,7 @@ export class PrismaAuthRepository implements AuthRepository {
       },
       select: { id: true },
     });
-    if (settings.hourCycle === null) {
-      await this.backfillHourCycle(tx, tenantId, location.id);
-    }
-    return { id: location.id, timeZone: settings.timeZone };
-  }
-
-  /** G1-B fase 1: el único que rellena un reloj NULL (R5). Desaparece en fase 2. */
-  private async backfillHourCycle(
-    tx: Prisma.TransactionClient,
-    tenantId: string,
-    locationId: string,
-  ): Promise<void> {
-    await tx.$queryRaw`SELECT public.dx_g1b_backfill_location_hour_cycle(${tenantId}::uuid)`;
-    this.logger.log({
-      event: 'registration.location_hour_cycle_backfilled',
-      tenantId,
-      locationId,
-    });
+    return { id: location.id };
   }
 
   async findMembership(

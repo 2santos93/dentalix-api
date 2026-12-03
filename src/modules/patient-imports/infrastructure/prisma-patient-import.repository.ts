@@ -259,10 +259,10 @@ export interface BatchLocation {
   /** Región con la que se leen los teléfonos sin «+» (DX-329); null: ninguna. */
   defaultPhoneRegion: PhoneRegion | null;
   timeZone: string;
-  currency: string | null;
+  currency: string;
   /** Formato y reloj en crudo: los pide quien pinta un mensaje (G1-B, I4). */
-  locale: string | null;
-  hourCycle: string | null;
+  locale: string;
+  hourCycle: string;
 }
 
 /** Formato y reloj de una sede, en crudo (G1-B): para `requireLocationFormat`. */

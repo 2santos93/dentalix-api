@@ -17,6 +17,7 @@ import { registerVerified } from './support/register-verified';
 import { resetDatabase } from './support/e2e-fixtures';
 import {
   REGIONAL_CARACAS_FIXTURE,
+  UNKNOWN_TIME_ZONE,
   registerBody,
 } from './support/location-fixtures';
 import { PLAN_QUOTE_CLOCK } from '../src/modules/treatment-plans/application/use-cases/plan-quote.use-cases';
@@ -430,7 +431,7 @@ describe('Validez del presupuesto (e2e, DX-379 porción A)', () => {
       }
     });
 
-    it('M-1: presentar desde una sede sin zona horaria da 409 LOCATION_TIMEZONE_REQUIRED y el plan no cambia', async () => {
+    it('M-1: presentar desde una sede con una zona no reconocida da 409 LOCATION_TIMEZONE_REQUIRED y el plan no cambia', async () => {
       const planId = await draftPlan();
       const location = await raw.location.findFirstOrThrow({
         where: { tenantId: clinicA.tenantId, deletedAt: null },
@@ -439,7 +440,7 @@ describe('Validez del presupuesto (e2e, DX-379 porción A)', () => {
       });
       await raw.location.update({
         where: { id: location.id },
-        data: { timeZone: null },
+        data: { timeZone: UNKNOWN_TIME_ZONE },
       });
       try {
         const res = await as(clinicA)

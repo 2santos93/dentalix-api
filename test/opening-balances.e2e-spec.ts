@@ -5,6 +5,7 @@ import { App } from 'supertest/types';
 import { JobWorker } from '../src/modules/jobs/application/job-worker.service';
 import { createE2eApp } from './support/create-e2e-app';
 import {
+  UNSUPPORTED_LOCALE,
   REGIONAL_BERLIN_FIXTURE,
   REGIONAL_TOKYO_FIXTURE,
   locationData,
@@ -596,12 +597,13 @@ describe('Saldo migrado — hoja de saldos del importador (DX-262, e2e)', () => 
       /^El abono supera lo pendiente del saldo migrado: quedan VES\s150\.000,00\.$/,
     );
     // G1-B (R12): el importe va en el formato de la sede del saldo, no en el
-    // de la sede donde se cobra (otra, de-DE y sin reloj: no se le pide).
+    // de la sede donde se cobra (otra, con un formato no soportado: no se le
+    // pide).
     const berlin = await raw.location.create({
       data: locationData(REGIONAL_BERLIN_FIXTURE, {
         tenantId: a.tenantId,
         name: 'Sede Berlín DX350',
-        hourCycle: null,
+        locale: UNSUPPORTED_LOCALE,
       }),
     });
     const elsewhere = await as(

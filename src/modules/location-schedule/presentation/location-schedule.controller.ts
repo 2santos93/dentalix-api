@@ -95,7 +95,7 @@ export class LocationScheduleController {
   })
   @ApiBadRequestResponse({
     description:
-      'Tramo fuera de rango, fin no posterior al inicio, tramos solapados en el mismo día, o `timezone` (obsoleto) distinta de la zona de la sede',
+      'Tramo fuera de rango, fin no posterior al inicio, tramos solapados en el mismo día, o `timezone` (obsoleto) en el cuerpo',
   })
   @ApiConflictResponse({ description: TIME_ZONE_CONFLICT })
   replace(

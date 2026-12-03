@@ -28,23 +28,24 @@ type PendingRow = Prisma.PendingRegistrationGetPayload<{
 }>;
 
 /**
- * G1: un pendiente legado (sin los cuatro campos) no trae sede. G1-B
- * (pre-flight I3): el reloj NO entra en esa comprobación. Un pendiente de la
- * web o de una réplica de G1 trae los cuatro y no el reloj: si fuera legado,
- * la función D5 de G1 pisaría la moneda, la zona y el formato elegidos. Sale
- * con `hourCycle: null` y el alta lo rellena con la función de G1-B.
+ * G1: la primera sede del pendiente. Los cinco campos son NOT NULL desde la
+ * fase 2 (DX-351); el reloj solo puede ser 'h12' o 'h23' (CHECK de la
+ * columna), así que un valor fuera de ellos es un error del esquema, no un
+ * pendiente legado.
  */
-export function locationOf(row: PendingRow): ClinicLocationSettings | null {
+export function locationOf(row: PendingRow): ClinicLocationSettings {
   const {
     locationCountry: country,
     locationCurrency: currency,
     locationTimeZone: timeZone,
     locationLocale: locale,
-    locationHourCycle,
+    locationHourCycle: hourCycle,
   } = row;
-  if (!country || !currency || !timeZone || !locale) return null;
-  // El CHECK de la columna solo admite NULL, 'h12' o 'h23'.
-  const hourCycle = isHourCycle(locationHourCycle) ? locationHourCycle : null;
+  if (!isHourCycle(hourCycle)) {
+    throw new Error(
+      `pending_registrations."locationHourCycle" fuera del CHECK: ${hourCycle}`,
+    );
+  }
   return { country, currency, timeZone, locale, hourCycle };
 }
 
@@ -72,8 +73,7 @@ export class PrismaRegistrationRepository implements RegistrationRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async savePending(
-    input: Omit<PendingRegistrationRecord, 'id' | 'location'> & {
-      location: ClinicLocationSettings;
+    input: Omit<PendingRegistrationRecord, 'id'> & {
       tokenHash: string;
       replaceCreatedBefore: Date;
     },
@@ -113,7 +113,7 @@ export class PrismaRegistrationRepository implements RegistrationRepository {
    */
   private async replaceOrCreate(
     email: string,
-    data: Omit<Prisma.PendingRegistrationCreateInput, 'email'>,
+    data: Omit<Prisma.PendingRegistrationUncheckedCreateInput, 'email'>,
     at: { replaceCreatedBefore: Date; now: Date },
   ): Promise<boolean> {
     const { count } = await this.prisma.pendingRegistration.updateMany({

@@ -12,14 +12,15 @@ import { resolveReferenceLocation } from '../src/shared/locations/reference-loca
 import {
   REGIONAL_CARACAS_FIXTURE,
   REGIONAL_TOKYO_FIXTURE,
-  legacyLocationInsert,
   locationData,
+  unconfiguredLocationInsert,
 } from './support/location-fixtures';
 
 /**
  * GLOBAL-G1 (DX-314): la zona de una sede sale SOLO de `locations."timeZone"`,
  * contra Postgres real con el rol de la app (RLS FORCE). Ni el horario ni el
- * país: una zona NULL o corrupta es 409, nunca una zona por defecto.
+ * país: una zona que el runtime no reconoce es 409, nunca una zona por
+ * defecto. Desde DX-351 la columna es NOT NULL.
  */
 const raw = new PrismaClient<Prisma.PrismaClientOptions>({
   datasources: { db: { url: process.env.DIRECT_URL } },
@@ -95,9 +96,9 @@ describe('zona de la sede: solo Location.timeZone (int, G1)', () => {
         }),
       })
     ).id;
-    // Su horario LEGADO dice una zona UTC−4: el código nuevo no lo lee (R20).
+    // Tiene horario: la zona sigue siendo la de la sede.
     await raw.locationSchedule.create({
-      data: { tenantId, locationId: ids.tokyo, timezone: 'America/Caracas' },
+      data: { tenantId, locationId: ids.tokyo },
     });
     ids.corrupt = (
       await raw.location.create({
@@ -110,11 +111,11 @@ describe('zona de la sede: solo Location.timeZone (int, G1)', () => {
     ).id;
     await raw.$executeRaw`
       UPDATE "locations" SET "timeZone" = 'Mars/Olympus' WHERE "id" = ${ids.corrupt}::uuid`;
-    ids.legacy = await legacyLocationInsert(
+    ids.legacy = await unconfiguredLocationInsert(
       raw,
       tenantId,
-      'Réplica antigua',
-      REGIONAL_CARACAS_FIXTURE.country,
+      'Sin configurar',
+      REGIONAL_CARACAS_FIXTURE,
     );
     await raw.location.create({
       data: locationData(REGIONAL_CARACAS_FIXTURE, {
@@ -167,7 +168,7 @@ describe('zona de la sede: solo Location.timeZone (int, G1)', () => {
           firstLocationWithRows(tx.locationSchedule, tenantId),
         ),
       );
-    // La fila de la réplica antigua (NULL) y la corrupta, sin filas: se ignoran.
+    // Las dos sedes con zona no reconocida, sin filas: se ignoran.
     const zones = await period();
     expect([...zones.unconfigured].sort()).toEqual(
       [ids.corrupt, ids.legacy].sort(),
@@ -176,7 +177,7 @@ describe('zona de la sede: solo Location.timeZone (int, G1)', () => {
     expect(() => zones.zoneOf(ids.legacy)).toThrow(ConflictException);
     // Con una fila en la tabla de la vista, la sede sin zona es 409.
     await raw.locationSchedule.create({
-      data: { tenantId, locationId: ids.legacy, timezone: 'America/Caracas' },
+      data: { tenantId, locationId: ids.legacy },
     });
     try {
       expect(await conflictOf(period())).toMatchObject({
@@ -190,11 +191,23 @@ describe('zona de la sede: solo Location.timeZone (int, G1)', () => {
     }
   });
 
-  it('NULL zone is 409 LOCATION_TIMEZONE_REQUIRED, never Caracas', async () => {
+  it('DX-351: the zone column is NOT NULL and has no default', async () => {
+    const [column] = await raw.$queryRaw<
+      { is_nullable: string; column_default: string | null }[]
+    >`SELECT is_nullable, column_default FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'locations'
+         AND column_name = 'timeZone'`;
+    expect(column).toEqual({ is_nullable: 'NO', column_default: null });
+    await expect(
+      raw.$executeRaw`UPDATE "locations" SET "timeZone" = NULL WHERE "id" = ${ids.legacy}::uuid`,
+    ).rejects.toThrow(/Code: `23502`/);
+  });
+
+  it('unknown zone is 409 LOCATION_TIMEZONE_REQUIRED, never Caracas', async () => {
     const row = await raw.location.findUniqueOrThrow({
       where: { id: ids.legacy },
     });
-    expect(row).toMatchObject({ country: 'VE', timeZone: null });
+    expect(row).toMatchObject({ country: 'VE', timeZone: 'Mars/Olympus' });
     expect(
       await conflictOf(
         inTenant(tenantId, (tx) =>

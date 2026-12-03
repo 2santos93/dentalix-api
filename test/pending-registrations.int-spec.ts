@@ -39,7 +39,7 @@ const TOKYO_LOCATION: ClinicLocationSettings = {
   locale: REGIONAL_TOKYO_FIXTURE.locale,
   hourCycle: REGIONAL_TOKYO_FIXTURE.hourCycle,
 };
-// G1-B: un pendiente con reloj de 12 h y uno de la web de G1 (sin reloj).
+// G1-B: un pendiente con reloj de 12 h.
 const NEW_YORK_LOCATION: ClinicLocationSettings = {
   country: REGIONAL_NEW_YORK_FIXTURE.country,
   currency: REGIONAL_NEW_YORK_FIXTURE.currency,
@@ -48,6 +48,14 @@ const NEW_YORK_LOCATION: ClinicLocationSettings = {
   hourCycle: REGIONAL_NEW_YORK_FIXTURE.hourCycle,
 };
 const EXPIRED_EMAIL = 'caducado.int@dx029.test';
+/** Las columnas de la primera sede de un pendiente (NOT NULL desde DX-351). */
+const PENDING_LOCATION = {
+  locationCountry: CARACAS_LOCATION.country,
+  locationCurrency: CARACAS_LOCATION.currency,
+  locationTimeZone: CARACAS_LOCATION.timeZone,
+  locationLocale: CARACAS_LOCATION.locale,
+  locationHourCycle: CARACAS_LOCATION.hourCycle,
+};
 
 describe('PrismaRegistrationRepository (int, DX-029)', () => {
   let prisma: PrismaService;
@@ -112,7 +120,6 @@ describe('PrismaRegistrationRepository (int, DX-029)', () => {
   it('re-registering overwrites the pending location fields (G1: también en la rama updateMany)', async () => {
     const first = generateRegistrationToken();
     const second = generateRegistrationToken();
-    const legacy = generateRegistrationToken();
     expect(await save(first, 'reg-int-1')).toBe(true);
     expect(await save(second, 'reg-int-2', undefined, TOKYO_LOCATION)).toBe(
       true,
@@ -132,25 +139,13 @@ describe('PrismaRegistrationRepository (int, DX-029)', () => {
       locationHourCycle: 'h23',
     });
 
-    // legacy: un pendiente sin sede lo escribe solo una réplica o una web
-    // anteriores a G1 (la API ya no, DX-312 R7); se lee sin sede.
-    await raw.pendingRegistration.update({
-      where: { email: EMAIL },
-      data: {
-        tokenHash: hashRegistrationToken(legacy),
-        locationCountry: null,
-        locationCurrency: null,
-        locationTimeZone: null,
-        locationLocale: null,
-        locationHourCycle: null,
-      },
-    });
-    expect(
-      await repo.findPendingByTokenHash(hashRegistrationToken(legacy)),
-    ).toMatchObject({ location: null });
+    // DX-351: la BD ya no admite un pendiente sin sede (NOT NULL).
+    await expect(
+      raw.$executeRaw`UPDATE "pending_registrations" SET "locationCurrency" = NULL WHERE "email" = ${EMAIL}`,
+    ).rejects.toThrow(/Code: `23502`/);
   });
 
-  it('G1-B: the clock is written on create and overwritten on replace, also to NULL for the G1 web shape', async () => {
+  it('G1-B: the clock is written on create and overwritten on replace', async () => {
     const first = generateRegistrationToken();
     const second = generateRegistrationToken();
     expect(await save(first, 'reg-int-1', undefined, NEW_YORK_LOCATION)).toBe(
@@ -163,17 +158,17 @@ describe('PrismaRegistrationRepository (int, DX-029)', () => {
         })
       ).locationHourCycle,
     ).toBe('h12');
-    const g1Shape = { ...TOKYO_LOCATION, hourCycle: null };
-    expect(await save(second, 'reg-int-2', undefined, g1Shape)).toBe(true);
+    expect(await save(second, 'reg-int-2', undefined, TOKYO_LOCATION)).toBe(
+      true,
+    );
     expect(
       await raw.pendingRegistration.findUniqueOrThrow({
         where: { email: EMAIL },
       }),
-    ).toMatchObject({ locationLocale: 'ja-JP', locationHourCycle: null });
-    // Los cuatro sin reloj NO son legado (pre-flight I3).
+    ).toMatchObject({ locationLocale: 'ja-JP', locationHourCycle: 'h23' });
     expect(
       await repo.findPendingByTokenHash(hashRegistrationToken(second)),
-    ).toMatchObject({ location: g1Shape });
+    ).toMatchObject({ location: TOKYO_LOCATION });
   });
 
   it('DX-144: dentro del enfriamiento NO reemplaza el pendiente vigente: el primer enlace sigue valiendo', async () => {
@@ -241,6 +236,7 @@ describe('PrismaRegistrationRepository (int, DX-029)', () => {
           passwordHash: 'h',
           tokenHash: generateRegistrationToken(),
           expiresAt: registrationExpiresAt(new Date()),
+          ...PENDING_LOCATION,
         },
       }),
     ).rejects.toThrow(/pending_registrations_token_hash_check/);
@@ -299,6 +295,7 @@ describe('PrismaRegistrationRepository (int, DX-029)', () => {
         tokenHash: hashRegistrationToken(generateRegistrationToken()),
         createdAt: new Date(dayAgo.getTime() - 60_000),
         expiresAt: dayAgo,
+        ...PENDING_LOCATION,
       },
     });
 

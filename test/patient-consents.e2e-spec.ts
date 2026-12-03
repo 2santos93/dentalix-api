@@ -19,6 +19,7 @@ import { pngBombBase64, pngLyingBombBase64 } from './support/png-fixtures';
 import { registerVerified } from './support/register-verified';
 import { resetDatabase } from './support/e2e-fixtures';
 import {
+  UNSUPPORTED_LOCALE,
   REGIONAL_CARACAS_FIXTURE,
   REGIONAL_NEW_YORK_FIXTURE,
   locationBody,
@@ -584,7 +585,7 @@ describe('Consentimientos informados — /consent-templates y /patients/:id/cons
 
       await raw.location.update({
         where: { id: eastId },
-        data: { hourCycle: null },
+        data: { locale: UNSUPPORTED_LOCALE },
       });
       const noClock = await as(clinicA, dentistA)
         .get(url)

@@ -9,10 +9,7 @@ import type { PatientRepository } from '../../../patients/domain/ports/patient-r
 import { assertPatientInClinic } from '../../../patients/application/assert-patient-in-clinic';
 import { PLAN_CURRENCY_SOURCE } from '../../domain/ports/plan-currency-source.port';
 import type { PlanCurrencySource } from '../../domain/ports/plan-currency-source.port';
-import {
-  locationCurrencyRequired,
-  locationRequired,
-} from '../../../../shared/locations/reference-location';
+import { locationRequired } from '../../../../shared/locations/reference-location';
 import { UNKNOWN_CURRENCY_MESSAGE } from '../../../../shared/money/currency-messages';
 import {
   idempotencyRequest,
@@ -102,12 +99,8 @@ export class CreateTreatmentPlanUseCase {
 
   private async defaultCurrency(): Promise<string> {
     const ctx = await this.planCurrency.context();
-    if (ctx.kind === 'location') {
-      if (!ctx.currency) throw locationCurrencyRequired(ctx.locationId);
-      return ctx.currency;
-    }
-    // Un solo valor posible y ninguna sede sin configurar: nunca se adivina.
-    if (ctx.unconfigured) throw locationCurrencyRequired();
+    if (ctx.kind === 'location') return ctx.currency;
+    // Solo con un único valor posible: nunca se adivina.
     if (ctx.currencies.length === 1) return ctx.currencies[0];
     if (ctx.currencies.length === 0) throw locationRequired();
     throw new BadRequestException({

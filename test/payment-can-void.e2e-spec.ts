@@ -306,7 +306,7 @@ describe('canVoid en caja y estado de cuenta (e2e, DX-057)', () => {
     expect((await statement(reception)).get(paymentId)?.canVoid).toBe(true);
     await as(reception).void(paymentId, { reason: REASON }).expect(200);
 
-    await setZone(original.timeZone!);
+    await setZone(original.timeZone);
   });
 
   it('aísla por clínica: el ADMIN de otra clínica no ve los abonos ni el estado de cuenta', async () => {

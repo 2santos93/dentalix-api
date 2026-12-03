@@ -20,7 +20,7 @@ import {
   REGIONAL_CARACAS_FIXTURE,
   REGIONAL_NEW_YORK_FIXTURE,
   REGIONAL_TOKYO_FIXTURE,
-  g1LocationInsert,
+  UNSUPPORTED_LOCALE,
   locationData,
 } from './support/location-fixtures';
 import { civilDateIn } from '../src/shared/time/civil-day';
@@ -648,24 +648,23 @@ describe('DX-271 llegada tarde y vínculos de citas cerradas', () => {
     });
   });
 
-  it('reservedElsewhere returns raw nulls for an allowed unconfigured location, the appointment read does not fail', async () => {
+  it('reservedElsewhere returns raw values for an allowed location with an unsupported locale, the appointment read does not fail', async () => {
     await freshPatientAndProvider();
     const {
       planId,
       ids: [itemId],
     } = await acceptedItems(1);
     await accept(planId);
-    // Sede de una réplica de G1 sin reloj y, además, sin formato.
-    const g1 = await g1LocationInsert(
-      raw,
-      a.tenantId,
-      'Réplica G1 DX350',
-      REGIONAL_BERLIN_FIXTURE,
-    );
-    await raw.$executeRawUnsafe(
-      `UPDATE "locations" SET "locale" = NULL WHERE "id" = $1::uuid`,
-      g1,
-    );
+    // Sede con un formato que el runtime no soporta (DX-351: sin NULL).
+    const g1 = (
+      await raw.location.create({
+        data: locationData(REGIONAL_BERLIN_FIXTURE, {
+          tenantId: a.tenantId,
+          name: 'Formato no soportado DX350',
+          locale: UNSUPPORTED_LOCALE,
+        }),
+      })
+    ).id;
     await holderAt(g1, itemId, new Date(Date.now() + 30 * DAY), 'SCHEDULED');
     const today = await arrivedLateWith([itemId]);
 
@@ -674,8 +673,8 @@ describe('DX-271 llegada tarde y vínculos de citas cerradas', () => {
         planItemId: itemId,
         locationId: g1,
         timeZone: 'Europe/Berlin',
-        locale: null,
-        hourCycle: null,
+        locale: UNSUPPORTED_LOCALE,
+        hourCycle: REGIONAL_BERLIN_FIXTURE.hourCycle,
       }),
     ]);
   });
@@ -742,22 +741,26 @@ describe('DX-271 llegada tarde y vínculos de citas cerradas', () => {
     expect(await links(target.id)).toEqual([]);
   });
 
-  // Revisión de la Task 5 (m4): «Llegó» en la sede sin reloj y con la
-  // titular en otra sede sin reloj (permitida: ADMIN las ve todas). Una sede
-  // sin formato no bloquea la lectura; solo el 409 que pinta una fecha (I4).
-  it('arrival at a location without hourCycle reads; only the formatted message is 409', async () => {
+  // Revisión de la Task 5 (m4): «Llegó» en la sede sin formato válido y con
+  // la titular en otra sede sin formato válido (permitida: ADMIN las ve
+  // todas). Una sede sin formato no bloquea la lectura; solo el 409 que
+  // pinta una fecha (I4). DX-351: «sin formato» es un locale no soportado.
+  it('arrival at a location with an unsupported locale reads; only the formatted message is 409', async () => {
     await freshPatientAndProvider();
     const {
       planId,
       ids: [itemId],
     } = await acceptedItems(1);
     await accept(planId);
-    const g1 = await g1LocationInsert(
-      raw,
-      a.tenantId,
-      'Réplica G1 llegada DX350',
-      REGIONAL_BERLIN_FIXTURE,
-    );
+    const g1 = (
+      await raw.location.create({
+        data: locationData(REGIONAL_BERLIN_FIXTURE, {
+          tenantId: a.tenantId,
+          name: 'Formato no soportado llegada DX350',
+          locale: UNSUPPORTED_LOCALE,
+        }),
+      })
+    ).id;
     await holderAt(g1, itemId, new Date(Date.now() + 50 * DAY), 'SCHEDULED');
     const lateBy = Math.max(
       0,
@@ -778,11 +781,11 @@ describe('DX-271 llegada tarde y vínculos de citas cerradas', () => {
     await rawLink(late.id, itemId);
     const principal = await raw.location.findUniqueOrThrow({
       where: { id: locationId },
-      select: { hourCycle: true },
+      select: { locale: true },
     });
     await raw.location.update({
       where: { id: locationId },
-      data: { hourCycle: null },
+      data: { locale: UNSUPPORTED_LOCALE },
     });
     try {
       const arrived = await call('patch', `/appointments/${late.id}`, {
@@ -795,8 +798,8 @@ describe('DX-271 llegada tarde y vínculos de citas cerradas', () => {
             planItemId: itemId,
             locationId: g1,
             timeZone: REGIONAL_BERLIN_FIXTURE.timeZone,
-            locale: REGIONAL_BERLIN_FIXTURE.locale,
-            hourCycle: null,
+            locale: UNSUPPORTED_LOCALE,
+            hourCycle: REGIONAL_BERLIN_FIXTURE.hourCycle,
           }),
         ],
       });
@@ -814,7 +817,7 @@ describe('DX-271 llegada tarde y vínculos de citas cerradas', () => {
     } finally {
       await raw.location.update({
         where: { id: locationId },
-        data: { hourCycle: principal.hourCycle },
+        data: { locale: principal.locale },
       });
     }
   });

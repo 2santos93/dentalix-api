@@ -19,6 +19,7 @@ import {
 } from './support/e2e-fixtures';
 import { civilDateIn, civilDayRange } from '../src/shared/time/civil-day';
 import {
+  UNSUPPORTED_LOCALE,
   REGIONAL_CARACAS_FIXTURE,
   locationBody,
 } from './support/location-fixtures';
@@ -532,14 +533,14 @@ describe('Saldo a favor: traspaso y devolución (e2e, DX-253)', () => {
     );
     await raw.location.update({
       where: { id: sede },
-      data: { hourCycle: null },
+      data: { locale: UNSUPPORTED_LOCALE },
     });
     try {
       expect(await regionalOf()).toBeNull();
     } finally {
       await raw.location.update({
         where: { id: sede },
-        data: { hourCycle: caracas.hourCycle },
+        data: { locale: caracas.locale },
       });
     }
   });
@@ -718,7 +719,7 @@ describe('Saldo a favor: traspaso y devolución (e2e, DX-253)', () => {
       });
       await raw.location.update({
         where: { id: sede },
-        data: { locale: null, hourCycle: null },
+        data: { locale: UNSUPPORTED_LOCALE },
       });
       try {
         const none = await refund(
@@ -769,7 +770,7 @@ describe('Saldo a favor: traspaso y devolución (e2e, DX-253)', () => {
         where: { id: sede },
         select: { timeZone: true },
       })
-    ).timeZone as string;
+    ).timeZone;
     const range = civilDayRange(civilDateIn(new Date(), zone), zone);
     const used = await raw.patientCreditRefund.aggregate({
       where: {

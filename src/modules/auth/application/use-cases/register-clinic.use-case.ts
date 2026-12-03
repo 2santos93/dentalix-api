@@ -274,11 +274,6 @@ export class RegisterClinicUseCase {
     if (record.expiresAt.getTime() <= Date.now()) {
       throw new GoneException(REGISTRATION_LINK_EXPIRED);
     }
-    // Un pendiente sin sede (forma legada de una réplica anterior) ya no puede
-    // crear una clínica: caduca sin consumirlo y sin crear nada (DX-312, R7).
-    if (record.location === null) {
-      throw new GoneException(REGISTRATION_LINK_EXPIRED);
-    }
     if (subdomainRuleVerdict(record.subdomain) !== 'ok') {
       throw subdomainReserved();
     }

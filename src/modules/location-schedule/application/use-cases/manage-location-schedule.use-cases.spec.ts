@@ -176,23 +176,21 @@ describe('ReplaceLocationScheduleUseCase', () => {
     );
   });
 
-  it('la zona obsoleta (web antigua) llega al repositorio, que la compara con la de la sede', async () => {
-    const { run, replaced } = replace([range(1, 9, 13)], ZONE);
-    await run;
-    expect(replaced[0].input.legacyTimeZone).toBe(ZONE);
-  });
-
-  it('una zona distinta o inexistente: el 400 del repositorio sale tal cual', async () => {
-    const repo: LocationScheduleRepository = {
-      ...fakeRepo().repo,
-      replaceForCurrentLocation: () =>
-        Promise.reject(new BadRequestException(SCHEDULE_TIME_ZONE_MOVED)),
-    };
-    await expect(
-      new ReplaceLocationScheduleUseCase(repo).execute(
-        { ranges: [range(1, 9, 13)], legacyTimeZone: 'Marte/Olympus_Mons' },
-        AUDIT,
-      ),
-    ).rejects.toThrow(new BadRequestException(SCHEDULE_TIME_ZONE_MOVED));
-  });
+  it.each([
+    ['la zona de la sede', ZONE],
+    ['otra zona', 'Europe/Madrid'],
+    ['null', null],
+  ])(
+    'DX-351: `timezone` en el cuerpo (%s) es siempre 400 y no llega al repositorio',
+    async (_label, legacyTimeZone) => {
+      const { repo, replaced } = fakeRepo();
+      await expect(
+        new ReplaceLocationScheduleUseCase(repo).execute(
+          { ranges: [range(1, 9, 13)], legacyTimeZone },
+          AUDIT,
+        ),
+      ).rejects.toThrow(new BadRequestException(SCHEDULE_TIME_ZONE_MOVED));
+      expect(replaced).toHaveLength(0);
+    },
+  );
 });

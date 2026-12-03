@@ -15,6 +15,8 @@ import {
 } from '../src/modules/post-op-checks/application/post-op-checks.use-cases';
 import { postOpCheckFromProcedure } from '../src/modules/post-op-checks/infrastructure/post-op-check-from-procedure';
 import {
+  UNKNOWN_TIME_ZONE,
+  UNSUPPORTED_LOCALE,
   REGIONAL_CARACAS_FIXTURE,
   locationData,
 } from './support/location-fixtures';
@@ -115,7 +117,7 @@ async function seed(): Promise<Seeded> {
     data: locationData(REGIONAL_CARACAS_FIXTURE, {
       tenantId: tenant.id,
       name: 'Sede sin zona',
-      timeZone: null,
+      timeZone: UNKNOWN_TIME_ZONE,
     }),
   });
   const norte = await raw.location.create({
@@ -855,7 +857,6 @@ describe('DX-566 · control postoperatorio (int)', () => {
       data: {
         tenantId: s.tenantId,
         locationId: soloMiercoles,
-        timezone: 'America/Caracas',
       },
     });
     await raw.locationScheduleRange.create({
@@ -946,7 +947,7 @@ describe('DX-566 · control postoperatorio (int)', () => {
     const [check] = await checksOf(itemId);
     await raw.location.update({
       where: { id: sinFormato },
-      data: { locale: null },
+      data: { locale: UNSUPPORTED_LOCALE },
     });
     await expect(
       inSede(

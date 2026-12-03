@@ -18,6 +18,7 @@ import {
   POSTOP_NO_EMAIL_MESSAGE,
   POSTOP_OPTED_OUT_MESSAGE,
 } from '../src/modules/post-op-instructions/application/use-cases/post-op-deliveries.use-cases';
+import { UNSUPPORTED_LOCALE } from './support/location-fixtures';
 
 // DX-222 en HTTP real: sugerencias de indicaciones por cita, entrega impresa,
 // por email (outbox, al responsable si es menor) y por enlace de WhatsApp,
@@ -589,7 +590,7 @@ describe('Entregas de indicaciones postoperatorias (e2e, DX-222)', () => {
       });
       await raw.location.update({
         where: { id: locationId },
-        data: { hourCycle: null },
+        data: { locale: UNSUPPORTED_LOCALE },
       });
       expect(await read()).toBeNull();
     } finally {

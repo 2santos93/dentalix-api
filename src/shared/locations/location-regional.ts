@@ -13,8 +13,8 @@ import {
 
 /**
  * 409 `LOCATION_LOCALE_REQUIRED` de la sede `locationId` (G1-B, spec §10): le
- * falta el formato regional o el reloj (fila de una réplica anterior a G1-B
- * aún sin barrer), o su locale no está soportado. Recuperable: el ADMIN lo
+ * locale no está soportado por este runtime o su reloj no es válido (las
+ * columnas son NOT NULL desde DX-351). Recuperable: el ADMIN lo
  * configura en Ajustes → Sedes. Nunca se formatea con otro valor (R11).
  */
 export function locationLocaleRequired(locationId: string): ConflictException {
@@ -31,14 +31,14 @@ export function locationLocaleRequired(locationId: string): ConflictException {
 /** G1-B: reloj de la sede, 12 h o 24 h. Sin valor por defecto. */
 export const HOUR_CYCLES: readonly HourCycle[] = ['h12', 'h23'];
 
-/** El valor (p. ej. la columna, texto en fase 1) es uno de los relojes válidos. */
+/** El valor (p. ej. la columna, texto con CHECK) es uno de los relojes válidos. */
 export function isHourCycle(value: unknown): value is HourCycle {
   return HOUR_CYCLES.some((cycle) => cycle === value);
 }
 
 /**
  * Lo que `requireLocationFormat` necesita de una sede: su id y el formato y el
- * reloj en crudo (pueden faltar en una fila sin barrer).
+ * reloj en crudo, tal como los guarda la sede.
  */
 export interface LocationFormatSource {
   id: string;

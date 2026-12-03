@@ -1514,126 +1514,73 @@ cuenta en su día.
   día civil del pago en la zona de su sede (es lo que hay que mostrar).
 - `GET /dashboard`: `to` sigue siendo EXCLUSIVO (`[from, to)`).
 
-## Despliegue GLOBAL-G1 (fase 1)
+## Despliegue GLOBAL-G1 (fases 1 y 2)
 
-Moneda, zona y formato pasan a ser de cada sede (`locations.currency`,
-`"timeZone"`, `locale`; el país se pide siempre). El despliegue es **sin
-parada**, en dos fases (expand/contract): esta es la fase 1; las columnas
-siguen admitiendo NULL hasta la fase 2.
+Moneda, zona, formato y reloj son datos de cada sede (`locations.currency`,
+`"timeZone"`, `locale`, `"hourCycle"`; el país se pide siempre). Se desplegó
+sin parada en dos fases (expand/contract).
 
-**Runbook (en este orden):**
+**Fase 1 (GLOBAL-G1 y G1-B, ya en producción):** columnas NULL sin default,
+relleno de las sedes existentes (`20261027120000`, `20261027140000` y, desde
+Z1, `20261111110000_regional_backfill_por_pais`), un barrido cada 5 minutos
+(`locations.regional-backfill`) y el script `npm run g1:backfill-locations`
+para las sedes que una réplica anterior creara sin esos valores, y la doble
+escritura de la zona en `location_schedules.timezone` (R20) para las réplicas
+anteriores. La demo (`npm run seed:demo`) crea sus sedes con valores
+explícitos y ya revisadas (ver la tabla de sedes de la demo en el paso del
+`seed:demo`; son datos, no reglas).
 
-1. `prisma migrate deploy` **con las réplicas antiguas sirviendo**. La
-   migración solo añade columnas NULL, rellena las sedes existentes y añade
-   restricciones que admiten NULL, así que el código anterior sigue
-   funcionando. Las filas rellenadas quedan «por revisar» (aviso D5 al ADMIN).
-   Desde `20261111110000_regional_backfill_por_pais` (Z1), el barrido
-   (`dx_g1_backfill_location_regional`) deriva moneda, zona y formato del
-   país de la sede (`"countryCode"`) con una tabla de TODOS los países
-   (`prisma/reference/country-regional-defaults.json`, generada por
-   `prisma/scripts/generate-country-regional-defaults.ts` con las reglas de la
-   propuesta de la web): ningún país tiene un caso propio. La zona del horario
-   vivo manda; un país con varias zonas no propone ninguna (se elige en
-   Ajustes) y un dato que no existe queda NULL.
-2. Despliegue _rolling_ de la API nueva. Después, la web nueva.
-3. Cuando ya no quede ninguna réplica antigua:
+**Fase 2 (DX-351, «G1 · Fase 2: cerrar las columnas regionales de la
+sede»):** se despliega cuando no queda ninguna réplica anterior a la fase 1
+y `npm run g1:backfill-locations -- --check` (de la versión anterior) da 0 en
+sus tres cifras (comprobado el 2026-12-03 en la única instalación). Migraciones:
 
-   ```bash
-   npm run g1:backfill-locations
-   ```
+1. `20270214140000_dx351_location_regional_close` (solo datos): pasada final
+   de los dos barridos, clínica por clínica con la clínica fijada (sin NO
+   FORCE: el owner sin superusuario está sujeto a la RLS); **falla** si queda
+   una sede con moneda, zona, formato o reloj NULL (un país con varias zonas
+   no propone ninguna: el ADMIN la completa en Ajustes › Sedes con la API
+   anterior y se repite el deploy). Borra los pendientes de registro
+   **caducados** sin los datos de su sede y falla si queda alguno vigente.
+   Borra la tarea programada `locations.regional-backfill.every-5-min` y sus
+   pasadas en PENDING (el worker ya no las reclamaría).
+2. `20270214140100_dx351_location_regional_not_null`: un `CHECK (col IS NOT
+   NULL) NOT VALID` por columna.
+3. `20270214140200_dx351_location_regional_not_null_validate`: VALIDATE,
+   `SET NOT NULL` (sin recorrer la tabla) y DROP de los CHECK, en
+   `locations.currency/"timeZone"/locale/"hourCycle"` y en
+   `pending_registrations."locationCountryCode"/"locationCurrency"/
+   "locationTimeZone"/"locationLocale"/"locationHourCycle"`. Ninguna tiene
+   default. **No** toca `locations."country"` ni
+   `pending_registrations."locationCountry"` (enum `ClinicCountry`): las
+   retira la fase 2 de DX-312 (ver «País de la sede ISO 3166 (DX-312)»).
+4. `20270214140300_dx351_drop_g1_phase1`: `DROP FUNCTION` de
+   `dx_g1_backfill_location_regional(uuid)` y
+   `dx_g1b_backfill_location_hour_cycle(uuid)` (ningún trigger ni vista las
+   usa) y `ALTER TABLE location_schedules DROP COLUMN timezone`.
 
-   y la comprobación (las tres cifras tienen que ser 0):
+Código retirado con la fase 2: el job `locations.regional-backfill`, el script
+`g1:backfill-locations` (con la tabla `country-regional-defaults.json` y su
+generador, que solo alimentaban el barrido), la doble escritura R20, las ramas
+del alta y del registro que llamaban al barrido del reloj, y el 409
+`LOCATION_CURRENCY_REQUIRED` (inalcanzable: la moneda es NOT NULL con FK a
+`currencies`). `hourCycle` es obligatorio en `POST /locations` y
+`locationHourCycle` en `POST /auth/register` (400 con `field`), y `timezone`
+en el cuerpo de `PUT /locations/schedule` es **siempre 400**, aunque sea la
+zona de la sede. `LocationDto` ya no tiene campos regionales anulables.
 
-   ```bash
-   npm run g1:backfill-locations -- --check
-   ```
+Siguen vivos `LOCATION_TIMEZONE_REQUIRED` (zona que el runtime no reconoce, o
+sede que no es del tenant) y `LOCATION_LOCALE_REQUIRED` (locale que el
+runtime no soporta): son recuperables y nunca se sustituyen por otro valor.
 
-   Imprime `locations_sin_configurar=N` (moneda, zona, formato o, desde G1-B,
-   reloj NULL), `pendientes_legados_vigentes=N` y
-   `pendientes_sin_reloj_vigentes=N` (G1-B, DX-350: registros vigentes de una
-   web anterior a G1-B; la fase 2 solo pone NOT NULL a
-   `pending_registrations."locationHourCycle"` cuando es 0) y sale con código
-   1 si alguna no es 0. Corre con el rol de la app
-   (`DATABASE_URL`), clínica por clínica bajo su RLS (también las retiradas),
-   igual que escribe el barrido: no necesita las credenciales del owner, no
-   hace DDL ni toma más bloqueo que el de un `SELECT`, así que se puede correr
-   con tráfico. **No la sustituyas por un `SELECT count(*)` suelto como
-   owner**: `locations` tiene FORCE RLS y el owner (sin superusuario ni
-   BYPASSRLS) lee 0 filas sin clínica fijada, es decir, un falso 0. Si no da
-   0: `npm run g1:backfill-locations` y repetir.
-
-   Mientras tanto, el job `locations.regional-backfill` (programa
-   `locations.regional-backfill.every-5-min`, cada 5 minutos; registra
-   `locations.regional_backfilled` por clínica) barre las sedes que una
-   réplica antigua haya creado sin esos valores. Es idempotente. Una sede en NULL se trata como «sin configurar» (error
-   recuperable), nunca con un valor por país.
-
-**Compatibilidad durante la convivencia:**
-
-| Quién                                                | Contra                                                | Qué pasa                                                                                                                                                                                                                                                                         |
-| ---------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| API antigua                                          | BD de fase 1                                          | INSERT de sede sin columnas nuevas → filas NULL, las rellena el barrido (desde DX-312, el paso 0 del trigger rechaza ese INSERT); lee `location_schedules.timezone`, que el código nuevo mantiene igual a `Location.timeZone` (R20)                                              |
-| Web antigua                                          | API nueva                                             | `PUT /locations/schedule` con `timezone` igual a la zona de la sede se acepta; `LocationDto` solo gana campos. El registro sin campos de sede (forma legada) es 400 con `field: locationCountry` desde DX-312                                                                    |
-| Web nueva                                            | API antigua                                           | `LocationDto` sin `currency` → `SedeConfigError`, nunca USD                                                                                                                                                                                                                      |
-| Enlace de registro de una réplica antigua            | API nueva                                             | Con los campos de sede, `verify` lo acepta. Sin ellos (forma legada), 410 `REGISTRATION_LINK_EXPIRED` sin consumirlo, desde DX-312                                                                                                                                               |
-| Web antigua                                          | API antigua (`PUT /locations/schedule` con otra zona) | La zona se guarda solo en `location_schedules.timezone`, que el código nuevo no lee: se pierde. El ADMIN la corrige en Ajustes → Sedes                                                                                                                                           |
-| Registro pendiente con los cuatro campos (API nueva) | `verify` en una réplica antigua                       | Desde DX-312, el paso 0 del trigger de `locations` rechaza la sede sin datos regionales que crearía esa réplica: el alta se deshace entera, la respuesta es un 400 genérico, no se crea ninguna clínica y el pendiente queda consumido (ver «País de la sede ISO 3166 (DX-312)») |
-
-La lista ISO de monedas amplía las aceptadas en listas, gastos, caja y planes;
-el proveedor de tasas puede no tener alguna y esos abonos cuentan en
-`unconvertedPaymentsCount`. La demo (`npm run seed:demo`) crea sus sedes con
-valores explícitos y ya revisadas, cada una con su país, moneda, zona, locale
-y reloj (ver la tabla de sedes de la demo en el paso del `seed:demo`; son
-datos, no reglas).
-
-### Fase 2 (ticket aparte)
-
-«G1 · Fase 2: cerrar las columnas regionales de la sede» (DX-351, bajo
-DX-311). Va en un release **posterior**, cuando no quede ninguna réplica
-anterior a la fase 1. Precondición: `npm run g1:backfill-locations -- --check`
-(ver arriba) da 0 en las dos cifras; si no, correr
-`npm run g1:backfill-locations` y repetir. Cuenta, en todas las clínicas
-(también las retiradas):
-
-```sql
-SELECT count(*) FROM locations
- WHERE currency IS NULL OR "timeZone" IS NULL OR locale IS NULL;
-SELECT count(*) FROM pending_registrations
- WHERE "locationCurrency" IS NULL AND "expiresAt" > now();
-```
-
-Contenido del ticket:
-
-- Migración (mismo bracket RLS que la de la fase 1): dentro del bracket NO
-  FORCE, llamar antes a `SELECT dx_g1_backfill_location_regional();` (sin
-  tenant: todas las clínicas) para que una fila que quede no la tumbe; luego
-  `SET NOT NULL` en
-  `locations.currency/"timeZone"/locale`;
-  `ALTER TABLE location_schedules DROP COLUMN timezone`; borrar los pendientes
-  legados caducados y poner NOT NULL en `locationCurrency`,
-  `locationTimeZone`, `locationLocale` y `locationCountryCode` de
-  `pending_registrations` (no en `locationCountry`, la columna legada);
-  `DROP FUNCTION dx_g1_backfill_location_regional`.
-- Código: borrar el job `locations.regional-backfill` y el script
-  `g1:backfill-locations`; `PUT /locations/schedule` con `timezone` siempre
-  400; quitar la doble escritura (R20); `LocationDto` sin `| null` (regenerar
-  los tipos de la web); la web mantiene `SedeConfigError` solo para zona
-  inválida.
-- Tests: los de fase 1 (réplica antigua, NULL, barrido) pasan a comprobar el
-  NOT NULL y la ausencia de defaults.
-- **Ya hecho por DX-312** (no repetir): quitar el default del país de la sede
-  (M4), borrar la rama legada de `verify` y exigir los cuatro campos de sede
-  en el registro. **DX-351 no toca `locations."country"` ni
-  `pending_registrations."locationCountry"`**: las borra la fase 2 de DX-312
-  (ver «País de la sede ISO 3166 (DX-312)»).
+**Vuelta atrás:** no se vuelve a una API anterior a DX-351 sobre esta base
+(escribiría `location_schedules.timezone`, que ya no existe).
 
 ## Cambiar la zona de una sede (G1, DX-313, DX-314)
 
 `PATCH /locations/:id` (ADMIN, auditado) edita `currency`, `timeZone` y
-`locale` de la sede; `null` en cualquiera es 400. Una sede con algún campo
-regional sin configurar (NULL, réplica antigua sin barrer) se completa con los
-tres (`currency`, `timeZone` y `locale`) en un mismo PATCH: un relleno parcial
-es 400 con el primer campo que falta.
+`locale` (y, desde G1-B, `hourCycle`) de la sede; `null` en cualquiera es
+400.
 
 - **Orden de comprobaciones** al cambiar moneda o zona (valor distinto del
   actual), con la fila de la sede bloqueada (`SELECT … FOR UPDATE`) para que no
@@ -1650,12 +1597,9 @@ true`: 409 `LOCATION_REGIONAL_CHANGE_UNCONFIRMED`.
   supera 12 h; los tramos de horario de la sede y de los profesionales se leen
   en la nueva zona; «hoy» de gastos, promesas, alertas e informes pasa a la
   nueva zona; las citas y los recordatorios conservan su instante.
-- Rellenar un campo NULL (sede de una réplica anterior a G1 sin barrer) y
-  cambiar el `locale` no piden confirmación ni comprueban la caja.
+- Cambiar el `locale` o el reloj no pide confirmación ni comprueba la caja.
 - Cualquier cambio de los tres campos, o `confirmRegionalSettings: true`, pone
   `regionalSettingsReviewedAt = now()`.
-- Cambiar la zona actualiza en la misma transacción
-  `location_schedules.timezone` (columna legada de la fase 1, R20).
 - Auditoría: `metadata.regionalSettings = { before, after, reviewed }`.
 
 ## Saldo a favor (DX-253, DX-438)
@@ -7322,7 +7266,7 @@ pedirlo).
   `... 'SHOW idle_in_transaction_session_timeout'` → `150s`.
 - **Scripts de mantenimiento largos** que corren como `dentalix_app`
   (`npm run allocations:backfill`, `npm run phones:report`,
-  `npm run phones:e164-backfill`, `npm run g1:backfill-locations`): trabajan por lotes, pero si una sentencia
+  `npm run phones:e164-backfill`): trabajan por lotes, pero si una sentencia
   no cabe en 15 s (una clínica enorme, sale `57014` en el log), quita el tope
   SOLO para esa ejecución, nunca en el rol:
   - Con Prisma (estos scripts), en la URL de esa ejecución:

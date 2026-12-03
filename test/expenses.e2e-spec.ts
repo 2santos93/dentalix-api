@@ -34,6 +34,7 @@ import {
   seedMember,
 } from './support/e2e-fixtures';
 import {
+  UNSUPPORTED_LOCALE,
   REGIONAL_BERLIN_FIXTURE,
   REGIONAL_CARACAS_FIXTURE,
   REGIONAL_NEW_YORK_FIXTURE,
@@ -624,7 +625,7 @@ describe('Gastos de la sede (e2e, DX-274)', () => {
 
       await raw.location.update({
         where: { id: newYork },
-        data: { hourCycle: null },
+        data: { locale: UNSUPPORTED_LOCALE },
       });
       const noFormat = await pay(usd.id, {
         amount: 1234.51,

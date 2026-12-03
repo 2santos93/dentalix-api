@@ -15,6 +15,7 @@ import { hostFor } from './support/tenant-host';
 import { registerVerified } from './support/register-verified';
 import { resetDatabase } from './support/e2e-fixtures';
 import {
+  UNSUPPORTED_LOCALE,
   REGIONAL_CARACAS_FIXTURE,
   REGIONAL_NEW_YORK_FIXTURE,
   locationBody,
@@ -623,10 +624,10 @@ describe('Estado de cuenta — GET /patients/:patientId/account-statement (e2e)'
       expect((res.body as { regional: unknown }).regional).toEqual(NEW_YORK);
     });
 
-    it('regional null sin reloj: 200 y sin 409', async () => {
+    it('regional null con un formato no soportado: 200 y sin 409', async () => {
       await raw.location.update({
         where: { id: mainLocationId },
-        data: { hourCycle: null },
+        data: { locale: UNSUPPORTED_LOCALE },
       });
       try {
         const res = await statementAt(mainLocationId).expect(200);
@@ -639,7 +640,7 @@ describe('Estado de cuenta — GET /patients/:patientId/account-statement (e2e)'
       } finally {
         await raw.location.update({
           where: { id: mainLocationId },
-          data: { hourCycle: CARACAS.hourCycle },
+          data: { locale: CARACAS.locale },
         });
       }
     });
