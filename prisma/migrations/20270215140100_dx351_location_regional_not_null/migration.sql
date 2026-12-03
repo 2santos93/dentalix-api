@@ -5,7 +5,7 @@
 -- recorrer la tabla, y desde ya rechaza un INSERT o UPDATE con NULL. El
 -- VALIDATE (SHARE UPDATE EXCLUSIVE, sin bloquear lecturas ni escrituras), el
 -- SET NOT NULL (que con el CHECK validado no recorre la tabla) y el DROP de
--- los CHECK van en 20270214140200, en otra transacción (regla
+-- los CHECK van en 20270215140200, en otra transacción (regla
 -- validate-same-file). Un CHECK ve todas las filas aunque el owner esté
 -- sujeto a la RLS (DX-134).
 --

@@ -16,7 +16,7 @@ import { Prisma, PrismaClient } from '@prisma/client';
 
 const DX329 = '20261103120400_dx329_location_default_phone_region';
 const DX329_M2 = '20261103120500_dx329_location_default_phone_region_backfill';
-const DX351 = '20270214140000_dx351_location_regional_close';
+const DX351 = '20270215140000_dx351_location_regional_close';
 const ROOT = join(__dirname, '..');
 
 // El relleno del runbook (spec §10.4), copiado tal cual.

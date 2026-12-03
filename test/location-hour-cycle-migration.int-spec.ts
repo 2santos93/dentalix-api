@@ -18,7 +18,7 @@ import {
 // reloj elegido.
 
 const G1B = '20261027140000_g1b_location_hour_cycle';
-const DX351 = '20270214140000_dx351_location_regional_close';
+const DX351 = '20270215140000_dx351_location_regional_close';
 const ROOT = join(__dirname, '..');
 
 function urlFor(db: string): string {

@@ -3,7 +3,7 @@
 --
 --   - `dx_g1_backfill_location_regional(uuid)` y
 --     `dx_g1b_backfill_location_hour_cycle(uuid)`: los barridos de fase 1.
---     Con las columnas NOT NULL (20270214140200) no tienen nada que rellenar
+--     Con las columnas NOT NULL (20270215140200) no tienen nada que rellenar
 --     y ya no los llama nadie (el job, el script y las ramas de compatibilidad
 --     del alta y del registro se retiran con este ticket). Ningún trigger ni
 --     vista los usa; sus grants se van con ellos.

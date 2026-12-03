@@ -1,7 +1,7 @@
 -- DX-351 (GLOBAL-G1 fase 2, spec §11; G1-B §12): cierre de los datos
 -- regionales de la sede antes del NOT NULL. Solo datos, sin DDL: el NOT NULL
--- va en 20270214140100 (CHECK NOT VALID) y 20270214140200 (VALIDATE y SET NOT
--- NULL); la retirada de lo legado, en 20270214140300.
+-- va en 20270215140100 (CHECK NOT VALID) y 20270215140200 (VALIDATE y SET NOT
+-- NULL); la retirada de lo legado, en 20270215140300.
 --
 -- Precondición del runbook (README, «Despliegue GLOBAL-G1», Fase 2): ninguna
 -- réplica anterior a la fase 1 y `npm run g1:backfill-locations -- --check`

@@ -477,7 +477,7 @@ const FIXTURE_DX274B = [
  * runbook), como aquí. Los dos pendientes de FIXTURE_DX312 (uno sin sede, otro
  * sin reloj) han caducado: la migración los borra.
  */
-const DX351 = '20270214140000_dx351_location_regional_close';
+const DX351 = '20270215140000_dx351_location_regional_close';
 const FIXTURE_DX351 = [
   `UPDATE "locations" SET "timeZone" = 'Europe/Madrid'
     WHERE "name" IN ('Sede 312 segunda', 'Sede 312 B')`,

@@ -1,10 +1,10 @@
 -- DX-351 (GLOBAL-G1 fase 2): cierra el NOT NULL empezado en
--- 20270214140100_dx351_location_regional_not_null.
+-- 20270215140100_dx351_location_regional_not_null.
 --
 -- VALIDATE de cada CHECK: SHARE UPDATE EXCLUSIVE, sin bloquear lecturas ni
 -- escrituras, y ve todas las filas aunque el owner esté sujeto a la RLS
 -- (DX-134). Si alguna fila tiene NULL, falla de forma ruidosa (no debería:
--- 20270214140000 ya lo comprobó). Con el CHECK validado, SET NOT NULL no
+-- 20270215140000 ya lo comprobó). Con el CHECK validado, SET NOT NULL no
 -- recorre la tabla (solo un instante de ACCESS EXCLUSIVE) y después el CHECK
 -- sobra: se borra. Ninguna de las columnas tiene default (G1 y G1-B las
 -- crearon sin él) y siguen sin tenerlo.

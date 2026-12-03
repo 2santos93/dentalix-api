@@ -1535,7 +1535,7 @@ sede»):** se despliega cuando no queda ninguna réplica anterior a la fase 1
 y `npm run g1:backfill-locations -- --check` (de la versión anterior) da 0 en
 sus tres cifras (comprobado el 2026-12-03 en la única instalación). Migraciones:
 
-1. `20270214140000_dx351_location_regional_close` (solo datos): pasada final
+1. `20270215140000_dx351_location_regional_close` (solo datos): pasada final
    de los dos barridos, clínica por clínica con la clínica fijada (sin NO
    FORCE: el owner sin superusuario está sujeto a la RLS); **falla** si queda
    una sede con moneda, zona, formato o reloj NULL (un país con varias zonas
@@ -1544,9 +1544,9 @@ sus tres cifras (comprobado el 2026-12-03 en la única instalación). Migracione
    **caducados** sin los datos de su sede y falla si queda alguno vigente.
    Borra la tarea programada `locations.regional-backfill.every-5-min` y sus
    pasadas en PENDING (el worker ya no las reclamaría).
-2. `20270214140100_dx351_location_regional_not_null`: un `CHECK (col IS NOT
+2. `20270215140100_dx351_location_regional_not_null`: un `CHECK (col IS NOT
    NULL) NOT VALID` por columna.
-3. `20270214140200_dx351_location_regional_not_null_validate`: VALIDATE,
+3. `20270215140200_dx351_location_regional_not_null_validate`: VALIDATE,
    `SET NOT NULL` (sin recorrer la tabla) y DROP de los CHECK, en
    `locations.currency/"timeZone"/locale/"hourCycle"` y en
    `pending_registrations."locationCountryCode"/"locationCurrency"/
@@ -1554,7 +1554,7 @@ sus tres cifras (comprobado el 2026-12-03 en la única instalación). Migracione
    default. **No** toca `locations."country"` ni
    `pending_registrations."locationCountry"` (enum `ClinicCountry`): las
    retira la fase 2 de DX-312 (ver «País de la sede ISO 3166 (DX-312)»).
-4. `20270214140300_dx351_drop_g1_phase1`: `DROP FUNCTION` de
+4. `20270215140300_dx351_drop_g1_phase1`: `DROP FUNCTION` de
    `dx_g1_backfill_location_regional(uuid)` y
    `dx_g1b_backfill_location_hour_cycle(uuid)` (ningún trigger ni vista las
    usa) y `ALTER TABLE location_schedules DROP COLUMN timezone`.
