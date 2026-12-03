@@ -234,6 +234,7 @@ export class InMemoryWhatsappRepository implements WhatsappRepository {
   }
 
   releaseInbound(providerMessageId: string): Promise<void> {
+    // eslint-disable-next-line no-restricted-syntax -- Set en memoria del doble de test, no un dato de la BD.
     this.inbound.delete(providerMessageId);
     return Promise.resolve();
   }
