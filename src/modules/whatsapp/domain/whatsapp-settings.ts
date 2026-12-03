@@ -8,7 +8,8 @@ import { parseRateUsd } from './whatsapp-cost';
 export const DEFAULT_WHATSAPP_LEAD_HOURS = [48, 2] as const;
 export const MAX_MONTHLY_CAP = 1_000_000;
 
-export const MONTHLY_CAP_MESSAGE = `El tope mensual debe ser un número entero de 1 a ${MAX_MONTHLY_CAP.toLocaleString('es')} (o vacío para no tener tope).`;
+export const MONTHLY_CAP_MESSAGE =
+  'El tope mensual debe ser un número entero de 1 a un millón (o vacío para no tener tope).';
 export const CHANNEL_REQUIRED_MESSAGE =
   'Configura primero el canal de WhatsApp de la clínica (número, plantilla y credenciales).';
 
@@ -69,7 +70,7 @@ export const CHANNEL_MESSAGES = {
   businessAccountId:
     'El identificador de la cuenta de WhatsApp Business (WABA ID) son solo dígitos.',
   displayPhone:
-    'Escribe el número de la clínica en formato internacional, con «+» y el código del país (p. ej. +584141234567).',
+    'Escribe el número de la clínica en formato internacional, con «+» y el código del país.',
   templateName:
     'El nombre de la plantilla va en minúsculas, con números y guiones bajos, tal como está aprobada en Meta.',
   templateLanguage:

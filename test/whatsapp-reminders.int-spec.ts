@@ -162,7 +162,9 @@ describe('DX-126 · recordatorios por WhatsApp (int)', () => {
         .get(CreateConfirmationLinkUseCase)
         .execute({ appointmentId: appointment.id, automatic: true });
       const issued = await moduleRef
-        .get<AppointmentConfirmationRepository>(APPOINTMENT_CONFIRMATION_REPOSITORY)
+        .get<AppointmentConfirmationRepository>(
+          APPOINTMENT_CONFIRMATION_REPOSITORY,
+        )
         .findByTokenHash(hashConfirmationToken(link.token));
       await repo.attachConfirmation(outboundId, issued!.confirmation.id);
     });

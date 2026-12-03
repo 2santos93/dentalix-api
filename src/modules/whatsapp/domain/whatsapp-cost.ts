@@ -1,3 +1,5 @@
+import { Prisma } from '@prisma/client';
+
 /**
  * DX-126: coste ESTIMADO de un mensaje por categoría de Meta. Los
  * recordatorios son plantillas UTILITY. La tarifa por mensaje (USD) la fija la
@@ -27,11 +29,15 @@ export function effectiveRateUsd(
   return clinicRate ?? platformRate;
 }
 
-/** Suma exacta a 4 decimales (sin errores de coma flotante acumulados). */
-export function sumCostsUsd(costs: readonly (number | null)[]): number {
-  const tenThousandths = costs.reduce<number>(
-    (acc, c) => acc + (c === null ? 0 : Math.round(c * 10_000)),
-    0,
-  );
-  return tenThousandths / 10_000;
+/**
+ * Suma exacta de los costes (Decimal de la BD, sin pasar por coma flotante
+ * hasta el final).
+ */
+export function sumCostsUsd(costs: readonly (Prisma.Decimal | null)[]): number {
+  return costs
+    .reduce<Prisma.Decimal>(
+      (acc, c) => (c === null ? acc : acc.add(c)),
+      new Prisma.Decimal(0),
+    )
+    .toNumber();
 }

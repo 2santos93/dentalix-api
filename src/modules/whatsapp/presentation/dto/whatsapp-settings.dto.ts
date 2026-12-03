@@ -38,7 +38,11 @@ export class WhatsappChannelDto {
   @ApiProperty({ type: String, nullable: true, example: '102290129340398' })
   businessAccountId!: string | null;
 
-  @ApiProperty({ type: String, nullable: true, example: '+584141234567' })
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Número de la clínica en E.164',
+  })
   displayPhone!: string | null;
 
   @ApiProperty({ type: String, nullable: true, example: 'recordatorio_cita' })
@@ -107,7 +111,6 @@ export class UpdateWhatsappChannelDto {
     type: String,
     nullable: true,
     description: 'Número de la clínica en E.164 (opcional)',
-    example: '+584141234567',
   })
   @ValidateIf((o: object) => NULLABLE_TEXT(o, 'displayPhone'))
   @IsString({ message: CHANNEL_MESSAGES.displayPhone })

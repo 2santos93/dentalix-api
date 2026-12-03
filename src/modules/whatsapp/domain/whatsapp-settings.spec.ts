@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { effectiveRateUsd, parseRateUsd, sumCostsUsd } from './whatsapp-cost';
 import {
   failureReasonFor,
@@ -121,7 +122,14 @@ describe('coste estimado por categoría (DX-126)', () => {
   });
 
   it('suma exacta a 4 decimales', () => {
-    expect(sumCostsUsd([0.0081, 0.0081, 0.0081, null])).toBe(0.0243);
+    expect(
+      sumCostsUsd([
+        new Prisma.Decimal('0.0081'),
+        new Prisma.Decimal('0.0081'),
+        new Prisma.Decimal('0.0081'),
+        null,
+      ]),
+    ).toBe(0.0243);
     expect(sumCostsUsd([])).toBe(0);
   });
 });

@@ -655,10 +655,8 @@ export class PrismaWhatsappRepository implements WhatsappRepository {
         });
         const count = (s: OutboundMessageStatus) =>
           rows.find((r) => r.status === s)?._count._all ?? 0;
-        const cost = (s: OutboundMessageStatus) => {
-          const v = rows.find((r) => r.status === s)?._sum.costEstimateUsd;
-          return v == null ? null : Number(v);
-        };
+        const cost = (s: OutboundMessageStatus) =>
+          rows.find((r) => r.status === s)?._sum.costEstimateUsd ?? null;
         const read = count('READ');
         const delivered = count('DELIVERED') + read;
         out.push({

@@ -348,7 +348,7 @@ describe('Recordatorios por WhatsApp Business (e2e, DX-126)', () => {
         configured: true,
         phoneNumberId: PHONE_NUMBER_ID,
         accessTokenLast4: 'Ab12',
-        utilityRateUsd: '0.0100',
+        utilityRateUsd: '0.01',
       });
       const text = JSON.stringify(res.body);
       expect(text).not.toContain(ACCESS_TOKEN);

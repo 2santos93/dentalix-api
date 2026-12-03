@@ -55,7 +55,7 @@ export const VERIFY_TOKEN_TAKEN_MESSAGE =
   'Ese verify token ya lo usa otra clínica: inventa otro.';
 
 function rateText(rate: number | null): string | null {
-  return rate === null ? null : rate.toFixed(4);
+  return rate === null ? null : String(rate);
 }
 
 /** DX-126: Ajustes › Recordatorios › WhatsApp (solo ADMIN). */
