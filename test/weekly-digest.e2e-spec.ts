@@ -26,6 +26,7 @@ import {
   resetDatabase,
   seedMember,
 } from './support/e2e-fixtures';
+import { UNSUPPORTED_LOCALE } from './support/location-fixtures';
 
 // DX-568 por HTTP contra Postgres: Ajustes › Resumen semanal (solo ADMIN,
 // validación en español, destinatarios ADMIN activos de ESTA clínica,
@@ -347,7 +348,7 @@ describe('Resumen semanal por email (e2e, DX-568)', () => {
       });
       await raw.location.update({
         where: { id: locationId },
-        data: { locale: null },
+        data: { locale: UNSUPPORTED_LOCALE },
       });
       try {
         const res = await getSettings().expect(200);

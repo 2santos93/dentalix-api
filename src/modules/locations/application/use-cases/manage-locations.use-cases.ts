@@ -18,7 +18,6 @@ import type {
 import { normalizeHealthRegistrationNumber } from '../../domain/health-registration';
 import {
   REGIONAL_CHANGE_MESSAGES,
-  REGIONAL_FIELDS,
   REGIONAL_MESSAGES,
   REGIONAL_NULL_MESSAGE,
   type RegionalError,
@@ -85,11 +84,8 @@ export class ListLocationsUseCase {
  * Alta de sede (G1, spec §3.1): país, moneda, zona y formato regional son
  * obligatorios y explícitos (R1, R10); nada se deduce del país (R2). La sede
  * nace revisada (R11). 400 con el mensaje y el campo del primero que falta o
- * no vale, en el orden país, moneda, zona, formato y reloj.
- *
- * G1-B fase 1 (spec §4.1): sin reloj y con los otros tres (web de G1) se
- * acepta; el repositorio lo rellena con la función de backfill en la misma
- * transacción.
+ * no vale, en el orden país, moneda, zona, formato y reloj (los cinco
+ * obligatorios desde la fase 2, DX-351).
  */
 @Injectable()
 export class CreateLocationUseCase {
@@ -330,20 +326,18 @@ export class UpdateLocationUseCase {
             REGIONAL_MESSAGES.timeZoneUnknown(regional.timeZone),
           );
         }
-        // Rellenar un NULL (réplica antigua sin barrer) no es un «cambio», ni
-        // una zona igual a la guardada salvo mayúsculas (spec §7, M5): se
-        // compara con la guardada canónica, y así se audita (un PATCH mixto
-        // no muestra la reescritura de mayúsculas como cambio de zona).
-        const stored = (field: RegionalField): string | null =>
+        // Una zona igual a la guardada salvo mayúsculas no es un «cambio»
+        // (spec §7, M5): se compara con la guardada canónica, y así se audita
+        // (un PATCH mixto no muestra la reescritura de mayúsculas como cambio
+        // de zona).
+        const stored = (field: RegionalField): string =>
           field === 'timeZone'
             ? (canonicalTimeZoneName(cur.timeZone) ?? cur.timeZone)
             : cur[field];
         const differs = (field: RegionalField): boolean =>
           regional[field] !== undefined && regional[field] !== stored(field);
-        const moved = (field: RegionalField): boolean =>
-          differs(field) && cur[field] !== null;
 
-        if (moved('currency') || moved('timeZone')) {
+        if (differs('currency') || differs('timeZone')) {
           // Decisión 2: con la fila bloqueada, la caja abierta gana a la
           // confirmación.
           if (await ctx.hasOpenCashSession()) {
@@ -359,9 +353,9 @@ export class UpdateLocationUseCase {
             throw regionalConflict(
               'LOCATION_REGIONAL_CHANGE_UNCONFIRMED',
               [
-                moved('currency') &&
-                  REGIONAL_CHANGE_MESSAGES.currency(cur.currency ?? ''),
-                moved('timeZone') && REGIONAL_CHANGE_MESSAGES.timeZone,
+                differs('currency') &&
+                  REGIONAL_CHANGE_MESSAGES.currency(cur.currency),
+                differs('timeZone') && REGIONAL_CHANGE_MESSAGES.timeZone,
               ]
                 .filter(Boolean)
                 .join(' '),
@@ -377,21 +371,10 @@ export class UpdateLocationUseCase {
           differs('timeZone') ||
           differs('locale') ||
           differs('hourCycle');
-        // Una sede revisada tiene los tres valores de G1: confirmar una fila
-        // de réplica antigua con algún NULL dejaría que el barrido pusiera
-        // después valores que el ADMIN no vio (y el aviso D5 no saldría). El
-        // reloj no entra en fase 1 (M6): la web de G1 no puede enviarlo y su
-        // NULL solo lo rellena la función de backfill, sin cambio visible.
-        const missing = REGIONAL_FIELDS.find(
-          (field) => (regional[field] ?? cur[field]) === null,
-        );
-        if (reviewed && missing) {
-          throw regionalBadRequest(missing, REGIONAL_NULL_MESSAGE);
-        }
         return {
           currency: differs('currency') ? regional.currency : undefined,
-          // La zona se reescribe canónica aunque solo cambien las mayúsculas
-          // (con la doble escritura de R20), sin ser un cambio.
+          // La zona se reescribe canónica aunque solo cambien las mayúsculas,
+          // sin ser un cambio.
           timeZone:
             regional.timeZone !== undefined &&
             regional.timeZone !== cur.timeZone

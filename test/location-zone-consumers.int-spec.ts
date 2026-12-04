@@ -20,7 +20,7 @@ import { startsAtLabel } from '../src/modules/reminders/domain/starts-at-label';
 import {
   REGIONAL_CARACAS_FIXTURE,
   REGIONAL_TOKYO_FIXTURE,
-  legacyLocationInsert,
+  unconfiguredLocationInsert,
   locationData,
 } from './support/location-fixtures';
 
@@ -109,12 +109,12 @@ describe('consumidores de la zona de la sede: día civil en Tokio (int, G1)', ()
         }),
       })
     ).id;
-    // Creada por una réplica antigua: zona NULL hasta que pase el barrido.
-    legacy = await legacyLocationInsert(
+    // Sede con una zona que el runtime no reconoce (DX-351: sin NULL).
+    legacy = await unconfiguredLocationInsert(
       owner,
       tenantId,
-      'Réplica antigua',
-      REGIONAL_CARACAS_FIXTURE.country,
+      'Sin configurar',
+      REGIONAL_CARACAS_FIXTURE,
     );
     await owner.location.create({
       data: locationData(REGIONAL_CARACAS_FIXTURE, {

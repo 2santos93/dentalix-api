@@ -17,6 +17,8 @@ import {
 import { hostFor } from './support/tenant-host';
 import { registerVerified } from './support/register-verified';
 import {
+  UNKNOWN_TIME_ZONE,
+  UNSUPPORTED_LOCALE,
   REGIONAL_CARACAS_FIXTURE,
   REGIONAL_MADRID_FIXTURE,
   REGIONAL_NEW_YORK_FIXTURE,
@@ -1323,33 +1325,37 @@ describe('Recetas — /patients/:id/prescriptions, /prescriptions, /prescription
       });
     });
 
-    it('a location without locale or zone returns nulls, never a 409', async () => {
+    it('a location with an unsupported locale or an unknown zone returns its raw values, never a 409', async () => {
       const bare = await createSite(
         REGIONAL_NEW_YORK_FIXTURE,
         'Sede sin formato',
       );
       const rx = (await issueAt(bare, patientA).expect(201)).body as RxBody;
       await raw.$executeRaw`
-        UPDATE "locations" SET "locale" = NULL, "hourCycle" = NULL
+        UPDATE "locations" SET "locale" = ${UNSUPPORTED_LOCALE}
          WHERE "id" = ${bare}::uuid`;
       const doc = await as(clinicA, dentistA.token)
         .get(`/prescriptions/${rx.id}`)
         .expect(200);
       expect((doc.body as RxBody).locationFormat).toEqual({
         timeZone: 'America/New_York',
-        locale: null,
-        hourCycle: null,
+        locale: UNSUPPORTED_LOCALE,
+        hourCycle: 'h12',
       });
 
-      // Y sin zona (sede a medio configurar): tampoco 409, todo `null`.
+      // Y con una zona no reconocida: tampoco 409.
       await raw.$executeRaw`
-        UPDATE "locations" SET "timeZone" = NULL WHERE "id" = ${bare}::uuid`;
+        UPDATE "locations" SET "timeZone" = ${UNKNOWN_TIME_ZONE} WHERE "id" = ${bare}::uuid`;
       const noZone = await as(clinicA, dentistA.token)
         .get(`/prescriptions/${rx.id}`)
         .expect(200);
       expect(noZone.body).toMatchObject({
         integrityOk: true,
-        locationFormat: { timeZone: null, locale: null, hourCycle: null },
+        locationFormat: {
+          timeZone: UNKNOWN_TIME_ZONE,
+          locale: UNSUPPORTED_LOCALE,
+          hourCycle: 'h12',
+        },
       });
     });
 

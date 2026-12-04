@@ -13,7 +13,7 @@ import {
 } from './support/e2e-fixtures';
 import {
   REGIONAL_CARACAS_FIXTURE,
-  legacyLocationInsert,
+  unconfiguredLocationInsert,
   locationData,
 } from './support/location-fixtures';
 const raw = new PrismaClient<Prisma.PrismaClientOptions>({
@@ -576,11 +576,11 @@ describe('DX-256 visitas y agenda', () => {
 
     beforeAll(async () => {
       baseline = await unscheduled();
-      legacy = await legacyLocationInsert(
+      legacy = await unconfiguredLocationInsert(
         raw,
         a.tenantId,
-        'Réplica antigua',
-        REGIONAL_CARACAS_FIXTURE.country,
+        'Sin configurar',
+        REGIONAL_CARACAS_FIXTURE,
       );
     });
 

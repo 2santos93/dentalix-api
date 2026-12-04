@@ -86,9 +86,9 @@ describe('PatientImportsService: sede del lote antes que el fichero (G1-B)', () 
     );
   });
 
-  it('a location without hourCycle is 409 only when the message has numbers', async () => {
+  it('a location with an unsupported locale is 409 only when the message has numbers', async () => {
     const uc = makeUseCases(() =>
-      Promise.resolve(location({ hourCycle: null })),
+      Promise.resolve(location({ locale: 'zz-ZZ-not-a-tag-!!' })),
     );
     const err = await errorOf(() => uc.inspect(tooManyRows()));
     expect(err).toBeInstanceOf(ConflictException);

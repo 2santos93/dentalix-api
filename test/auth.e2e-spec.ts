@@ -17,12 +17,10 @@ import {
   REGIONAL_TOKYO_FIXTURE,
   registerBody as clinicRegisterBody,
 } from './support/location-fixtures';
-import { PasswordService } from '../src/shared/crypto/password.service';
 import { PLATFORM_DEFAULT_MAJORITY_AGE } from '../src/modules/patients/domain/responsible-parties/majority-age';
 import {
   generateRegistrationToken,
   hashRegistrationToken,
-  registrationExpiresAt,
 } from '../src/modules/auth/application/registration-token';
 import { createAppValidationPipe } from '../src/shared/validation/app-validation-pipe';
 
@@ -200,13 +198,6 @@ describe('Auth (e2e)', () => {
     });
     const mainLocation = (tenantId: string) =>
       raw.location.findFirstOrThrow({ where: { tenantId } });
-    const legacyScheduleZone = async (locationId: string) =>
-      (
-        await raw.locationSchedule.findFirstOrThrow({
-          where: { locationId, deletedAt: null },
-          select: { timezone: true },
-        })
-      ).timezone;
 
     /** Verifica un pendiente fijando el hash de un token propio (como registerVerified). */
     async function verifyPending(email: string) {
@@ -246,8 +237,12 @@ describe('Auth (e2e)', () => {
       expect(
         location.regionalSettingsReviewedAt!.getTime(),
       ).toBeGreaterThanOrEqual(before - 1000);
-      // R20: la columna legada del horario nace igual a la zona de la sede.
-      expect(await legacyScheduleZone(location.id)).toBe('Asia/Tokyo');
+      // Y nace con su horario por defecto (la zona es la de la sede).
+      expect(
+        await raw.locationSchedule.count({
+          where: { locationId: location.id, deletedAt: null },
+        }),
+      ).toBe(1);
     });
 
     it("a registered clinic's main location gets its country as default phone region", async () => {
@@ -400,33 +395,6 @@ describe('Auth (e2e)', () => {
       ).toBe(0);
     });
 
-    it('legacy pending without location answers 410 and creates nothing', async () => {
-      // Lo que deja una réplica anterior a G1: un pendiente sin columnas de sede.
-      const old = base('g1-replica-antigua');
-      await raw.pendingRegistration.create({
-        data: {
-          email: old.email,
-          clinicName: old.clinicName,
-          subdomain: old.subdomain,
-          fullName: old.fullName,
-          passwordHash: await new PasswordService().hash(PASSWORD),
-          tokenHash: hashRegistrationToken(generateRegistrationToken()),
-          expiresAt: registrationExpiresAt(new Date()),
-        },
-      });
-      const res = await verifyPending(old.email);
-      expect(res.status).toBe(410);
-      expect((res.body as { message: string }).message).toMatch(/caducó/);
-      // El pendiente sigue, y no se creó ni la clínica ni el dueño.
-      expect(
-        await raw.pendingRegistration.count({ where: { email: old.email } }),
-      ).toBe(1);
-      expect(
-        await raw.tenant.count({ where: { subdomain: old.subdomain } }),
-      ).toBe(0);
-      expect(await raw.user.count({ where: { email: old.email } })).toBe(0);
-    });
-
     it('registration with the five fields creates the location with them', async () => {
       const { body } = await registerVerified(
         app,
@@ -442,70 +410,24 @@ describe('Auth (e2e)', () => {
       expect(location.regionalSettingsReviewedAt).not.toBeNull();
     });
 
-    it('G1-shape registration verify creates the location with the backfilled clock', async () => {
-      // La web de G1 envía los cuatro y no el reloj: se acepta, y verify crea
-      // la sede con lo elegido y el reloj de la función (pre-flight I3).
-      const g1 = clinicRegisterBody(
+    it('DX-351: registration without locationHourCycle is 400 and saves nothing', async () => {
+      const body = clinicRegisterBody(
         REGIONAL_BERLIN_FIXTURE,
-        base('g1b-web-g1'),
+        base('g1b-sin-reloj'),
       );
-      const { locationHourCycle: _omitted, ...g1Body } = g1;
-      await api()
+      const { locationHourCycle: _omitted, ...withoutClock } = body;
+      const res = await api()
         .post('/api/v1/auth/register')
         .set('X-Tenant-Host', 'localhost')
-        .send(g1Body)
-        .expect(202);
-      await waitForPending(g1.email);
-      const pending = await raw.pendingRegistration.findFirstOrThrow({
-        where: { email: g1.email },
+        .send(withoutClock)
+        .expect(400);
+      expect(res.body).toMatchObject({
+        message: 'Elige el reloj de la sede: 12 h o 24 h.',
+        field: 'locationHourCycle',
       });
-      expect(pending.locationHourCycle).toBeNull();
-      const res = await verifyPending(g1.email);
-      expect(res.status).toBe(201);
-      const location = await mainLocation(
-        (res.body as { tenantId: string }).tenantId,
-      );
-      expect(location).toMatchObject({
-        currency: 'EUR',
-        timeZone: 'Europe/Berlin',
-        locale: 'de-DE',
-        hourCycle: 'h23',
-      });
-      expect(location.regionalSettingsReviewedAt).not.toBeNull();
-    });
-
-    it('G1-shape registration verify keeps the chosen currency, zone and format', async () => {
-      // Lo que deja una réplica de G1: un pendiente con los cuatro y sin
-      // reloj. No es legado: la función D5 de G1 no debe pisar lo elegido.
-      const g1 = base('g1b-replica-g1');
-      await raw.pendingRegistration.create({
-        data: {
-          email: g1.email,
-          clinicName: g1.clinicName,
-          subdomain: g1.subdomain,
-          fullName: g1.fullName,
-          passwordHash: await new PasswordService().hash(PASSWORD),
-          tokenHash: hashRegistrationToken(generateRegistrationToken()),
-          expiresAt: registrationExpiresAt(new Date()),
-          locationCountry: REGIONAL_TOKYO_FIXTURE.country,
-          locationCurrency: REGIONAL_TOKYO_FIXTURE.currency,
-          locationTimeZone: REGIONAL_TOKYO_FIXTURE.timeZone,
-          locationLocale: REGIONAL_TOKYO_FIXTURE.locale,
-        },
-      });
-      const res = await verifyPending(g1.email);
-      expect(res.status).toBe(201);
-      const location = await mainLocation(
-        (res.body as { tenantId: string }).tenantId,
-      );
-      expect(location).toMatchObject({
-        currency: 'JPY',
-        timeZone: 'Asia/Tokyo',
-        locale: 'ja-JP',
-        hourCycle: 'h23',
-      });
-      expect(location.regionalSettingsReviewedAt).not.toBeNull();
-      expect(await legacyScheduleZone(location.id)).toBe('Asia/Tokyo');
+      expect(
+        await raw.pendingRegistration.count({ where: { email: body.email } }),
+      ).toBe(0);
     });
 
     it('locationHourCycle alone is 400', async () => {

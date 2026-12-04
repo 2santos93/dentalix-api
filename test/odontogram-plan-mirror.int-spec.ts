@@ -15,6 +15,7 @@ import { activeRecords } from '../src/modules/odontogram/domain/record-projectio
 import type { AuditRequestContext } from '../src/modules/audit/domain/audit-request-context';
 import {
   REGIONAL_CARACAS_FIXTURE,
+  UNKNOWN_TIME_ZONE,
   locationData,
 } from './support/location-fixtures';
 import { purgeTenants } from './support/tenant-purge';
@@ -262,7 +263,7 @@ describe('espejo plan → odontograma (DX-132, int)', () => {
           data: locationData(REGIONAL_CARACAS_FIXTURE, {
             tenantId: s.tenantId,
             name: 'Sede sin zona',
-            timeZone: null,
+            timeZone: UNKNOWN_TIME_ZONE,
           }),
         })
       ).id;

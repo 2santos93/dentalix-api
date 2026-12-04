@@ -433,7 +433,7 @@ export class PrismaPaymentLinkRepository implements PaymentLinkRepository {
     const [locations, manual] = await this.prisma.runWithTenant((tx) =>
       Promise.all([
         tx.location.findMany({
-          where: { deletedAt: null, currency: { not: null } },
+          where: { deletedAt: null },
           select: { currency: true },
           distinct: ['currency'],
         }),
@@ -445,7 +445,7 @@ export class PrismaPaymentLinkRepository implements PaymentLinkRepository {
     );
     return [
       ...new Set([
-        ...locations.flatMap((r) => (r.currency ? [r.currency] : [])),
+        ...locations.map((r) => r.currency),
         ...manual.map((r) => r.currency),
         ...textCodes,
       ]),

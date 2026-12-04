@@ -467,6 +467,26 @@ const FIXTURE_DX274B = [
      ${dx274bExpense(E274B_CLEAN_B, T_B, 'aseo y cafeteria')}`,
 ];
 
+/**
+ * DX-351 (G1 fase 2): NOT NULL de los datos regionales de la sede y de la
+ * primera sede de un pendiente. Las sedes de FIXTURE_DX312 y FIXTURE_DX329 se
+ * crearon sin datos regionales (réplicas anteriores sin barrer). La pasada
+ * final de la migración las rellena desde su país, clínica por clínica con
+ * la clínica fijada (sin NO FORCE), salvo la zona de un país con varias (ES,
+ * DE): esa la completa el ADMIN antes del despliegue (precondición del
+ * runbook), como aquí. Los dos pendientes de FIXTURE_DX312 (uno sin sede, otro
+ * sin reloj) han caducado: la migración los borra.
+ */
+const DX351 = '20270215140000_dx351_location_regional_close';
+const FIXTURE_DX351 = [
+  `UPDATE "locations" SET "timeZone" = 'Europe/Madrid'
+    WHERE "name" IN ('Sede 312 segunda', 'Sede 312 B')`,
+  `UPDATE "locations" SET "timeZone" = 'Europe/Berlin' WHERE "name" = 'Sede 329 B'`,
+  `UPDATE "pending_registrations"
+      SET "createdAt" = now() - interval '2 days', "expiresAt" = now() - interval '1 day'
+    WHERE "email" IN ('p312a@mig.test', 'p312b@mig.test')`,
+];
+
 const STEPS: Step[] = [
   { until: '20260731115959', fixture: [] },
   // 20260731120000_structured_clinical_history y _remove_owner_role.
@@ -572,7 +592,16 @@ const STEPS: Step[] = [
   // dx274b: fotos de la categoría reescritas por clínica (sin NO FORCE), la
   // propia que ya es predefinida retirada y el trigger de alias; y las
   // siguientes.
-  { until: '99999999999999', fixture: FIXTURE_DX274B },
+  { until: DX351, fixture: FIXTURE_DX274B },
+  // dx351: pasada final del barrido de G1 por clínica (sin NO FORCE), NOT
+  // NULL por CHECK NOT VALID + VALIDATE, y fuera las funciones de barrido y
+  // `location_schedules.timezone`; y las siguientes. Borra los pendientes
+  // caducados sin sede.
+  {
+    until: '99999999999999',
+    fixture: FIXTURE_DX351,
+    dropped: ['pending_registrations'],
+  },
 ];
 
 describe('DX-113 · migraciones de datos con un owner sin superusuario (owner-nosu)', () => {
@@ -1839,6 +1868,80 @@ describe('DX-113 · migraciones de datos con un owner sin superusuario (owner-no
                         'public.expense_categories'::regclass)`,
       ),
     ).toBe('expense_categories=true,expenses=true');
+  }, 180_000);
+
+  it('DX-351: la pasada final rellena las sedes de todas las clínicas, pone NOT NULL y retira lo de la fase 1 de G1', async () => {
+    await run(STEPS[32]);
+    expect(
+      await scalar<string>(
+        `SELECT string_agg(
+                  "name" || ':' || "currency" || ':' || "timeZone" || ':' ||
+                  "locale" || ':' || "hourCycle",
+                  ',' ORDER BY "name" COLLATE "C") AS v
+           FROM "locations" WHERE "name" LIKE 'Sede 3__ %'`,
+      ),
+    ).toBe(
+      [
+        'Sede 312 B:EUR:Europe/Madrid:es-ES:h23',
+        'Sede 312 borrada:COP:America/Bogota:es-CO:h23',
+        'Sede 312 segunda:EUR:Europe/Madrid:es-ES:h23',
+        'Sede 312 viva:COP:America/Bogota:es-CO:h23',
+        'Sede 329 B:EUR:Europe/Berlin:de-DE:h23',
+        'Sede 329 borrada:JPY:Asia/Tokyo:ja-JP:h23',
+        'Sede 329 viva:USD:America/Caracas:es-VE:h23',
+      ].join(','),
+    );
+    expect(
+      await scalar<string>(
+        `SELECT string_agg(table_name || '.' || column_name || '=' || is_nullable || '/' ||
+                           coalesce(column_default, '-'), ',' ORDER BY table_name, column_name) AS v
+           FROM information_schema.columns
+          WHERE table_schema = 'public'
+            AND ((table_name = 'locations'
+                  AND column_name IN ('currency', 'timeZone', 'locale', 'hourCycle'))
+              OR (table_name = 'pending_registrations'
+                  AND column_name IN ('locationCountryCode', 'locationCurrency',
+                                      'locationTimeZone', 'locationLocale',
+                                      'locationHourCycle')))`,
+      ),
+    ).toBe(
+      [
+        'locations.currency=NO/-',
+        'locations.hourCycle=NO/-',
+        'locations.locale=NO/-',
+        'locations.timeZone=NO/-',
+        'pending_registrations.locationCountryCode=NO/-',
+        'pending_registrations.locationCurrency=NO/-',
+        'pending_registrations.locationHourCycle=NO/-',
+        'pending_registrations.locationLocale=NO/-',
+        'pending_registrations.locationTimeZone=NO/-',
+      ].join(','),
+    );
+    expect(
+      await scalar<number>(
+        `SELECT count(*)::int AS v FROM "pending_registrations"
+          WHERE "email" IN ('p312a@mig.test', 'p312b@mig.test')`,
+      ),
+    ).toBe(0);
+    expect(
+      await scalar<number>(
+        `SELECT ((SELECT count(*) FROM pg_proc
+                  WHERE proname IN ('dx_g1_backfill_location_regional',
+                                    'dx_g1b_backfill_location_hour_cycle'))
+              + (SELECT count(*) FROM information_schema.columns
+                  WHERE table_schema = 'public' AND table_name = 'location_schedules'
+                    AND column_name = 'timezone')
+              + (SELECT count(*) FROM pg_constraint WHERE conname LIKE '%\\_not\\_null'))::int
+              AS v`,
+      ),
+    ).toBe(0);
+    expect(
+      await scalar<string>(
+        `SELECT string_agg(relname || '=' || relforcerowsecurity::text, ',' ORDER BY relname) AS v
+           FROM pg_class
+          WHERE oid IN ('public.locations'::regclass, 'public.location_schedules'::regclass)`,
+      ),
+    ).toBe('location_schedules=true,locations=true');
   }, 180_000);
 
   it('al terminar: FORCE en toda tabla con RLS y todo es del owner', async () => {

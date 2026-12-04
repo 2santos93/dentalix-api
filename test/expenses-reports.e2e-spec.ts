@@ -23,6 +23,7 @@ import {
 } from './support/e2e-fixtures';
 import {
   REGIONAL_CARACAS_FIXTURE,
+  UNKNOWN_TIME_ZONE,
   locationBody,
 } from './support/location-fixtures';
 
@@ -175,20 +176,14 @@ describe('Resumen mensual y CSV de gastos (e2e, DX-274)', () => {
     await income(loc2, 50.25, 'USD', '2026-10-10T17:00:00Z');
     // Sede Norte en Madrid: 23:30Z del 31 oct ya es 1 nov allí (UTC+1) y aún
     // 31 oct en la zona de la sede, donde está la sede principal: dos zonas en una petición.
-    // G1: la zona es un campo real del alta: la propia sede queda en Madrid
-    // (y su horario legado igual, R20), sin tocar el horario a mano.
+    // G1: la zona es un campo real del alta: la propia sede queda en Madrid,
+    // sin tocar el horario a mano.
     expect(
       await raw.location.findUniqueOrThrow({
         where: { id: loc2 },
         select: { timeZone: true },
       }),
     ).toEqual({ timeZone: 'Europe/Madrid' });
-    expect(
-      await raw.locationSchedule.findFirstOrThrow({
-        where: { locationId: loc2, deletedAt: null },
-        select: { timezone: true },
-      }),
-    ).toEqual({ timezone: 'Europe/Madrid' });
     await income(loc2, 10, 'USD', '2026-10-31T23:30:00Z');
 
     await expense({
@@ -244,12 +239,12 @@ describe('Resumen mensual y CSV de gastos (e2e, DX-274)', () => {
   });
 
   describe('resumen', () => {
-    it('sin zona explícita de una sede devuelve 409 recuperable y no inventa la del país', async () => {
-      // G1: la zona es de la sede; NULL = fila de una réplica antigua sin
-      // barrer (fase 1). Nunca se sustituye por la del país.
+    it('con una zona no reconocida en una sede devuelve 409 recuperable y no inventa la del país', async () => {
+      // G1: la zona es de la sede (NOT NULL desde DX-351); una que el runtime
+      // no reconoce nunca se sustituye por la del país.
       await raw.location.update({
         where: { id: loc1 },
-        data: { timeZone: null },
+        data: { timeZone: UNKNOWN_TIME_ZONE },
       });
       try {
         const response = await summary('from=2026-10-01&to=2026-10-31').expect(

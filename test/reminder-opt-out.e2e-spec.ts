@@ -22,6 +22,7 @@ import {
 } from './support/e2e-fixtures';
 import { CapturingMailer } from './support/capture-mailer';
 import {
+  UNSUPPORTED_LOCALE,
   REGIONAL_MADRID_FIXTURE,
   locationData,
 } from './support/location-fixtures';
@@ -222,7 +223,7 @@ describe('Baja de recordatorios (e2e, DX-128)', () => {
       expect(row.reminderOptOutAt).toBeNull();
     });
 
-    it('DX-354: sin reloj en la sede principal, regional es null y la página se sirve (200)', async () => {
+    it('DX-354: con un formato no soportado en la sede principal, regional es null y la página se sirve (200)', async () => {
       const principal = await raw.location.findFirstOrThrow({
         where: { tenantId: clinic.tenantId },
         orderBy: { createdAt: 'asc' },
@@ -230,7 +231,7 @@ describe('Baja de recordatorios (e2e, DX-128)', () => {
       });
       await raw.location.update({
         where: { id: principal.id },
-        data: { hourCycle: null },
+        data: { locale: UNSUPPORTED_LOCALE },
       });
       try {
         const res = await pub(
@@ -240,7 +241,7 @@ describe('Baja de recordatorios (e2e, DX-128)', () => {
       } finally {
         await raw.location.update({
           where: { id: principal.id },
-          data: { hourCycle: 'h23' },
+          data: { locale: 'es-VE' },
         });
       }
     });

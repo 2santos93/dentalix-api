@@ -27,21 +27,16 @@ export interface Location {
   docTypeNames: DocumentTypeNames;
   isActive: boolean;
   /**
-   * G1: moneda ISO 4217, zona IANA y locale BCP 47 de la sede. La zona es la
-   * única fuente de sus días civiles (DX-097, R4). `null` solo en fase 1, en
-   * una fila de una réplica anterior a G1 aún sin barrer: «sede sin
-   * configurar», nunca se rellena con un valor del país (R19).
+   * G1: moneda ISO 4217, zona IANA y locale BCP 47 de la sede, obligatorios
+   * desde la fase 2 (DX-351). La zona es la única fuente de sus días civiles
+   * (DX-097, R4).
    */
-  currency: string | null;
-  timeZone: string | null;
-  locale: string | null;
-  /**
-   * G1-B: reloj de la sede, `'h12'` | `'h23'` (CHECK de la BD). `null` solo en
-   * fase 1, en una fila de una réplica de G1 aún sin barrer; solo lo rellena
-   * `dx_g1b_backfill_location_hour_cycle`.
-   */
-  hourCycle: string | null;
-  /** D5: null = valores asignados por la migración o el barrido, sin revisar. */
+  currency: string;
+  timeZone: string;
+  locale: string;
+  /** G1-B: reloj de la sede, `'h12'` | `'h23'` (CHECK de la BD). */
+  hourCycle: string;
+  /** D5: null = valores asignados por la migración o el barrido de la fase 1, sin revisar. */
   regionalSettingsReviewedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -57,11 +52,7 @@ export interface CreateLocationRepoInput {
   currency: string;
   timeZone: string;
   locale: string;
-  /**
-   * G1-B fase 1: null = alta de la web de G1 sin reloj; el repositorio llama a
-   * la función de backfill en la misma transacción.
-   */
-  hourCycle: HourCycle | null;
+  hourCycle: HourCycle;
   phone?: string;
   /**
    * DX-329: ya validada o sugerida; null = sin prefijo por defecto. El

@@ -45,7 +45,7 @@ export class ReplaceLocationScheduleDto {
     example: 'America/Caracas',
     deprecated: true,
     description:
-      'Obsoleto (G1): la zona es un dato de la sede (PATCH /locations/:id) y nunca se guarda desde aquí. Solo se acepta, para una web antigua, si es igual a la zona de la sede; distinta (o sede sin zona) es 400.',
+      'Obsoleto (G1): la zona es un dato de la sede (PATCH /locations/:id) y nunca se guarda desde aquí. Desde DX-351, enviarlo es siempre 400, aunque sea la zona de la sede.',
   })
   @IsOptional()
   @IsString()

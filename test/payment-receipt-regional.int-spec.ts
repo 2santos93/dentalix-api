@@ -4,6 +4,7 @@ import { TenantContextService } from '../src/shared/tenancy/tenant-context.servi
 import { PrismaPaymentRepository } from '../src/modules/payments/infrastructure/repositories/prisma-payment.repository';
 import { PrismaPaymentReceiptRepository } from '../src/modules/payments/infrastructure/repositories/prisma-payment-receipt.repository';
 import {
+  UNSUPPORTED_LOCALE,
   locationData,
   type RegionalFixture,
 } from './support/location-fixtures';
@@ -226,7 +227,7 @@ describe('DX-521 · el recibo congela la región de su sede (int)', () => {
   it('una sede sin ajustes válidos no rompe la lectura: región de hoy `null`', async () => {
     const payment = await pay();
     await updateLocation(
-      Prisma.sql`UPDATE "locations" SET "hourCycle" = NULL WHERE "id" = ${locationId}::uuid`,
+      Prisma.sql`UPDATE "locations" SET "locale" = ${UNSUPPORTED_LOCALE} WHERE "id" = ${locationId}::uuid`,
     );
     try {
       const source = await read(payment.id);
@@ -234,7 +235,7 @@ describe('DX-521 · el recibo congela la región de su sede (int)', () => {
       expect(source?.locationRegional).toBeNull();
     } finally {
       await updateLocation(
-        Prisma.sql`UPDATE "locations" SET "hourCycle" = 'h23' WHERE "id" = ${locationId}::uuid`,
+        Prisma.sql`UPDATE "locations" SET "locale" = 'en-GB' WHERE "id" = ${locationId}::uuid`,
       );
     }
   });

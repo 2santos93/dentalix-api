@@ -250,7 +250,7 @@ export class PrismaQuoteFollowUpRepository implements QuoteFollowUpRepository {
             offsetsDays: r.offsetsDays,
             sendFromHour: r.sendFromHour,
             sendUntilHour: r.sendUntilHour,
-            timeZone: r.location.timeZone as string,
+            timeZone: r.location.timeZone,
           },
         }));
     });

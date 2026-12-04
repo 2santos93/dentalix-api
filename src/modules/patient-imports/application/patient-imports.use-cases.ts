@@ -47,7 +47,6 @@ import {
   YIELD_EVERY,
   yieldToEventLoop,
 } from '../domain/tabular-file';
-import { locationCurrencyRequired } from '../../../shared/locations/reference-location';
 import { requireLocationFormat } from '../../../shared/locations/location-regional';
 import {
   BatchLocationError,
@@ -640,7 +639,6 @@ export class PatientImportsService {
   /** La fila de ejemplo lleva la moneda de la sede en contexto (nunca otra). */
   async balanceTemplate(): Promise<string> {
     const location = await this.batchLocation();
-    if (!location.currency) throw locationCurrencyRequired(location.id);
     return balanceTemplateCsv(location.currency);
   }
 

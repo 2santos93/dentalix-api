@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { seedDefaultBusinessHours } from '../../../../shared/locations/default-business-hours';
 import { PrismaService } from '../../../../shared/prisma/prisma.service';
 import type { AuditRequestContext } from '../../../audit/domain/audit-request-context';
@@ -64,8 +64,6 @@ function toLocation(row: LocationRow | null): Location | null {
 
 @Injectable()
 export class PrismaLocationRepository implements LocationRepository {
-  private readonly logger = new Logger('Locations');
-
   constructor(
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
@@ -97,35 +95,16 @@ export class PrismaLocationRepository implements LocationRepository {
       });
       // Una sede nueva nace con horario por defecto, igual que la que se crea al
       // registrar la clínica — si no, unas sedes tendrían horario y otras no
-      // según por dónde se crearon. Su columna legada de zona es la de la sede
-      // (R20).
-      await seedDefaultBusinessHours(tx, tenantId, location.id, input.timeZone);
-      if (input.hourCycle !== null) {
-        const created = toLocation(location);
-        await writeAuditEvent(tx, locationCreatedAuditEvent(audit, created));
-        return created;
-      }
-      // G1-B fase 1 (spec §4.1): alta de la web de G1, sin reloj. La función
-      // es lo único que rellena un NULL (R5), en esta misma transacción; no
-      // toca la revisión. Desaparece en fase 2.
-      await tx.$queryRaw`SELECT public.dx_g1b_backfill_location_hour_cycle(${tenantId}::uuid)`;
-      this.logger.log({
-        event: 'location.create_hour_cycle_backfilled',
-        tenantId,
-        locationId: location.id,
-      });
-      const filled = await tx.location.findUniqueOrThrow({
-        where: { id: location.id },
-      });
-      const created = toLocation(filled);
+      // según por dónde se crearon.
+      await seedDefaultBusinessHours(tx, tenantId, location.id);
+      const created = toLocation(location);
       await writeAuditEvent(tx, locationCreatedAuditEvent(audit, created));
       return created;
     });
   }
 
-  // G1: moneda, zona y locale son columnas de la sede y se devuelven tal
-  // cual; un NULL (fila de una réplica antigua sin barrer) sale como null,
-  // nunca como el valor de su país (R19). G1-B: igual el reloj.
+  // G1: moneda, zona, locale y reloj son columnas de la sede (NOT NULL desde
+  // DX-351) y se devuelven tal cual, nunca con el valor de su país (R19).
   async list(): Promise<Location[]> {
     const rows = await this.prisma.runWithTenant((tx) =>
       tx.location.findMany({
@@ -232,13 +211,6 @@ export class PrismaLocationRepository implements LocationRepository {
           ...(write.reviewed ? { regionalSettingsReviewedAt: new Date() } : {}),
         },
       });
-      if (write.timeZone !== undefined && write.timeZone !== current.timeZone) {
-        // R20: la columna legada del horario sigue la zona de la sede.
-        await tx.locationSchedule.updateMany({
-          where: { tenantId, locationId: id },
-          data: { timezone: write.timeZone },
-        });
-      }
       const after = toLocation(updated);
       // DX-512: el evento en la transacción del cambio, con el antes leído
       // tras el FOR UPDATE de arriba.

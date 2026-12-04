@@ -23,6 +23,7 @@ import { QUOTE_FOLLOW_UP_REPORT_FORBIDDEN_MESSAGE } from '../src/modules/quote-f
 import { QUOTE_FOLLOW_UP_SETTINGS_FORBIDDEN_MESSAGE } from '../src/modules/quote-follow-up/presentation/quote-follow-up-settings.controller';
 import { addCivilDays } from '../src/shared/time/civil-day';
 import {
+  UNKNOWN_TIME_ZONE,
   locationData,
   REGIONAL_CARACAS_FIXTURE,
 } from './support/location-fixtures';
@@ -293,14 +294,14 @@ describe('Seguimiento automático de presupuestos (e2e, DX-561)', () => {
       ).toMatchObject(body);
     });
 
-    it('activar una sede sin zona horaria: 409 LOCATION_TIMEZONE_REQUIRED; apagarla sí se guarda', async () => {
+    it('activar una sede con una zona no reconocida: 409 LOCATION_TIMEZONE_REQUIRED; apagarla sí se guarda', async () => {
       const sede = await raw.location.create({
         data: {
           ...locationData(REGIONAL_CARACAS_FIXTURE, {
             tenantId: clinic.tenantId,
             name: 'Sede sin zona',
           }),
-          timeZone: null,
+          timeZone: UNKNOWN_TIME_ZONE,
         },
       });
       const res = await putSettings(

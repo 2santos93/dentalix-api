@@ -12,12 +12,7 @@ export interface ClinicLocationSettings {
   currency: string;
   timeZone: string;
   locale: string;
-  /**
-   * G1-B fase 1: null = registro de la web de G1 (los cuatro, sin reloj): la
-   * sede lo recibe de `dx_g1b_backfill_location_hour_cycle` en la misma
-   * transacción del alta.
-   */
-  hourCycle: HourCycle | null;
+  hourCycle: HourCycle;
 }
 
 export interface CreateClinicWithOwnerInput {

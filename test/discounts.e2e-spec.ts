@@ -20,7 +20,7 @@ import {
 import {
   REGIONAL_CARACAS_FIXTURE,
   REGIONAL_NEW_YORK_FIXTURE,
-  legacyLocationInsert,
+  unconfiguredLocationInsert,
   locationBody,
 } from './support/location-fixtures';
 
@@ -634,11 +634,11 @@ describe('Descuentos: tope por rol, motivo e informe (e2e, DX-204)', () => {
 
       beforeAll(async () => {
         baseline = await consolidated();
-        legacy = await legacyLocationInsert(
+        legacy = await unconfiguredLocationInsert(
           raw,
           clinicA.tenantId,
-          'Réplica antigua',
-          REGIONAL_CARACAS_FIXTURE.country,
+          'Sin configurar',
+          REGIONAL_CARACAS_FIXTURE,
         );
       });
 

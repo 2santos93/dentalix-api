@@ -1,6 +1,6 @@
 import type { CreateAppointmentUseCase } from '../../appointments/application/use-cases/create-appointment.use-case';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { BadRequestException } from '@nestjs/common';
 import { BatchLocationError } from '../infrastructure/prisma-patient-import.repository';
 import type { PrismaPatientImportRepository } from '../infrastructure/prisma-patient-import.repository';
 import type { JobQueue } from '../../jobs/application/job-queue.service';
@@ -25,18 +25,6 @@ describe('PatientImportsService.balanceTemplate', () => {
     const csv = await uc.balanceTemplate();
     expect(csv).toContain('"JPY"');
     expect(csv).not.toContain('USD');
-  });
-
-  it('a location with NULL currency is 409 LOCATION_CURRENCY_REQUIRED', async () => {
-    const uc = makeUseCases(() =>
-      Promise.resolve({ id: 'l1', currency: null }),
-    );
-    const err = await uc.balanceTemplate().catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(ConflictException);
-    expect((err as ConflictException).getResponse()).toMatchObject({
-      code: 'LOCATION_CURRENCY_REQUIRED',
-      locationId: 'l1',
-    });
   });
 
   it('an unavailable batch location is a 400', async () => {

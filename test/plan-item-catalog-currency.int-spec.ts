@@ -70,7 +70,7 @@ interface Clinic {
 
 async function seedClinic(
   subdomain: string,
-  sedes: { currency: string | null; isActive?: boolean }[],
+  sedes: { currency: string; isActive?: boolean }[],
 ): Promise<Clinic> {
   const tenant = await owner.tenant.create({
     data: { name: subdomain, subdomain },
@@ -260,7 +260,6 @@ describe('moneda del catálogo en el ítem del plan (DX-502, Postgres)', () => {
   describe('relleno de la migración', () => {
     let common: Clinic;
     let mixed: Clinic;
-    let unconfigured: Clinic;
     const items: Record<string, string> = {};
     let amountsBefore: unknown;
 
@@ -274,10 +273,6 @@ describe('moneda del catálogo en el ítem del plan (DX-502, Postgres)', () => {
       mixed = await seedClinic('dx502-mixta', [
         { currency: 'VES' },
         { currency: 'EUR' },
-      ]);
-      unconfigured = await seedClinic('dx502-sin-moneda', [
-        { currency: 'VES' },
-        { currency: null },
       ]);
       items.open = (await planWithItem(common)).itemId;
       items.free = (
@@ -293,7 +288,6 @@ describe('moneda del catálogo en el ítem del plan (DX-502, Postgres)', () => {
       items.signed = signed.itemId;
       await sendAndSign(common, signed.planId);
       items.mixed = (await planWithItem(mixed)).itemId;
-      items.unconfigured = (await planWithItem(unconfigured)).itemId;
       // Las filas sembradas por `owner` nacen sin moneda, como las anteriores
       // a la migración.
       expect(
@@ -321,10 +315,9 @@ describe('moneda del catálogo en el ítem del plan (DX-502, Postgres)', () => {
       }
     });
 
-    it('sin precio de catálogo, sin moneda común o con una sede sin moneda: NULL', async () => {
+    it('sin precio de catálogo o sin moneda común: NULL', async () => {
       expect(await catalogCurrencyOf(items.free)).toBeNull();
       expect(await catalogCurrencyOf(items.mixed)).toBeNull();
-      expect(await catalogCurrencyOf(items.unconfigured)).toBeNull();
     });
 
     it('no cambia ningún importe (ni la hora de modificación) y es idempotente', async () => {

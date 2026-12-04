@@ -778,21 +778,6 @@ describe('seed demo (prisma/seed-demo.ts)', () => {
       // El backfill D5 deja esto en NULL: la demo lo fija ella misma.
       expect(location.regionalSettingsReviewedAt).toBeInstanceOf(Date);
     }
-    // La demo no depende del barrido por país: no queda ninguna fila que el
-    // backfill tuviera que rellenar.
-    const [swept] = await raw.$queryRaw<{ n: number }[]>`
-      SELECT dx_g1_backfill_location_regional(${tenantId}::uuid)::int AS n`;
-    expect(swept.n).toBe(0);
-    const [sweptClock] = await raw.$queryRaw<{ n: number }[]>`
-      SELECT dx_g1b_backfill_location_hour_cycle(${tenantId}::uuid)::int AS n`;
-    expect(sweptClock.n).toBe(0);
-    const schedules = await raw.locationSchedule.findMany({
-      where: { tenantId },
-    });
-    const zones = await demoZonesById(tenantId);
-    for (const schedule of schedules) {
-      expect(schedule.timezone).toBe(zones.get(schedule.locationId));
-    }
   });
 
   it("the demo's main location gets its country as default phone region", async () => {
@@ -885,7 +870,7 @@ describe('seed demo (prisma/seed-demo.ts)', () => {
               }
             : null,
         });
-        const sedeDay = civilDateIn(new Date(), e.location.timeZone!);
+        const sedeDay = civilDateIn(new Date(), e.location.timeZone);
         return [e.name, maintenanceStatus(next, sedeDay)];
       }),
     );
@@ -1624,10 +1609,12 @@ describe('seed demo (prisma/seed-demo.ts)', () => {
       where: { tenantId, deletedAt: null },
       include: { ranges: { where: { deletedAt: null } } },
     });
+    // La zona del horario es la de su sede (R4).
+    const zones = await demoZonesById(tenantId);
     const hoursByLocation = new Map(
       schedules.map((s) => [
         s.locationId,
-        { timezone: s.timezone, ranges: s.ranges },
+        { timezone: zones.get(s.locationId)!, ranges: s.ranges },
       ]),
     );
     for (const a of appointments) {

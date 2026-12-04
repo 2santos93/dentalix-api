@@ -109,11 +109,7 @@ export class ReportSeeder {
     ranges: { weekday: number; startMinute: number; endMinute: number }[],
   ): Promise<void> {
     const schedule = await this.raw.locationSchedule.create({
-      data: {
-        tenantId: this.tenantId,
-        locationId,
-        timezone: 'America/Caracas',
-      },
+      data: { tenantId: this.tenantId, locationId },
       select: { id: true },
     });
     await this.raw.locationScheduleRange.createMany({

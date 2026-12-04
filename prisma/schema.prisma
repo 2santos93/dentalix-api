@@ -657,24 +657,23 @@ model Location {
   /// Excepción G5.3 (DX-334): columna anterior a DX-312, solo para las réplicas
   /// anteriores. La mantiene el trigger; el cliente no la lee ni la escribe.
   legacyCountry                ClinicCountry? @map("country") @ignore
-  // GLOBAL-G1 (DX-313): moneda ISO 4217 de la sede (FK a currencies). NULL solo
-  // en una fila de una réplica antigua aún sin barrer: «sede sin configurar»,
-  // nunca se sustituye por la moneda de su país (R19).
-  currency                     String?        @db.Char(3)
+  // GLOBAL-G1 (DX-313): moneda ISO 4217 de la sede (FK a currencies).
+  // Obligatoria y sin default desde la fase 2 (DX-351): la elige quien crea la
+  // sede; nunca se deduce del país (R19).
+  currency                     String         @db.Char(3)
   // GLOBAL-G1 (DX-314): zona IANA de la sede, fuente única de su día civil y de
-  // su horario. NULL: ver `currency`.
-  timeZone                     String?
+  // su horario. Obligatoria y sin default (DX-351).
+  timeZone                     String
   // GLOBAL-G1 (DX-315): locale BCP 47 canónico (solo formatos; la UI sigue en
-  // español). NULL: ver `currency`.
-  locale                       String?
-  // GLOBAL-G1 (D5): NULL = valores asignados por la migración o el barrido
-  // (dx_g1_backfill_location_regional) y aún sin confirmar por un ADMIN. Se
-  // rellena al crear la sede o al confirmarla.
+  // español). Obligatorio y sin default (DX-351).
+  locale                       String
+  // GLOBAL-G1 (D5): NULL = valores asignados por la migración o el barrido de
+  // la fase 1 y aún sin confirmar por un ADMIN. Se rellena al crear la sede o
+  // al confirmarla.
   regionalSettingsReviewedAt   DateTime?      @db.Timestamptz(3)
-  // G1-B (DX-350): reloj de la sede, 'h12' | 'h23' (CHECK en BD). NULL solo
-  // en una fila de una réplica anterior a G1-B aún sin barrer
-  // (dx_g1b_backfill_location_hour_cycle). Fase 2: NOT NULL.
-  hourCycle                    String?
+  // G1-B (DX-350): reloj de la sede, 'h12' | 'h23' (CHECK en BD). Obligatorio
+  // y sin default (DX-351).
+  hourCycle                    String
   // Serie de los recibos de caja de la sede (DX-136), p. ej. "NOR". Si no
   // viene al crearla, el trigger `locations_default_receipt_prefix` la deriva
   // del nombre (3 letras, con número si ya la usa otra sede de la clínica).
@@ -815,8 +814,8 @@ model Location {
   holidays                   LocationHoliday[]
   // DX-339: última copia nocturna de la agenda de contingencia (1:1).
   contingencyAgendaSnapshot  ContingencyAgendaSnapshot?
-  // GLOBAL-G1: moneda de la sede (locations_currency_fkey; admite NULL en fase 1).
-  currencyRef                Currency?                       @relation(fields: [currency], references: [code], onDelete: Restrict, map: "locations_currency_fkey")
+  // GLOBAL-G1: moneda de la sede (locations_currency_fkey).
+  currencyRef                Currency                        @relation(fields: [currency], references: [code], onDelete: Restrict, map: "locations_currency_fkey")
   // DX-312: país de la sede (locations_country_code_fkey).
   countryRef                 Country                         @relation(fields: [country], references: [code], onDelete: Restrict, map: "locations_country_code_fkey")
 
@@ -4209,11 +4208,8 @@ model LocationSchedule {
   /// ToothRecord.sourcePlanItemId): evita añadir la back-relation al modelo
   /// Location mientras otro flujo lo edita. FK a nivel DB queda como follow-up.
   locationId String    @db.Uuid
-  /// G1 fase 1: columna LEGADA. Solo la leen las réplicas anteriores a G1; el
-  /// código nuevo no la lee nunca (la zona es `Location.timeZone`, R4) y la
-  /// mantiene igual a `Location.timeZone` (doble escritura, R20). Fase 2 la
-  /// borra.
-  timezone   String    @default("UTC")
+  /// La zona del horario es la de la sede (`Location.timeZone`, R4); la
+  /// columna legada `timezone` de la fase 1 de G1 la borró DX-351.
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
   deletedAt  DateTime?
@@ -5535,21 +5531,19 @@ model PendingRegistration {
   tokenHash             String         @unique
   expiresAt             DateTime
   createdAt             DateTime       @default(now())
-  // GLOBAL-G1: país, moneda, zona y locale de la primera sede. NULL en los
-  // pendientes creados por una réplica o una web antiguas (forma legada; la
-  // fase 2 los hace obligatorios). DX-312: el país es ISO 3166-1 alfa-2 de
-  // `countries` (columna "locationCountryCode").
-  locationCountry       String?        @map("locationCountryCode") @db.Char(2)
-  locationCountryRef    Country?       @relation(fields: [locationCountry], references: [code], onDelete: Restrict, map: "pending_registrations_location_country_code_fkey")
+  // GLOBAL-G1: país, moneda, zona, locale y reloj de la primera sede,
+  // obligatorios desde la fase 2 (DX-351). DX-312: el país es ISO 3166-1
+  // alfa-2 de `countries` (columna "locationCountryCode").
+  locationCountry       String         @map("locationCountryCode") @db.Char(2)
+  locationCountryRef    Country        @relation(fields: [locationCountry], references: [code], onDelete: Restrict, map: "pending_registrations_location_country_code_fkey")
   /// Excepción G5.3 (DX-334): columna anterior a DX-312, solo para las réplicas
   /// anteriores. La mantiene el trigger; el cliente no la lee ni la escribe.
   legacyLocationCountry ClinicCountry? @map("locationCountry") @ignore
-  locationCurrency      String?        @db.Char(3)
-  locationTimeZone      String?
-  locationLocale        String?
-  // G1-B (DX-350): reloj de la primera sede. NULL en los pendientes creados
-  // por una web o una réplica anteriores a G1-B.
-  locationHourCycle     String?
+  locationCurrency      String         @db.Char(3)
+  locationTimeZone      String
+  locationLocale        String
+  // G1-B (DX-350): reloj de la primera sede.
+  locationHourCycle     String
 
   @@index([expiresAt])
   @@map("pending_registrations")

@@ -9,7 +9,6 @@ import {
 import { Prisma } from '@prisma/client';
 import {
   REGISTRATION_EMAIL_TAKEN,
-  REGISTRATION_LINK_EXPIRED,
   REGISTRATION_LINK_INVALID,
   RegisterClinicUseCase,
 } from './register-clinic.use-case';
@@ -761,17 +760,20 @@ describe('RegisterClinicUseCase (DX-029)', () => {
       });
     });
 
-    it('G1-B fase 1: los cuatro sin reloj (web de G1) no son legado: hourCycle null', async () => {
+    it('DX-351: sin reloj (o con null) es 400 con field locationHourCycle y no guarda nada', async () => {
       const pending = new InMemoryPending();
       const uc = newUseCase(makeRepo(), pending, makeNotifier(), realPassword);
-      await uc.execute({ ...INPUT, locationHourCycle: undefined });
-      expect(pending.rows[0].location).toEqual({
-        country: 'VE',
-        currency: 'JPY',
-        timeZone: 'Asia/Tokyo',
-        locale: 'ja-JP',
-        hourCycle: null,
-      });
+      for (const locationHourCycle of [undefined, null]) {
+        const error = await uc
+          .execute({ ...INPUT, locationHourCycle })
+          .catch((e: unknown) => e);
+        expect(error).toBeInstanceOf(BadRequestException);
+        expect((error as BadRequestException).getResponse()).toMatchObject({
+          message: 'Elige el reloj de la sede: 12 h o 24 h.',
+          field: 'locationHourCycle',
+        });
+      }
+      expect(pending.rows).toHaveLength(0);
     });
 
     it('G1-B: locationHourCycle solo es 400 con el primer campo que falta', async () => {
@@ -839,33 +841,12 @@ describe('RegisterClinicUseCase (DX-029)', () => {
       expect(pending.rows).toHaveLength(0);
     });
 
-    it('verify with a pending without location throws Gone before consuming it', async () => {
-      const repo = makeRepo();
-      const pending = new InMemoryPending();
-      const notifier = makeNotifier();
-      const uc = newUseCase(repo, pending, notifier, realPassword);
-
-      expect(await uc.execute(INPUT)).toBe('VERIFICATION_SENT');
-      pending.rows[0].location = null;
-      const consume = jest.spyOn(pending, 'consumePending');
-      const { verifyUrl } = notifier.sendVerification.mock.calls[0][0];
-      const error = await uc
-        .verify(tokenFrom(verifyUrl), INPUT.password, REQ)
-        .catch((e: unknown) => e);
-      expect(error).toBeInstanceOf(GoneException);
-      expect((error as GoneException).getResponse()).toMatchObject({
-        message: REGISTRATION_LINK_EXPIRED,
-      });
-      expect(consume).not.toHaveBeenCalled();
-      expect(createClinic).not.toHaveBeenCalled();
-      expect(pending.rows).toHaveLength(1);
-    });
-
     it.each([
       ['locationCountry', 'Elige el país de la sede.'],
       ['locationCurrency', 'Elige la moneda de la sede.'],
       ['locationTimeZone', 'Elige la zona horaria de la sede.'],
       ['locationLocale', 'Elige el formato regional de la sede.'],
+      ['locationHourCycle', 'Elige el reloj de la sede: 12 h o 24 h.'],
     ] as const)(
       'un subconjunto (falta %s) es 400 con su mensaje y no guarda nada',
       async (field, message) => {

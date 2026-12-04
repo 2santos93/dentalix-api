@@ -11,6 +11,7 @@ import {
   resetDatabase,
   seedMember,
 } from './support/e2e-fixtures';
+import { UNSUPPORTED_LOCALE } from './support/location-fixtures';
 
 // DX-039 · retención de la HC de punta a punta: 409
 // CLINICAL_RECORD_RETENTION al archivar, solo ADMIN para retención y
@@ -210,7 +211,7 @@ describe('Retención legal de la historia clínica (DX-039, e2e)', () => {
     });
     const messageWith = async (data: {
       locale?: string;
-      hourCycle?: string | null;
+      hourCycle?: string;
     }) => {
       await raw.location.update({ where: { id: principal.id }, data });
       const res = await call(a, 'delete', `/patients/${p}`, a.adminToken);
@@ -226,7 +227,7 @@ describe('Retención legal de la historia clínica (DX-039, e2e)', () => {
       expect((deDe.body as { message: string }).message).toContain(
         `retención hasta el ${d}.${m}.${y} (`,
       );
-      const none = await messageWith({ hourCycle: null });
+      const none = await messageWith({ locale: UNSUPPORTED_LOCALE });
       expect(none.status).toBe(409);
       expect(none.body).toMatchObject({
         code: 'CLINICAL_RECORD_RETENTION',

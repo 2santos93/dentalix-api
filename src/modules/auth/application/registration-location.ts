@@ -30,9 +30,8 @@ const FIELD = {
  * G1 (spec §3.5): la primera sede del registro, con las reglas y los mensajes
  * del alta de sede (§3.1). Sin ninguno de los cinco campos (la forma legada de
  * una web antigua) o con algunos, 400 con el mensaje y el campo del primero que
- * falta o no vale (país, moneda, zona, formato, reloj). G1-B fase 1 (spec
- * §4.3): los cuatro de G1 sin reloj (web de G1) se aceptan con
- * `hourCycle: null`; un reloj solo es 400 con el país.
+ * falta o no vale (país, moneda, zona, formato, reloj). Desde la fase 2
+ * (G1-B §12, DX-351) el reloj también es obligatorio.
  */
 export async function registrationLocation(
   input: RegistrationLocationInput,

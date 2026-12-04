@@ -3,9 +3,8 @@ import { Prisma } from '@prisma/client';
 import { isValidTimeZone } from '../time/civil-day';
 
 /**
- * 409 `LOCATION_TIMEZONE_REQUIRED` de la sede `locationId`: su zona falta (fila
- * de una réplica anterior a G1 aún sin barrer), este runtime no la reconoce, o
- * la sede no existe. Es un error recuperable: el ADMIN configura la zona en
+ * 409 `LOCATION_TIMEZONE_REQUIRED` de la sede `locationId`: este runtime no
+ * reconoce su zona (la columna es NOT NULL desde DX-351), o la sede no existe. Es un error recuperable: el ADMIN configura la zona en
  * Ajustes → Sedes. Nunca se sustituye por otra zona (G1, R5/R19).
  */
 export function locationTimeZoneRequired(
@@ -38,8 +37,7 @@ export interface LocationZones {
   /** Sedes con zona válida: las únicas con las que se cortan períodos. */
   readonly configured: ReadonlyMap<string, string>;
   /**
-   * Sedes leídas sin zona válida: fila de una réplica anterior a G1 aún sin
-   * barrer, o zona que este runtime no reconoce.
+   * Sedes leídas sin zona válida: zona que este runtime no reconoce.
    */
   readonly unconfigured: readonly string[];
   /** Zona de la sede; 409 `LOCATION_TIMEZONE_REQUIRED` si no tiene una válida o no se leyó. */
@@ -53,8 +51,8 @@ export interface LocationZones {
  *
  * Tolerante al LEER: una sede sin zona válida no falla la carga, queda en
  * `unconfigured` y el 409 salta al USARLA (`zoneOf`, o
- * `loadPeriodLocationZones` en los períodos). Así una sede recién creada por
- * una réplica antigua no tumba las vistas de toda la clínica mientras no tenga
+ * `loadPeriodLocationZones` en los períodos). Así una sede con una zona no
+ * reconocida no tumba las vistas de toda la clínica mientras no tenga
  * movimientos (§2.0). Las sedes que pide el cliente se comprueban con
  * `resolveLocationTimeZones`, que es estricta.
  *

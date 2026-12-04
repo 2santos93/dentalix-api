@@ -114,13 +114,11 @@ export class PrismaClinicCurrenciesRepository implements ClinicCurrenciesReposit
     const tenantId = this.tenantId();
     const rows = await this.prisma.runWithTenant(tenantId, (tx) =>
       tx.location.findMany({
-        where: { tenantId, deletedAt: null, currency: { not: null } },
+        where: { tenantId, deletedAt: null },
         select: { currency: true },
       }),
     );
-    return [
-      ...new Set(rows.flatMap((r) => (r.currency ? [r.currency.trim()] : []))),
-    ];
+    return [...new Set(rows.map((r) => r.currency.trim()))];
   }
 
   async headerLocation(): Promise<HeaderLocation | null> {

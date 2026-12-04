@@ -11,6 +11,7 @@ import {
   seedMember,
 } from './support/e2e-fixtures';
 import {
+  UNSUPPORTED_LOCALE,
   REGIONAL_CARACAS_FIXTURE,
   REGIONAL_NEW_YORK_FIXTURE,
   locationBody,
@@ -362,7 +363,7 @@ describe('Implantes — /patients/:id/implants, /implant-card, /implants (DX-191
 
       await raw.location.update({
         where: { id: east },
-        data: { hourCycle: null },
+        data: { locale: UNSUPPORTED_LOCALE },
       });
       const noClock = await call(a, reception, 'get', path).expect(200);
       expect((noClock.body as { regional: unknown }).regional).toBeNull();

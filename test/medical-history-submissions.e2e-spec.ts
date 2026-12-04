@@ -28,6 +28,7 @@ import {
 import { allNoAnswers } from '../src/modules/medical-history-submissions/domain/__fixtures__/anamnesis-answers';
 import type { AnamnesisAnswers } from '../src/modules/medical-history-submissions/domain/anamnesis-questionnaire';
 import {
+  UNSUPPORTED_LOCALE,
   REGIONAL_CARACAS_FIXTURE,
   locationData,
 } from './support/location-fixtures';
@@ -362,7 +363,7 @@ describe('Anamnesis previa a la cita por enlace (e2e, DX-099)', () => {
       expect(invalid.headers['cache-control']).toBe('no-store');
     });
 
-    it('DX-354: trae el regional de la sede principal y null con 200 si no tiene reloj; no filtra ids', async () => {
+    it('DX-354: trae el regional de la sede principal y null con 200 si su formato no está soportado; no filtra ids', async () => {
       const read = async () =>
         (await publicGet(clinicA.host, link.token).expect(200)).body as {
           regional: unknown;
@@ -379,7 +380,7 @@ describe('Anamnesis previa a la cita por enlace (e2e, DX-099)', () => {
       });
       await raw.location.update({
         where: { id: principal.id },
-        data: { hourCycle: null },
+        data: { locale: UNSUPPORTED_LOCALE },
       });
       try {
         const body = await read();
@@ -388,7 +389,7 @@ describe('Anamnesis previa a la cita por enlace (e2e, DX-099)', () => {
       } finally {
         await raw.location.update({
           where: { id: principal.id },
-          data: { hourCycle: 'h23' },
+          data: { locale: 'es-VE' },
         });
       }
     });

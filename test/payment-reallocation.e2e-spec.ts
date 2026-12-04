@@ -17,6 +17,7 @@ import {
   seedMember,
 } from './support/e2e-fixtures';
 import { seedParProviderRates } from './support/par-provider-rates';
+import { UNSUPPORTED_LOCALE } from './support/location-fixtures';
 
 // DX-513-bis: ítems con el catálogo en otra moneda que el plan necesitan tasa.
 let dropParRates: (() => Promise<void>) | undefined;
@@ -709,7 +710,7 @@ describe('Reasignación de la imputación de un abono (DX-051, e2e)', () => {
         // Sede sin formato: igual que A1 de DX-354.
         await raw.location.update({
           where: { id: locationId },
-          data: { locale: null, hourCycle: null },
+          data: { locale: UNSUPPORTED_LOCALE },
         });
         const none = await put(
           paymentId,

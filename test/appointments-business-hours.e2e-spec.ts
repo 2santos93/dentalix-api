@@ -9,6 +9,7 @@ import {
   resetDatabase,
 } from './support/e2e-fixtures';
 import {
+  UNSUPPORTED_LOCALE,
   REGIONAL_NEW_YORK_FIXTURE,
   REGIONAL_TOKYO_FIXTURE,
   locationBody,
@@ -47,11 +48,6 @@ describe('Horario de atención en la zona de la sede (e2e, G1)', () => {
       .send(locationBody(REGIONAL_TOKYO_FIXTURE, { name: 'Tokio' }))
       .expect(201);
     tokyoId = (tokyo.body as { id: string }).id;
-    // La columna legada del horario dice otra cosa: el código nuevo no la lee.
-    await raw.locationSchedule.updateMany({
-      where: { locationId: tokyoId },
-      data: { timezone: 'America/New_York' },
-    });
     const patient = await as(api().post('/api/v1/patients'))
       .send({
         firstName: 'Ana',
@@ -132,10 +128,10 @@ describe('Horario de atención en la zona de la sede (e2e, G1)', () => {
       );
     });
 
-    it('sede sin reloj: 409 LOCATION_LOCALE_REQUIRED al rechazar por horario', async () => {
+    it('sede con un formato no soportado: 409 LOCATION_LOCALE_REQUIRED al rechazar por horario', async () => {
       await raw.location.update({
         where: { id: newYorkId },
-        data: { hourCycle: null },
+        data: { locale: UNSUPPORTED_LOCALE },
       });
       try {
         const res = await bookAtNewYork().expect(409);
@@ -145,7 +141,7 @@ describe('Horario de atención en la zona de la sede (e2e, G1)', () => {
       } finally {
         await raw.location.update({
           where: { id: newYorkId },
-          data: { hourCycle: 'h12' },
+          data: { locale: 'en-US' },
         });
       }
     });

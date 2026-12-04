@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { ClinicRole, Prisma, PrismaClient } from '@prisma/client';
 import { PrismaService } from '../src/shared/prisma/prisma.service';
 import { TenantContextService } from '../src/shared/tenancy/tenant-context.service';
@@ -11,7 +9,7 @@ import type { ConvertAmountUseCase } from '../src/modules/exchange/application/u
 import {
   REGIONAL_CARACAS_FIXTURE,
   REGIONAL_TOKYO_FIXTURE,
-  legacyLocationInsert,
+  unconfiguredLocationInsert,
   locationData,
 } from './support/location-fixtures';
 import { analyzeTables } from './support/analyze-tables';
@@ -117,9 +115,7 @@ describe('DX-097 · días civiles de la sede en caja y dashboard (int)', () => {
     tenantA = a.id;
     tenantB = b.id;
 
-    // G1: la zona es de la sede (`Location.timeZone`). El horario, si lo hay,
-    // lleva la misma zona en su columna legada (R20): la lee la migración de
-    // DX-097 que se prueba abajo.
+    // G1: la zona es de la sede (`Location.timeZone`), tenga horario o no.
     const sede = async (
       tenantId: string,
       name: string,
@@ -137,7 +133,7 @@ describe('DX-097 · días civiles de la sede en caja y dashboard (int)', () => {
       });
       if (withSchedule) {
         await owner.locationSchedule.create({
-          data: { tenantId, locationId: loc.id, timezone: timeZone },
+          data: { tenantId, locationId: loc.id },
         });
       }
       return loc.id;
@@ -394,15 +390,15 @@ describe('DX-097 · días civiles de la sede en caja y dashboard (int)', () => {
     }
   });
 
-  describe('sede sin zona (réplica antigua) en la vista de toda la clínica', () => {
+  describe('sede con una zona no reconocida en la vista de toda la clínica', () => {
     let legacy: string;
 
     beforeAll(async () => {
-      legacy = await legacyLocationInsert(
+      legacy = await unconfiguredLocationInsert(
         owner,
         tenantA,
-        'Réplica antigua',
-        REGIONAL_CARACAS_FIXTURE.country,
+        'Sin configurar',
+        REGIONAL_CARACAS_FIXTURE,
       );
     });
 
@@ -457,129 +453,10 @@ describe('DX-097 · días civiles de la sede en caja y dashboard (int)', () => {
     });
   });
 
+  // DX-351: la prueba que repetía la migración de DX-097 sobre la base actual
+  // se fue con `location_schedules.timezone` (esa migración la lee). Queda la
+  // de su tabla de rastro, que sigue en la base.
   describe('migración 20261017113000_payments_civil_day_noon', () => {
-    const sql = readFileSync(
-      join(
-        __dirname,
-        '../prisma/migrations/20261017113000_payments_civil_day_noon/migration.sql',
-      ),
-      'utf8',
-    );
-    const statements = sql
-      .split('\n')
-      .filter((line) => !line.trimStart().startsWith('--'))
-      .join('\n')
-      .split(';')
-      .map((s) => s.trim())
-      .filter(Boolean);
-
-    const runMigration = () =>
-      owner.$transaction(async (tx) => {
-        for (const statement of statements) {
-          await tx.$executeRawUnsafe(statement);
-        }
-        // La migración recrea la política con el cast directo; DX-251 la dejó
-        // con NULLIF. Se restaura para que rls-catalog vea la BD como queda
-        // tras todas las migraciones, sea cual sea el orden de los ficheros.
-        await tx.$executeRawUnsafe(
-          `ALTER POLICY "tenant_isolation" ON "payments_paidat_backfill_dx097"
-             USING ("tenantId" = NULLIF(current_setting('app.current_tenant', true), '')::uuid)
-             WITH CHECK ("tenantId" = NULLIF(current_setting('app.current_tenant', true), '')::uuid)`,
-        );
-      });
-
-    it('mueve las medianoches UTC (días del formulario) al mediodía de la sede, deja rastro y no toca los instantes reales', async () => {
-      await pay2('legacyBog', caracas, '2026-10-16T00:00:00.000Z');
-      await pay2('legacyMad', madrid, '2026-10-16T00:00:00.000Z');
-      // Anulado: se mueve igual (su día de caja también era ese).
-      await pay2(
-        'legacyVoided',
-        caracas,
-        '2026-10-18T00:00:00.000Z',
-        new Date(),
-      );
-      // Sede retirada con horario en una zona que Postgres no conoce: la
-      // migración de DX-097 (anterior a G1, lee el horario legado) cae a la
-      // zona de su país (ES), sin abortar el despliegue.
-      const retired = (
-        await owner.location.create({
-          data: locationData(REGIONAL_CARACAS_FIXTURE, {
-            tenantId: tenantA,
-            name: 'Retirada',
-            country: 'ES',
-            timeZone: 'Europe/Madrid',
-            deletedAt: new Date(),
-          }),
-        })
-      ).id;
-      await owner.locationSchedule.create({
-        data: {
-          tenantId: tenantA,
-          locationId: retired,
-          timezone: 'Mars/Olympus',
-        },
-      });
-      await pay2('legacyRetired', retired, '2026-10-19T00:00:00.000Z');
-
-      await runMigration();
-
-      const rows = await owner.payment.findMany({
-        where: { tenantId: tenantA },
-        select: { id: true, paidAt: true },
-      });
-      const at = (key: string) =>
-        rows.find((r) => r.id === ids[key])!.paidAt.toISOString();
-      expect(at('legacyBog')).toBe('2026-10-16T16:00:00.000Z');
-      expect(at('legacyMad')).toBe('2026-10-16T10:00:00.000Z');
-      expect(at('legacyVoided')).toBe('2026-10-18T16:00:00.000Z');
-      expect(at('legacyRetired')).toBe('2026-10-19T10:00:00.000Z');
-      expect(at('ccsEvening')).toBe('2026-10-17T01:00:00.000Z');
-      // El día de caja es el que se eligió en el formulario.
-      expect(await cashIds(caracas, '2026-10-16')).toEqual(
-        idsOf('ccsEvening', 'legacyBog'),
-      );
-      expect(await cashIds(madrid, '2026-10-16')).toEqual(
-        idsOf('madEarly', 'legacyMad'),
-      );
-
-      // Rastro: valor viejo, nuevo y zona de cada fila movida.
-      const trail = await owner.$queryRawUnsafe<
-        {
-          payment_id: string;
-          old_paid_at: Date;
-          new_paid_at: Date;
-          time_zone: string;
-        }[]
-      >(
-        'SELECT payment_id, old_paid_at, new_paid_at, time_zone FROM payments_paidat_backfill_dx097 WHERE "tenantId" = $1::uuid',
-        tenantA,
-      );
-      const byId = new Map(trail.map((t) => [t.payment_id, t]));
-      expect(byId.get(ids.legacyBog)).toMatchObject({
-        old_paid_at: new Date('2026-10-16T00:00:00.000Z'),
-        new_paid_at: new Date('2026-10-16T16:00:00.000Z'),
-        time_zone: 'America/Caracas',
-      });
-      expect(byId.get(ids.legacyRetired)?.time_zone).toBe('Europe/Madrid');
-      expect(byId.has(ids.ccsEvening)).toBe(false);
-      expect(trail).toHaveLength(4);
-
-      // Segunda ejecución: no cambia nada ni duplica el rastro.
-      await runMigration();
-      const again = await owner.payment.findMany({
-        where: { tenantId: tenantA },
-        select: { id: true, paidAt: true },
-      });
-      expect(again.map((r) => [r.id, r.paidAt.toISOString()]).sort()).toEqual(
-        rows.map((r) => [r.id, r.paidAt.toISOString()]).sort(),
-      );
-      const [{ count }] = await owner.$queryRawUnsafe<{ count: bigint }[]>(
-        'SELECT count(*) AS count FROM payments_paidat_backfill_dx097 WHERE "tenantId" = $1::uuid',
-        tenantA,
-      );
-      expect(Number(count)).toBe(4);
-    });
-
     it('la tabla de rastro no es visible para el rol de la app (RLS forzada, sin GRANT)', async () => {
       await expect(
         inA(undefined, () =>
@@ -589,27 +466,5 @@ describe('DX-097 · días civiles de la sede en caja y dashboard (int)', () => {
         ),
       ).rejects.toThrow(/permission denied/i);
     });
-
-    async function pay2(
-      key: string,
-      locationId: string,
-      paidAt: string,
-      deletedAt?: Date,
-    ) {
-      ids[key] = (
-        await owner.payment.create({
-          data: {
-            tenantId: tenantA,
-            locationId,
-            treatmentPlanId: planA,
-            patientId: patientA,
-            amount: 50,
-            currency: 'USD',
-            paidAt: new Date(paidAt),
-            deletedAt: deletedAt ?? null,
-          },
-        })
-      ).id;
-    }
   });
 });

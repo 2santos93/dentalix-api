@@ -9,17 +9,17 @@ import {
   REGIONAL_CARACAS_FIXTURE,
   REGIONAL_NEW_YORK_FIXTURE,
   REGIONAL_TOKYO_FIXTURE,
-  g1LocationInsert,
-  legacyLocationInsert,
+  UNKNOWN_TIME_ZONE,
+  UNSUPPORTED_LOCALE,
   locationData,
   regionalSql,
   setLocationZone,
+  unconfiguredLocationInsert,
 } from './support/location-fixtures';
 
-// G1 (DX-313): los helpers de test escriben lo que dicen. `legacyLocationInsert`
-// simula una réplica anterior a G1 (campos regionales NULL) y `setLocationZone`
-// mantiene la doble escritura de fase 1 (R20). G1-B (DX-350): el reloj va en
-// todos, y `g1LocationInsert` simula una réplica de G1 (sin reloj).
+// G1 (DX-313): los helpers de test escriben lo que dicen. G1-B (DX-350): el
+// reloj va en todos. DX-351: `unconfiguredLocationInsert` deja una sede «sin
+// configurar» sin NULL (zona y locale que el runtime no reconoce).
 const raw = new PrismaClient<Prisma.PrismaClientOptions>({
   datasources: { db: { url: process.env.DIRECT_URL } },
 });
@@ -151,13 +151,21 @@ describe('fixtures de sede (G1)', () => {
     ]).toEqual([null, null]);
   });
 
-  it('g1LocationInsert escribe countryCode', async () => {
-    const id = await g1LocationInsert(
+  it('unconfiguredLocationInsert escribe countryCode y una zona y un locale no reconocidos', async () => {
+    const id = await unconfiguredLocationInsert(
       raw,
       tenantId,
-      'Réplica G1 país',
+      'Sin configurar',
       REGIONAL_NEW_YORK_FIXTURE,
     );
+    const row = await raw.location.findUniqueOrThrow({ where: { id } });
+    expect(row).toMatchObject({
+      currency: 'USD',
+      timeZone: UNKNOWN_TIME_ZONE,
+      locale: UNSUPPORTED_LOCALE,
+      hourCycle: REGIONAL_NEW_YORK_FIXTURE.hourCycle,
+      regionalSettingsReviewedAt: null,
+    });
     // Fuera de los dos valores de la columna antigua, el trigger de DX-312 la
     // deja en NULL.
     expect(await countryColumns(id)).toEqual({
@@ -166,59 +174,14 @@ describe('fixtures de sede (G1)', () => {
     });
   });
 
-  it('g1LocationInsert deja el reloj en NULL y escribe lo demás', async () => {
-    const id = await g1LocationInsert(
-      raw,
-      tenantId,
-      'Réplica G1',
-      REGIONAL_NEW_YORK_FIXTURE,
-    );
-    const row = await raw.location.findUniqueOrThrow({ where: { id } });
-    expect(row).toMatchObject({
-      currency: 'USD',
-      timeZone: 'America/New_York',
-      locale: 'en-US',
-      hourCycle: null,
-      regionalSettingsReviewedAt: null,
-    });
-  });
-
-  it('legacyLocationInsert deja los campos regionales en NULL y el país que recibe', async () => {
-    const id = await legacyLocationInsert(raw, tenantId, 'Antigua', 'ES');
-    const row = await raw.location.findUniqueOrThrow({ where: { id } });
-    expect(row).toMatchObject({
-      currency: null,
-      timeZone: null,
-      locale: null,
-      hourCycle: null,
-      regionalSettingsReviewedAt: null,
-    });
-    // El país que recibe va en "countryCode"; el trigger de DX-312 da la
-    // columna antigua.
-    expect(await countryColumns(id)).toEqual({
-      countryCode: 'ES',
-      country: 'ES',
-    });
-  });
-
-  it('setLocationZone cambia la sede y su horario a la vez', async () => {
+  it('setLocationZone cambia la zona de la sede', async () => {
     const location = await raw.location.create({
       data: locationData(REGIONAL_CARACAS_FIXTURE, { tenantId, name: 'Zona' }),
-    });
-    await raw.locationSchedule.create({
-      data: { tenantId, locationId: location.id, timezone: 'America/Caracas' },
     });
     await setLocationZone(raw, tenantId, location.id, 'Pacific/Auckland');
     expect(
       (await raw.location.findUniqueOrThrow({ where: { id: location.id } }))
         .timeZone,
-    ).toBe('Pacific/Auckland');
-    expect(
-      (
-        await raw.locationSchedule.findFirstOrThrow({
-          where: { locationId: location.id },
-        })
-      ).timezone,
     ).toBe('Pacific/Auckland');
   });
 });

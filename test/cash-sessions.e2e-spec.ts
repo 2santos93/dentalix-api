@@ -17,6 +17,7 @@ import {
 } from '../src/shared/time/civil-day';
 import { fixedSedeDay } from './support/sede-clock';
 import {
+  UNSUPPORTED_LOCALE,
   REGIONAL_CARACAS_FIXTURE,
   locationBody,
 } from './support/location-fixtures';
@@ -318,14 +319,14 @@ describe('Caja por turno (e2e, DX-027)', () => {
     });
     await raw.location.update({
       where: { id: sedePrincipal },
-      data: { hourCycle: null },
+      data: { locale: UNSUPPORTED_LOCALE },
     });
     try {
       expect(await regionalOf()).toBeNull();
     } finally {
       await raw.location.update({
         where: { id: sedePrincipal },
-        data: { hourCycle: 'h23' },
+        data: { locale: 'es-VE' },
       });
     }
   });

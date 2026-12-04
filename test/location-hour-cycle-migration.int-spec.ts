@@ -18,6 +18,7 @@ import {
 // reloj elegido.
 
 const G1B = '20261027140000_g1b_location_hour_cycle';
+const DX351 = '20270215140000_dx351_location_regional_close';
 const ROOT = join(__dirname, '..');
 
 function urlFor(db: string): string {
@@ -102,7 +103,9 @@ describe('G1-B · migración de fase 1: reloj de la sede (int)', () => {
       datasources: { db: { url: urlFor(db) } },
     });
     for (const sql of SEED) await target.$executeRawUnsafe(sql);
-    for (const name of all.filter((n) => n >= G1B)) copy(name);
+    // Hasta antes de DX-351: la siembra deja sedes con datos regionales NULL
+    // (fase 1 de G1), que DX-351 ya no admite.
+    for (const name of all.filter((n) => n >= G1B && n < DX351)) copy(name);
     migrateDeploy(dir, urlFor(db));
   }, 240_000);
 

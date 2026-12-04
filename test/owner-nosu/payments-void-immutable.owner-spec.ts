@@ -88,8 +88,8 @@ describe('SEC-042 · el abono anulado es inmutable bajo el owner sin superusuari
     for (const sql of [
       `INSERT INTO "tenants" ("id","name","subdomain","updatedAt")
          VALUES ('${T_A}','Clínica SEC-042','sec042-owner',now())`,
-      `INSERT INTO "locations" ("id","tenantId","name","countryCode","updatedAt")
-         VALUES ('${L_A}','${T_A}','Sede','VE',now())`,
+      `INSERT INTO "locations" ("id","tenantId","name","countryCode","currency","timeZone","locale","hourCycle","updatedAt")
+         VALUES ('${L_A}','${T_A}','Sede','VE','VES','America/Caracas','es-VE','h23',now())`,
       `INSERT INTO "patients" ("id","tenantId","firstName","lastName","updatedAt")
          VALUES ('${P_A}','${T_A}','Ana','Anulado',now())`,
       `INSERT INTO "treatment_plans" ("id","tenantId","patientId","status","currency","updatedAt")

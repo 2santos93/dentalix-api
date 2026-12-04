@@ -1,5 +1,8 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
-import { LOCATION_SCHEDULE_REPOSITORY } from '../../domain/ports/location-schedule-repository.port';
+import {
+  LOCATION_SCHEDULE_REPOSITORY,
+  SCHEDULE_TIME_ZONE_MOVED,
+} from '../../domain/ports/location-schedule-repository.port';
 import type {
   LocationScheduleRepository,
   ReplaceScheduleInput,
@@ -28,13 +31,17 @@ export class ReplaceLocationScheduleUseCase {
   ) {}
 
   /**
-   * La zona ya no se edita aquí: es un dato de la sede (G1, R4). Una web
-   * antigua que aún la envía la pasa como `legacyTimeZone` (R15).
+   * La zona ya no se edita aquí: es un dato de la sede (G1, R4). `timezone`
+   * en el cuerpo (`legacyTimeZone`) es siempre 400 desde la fase 2 (R15,
+   * DX-351), aunque sea la zona de la sede: nunca se ignora en silencio.
    */
   async execute(
-    input: ReplaceScheduleInput,
+    input: ReplaceScheduleInput & { legacyTimeZone?: string | null },
     audit: AuditRequestContext,
   ): Promise<BusinessHours> {
+    if (input.legacyTimeZone !== undefined) {
+      throw new BadRequestException(SCHEDULE_TIME_ZONE_MOVED);
+    }
     for (const range of input.ranges) {
       if (
         !Number.isInteger(range.weekday) ||
@@ -71,10 +78,7 @@ export class ReplaceLocationScheduleUseCase {
       );
     }
 
-    return this.repo.replaceForCurrentLocation(
-      { ranges: input.ranges, legacyTimeZone: input.legacyTimeZone },
-      audit,
-    );
+    return this.repo.replaceForCurrentLocation({ ranges: input.ranges }, audit);
   }
 }
 

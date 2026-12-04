@@ -99,8 +99,8 @@ describe('DX-438 · el trigger de moneda con saldo a favor bajo el owner sin sup
          VALUES ('${T_A}','Clínica DX-438','dx438-owner',now())`,
       `INSERT INTO "users" ("id","email","passwordHash","fullName","updatedAt")
          VALUES ('${U_A}','dx438-owner@example.com','x','Admin',now())`,
-      `INSERT INTO "locations" ("id","tenantId","name","countryCode","updatedAt")
-         VALUES ('${L_A}','${T_A}','Sede','CO',now())`,
+      `INSERT INTO "locations" ("id","tenantId","name","countryCode","currency","timeZone","locale","hourCycle","updatedAt")
+         VALUES ('${L_A}','${T_A}','Sede','VE','VES','America/Caracas','es-VE','h23',now())`,
       `INSERT INTO "patients" ("id","tenantId","firstName","lastName","updatedAt")
          VALUES ('${P_A}','${T_A}','Ana','Moneda',now())`,
       `INSERT INTO "treatment_plans" ("id","tenantId","patientId","status","currency","updatedAt")

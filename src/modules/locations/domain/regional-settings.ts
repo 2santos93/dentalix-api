@@ -19,17 +19,6 @@ import {
 export type RegionalField =
   'country' | 'currency' | 'timeZone' | 'locale' | 'hourCycle';
 
-/**
- * Los tres campos de G1, en el orden en que se validan y se informan. El
- * reloj (G1-B) se valida después y queda fuera de esta lista en fase 1: una
- * sede de una réplica de G1 puede no tenerlo (spec G1-B §4.2, pre-flight M6).
- */
-export const REGIONAL_FIELDS: readonly RegionalField[] = [
-  'currency',
-  'timeZone',
-  'locale',
-];
-
 // G1-B: el reloj de la sede (12 h o 24 h) y su comprobación tienen una sola
 // fuente, compartida con los cargadores de sede.
 export { HOUR_CYCLES, isHourCycle };
@@ -46,12 +35,7 @@ export interface RegionalSettings {
   currency: string;
   timeZone: string;
   locale: string;
-  /**
-   * G1-B fase 1: null = la petición no traía reloj (forma de la web de G1);
-   * quien guarda la sede llama a `dx_g1b_backfill_location_hour_cycle` en la
-   * misma transacción. Fase 2: obligatorio.
-   */
-  hourCycle: HourCycle | null;
+  hourCycle: HourCycle;
 }
 
 /** Primer campo inválido, con el mensaje exacto de la spec §3.1. */
@@ -306,11 +290,8 @@ export function validateHourCycle(
  * Valida los campos en el orden moneda, zona, formato y reloj, y devuelve los
  * valores canónicos (moneda en mayúsculas, locale canonicalizado) o el primer
  * error. La existencia de la moneda se consulta por el puerto
- * `CURRENCY_WHITELIST`.
- *
- * G1-B fase 1 (spec §4.1, §4.3): sin reloj (ausente o null) es la forma de la
- * web de G1, que trae los otros tres: se acepta con `hourCycle: null` y nunca
- * se inventa un valor aquí. Fase 2: obligatorio.
+ * `CURRENCY_WHITELIST`. Los cuatro son obligatorios (G1-B §12, DX-351): sin
+ * reloj es 400 con `field: hourCycle`, nunca un valor por defecto.
  */
 export async function validateRegionalSettings(
   input: RegionalInput,
@@ -322,9 +303,6 @@ export async function validateRegionalSettings(
   if (typeof timeZone !== 'string') return timeZone;
   const locale = validateLocale(input.locale);
   if (typeof locale !== 'string') return locale;
-  if (input.hourCycle === undefined || input.hourCycle === null) {
-    return { currency, timeZone, locale, hourCycle: null };
-  }
   const hourCycle = validateHourCycle(input.hourCycle);
   if (typeof hourCycle !== 'string') return hourCycle;
   return { currency, timeZone, locale, hourCycle };

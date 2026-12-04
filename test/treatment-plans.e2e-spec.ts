@@ -17,7 +17,6 @@ import { resetDatabase } from './support/e2e-fixtures';
 import {
   REGIONAL_CARACAS_FIXTURE,
   REGIONAL_TOKYO_FIXTURE,
-  legacyLocationInsert,
   locationData,
   registerBody as clinicRegisterBody,
 } from './support/location-fixtures';
@@ -455,12 +454,6 @@ describe('Treatment plans (e2e)', () => {
         }),
       })
     ).id;
-    const unconfigured = await legacyLocationInsert(
-      raw,
-      clinic.tenantId,
-      'Sin configurar',
-      REGIONAL_CARACAS_FIXTURE.country,
-    );
 
     // Sede activa JPY: JPY. Una moneda explícita sigue mandando.
     const inTokyo = await createPlan(tokyo).expect(201);
@@ -468,20 +461,7 @@ describe('Treatment plans (e2e)', () => {
     const explicit = await createPlan(tokyo, { currency: 'usd' }).expect(201);
     expect((explicit.body as { currency: string }).currency).toBe('USD');
 
-    // Sede sin moneda: 409, no se adivina.
-    const noCurrency = await createPlan(unconfigured).expect(409);
-    expect(noCurrency.body).toMatchObject({
-      code: 'LOCATION_CURRENCY_REQUIRED',
-      locationId: unconfigured,
-    });
-    // Sin sede activa y con una sede sin configurar, tampoco se adivina.
-    await createPlan().expect(409);
-
-    // Sin sede sin configurar y con monedas distintas: 400.
-    await raw.location.update({
-      where: { id: unconfigured },
-      data: { deletedAt: new Date() },
-    });
+    // Sin sede activa y con monedas distintas (VES y JPY): 400, no se adivina.
     const mixed = await createPlan().expect(400);
     expect(mixed.body).toMatchObject({ code: 'PLAN_CURRENCY_REQUIRED' });
   });

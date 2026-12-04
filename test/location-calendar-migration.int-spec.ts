@@ -14,7 +14,7 @@ import { TenantContextService } from '../src/shared/tenancy/tenant-context.servi
 import {
   REGIONAL_BERLIN_FIXTURE,
   REGIONAL_TOKYO_FIXTURE,
-  g1LocationInsert,
+  regionalLocationInsert,
   locationData,
 } from './support/location-fixtures';
 
@@ -34,6 +34,7 @@ import {
 
 const DX316 = '20261028170000_dx316_enums';
 const DEFAULT_MIGRATION = '20261028170300_dx316_location_calendar_default';
+const DX351 = '20270215140000_dx351_location_regional_close';
 const ROOT = join(__dirname, '..');
 const MONDAY_TO_FRIDAY = [1, 2, 3, 4, 5];
 
@@ -130,7 +131,9 @@ describe('DX-316 · migraciones del calendario de la sede (int)', () => {
       datasources: { db: { url: urlFor(db) } },
     });
     for (const sql of SEED) await target.$executeRawUnsafe(sql);
-    for (const name of all.filter((n) => n >= DX316)) copy(name);
+    // Hasta antes de DX-351: la siembra deja sedes con datos regionales NULL
+    // (fase 1 de G1), que DX-351 ya no admite.
+    for (const name of all.filter((n) => n >= DX316 && n < DX351)) copy(name);
     migrateDeploy(dir, urlFor(db));
   }, 240_000);
 
@@ -301,7 +304,7 @@ describe('DX-316 · trigger y reglas de la BD del calendario de la sede (int)', 
   });
 
   it('a location inserted without the API (old replica) gets a Monday–Friday calendar', async () => {
-    const id = await g1LocationInsert(
+    const id = await regionalLocationInsert(
       raw,
       tenantA,
       'Sede de réplica antigua',
@@ -341,7 +344,7 @@ describe('DX-316 · trigger y reglas de la BD del calendario de la sede (int)', 
   });
 
   it('deleting a location (test cleanup) removes its calendar row', async () => {
-    const id = await g1LocationInsert(
+    const id = await regionalLocationInsert(
       raw,
       tenantA,
       'Sede que se borra',
@@ -362,7 +365,7 @@ describe('DX-316 · trigger y reglas de la BD del calendario de la sede (int)', 
         data: { name: 'Clínica DX-316 C', subdomain: SUBDOMAINS[2] },
       })
     ).id;
-    const id = await g1LocationInsert(
+    const id = await regionalLocationInsert(
       raw,
       tenantC,
       'Sede de la clínica que se borra',
@@ -389,7 +392,7 @@ describe('DX-316 · trigger y reglas de la BD del calendario de la sede (int)', 
   });
 
   it('a location with holidays cannot be hard-deleted', async () => {
-    const id = await g1LocationInsert(
+    const id = await regionalLocationInsert(
       raw,
       tenantA,
       'Sede con festivo',
@@ -502,7 +505,7 @@ describe('DX-316 · trigger y reglas de la BD del calendario de la sede (int)', 
         FROM "location_holidays"
        WHERE "locationId" = ${locationA}::uuid AND "date" = '2027-08-01'::date`;
     expect(holiday.drift).toBeLessThan(60);
-    const id = await g1LocationInsert(
+    const id = await regionalLocationInsert(
       raw,
       tenantA,
       'Sede para la hora de alta',

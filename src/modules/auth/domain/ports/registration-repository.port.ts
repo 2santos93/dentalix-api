@@ -12,11 +12,8 @@ export interface PendingRegistrationRecord {
   fullName: string;
   passwordHash: string;
   expiresAt: Date;
-  /**
-   * G1: la primera sede. `null` = pendiente legado (sin los cuatro campos:
-   * creado por una réplica o una web anteriores a G1).
-   */
-  location: ClinicLocationSettings | null;
+  /** G1: la primera sede (obligatoria desde la fase 2, DX-351). */
+  location: ClinicLocationSettings;
 }
 
 export interface RegistrationRepository {

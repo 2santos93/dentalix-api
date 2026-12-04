@@ -1091,8 +1091,8 @@ describe('tipos de documento genéricos (DX-327, DX-323)', () => {
  *   dos letras (`=== Country.VE`) sí se ve;
  * - `Reflect.get(T, country)` y cualquier búsqueda con el país en un argumento
  *   que no sea el primero de un método de la lista de `MEMBERSHIP_CALL`;
- * - las reglas por país en SQL (`CASE l."country"` de
- *   `dx_g1_backfill_location_regional`, DX-351): solo se recorre TS de `src/`.
+ * - las reglas por país en SQL (como el `CASE l."country"` del barrido de
+ *   G1, que borró DX-351): solo se recorre TS de `src/`.
  *
  * `T?.[country]`, `Object.hasOwn(T, country)` y `.findIndex`, `.filter`,
  * `.every` y `.exec` con el país en el argumento sí se ven (revisión final

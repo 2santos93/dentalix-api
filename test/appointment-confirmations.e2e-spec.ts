@@ -11,6 +11,7 @@ import { registerVerified } from './support/register-verified';
 import { resetDatabase, STAFF_CANCELLATION } from './support/e2e-fixtures';
 import { minutesIntoDay, SEDE_FIXTURE_ZONE } from './support/sede-clock';
 import {
+  UNSUPPORTED_LOCALE,
   REGIONAL_CARACAS_FIXTURE,
   registerBody,
 } from './support/location-fixtures';
@@ -305,7 +306,7 @@ describe('Confirmación de cita por enlace (e2e)', () => {
         });
         await raw.location.update({
           where: { id: locationId },
-          data: { hourCycle: null },
+          data: { locale: UNSUPPORTED_LOCALE },
         });
         try {
           expect(
@@ -314,7 +315,7 @@ describe('Confirmación de cita por enlace (e2e)', () => {
         } finally {
           await raw.location.update({
             where: { id: locationId },
-            data: { hourCycle: 'h23' },
+            data: { locale: 'es-VE' },
           });
         }
       } finally {
@@ -475,7 +476,7 @@ describe('Confirmación de cita por enlace (e2e)', () => {
       }
     });
 
-    it('DX-354: trae zona, locale y reloj de la sede de la cita, y null con 200 si la sede no tiene reloj', async () => {
+    it('DX-354: trae zona, locale y reloj de la sede de la cita', async () => {
       const appt = await createAppointment(clinicA, patientA);
       const { token } = await newLink(clinicA, appt.id);
       const { id: locationId } = await raw.location.findFirstOrThrow({
@@ -499,15 +500,6 @@ describe('Confirmación de cita por enlace (e2e)', () => {
           timeZone: 'Asia/Tokyo',
           locale: 'ja-JP',
           hourCycle: 'h23',
-        });
-        await raw.location.update({
-          where: { id: locationId },
-          data: { hourCycle: null },
-        });
-        expect(await appointmentOf()).toMatchObject({
-          timeZone: 'Asia/Tokyo',
-          locale: 'ja-JP',
-          hourCycle: null,
         });
       } finally {
         await raw.location.update({ where: { id: locationId }, data: before });

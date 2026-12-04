@@ -1117,7 +1117,7 @@ describe('oferta de hueco por enlace (int, DX-435)', () => {
         where: { id: a.locationId },
         select: { timeZone: true },
       });
-      const day = civilDateIn(at('15:00'), location.timeZone!);
+      const day = civilDateIn(at('15:00'), location.timeZone);
       const holiday = await owner.locationHoliday.create({
         data: {
           tenantId: a.tenantId,

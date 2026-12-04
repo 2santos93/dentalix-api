@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty } from '@nestjs/swagger';
 import {
   IsEmail,
   IsOptional,
@@ -71,24 +71,25 @@ export class RegisterDto {
   })
   fullName!: string;
 
-  // G1 (spec §3.5): la primera sede se registra con país, moneda, zona y
-  // formato regional, con las mismas reglas que el alta de sede. Sin ellos
-  // (la forma legada de una web antigua) o con un subconjunto, 400 con el
-  // mensaje del primero que falta. Presencia y mensajes exactos los comprueba
-  // el caso de uso (la moneda se valida contra `currencies`).
-  @ApiPropertyOptional({
+  // G1 (spec §3.5): la primera sede se registra con país, moneda, zona,
+  // formato regional y reloj (G1-B), con las mismas reglas que el alta de
+  // sede; los cinco obligatorios (DX-312 y, el reloj, DX-351). Sin alguno, 400
+  // con el mensaje y el campo del primero que falta. Presencia y mensajes
+  // exactos los comprueba el caso de uso (la moneda se valida contra
+  // `currencies`), como en el alta de sede.
+  @ApiProperty({
     type: String,
     minLength: 2,
     maxLength: 2,
     description:
-      'País de la primera sede: código ISO 3166-1 alfa-2 de la lista de países. Obligatorio junto con los otros campos location*.',
+      'País de la primera sede: código ISO 3166-1 alfa-2 de la lista de países.',
   })
   @IsOptional()
   @IsString({ message: COUNTRY_MISSING })
   @TextMaxLength(INPUT_CODE_MAX)
   locationCountry?: string;
 
-  @ApiPropertyOptional({
+  @ApiProperty({
     type: String,
     description: 'Moneda ISO 4217 de la primera sede (GET /public/currencies).',
   })
@@ -97,7 +98,7 @@ export class RegisterDto {
   @TextMaxLength(INPUT_CODE_MAX)
   locationCurrency?: string;
 
-  @ApiPropertyOptional({
+  @ApiProperty({
     type: String,
     example: 'Europe/Madrid',
     description: 'Zona horaria IANA de la primera sede.',
@@ -107,7 +108,7 @@ export class RegisterDto {
   @TextMaxLength(INPUT_CODE_MAX)
   locationTimeZone?: string;
 
-  @ApiPropertyOptional({
+  @ApiProperty({
     type: String,
     example: 'es-ES',
     description: 'Formato regional BCP 47 de la primera sede.',
@@ -118,14 +119,12 @@ export class RegisterDto {
   locationLocale?: string;
 
   // G1-B (DX-350, spec §4.3): reloj de la primera sede, validado por el caso
-  // de uso con los mensajes del alta de sede. Fase 1: opcional, porque la web
-  // de G1 envía los cuatro sin él; solo, sin los otros cuatro, es 400.
-  @ApiPropertyOptional({
+  // de uso con los mensajes del alta de sede.
+  @ApiProperty({
     type: String,
     enum: [...HOUR_CYCLES],
     example: 'h23',
-    description:
-      'Reloj de la primera sede: h12 (12 h) o h23 (24 h). Fase 1: sin él, con los otros cuatro location*, la sede recibe el reloj de la función de backfill; fase 2: obligatorio.',
+    description: 'Reloj de la primera sede: h12 (12 h) o h23 (24 h).',
   })
   @IsOptional()
   @IsString({ message: REGIONAL_MESSAGES.hourCycleMissing })

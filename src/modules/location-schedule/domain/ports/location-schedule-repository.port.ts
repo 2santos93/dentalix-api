@@ -7,16 +7,14 @@ export const LOCATION_SCHEDULE_REPOSITORY = Symbol(
 );
 
 /**
- * G1 fase 1 (R15): una web antigua todavía envía `timezone` en el `PUT`. Se
- * acepta solo si es la zona de la sede; nunca se guarda desde el cuerpo.
+ * G1 (R15): `timezone` en el cuerpo del `PUT` es siempre 400 desde la fase 2
+ * (DX-351): la zona es un dato de la sede y nunca se guarda desde el horario.
  */
 export const SCHEDULE_TIME_ZONE_MOVED =
   'La zona horaria ya no se guarda en el horario: es un dato de la sede (Ajustes → Sedes).';
 
 export interface ReplaceScheduleInput {
   ranges: ScheduleRange[];
-  /** `timezone` del cuerpo de una web antigua (R15), sin guardar. */
-  legacyTimeZone?: string;
 }
 
 /** DX-263-bis: un festivo vivo de la sede (DX-316); `date` 'YYYY-MM-DD'. */
@@ -80,10 +78,8 @@ export interface LocationScheduleRepository {
   /**
    * Reemplaza TODA la semana de la sede en contexto (semántica atómica simple
    * para una grilla: el cliente manda el horario completo, no parches por día).
-   * Crea la fila de configuración si no existía, con la columna legada
-   * `timezone` igual a la zona de la sede (R20). Con `legacyTimeZone` distinto
-   * de esa zona (o sede sin zona), 400 `SCHEDULE_TIME_ZONE_MOVED` (R15).
-   * DX-360: si la semana cambia, deja su evento (LOCATION_SCHEDULE) en la
+   * Crea la fila de configuración si no existía. Sede sin zona válida: 409
+   * `LOCATION_TIMEZONE_REQUIRED`. DX-360: si la semana cambia, deja su evento (LOCATION_SCHEDULE) en la
    * misma transacción.
    */
   replaceForCurrentLocation(

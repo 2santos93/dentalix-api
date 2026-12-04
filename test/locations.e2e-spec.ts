@@ -14,8 +14,9 @@ import {
   REGIONAL_CARACAS_FIXTURE,
   REGIONAL_NEW_YORK_FIXTURE,
   REGIONAL_TOKYO_FIXTURE,
-  g1LocationInsert,
-  legacyLocationInsert,
+  UNKNOWN_TIME_ZONE,
+  UNSUPPORTED_LOCALE,
+  unconfiguredLocationInsert,
   locationBody,
   registerBody,
 } from './support/location-fixtures';
@@ -140,17 +141,40 @@ describe('Locations / multi-sede (e2e)', () => {
         (f) => update[f].type,
       ),
     ).toEqual(['string', 'string', 'string', 'string']);
-    // G1-B: el reloj es un enum también en la respuesta, anulable en fase 1.
-    const dto = (
-      schemas.LocationDto as {
-        properties: Record<string, Record<string, unknown>>;
-      }
-    ).properties.hourCycle;
-    expect(dto).toMatchObject({
+    // G1-B: el reloj es un enum también en la respuesta. DX-351: los cuatro
+    // campos regionales de la sede son obligatorios y no anulables.
+    const location = schemas.LocationDto as {
+      properties: Record<string, Record<string, unknown>>;
+      required: string[];
+    };
+    expect(location.properties.hourCycle).toMatchObject({
       type: 'string',
-      nullable: true,
-      enum: ['h12', 'h23', null],
+      enum: ['h12', 'h23'],
     });
+    for (const field of ['currency', 'timeZone', 'locale', 'hourCycle']) {
+      expect(location.properties[field].nullable).toBeUndefined();
+      expect(location.required).toContain(field);
+    }
+    for (const [schema, fields] of [
+      [
+        'CreateLocationDto',
+        ['country', 'currency', 'timeZone', 'locale', 'hourCycle'],
+      ],
+      [
+        'RegisterDto',
+        [
+          'locationCountry',
+          'locationCurrency',
+          'locationTimeZone',
+          'locationLocale',
+          'locationHourCycle',
+        ],
+      ],
+    ] as const) {
+      expect((schemas[schema] as { required: string[] }).required).toEqual(
+        expect.arrayContaining([...fields]),
+      );
+    }
     for (const [schema, field] of [
       ['CreateLocationDto', 'hourCycle'],
       ['UpdateLocationDto', 'hourCycle'],
@@ -509,12 +533,12 @@ describe('Locations / multi-sede (e2e)', () => {
       expect(row.regionalSettingsReviewedAt).not.toBeNull();
     });
 
-    it('GET /locations returns null regional fields for an old-replica row, never country values', async () => {
-      const legacyId = await legacyLocationInsert(
+    it('GET /locations returns the stored regional fields of an unconfigured location, never country values', async () => {
+      const legacyId = await unconfiguredLocationInsert(
         raw,
         tenantId,
-        'Antigua',
-        REGIONAL_CARACAS_FIXTURE.country,
+        'Sin configurar',
+        REGIONAL_CARACAS_FIXTURE,
       );
       const res = await auth(
         request(app.getHttpServer()).get('/api/v1/locations'),
@@ -524,10 +548,10 @@ describe('Locations / multi-sede (e2e)', () => {
       );
       expect(legacy).toMatchObject({
         country: REGIONAL_CARACAS_FIXTURE.country,
-        currency: null,
-        timeZone: null,
-        locale: null,
-        hourCycle: null,
+        currency: REGIONAL_CARACAS_FIXTURE.currency,
+        timeZone: UNKNOWN_TIME_ZONE,
+        locale: UNSUPPORTED_LOCALE,
+        hourCycle: REGIONAL_CARACAS_FIXTURE.hourCycle,
         regionalSettingsReviewedAt: null,
       });
     });
@@ -550,44 +574,19 @@ describe('Locations / multi-sede (e2e)', () => {
       expect(row.regionalSettingsReviewedAt).not.toBeNull();
     });
 
-    it('POST /locations from the G1 web without hourCycle is 201 with the backfilled clock', async () => {
-      // La web de G1 envía moneda, zona y formato pero no el reloj (fase 1,
-      // spec §4.1): la API como dentalix_app llama a la función de backfill en
-      // la misma transacción (pre-flight I1, por el endpoint real).
-      // Una hermana sin reloj (réplica de G1 sin barrer): la función es de
-      // todo el tenant, así que también la rellena, sin marcarla revisada.
-      const sibling = await g1LocationInsert(
-        raw,
-        tenantId,
-        'Hermana G1 sin reloj',
-        REGIONAL_TOKYO_FIXTURE,
-      );
+    it('DX-351: POST /locations without hourCycle is 400 and creates nothing', async () => {
       const body: Record<string, unknown> = {
-        ...locationBody(REGIONAL_BERLIN_FIXTURE, { name: 'Web G1' }),
+        ...locationBody(REGIONAL_BERLIN_FIXTURE, { name: 'Sin reloj' }),
       };
       delete body.hourCycle;
-      const res = await post(body).expect(201);
-      const created = res.body as {
-        id: string;
-        hourCycle: string | null;
-        regionalSettingsReviewedAt: string | null;
-      };
-      expect(created).toMatchObject({
-        currency: 'EUR',
-        timeZone: 'Europe/Berlin',
-        locale: 'de-DE',
-        hourCycle: 'h23',
+      const res = await post(body).expect(400);
+      expect(res.body).toMatchObject({
+        message: 'Elige el reloj de la sede: 12 h o 24 h.',
+        field: 'hourCycle',
       });
-      expect(created.regionalSettingsReviewedAt).not.toBeNull();
-      const row = await raw.location.findUniqueOrThrow({
-        where: { id: created.id },
-      });
-      expect(row.hourCycle).toBe('h23');
-      const siblingRow = await raw.location.findUniqueOrThrow({
-        where: { id: sibling },
-      });
-      expect(siblingRow.hourCycle).toBe('h23');
-      expect(siblingRow.regionalSettingsReviewedAt).toBeNull();
+      expect(
+        await raw.location.count({ where: { tenantId, name: 'Sin reloj' } }),
+      ).toBe(0);
     });
 
     it('hourCycle h24 is 400', async () => {
@@ -624,13 +623,6 @@ describe('Locations / multi-sede (e2e)', () => {
       const newYork = await post(
         locationBody(REGIONAL_NEW_YORK_FIXTURE, { name: 'Lista 12 h' }),
       ).expect(201);
-      // Una sede de una réplica de G1 aún sin barrer: reloj null, nunca otro.
-      const g1Id = await g1LocationInsert(
-        raw,
-        tenantId,
-        'Réplica G1',
-        REGIONAL_BERLIN_FIXTURE,
-      );
       const res = await auth(
         request(app.getHttpServer()).get('/api/v1/locations'),
       ).expect(200);
@@ -641,7 +633,6 @@ describe('Locations / multi-sede (e2e)', () => {
       );
       expect(byId.get((tokyo.body as { id: string }).id)).toBe('h23');
       expect(byId.get((newYork.body as { id: string }).id)).toBe('h12');
-      expect(byId.get(g1Id)).toBeNull();
     });
 
     it('DENTIST no puede crear sedes (403)', async () => {
