@@ -72,6 +72,18 @@ const SKIP_TEXT: Record<WhatsappSkipReason, string> = {
 };
 
 /**
+ * DX-126-bis/ter: los motivos que dejan su fila «no enviado» aunque no hubiera
+ * ninguna: el paciente no se puede alcanzar y la clínica puede arreglarlo
+ * (pedir el consentimiento o un móvil). Los demás (cita cancelada, baja...)
+ * solo cancelan la fila pendiente si ya la había.
+ */
+const RECORDED_SKIPS: ReadonlySet<WhatsappSkipReason> = new Set([
+  'NO_OPT_IN',
+  'NO_MOBILE',
+  'RESPONSIBLE_NO_MOBILE',
+]);
+
+/**
  * DX-126-bis: plazo del envío en curso (SENDING). Holgado frente al tiempo de
  * espera del proveedor (≤ 60 s): al vencer sin confirmación la fila queda
  * «envío sin confirmar» y nunca se reenvía.
@@ -244,8 +256,9 @@ export class SendWhatsappReminder {
     if (decision.action === 'SKIP') {
       if (existing) {
         await this.repo.cancelPending(existing.id, SKIP_TEXT[decision.reason]);
-      } else if (decision.reason === 'RESPONSIBLE_NO_MOBILE') {
-        // El motivo queda en el registro (panel «Mensajes»), sin teléfono.
+      } else if (RECORDED_SKIPS.has(decision.reason)) {
+        // El motivo queda en el registro (panel «Mensajes», cifra «No
+        // enviados»), sin teléfono.
         await this.repo.recordSkipped({
           id: randomUUID(),
           appointmentId,
@@ -253,7 +266,7 @@ export class SendWhatsappReminder {
           leadHours,
           start,
           recipientKind: recipient.kind,
-          reason: SKIP_TEXT.RESPONSIBLE_NO_MOBILE,
+          reason: SKIP_TEXT[decision.reason],
         });
       }
       this.logger.log({

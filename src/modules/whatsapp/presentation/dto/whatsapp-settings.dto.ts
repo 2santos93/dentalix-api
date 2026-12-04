@@ -306,7 +306,7 @@ export class WhatsappLocationStatsDto {
 
   @ApiProperty({
     description:
-      'No enviados por la revisión antes de enviar (cita cancelada o reprogramada, responsable sin móvil válido...)',
+      'No enviados por la revisión antes de enviar: el paciente sin consentimiento de WhatsApp o sin móvil válido, su responsable sin móvil válido, o la cita cancelada o reprogramada con el recordatorio ya en cola',
   })
   skipped!: number;
 

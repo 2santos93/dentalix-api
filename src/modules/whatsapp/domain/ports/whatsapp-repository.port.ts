@@ -15,6 +15,7 @@ import type {
 } from '../../../patients/domain/communication/notice-recipient';
 import type { MajorityReviewRecord } from '../../../patients/domain/responsible-parties/majority-review';
 import type { ProviderStatus } from '../whatsapp-webhook-payload';
+import type { ResponsibleDependent } from '../whatsapp-responsible';
 import type { WhatsappLocationSettingsInput } from '../whatsapp-settings';
 
 export const WHATSAPP_REPOSITORY = Symbol('WHATSAPP_REPOSITORY');
@@ -139,7 +140,7 @@ export interface LocationMonthStats {
   failed: number;
   /** Los que el tope dejó sin enviar. */
   capped: number;
-  /** DX-126-bis: no salieron por la revisión antes de enviar. */
+  /** DX-126-bis/ter: no salieron por la revisión antes de enviar (sin consentimiento, sin móvil, cita cancelada...). */
   skipped: number;
   /** Pendientes o en curso (SENDING). */
   pending: number;
@@ -335,6 +336,18 @@ export interface WhatsappRepository {
     recipientHash: string,
     now: Date,
   ): Promise<ReplyTarget | null>;
+  /**
+   * DX-126-ter: los pacientes VIVOS de la clínica del contexto (RLS) con un
+   * responsable de avisos vivo cuyo móvil (el suyo o, si es otro paciente,
+   * el de su ficha) es `mobileE164`, con lo que la regla de destinatario
+   * necesita para decidir si sus recordatorios van a ese móvil. La zona y
+   * el «hoy» son los de la sede de referencia de la clínica; sin sede
+   * activa, ninguno.
+   */
+  responsibleDependents(
+    mobileE164: string,
+    now: Date,
+  ): Promise<ResponsibleDependent[]>;
   /**
    * DX-126-bis, botón «Atendida»: quita «Respondió por WhatsApp» (fecha y
    * texto) sin tocar el estado de la cita, auditado, en una transacción.

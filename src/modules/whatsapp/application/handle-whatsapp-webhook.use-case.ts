@@ -26,6 +26,8 @@ import {
   WhatsappCipher,
 } from '../infrastructure/whatsapp-cipher';
 import { WhatsappClock } from './whatsapp-clock';
+import { dependentsNoticedAt } from '../domain/whatsapp-responsible';
+import { parsePhone } from '../../../shared/phone/phone-number';
 
 const RESPONSE: Record<QuickReplyPayload, 'CONFIRM' | 'CANCEL' | 'CALL_ME'> = {
   CONFIRM: 'CONFIRM',
@@ -199,16 +201,34 @@ export class HandleWhatsappWebhookUseCase {
     request: AuditRequestMeta,
   ): Promise<void> {
     if (action.kind === 'OPT_OUT') {
+      const fromPhone = `+${event.from}`;
+      const mobile = parsePhone(fromPhone, null)?.e164 ?? fromPhone;
+      // DX-126-ter: los pacientes cuyos recordatorios van a ESTE móvil por
+      // ser el de su responsable de avisos (la regla del envío). Antes de la
+      // baja por teléfono: si el responsable es paciente, su propia baja lo
+      // sacaría de la regla y sus menores ya no resolverían a él.
+      const dependents = dependentsNoticedAt(
+        await this.repo.responsibleDependents(mobile, now),
+        mobile,
+      );
       // DX-128: la baja de todos los pacientes de ese móvil, auditada.
       await this.optOut.execute({
         tenantId,
-        fromPhone: `+${event.from}`,
+        fromPhone,
         text: action.text,
         requestId: request.requestId,
       });
+      // DX-126-ter: y la de todos los que tienen a ese móvil de responsable
+      // de avisos (una madre con dos hijos pidió parar los dos), cada uno
+      // auditado; solo en la clínica de este webhook (RLS).
+      await this.optOut.optOutPatients({
+        tenantId,
+        patientIds: dependents,
+        requestId: request.requestId,
+      });
       // DX-126-bis: si responde el RESPONSIBLE a un recordatorio del menor,
-      // su móvil no es el del paciente: la baja es la del paciente de esa
-      // cita (el responsable no quiere más recordatorios de él).
+      // la baja del paciente de esa cita (aunque la regla ya no resuelva a
+      // ese móvil, p. ej. porque cambió el responsable).
       if (target?.recipientKind === 'RESPONSIBLE' && target.patientId) {
         await this.optOut.optOutPatient({
           tenantId,

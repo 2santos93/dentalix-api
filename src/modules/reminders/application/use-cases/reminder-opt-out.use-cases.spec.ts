@@ -317,6 +317,62 @@ describe('Baja de recordatorios por mensaje entrante (DX-128, para DX-126)', () 
     }
   });
 
+  describe('DX-126-ter · baja de los pacientes de un responsable', () => {
+    it('da de baja y audita a cada uno; idempotente (otra vez no audita)', async () => {
+      expect(
+        await useCase.optOutPatients({
+          tenantId: TENANT,
+          patientIds: [ANA, LUIS, ANA],
+        }),
+      ).toEqual([ANA, LUIS]);
+      expect(repo.patients.get(ANA)?.optOutSource).toBe('MESSAGE');
+      expect(repo.patients.get(LUIS)?.optOutSource).toBe('MESSAGE');
+      expect(audit.record).toHaveBeenCalledTimes(2);
+      expect(
+        await useCase.optOutPatients({
+          tenantId: TENANT,
+          patientIds: [ANA, LUIS],
+        }),
+      ).toEqual([]);
+      expect(audit.record).toHaveBeenCalledTimes(2);
+    });
+
+    it('sin pacientes no toca nada', async () => {
+      expect(
+        await useCase.optOutPatients({ tenantId: TENANT, patientIds: [] }),
+      ).toEqual([]);
+      expect(audit.record).not.toHaveBeenCalled();
+    });
+
+    it('por encima del tope no da de baja a ninguno y deja los avisos', async () => {
+      const limited = new OptOutByMessageUseCase(
+        fakeTenantContext(undefined) as never,
+        repo,
+        audit as never,
+        { now: () => NOW },
+        new ConfigService({ REMINDER_OPT_OUT_MESSAGE_MAX_MATCHES: '1' }),
+      );
+      const recordMatchWarnings = jest.fn().mockResolvedValue(undefined);
+      Object.assign(repo, { recordMatchWarnings });
+      const warning = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      try {
+        expect(
+          await limited.optOutPatients({
+            tenantId: TENANT,
+            patientIds: [ANA, LUIS],
+          }),
+        ).toEqual([]);
+        expect(recordMatchWarnings).toHaveBeenCalledWith([ANA, LUIS], 2, 1);
+        expect(repo.patients.get(ANA)?.optedOutAt).toBeNull();
+        expect(audit.record).not.toHaveBeenCalled();
+      } finally {
+        warning.mockRestore();
+      }
+    });
+  });
+
   it('acepta el número con + y separadores', async () => {
     const result = await useCase.execute({
       tenantId: TENANT,

@@ -405,6 +405,50 @@ describe('envío del recordatorio por WhatsApp (DX-126)', () => {
     });
   });
 
+  describe('DX-126-ter · los «no enviados» quedan con su motivo', () => {
+    it('sin consentimiento: fila CANCELLED sin teléfono, una sola aunque corra dos veces', async () => {
+      repo.context = context({
+        contact: { ...context().contact, whatsappOptInAt: null },
+      });
+      await run();
+      await run();
+      expect(provider.sent).toHaveLength(0);
+      expect(repo.outbound).toHaveLength(1);
+      expect(repo.outbound[0]).toMatchObject({
+        status: 'CANCELLED',
+        recipientKind: 'PATIENT',
+        recipientHash: null,
+        payload: null,
+        lastError: 'No se envió: el paciente no aceptó recibir WhatsApp.',
+      });
+    });
+
+    it('sin móvil válido (un fijo): fila CANCELLED con el motivo', async () => {
+      repo.context = context({
+        contact: { ...context().contact, mobileE164: null },
+      });
+      await run();
+      expect(provider.sent).toHaveLength(0);
+      expect(repo.outbound[0]).toMatchObject({
+        status: 'CANCELLED',
+        lastError: 'No se envió: el paciente no tiene un móvil válido.',
+      });
+    });
+
+    it('la baja o el canal distinto no dejan fila: es decisión del paciente', async () => {
+      repo.context = context({
+        contact: { ...context().contact, reminderOptOutAt: new Date() },
+      });
+      await run();
+      repo.context = context({
+        contact: { ...context().contact, contactChannel: 'EMAIL' },
+      });
+      await run();
+      expect(provider.sent).toHaveLength(0);
+      expect(repo.outbound).toHaveLength(0);
+    });
+  });
+
   describe('DX-126-bis · responsable del menor', () => {
     const MOM = '+584249876543';
     const responsible = (
@@ -468,7 +512,14 @@ describe('envío del recordatorio por WhatsApp (DX-126)', () => {
       };
       await run();
       expect(provider.sent).toHaveLength(0);
-      expect(repo.outbound).toHaveLength(0);
+      // DX-126-ter: queda «no enviado» con el motivo (cifra del panel).
+      expect(repo.outbound).toHaveLength(1);
+      expect(repo.outbound[0]).toMatchObject({
+        status: 'CANCELLED',
+        recipientKind: 'PATIENT',
+        recipientHash: null,
+        lastError: 'No se envió: el paciente no tiene un móvil válido.',
+      });
     });
 
     it('el canal y el consentimiento que cuentan son los del paciente', async () => {
@@ -478,7 +529,12 @@ describe('envío del recordatorio por WhatsApp (DX-126)', () => {
       };
       await run();
       expect(provider.sent).toHaveLength(0);
-      expect(repo.outbound).toHaveLength(0);
+      expect(repo.outbound).toHaveLength(1);
+      expect(repo.outbound[0]).toMatchObject({
+        status: 'CANCELLED',
+        recipientKind: 'RESPONSIBLE',
+        lastError: 'No se envió: el paciente no aceptó recibir WhatsApp.',
+      });
     });
 
     it('un adulto con móvil propio lo recibe él aunque tenga responsable', async () => {
