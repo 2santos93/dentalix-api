@@ -341,6 +341,48 @@ export class OptOutByMessageUseCase {
   }
 
   /**
+   * DX-126-ter: la baja de VARIOS pacientes concretos por una palabra de baja
+   * que llegó desde el móvil de su responsable de avisos (los recordatorios
+   * de todos ellos van a ese móvil). Misma baja y misma auditoría (MESSAGE)
+   * por paciente; idempotente (los ya dados de baja no se tocan ni se
+   * auditan). Con el mismo tope que la búsqueda por teléfono: si son más,
+   * no se da de baja a ninguno y quedan los avisos de coincidencia para que
+   * la clínica lo revise. Devuelve a quiénes dio de baja ESTA llamada.
+   */
+  async optOutPatients(input: {
+    tenantId: string;
+    patientIds: readonly string[];
+    requestId?: string | null;
+  }): Promise<string[]> {
+    const patientIds = [...new Set(input.patientIds)];
+    if (patientIds.length === 0) return [];
+    return this.tenantContext.run(input.tenantId, async () => {
+      if (patientIds.length > this.maxMatches) {
+        await this.repo.recordMatchWarnings(
+          patientIds,
+          patientIds.length,
+          this.maxMatches,
+        );
+        this.logger.warn({
+          event: 'reminders.opt_out_match_limit',
+          tenantId: input.tenantId,
+          matches: patientIds.length,
+          limit: this.maxMatches,
+          via: 'RESPONSIBLE',
+        });
+        return [];
+      }
+      const optedOut: string[] = [];
+      for (const patientId of patientIds) {
+        if (await this.optOutPatient({ ...input, patientId })) {
+          optedOut.push(patientId);
+        }
+      }
+      return optedOut;
+    });
+  }
+
+  /**
    * DX-126-bis: la baja de UN paciente concreto por una palabra de baja que
    * llegó desde el móvil de su RESPONSABLE (el recordatorio del menor se le
    * mandó a él): ese móvil no es el de la ficha del paciente y la búsqueda

@@ -183,6 +183,8 @@ export function noticeRecipient(input: NoticeRecipientInput): NoticeRecipient {
 /** DX-126-bis: el destinatario de un aviso por WhatsApp (por móvil). */
 export interface MobileNoticeRecipient {
   kind: NoticeRecipientKind;
+  /** DX-126-ter: nombre de pila de a quien se escribe (nunca el apellido). */
+  name: string | null;
   /** E.164 del móvil al que va; null = no hay a quién mandarlo. */
   mobileE164: string | null;
   minor: boolean;
@@ -221,6 +223,7 @@ export function mobileNoticeRecipient(
   });
   return {
     kind: r.kind,
+    name: r.name,
     mobileE164: r.email,
     minor: r.minor,
     responsiblePartyId: r.responsiblePartyId,

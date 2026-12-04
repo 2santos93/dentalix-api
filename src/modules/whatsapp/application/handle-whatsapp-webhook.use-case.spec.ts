@@ -62,6 +62,8 @@ describe('webhook de WhatsApp (DX-126)', () => {
   let outcome: ChannelResponseOutcome;
   let optOuts: { tenantId: string; fromPhone: string; text: string }[];
   let patientOptOuts: { tenantId: string; patientId: string }[];
+  let groupOptOuts: { tenantId: string; patientIds: readonly string[] }[];
+  let calls: string[];
   let useCase: HandleWhatsappWebhookUseCase;
   const tenantContext = new TenantContextService();
 
@@ -98,6 +100,8 @@ describe('webhook de WhatsApp (DX-126)', () => {
     responses = [];
     optOuts = [];
     patientOptOuts = [];
+    groupOptOuts = [];
+    calls = [];
     outcome = 'OK';
     const respond = {
       execute: (input: { confirmationId: string; response: string }) => {
@@ -112,7 +116,20 @@ describe('webhook de WhatsApp (DX-126)', () => {
         text: string;
       }) => {
         optOuts.push(reply);
+        calls.push('execute');
         return Promise.resolve({ isOptOut: true, optedOut: [] });
+      },
+      optOutPatients: (input: {
+        tenantId: string;
+        patientIds: readonly string[];
+      }) => {
+        if (input.patientIds.length > 0) {
+          groupOptOuts.push({
+            tenantId: input.tenantId,
+            patientIds: input.patientIds,
+          });
+        }
+        return Promise.resolve([...input.patientIds]);
       },
       optOutPatient: (input: { tenantId: string; patientId: string }) => {
         patientOptOuts.push({
@@ -257,6 +274,80 @@ describe('webhook de WhatsApp (DX-126)', () => {
     expect(patientOptOuts).toEqual([
       { tenantId: TENANT_A, patientId: 'patient-minor' },
     ]);
+  });
+
+  it('DX-126-ter: «BAJA» del responsable da de baja a TODOS los pacientes cuyos avisos van a su móvil', async () => {
+    const mom = '+584249876543';
+    const notice = (birthDate: string, own: string | null) => ({
+      patient: {
+        firstName: 'Niño',
+        birthDate: new Date(birthDate),
+        emergencyContactName: null,
+        mobileE164: own,
+      },
+      responsibles: [
+        {
+          id: 'r-mom',
+          name: 'María González',
+          email: null,
+          mobileE164: mom,
+          isPayer: true,
+          receivesNotices: true,
+          optedOut: false,
+          createdAt: new Date('2020-01-01T00:00:00Z'),
+        },
+      ],
+      majorityAge: 18,
+      today: '2026-12-15',
+      timeZone: 'America/Caracas',
+      majorityReview: null,
+    });
+    repo.dependentsByMobile.set(mom, [
+      { patientId: 'sofia', notice: notice('2016-03-01', null) },
+      { patientId: 'luis', notice: notice('2018-07-09', '+584141110001') },
+      // Adulto con su propio móvil: sus avisos no van a la madre.
+      { patientId: 'adulto', notice: notice('1990-01-01', '+584121234500') },
+    ]);
+    const original = repo.responsibleDependents.bind(repo);
+    repo.responsibleDependents = (m: string) => {
+      calls.push('dependents');
+      return original(m);
+    };
+    await send(
+      body(PHONE_A, {
+        messages: [
+          {
+            from: '584249876543',
+            id: 'wamid.BAJA.MOM.ALL',
+            type: 'text',
+            text: { body: 'BAJA' },
+          },
+        ],
+      }),
+    );
+    expect(groupOptOuts).toEqual([
+      { tenantId: TENANT_A, patientIds: ['sofia', 'luis'] },
+    ]);
+    // La regla se lee ANTES de la baja por teléfono (que podría sacar al
+    // responsable que es paciente de la regla).
+    expect(calls).toEqual(['dependents', 'execute']);
+  });
+
+  it('DX-126-ter: «BAJA» de un móvil que no es responsable de nadie no da de baja a nadie más', async () => {
+    await send(
+      body(PHONE_A, {
+        messages: [
+          {
+            from: '584160000000',
+            id: 'wamid.BAJA.NADIE',
+            type: 'text',
+            text: { body: 'BAJA' },
+          },
+        ],
+      }),
+    );
+    expect(optOuts).toHaveLength(1);
+    expect(groupOptOuts).toEqual([]);
   });
 
   it('DX-126-bis: un texto libre desde el móvil del responsable se ata al recordatorio del menor', async () => {

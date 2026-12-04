@@ -18,9 +18,10 @@ import {
 } from '../../../shared/time/civil-day';
 
 /**
- * DX-126: por qué un recordatorio de WhatsApp no sale. Solo se registra en
- * el log (el envío no crea fila): el panel cuenta mensajes, no decisiones.
- * DX-126-bis: salvo RESPONSIBLE_NO_MOBILE, que deja su fila con el motivo.
+ * DX-126: por qué un recordatorio de WhatsApp no sale. Se registra en el log
+ * y, si ya había fila pendiente, la cancela con el motivo. DX-126-bis/ter:
+ * NO_OPT_IN, NO_MOBILE y RESPONSIBLE_NO_MOBILE dejan además su fila «no
+ * enviado» aunque no la hubiera (la cifra «No enviados» del panel).
  */
 export type WhatsappSkipReason =
   | 'DELETED'

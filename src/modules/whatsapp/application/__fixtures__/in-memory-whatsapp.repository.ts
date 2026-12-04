@@ -19,6 +19,7 @@ import type {
   WhatsappSendContext,
   WhatsappSkipRecordInput,
 } from '../../domain/ports/whatsapp-repository.port';
+import type { ResponsibleDependent } from '../../domain/whatsapp-responsible';
 import {
   MONTHLY_CAP_REASON,
   UNCONFIRMED_SEND_REASON,
@@ -398,6 +399,13 @@ export class InMemoryWhatsappRepository implements WhatsappRepository {
           }
         : null,
     );
+  }
+
+  /** DX-126-ter: dependientes por móvil de responsable (los pone el spec). */
+  dependentsByMobile = new Map<string, ResponsibleDependent[]>();
+
+  responsibleDependents(mobileE164: string): Promise<ResponsibleDependent[]> {
+    return Promise.resolve(this.dependentsByMobile.get(mobileE164) ?? []);
   }
 
   resolveTextReply(): Promise<'RESOLVED' | 'NONE' | 'NOT_FOUND'> {

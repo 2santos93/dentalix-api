@@ -4728,6 +4728,12 @@ describe('Tenant isolation matrix (e2e, DX-068)', () => {
       routes: ['POST /appointments/:id/whatsapp-reply/resolve'],
     },
     {
+      spec: 'whatsapp-responsible.e2e-spec.ts',
+      checks:
+        'B → 404 «La cita no existe en esta clínica» al pedir el móvil wa.me de la respuesta por WhatsApp de una cita de A, sin ningún teléfono de A en la respuesta (DX-126-ter)',
+      routes: ['GET /appointments/:id/whatsapp-reply/contact'],
+    },
+    {
       spec: 'recall-attempts.e2e-spec.ts',
       checks:
         'B → 404 «Sede no encontrada» al guardar los intentos de recall en la sede de A, sin evento ni fila; 404 en «Ya está corregido» con el paciente de A, sin tocar su marca (DX-465)',

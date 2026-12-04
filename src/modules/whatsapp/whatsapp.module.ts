@@ -27,6 +27,7 @@ import { WhatsappSettingsController } from './presentation/whatsapp-settings.con
 import { PublicWhatsappWebhookController } from './presentation/public-whatsapp-webhook.controller';
 import { WhatsappReplyController } from './presentation/whatsapp-reply.controller';
 import { ResolveWhatsappReplyUseCase } from './application/resolve-whatsapp-reply.use-case';
+import { GetWhatsappReplyContactUseCase } from './application/get-whatsapp-reply-contact.use-case';
 
 /**
  * DX-126: recordatorios automáticos de cita por WhatsApp Business, con
@@ -80,6 +81,7 @@ import { ResolveWhatsappReplyUseCase } from './application/resolve-whatsapp-repl
     HandleWhatsappWebhookUseCase,
     WhatsappSettingsUseCases,
     ResolveWhatsappReplyUseCase,
+    GetWhatsappReplyContactUseCase,
     TenantContextInterceptor,
     TokenService,
   ],

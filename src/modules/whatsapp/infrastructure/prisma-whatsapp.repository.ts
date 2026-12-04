@@ -53,6 +53,8 @@ import type {
   WhatsappSendContext,
   WhatsappSkipRecordInput,
 } from '../domain/ports/whatsapp-repository.port';
+import type { ResponsibleDependent } from '../domain/whatsapp-responsible';
+import { civilDateIn } from '../../../shared/time/civil-day';
 
 const HOUR_MS = 3_600_000;
 const TEMPLATE = 'appointment-reminder';
@@ -171,11 +173,13 @@ export class PrismaWhatsappRepository implements WhatsappRepository {
   /**
    * Mismas ventanas que el email (reminder-window.ts), con las antelaciones
    * de WhatsApp de cada sede activa: un SELECT por ventana con sus cotas como
-   * constantes (DX-225), unidos con UNION ALL. Solo los pacientes que pueden
-   * recibirlo (canal WHATSAPP, con opt-in, sin baja y con móvil E.164 o,
-   * DX-126-bis, con un responsable que recibe avisos: va a su móvil o deja
-   * el motivo); el envío vuelve a revisarlo todo. Sin las citas de un lote importado cuyos
-   * recordatorios no activó el ADMIN (DX-263).
+   * constantes (DX-225), unidos con UNION ALL. Los pacientes que prefieren
+   * WhatsApp y no se dieron de baja; el envío vuelve a revisarlo todo.
+   * DX-126-ter: también los que no lo pueden recibir (sin consentimiento,
+   * sin móvil válido ni responsable con móvil): el envío deja su fila
+   * «no enviado» con el motivo, la cifra «No enviados» del panel. Sin las
+   * citas de un lote importado cuyos recordatorios no activó el ADMIN
+   * (DX-263).
    */
   dueCandidates(tenantId: string, now: Date): Promise<WhatsappCandidate[]> {
     return this.prisma.runWithTenant(tenantId, async (tx) => {
@@ -226,14 +230,7 @@ export class PrismaWhatsappRepository implements WhatsappRepository {
            AND a."deletedAt" IS NULL
            AND a."status" IN ('SCHEDULED', 'CONFIRMED')
            AND p."contactChannel" = 'WHATSAPP'
-           AND p."whatsappOptInAt" IS NOT NULL
            AND p."reminderOptOutAt" IS NULL
-           AND (p."phoneE164" IS NOT NULL OR EXISTS (
-                 SELECT 1 FROM "patient_responsible_parties" r
-                  WHERE r."tenantId" = a."tenantId"
-                    AND r."patientId" = p."id"
-                    AND r."deletedAt" IS NULL
-                    AND r."receivesNotices"))
            AND (a."import_batch_id" IS NULL OR EXISTS (
                  SELECT 1 FROM "patient_import_batches" b
                   WHERE b."tenantId" = a."tenantId"
@@ -1156,6 +1153,83 @@ export class PrismaWhatsappRepository implements WhatsappRepository {
       patientId: row.appointment?.patientId ?? null,
       recipientKind: row.recipientKind,
     };
+  }
+
+  /**
+   * DX-126-ter: los dependientes de un móvil para la baja del responsable.
+   * Por el índice parcial patient_responsible_parties_tenant_phone_e164_idx
+   * (contacto) y patient_responsible_parties_responsible_idx (responsable que
+   * es paciente). Cada paciente, con su contexto de destinatario cargado
+   * igual que al enviar (`loadNoticeResponsibles` con el canal WHATSAPP).
+   */
+  responsibleDependents(
+    mobileE164: string,
+    now: Date,
+  ): Promise<ResponsibleDependent[]> {
+    const tenantId = this.tenantContext.requireTenantId();
+    return this.prisma.runWithTenant(async (tx) => {
+      const links = await tx.patientResponsibleParty.findMany({
+        where: {
+          deletedAt: null,
+          receivesNotices: true,
+          patient: { deletedAt: null },
+          OR: [
+            { responsiblePatientId: null, phoneE164: mobileE164 },
+            {
+              responsiblePatient: { phoneE164: mobileE164, deletedAt: null },
+            },
+          ],
+        },
+        select: { patientId: true },
+      });
+      const patientIds = [...new Set(links.map((l) => l.patientId))];
+      if (patientIds.length === 0) return [];
+      const principal = await tx.location.findFirst({
+        where: { deletedAt: null, isActive: true },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        select: { timeZone: true },
+      });
+      if (!principal?.timeZone) return [];
+      const timeZone = principal.timeZone;
+      const today = civilDateIn(now, timeZone);
+      const majorityAge = await loadTenantMajorityAge(tx, tenantId);
+      const patients = await tx.patient.findMany({
+        where: { id: { in: patientIds }, deletedAt: null },
+        orderBy: { id: 'asc' },
+        select: {
+          id: true,
+          firstName: true,
+          birthDate: true,
+          emergencyContactName: true,
+          phoneE164: true,
+        },
+      });
+      const out: ResponsibleDependent[] = [];
+      for (const p of patients) {
+        const [responsibles, majorityReview] = await Promise.all([
+          loadNoticeResponsibles(tx, p.id, 'WHATSAPP'),
+          loadMajorityReview(tx, p.id),
+        ]);
+        const phone = parsePhone(p.phoneE164, null);
+        out.push({
+          patientId: p.id,
+          notice: {
+            patient: {
+              firstName: p.firstName,
+              birthDate: p.birthDate,
+              emergencyContactName: p.emergencyContactName,
+              mobileE164: phone?.mobile ? phone.e164 : null,
+            },
+            responsibles,
+            majorityAge,
+            today,
+            timeZone,
+            majorityReview,
+          },
+        });
+      }
+      return out;
+    });
   }
 
   resolveTextReply(

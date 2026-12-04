@@ -1593,6 +1593,8 @@ export const ROUTE_ACCESS: Record<string, RouteAccess> = {
   'GET /whatsapp/messages': ADMIN_ONLY,
   // DX-126-bis: «Atendida» en el detalle de la cita: quien gestiona la cita.
   'POST /appointments/:id/whatsapp-reply/resolve': EVERY_ROLE,
+  // DX-126-ter: el móvil del enlace wa.me de ese aviso, los mismos roles.
+  'GET /appointments/:id/whatsapp-reply/contact': EVERY_ROLE,
   // DX-561: seguimiento automático de presupuestos por sede.
   'GET /quote-follow-up-settings': ADMIN_ONLY,
   'PUT /quote-follow-up-settings/:locationId': ADMIN_ONLY,
