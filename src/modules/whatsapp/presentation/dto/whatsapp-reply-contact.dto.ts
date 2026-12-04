@@ -28,7 +28,6 @@ export class WhatsappReplyContactDto {
     nullable: true,
     description:
       'Móvil válido en E.164 para el enlace wa.me; null = no hay enlace (ver `missing`)',
-    example: '+584141234567',
   })
   phoneE164!: string | null;
 
