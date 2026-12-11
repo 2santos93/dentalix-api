@@ -21,6 +21,7 @@ import {
   FakeDns,
   FakeVerifiedOrigins,
 } from '../src/modules/domains/application/__fixtures__/fake-domains';
+import { purgeTenantsAndMembersBySubdomain } from './support/tenant-purge';
 
 // SEC-009, capa de BD: los índices únicos parciales nuevos, la caducidad de
 // los PENDING, la carrera de dos verificaciones y la re-verificación
@@ -73,13 +74,8 @@ const as = <T>(tenantId: string, fn: () => Promise<T>): Promise<T> =>
   tenantContext.run(tenantId, fn);
 
 async function cleanup(): Promise<void> {
-  const tenants = await owner.tenant.findMany({
-    where: { subdomain: { in: SUBDOMAINS } },
-    select: { id: true },
-  });
-  const ids = tenants.map((t) => t.id);
-  await owner.tenantDomain.deleteMany({ where: { tenantId: { in: ids } } });
-  await owner.tenant.deleteMany({ where: { id: { in: ids } } });
+  // Purga común (DX-495-sexies): todas las tablas de clínica, auditoría incluida, y las cuentas miembro.
+  await purgeTenantsAndMembersBySubdomain(owner, SUBDOMAINS);
 }
 
 function uniqueIndexOf(error: unknown): string | null {
