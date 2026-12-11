@@ -17,6 +17,7 @@ export const MESSAGE_VARIABLES = [
   'enlace',
   'caduca',
   'cantidad',
+  'responsable',
 ] as const;
 export type MessageVariable = (typeof MESSAGE_VARIABLES)[number];
 
@@ -44,7 +45,7 @@ export const MESSAGE_VARIABLE_INFO: Readonly<
 > = {
   paciente: {
     description:
-      'Nombre de pila del paciente que recibe el mensaje. Cuando el mensaje va al responsable de un menor, sale el texto por defecto.',
+      'Nombre de pila del paciente que recibe el mensaje. Al responsable de un menor le llega su propia versión del mensaje.',
     sample: 'Ana',
     maxLength: 60,
   },
@@ -93,6 +94,13 @@ export const MESSAGE_VARIABLE_INFO: Readonly<
     description: 'Cuántas citas tiene la serie.',
     sample: '4',
     maxLength: 2,
+  },
+  // DX-565-bis: solo en las variantes para el responsable de un menor.
+  responsable: {
+    description:
+      'Nombre de pila de quien responde por el menor y recibe el mensaje.',
+    sample: 'Carlos',
+    maxLength: 60,
   },
 };
 

@@ -1,5 +1,6 @@
 import { EMAIL_LOCALES } from '../../notifications/email/domain/email-message';
 import {
+  LISTED_MESSAGE_KEYS,
   MESSAGE_CATALOG,
   MESSAGE_CHANNELS,
   MESSAGE_KEYS,
@@ -28,22 +29,77 @@ const ALLOWED_DATA = new Set([
   'enlace',
   'caduca',
   'cantidad',
+  // DX-565-bis: el nombre de pila de quien responde por un menor.
+  'responsable',
 ]);
 
 describe('DX-565: catálogo de mensajes editables', () => {
-  it('es la porción 1 cerrada: 6 claves con sus canales', () => {
+  it('es un catálogo cerrado: 11 claves con sus canales (DX-565-bis: variantes del responsable y oferta sin enlace)', () => {
     expect(
       Object.fromEntries(
         MESSAGE_KEYS.map((k) => [k, Object.keys(MESSAGE_CATALOG[k].channels)]),
       ),
     ).toEqual({
       'appointment-reminder': ['EMAIL'],
+      'appointment-reminder-guardian': ['EMAIL'],
       'appointment-confirmation': ['WHATSAPP'],
       'slot-offer': ['EMAIL', 'WHATSAPP'],
+      'slot-offer-reply': ['WHATSAPP'],
       'quote-follow-up': ['EMAIL'],
+      'quote-follow-up-guardian': ['EMAIL'],
       'appointment-series': ['EMAIL'],
+      'appointment-series-guardian': ['EMAIL'],
       'signature-request': ['EMAIL'],
+      'signature-request-guardian': ['EMAIL'],
     });
+    for (const key of MESSAGE_KEYS) expect(MESSAGE_CATALOG[key].key).toBe(key);
+  });
+
+  it('DX-565-bis: cada variante del responsable apunta a su mensaje y viceversa, con los mismos canales e idiomas', () => {
+    const variants = MESSAGE_KEYS.filter(
+      (k) => MESSAGE_CATALOG[k].audience === 'GUARDIAN',
+    );
+    expect(variants).toEqual([
+      'appointment-reminder-guardian',
+      'quote-follow-up-guardian',
+      'appointment-series-guardian',
+      'signature-request-guardian',
+    ]);
+    for (const key of variants) {
+      const variant = MESSAGE_CATALOG[key];
+      const base = MESSAGE_CATALOG[variant.variantOf!];
+      expect(base.guardianVariant).toBe(key);
+      expect(base.audience).toBe('PATIENT');
+      expect(variant.guardianVariant).toBeUndefined();
+      for (const channel of MESSAGE_CHANNELS) {
+        const b = base.channels[channel];
+        const v = variant.channels[channel];
+        expect(!!v).toBe(!!b);
+        if (!b || !v) continue;
+        expect(Object.keys(v.defaults)).toEqual(Object.keys(b.defaults));
+        // Las mismas variables más {responsable}; {paciente} es el menor.
+        expect([...v.variables].sort()).toEqual(
+          [...b.variables, 'responsable'].sort(),
+        );
+        expect(v.variableDescriptions?.paciente).toMatch(/menor/);
+      }
+    }
+    expect(LISTED_MESSAGE_KEYS).toEqual(
+      MESSAGE_KEYS.filter((k) => !MESSAGE_CATALOG[k].variantOf),
+    );
+  });
+
+  it('{responsable} solo existe en las variantes del responsable', () => {
+    for (const key of MESSAGE_KEYS) {
+      for (const channel of MESSAGE_CHANNELS) {
+        const spec = MESSAGE_CATALOG[key].channels[channel];
+        if (!spec) continue;
+        expect([key, spec.variables.includes('responsable')]).toEqual([
+          key,
+          MESSAGE_CATALOG[key].audience === 'GUARDIAN',
+        ]);
+      }
+    }
   });
 
   it('las variables son solo datos permitidos (ninguna de importes ni clínica)', () => {
@@ -68,8 +124,10 @@ describe('DX-565: catálogo de mensajes editables', () => {
         if (!spec) continue;
         for (const v of spec.variables) expect(ALLOWED_DATA.has(v)).toBe(true);
         for (const r of spec.required) expect(spec.variables).toContain(r);
-        expect(spec.variables.includes('enlace')).toBe(channel === 'WHATSAPP');
-        expect(spec.required.includes('enlace')).toBe(channel === 'WHATSAPP');
+        // DX-565-bis: la oferta sin enlace es el único WhatsApp sin {enlace}.
+        const linked = channel === 'WHATSAPP' && key !== 'slot-offer-reply';
+        expect([key, spec.variables.includes('enlace')]).toEqual([key, linked]);
+        expect([key, spec.required.includes('enlace')]).toEqual([key, linked]);
         expect(Object.keys(spec.defaults)).toContain('es');
       }
     }
@@ -92,19 +150,35 @@ describe('DX-565: catálogo de mensajes editables', () => {
     }
   });
 
-  it('al responsable de un menor le llega el texto por defecto en los emails que le escriben a él', () => {
+  it('DX-565-bis: ningún mensaje deja al responsable con el texto por defecto: todos los que le escriben tienen variante', () => {
+    for (const key of MESSAGE_KEYS) {
+      expect([key, MESSAGE_CATALOG[key].guardianUsesDefault]).toEqual([
+        key,
+        false,
+      ]);
+    }
     expect(
-      Object.fromEntries(
-        MESSAGE_KEYS.map((k) => [k, MESSAGE_CATALOG[k].guardianUsesDefault]),
-      ),
-    ).toEqual({
-      'appointment-reminder': true,
-      'appointment-confirmation': false,
-      'slot-offer': false,
-      'quote-follow-up': true,
-      'appointment-series': true,
-      'signature-request': true,
-    });
+      LISTED_MESSAGE_KEYS.filter((k) => MESSAGE_CATALOG[k].guardianVariant),
+    ).toEqual([
+      'appointment-reminder',
+      'quote-follow-up',
+      'appointment-series',
+      'signature-request',
+    ]);
+  });
+
+  it('DX-565-bis: todos los mensajes tienen texto por defecto en español y en inglés', () => {
+    for (const key of MESSAGE_KEYS) {
+      for (const channel of MESSAGE_CHANNELS) {
+        const spec = MESSAGE_CATALOG[key].channels[channel];
+        if (!spec) continue;
+        expect([key, channel, Object.keys(spec.defaults)]).toEqual([
+          key,
+          channel,
+          ['es', 'en'],
+        ]);
+      }
+    }
   });
 
   it('el ejemplo de {enlace} es un dominio reservado (RFC 2606), nunca uno que pueda ser una clínica', () => {

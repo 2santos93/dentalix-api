@@ -41,7 +41,12 @@ import { EmailBlock, EmailTable, renderLayout } from './layout';
 import { appointmentReminder } from './appointment-reminder.template';
 import type { MessageText } from '../../../../message-templates/domain/message-catalog';
 import type { MessageValues } from '../../../../message-templates/domain/message-variables';
-import { customEmailText, splitDateTimeLabel } from './editable-text';
+import {
+  customEmailText,
+  emailMessageKey,
+  splitDateTimeLabel,
+} from './editable-text';
+import { SLOT_OFFER_CATALOG } from './catalog/slot-offer.catalog';
 
 // DX-497: re-exportado para quien ya lo importaba de aquí (vista previa).
 export { cancellationPolicyText } from './appointment-reminder.template';
@@ -330,16 +335,26 @@ function postOpInstructions(
   });
 }
 
-/** DX-565: valores del texto de la clínica; null si escribe al responsable de un menor. */
+/**
+ * DX-565: valores del texto de la clínica. DX-565-bis: al responsable de un
+ * menor, los de su variante (`{paciente}` es el menor).
+ */
 export function signatureRequestValues(
   vars: SignatureRequestEmailVars,
-): MessageValues | null {
-  if (vars.patientFirstName?.trim()) return null;
-  return {
-    paciente: vars.recipientFirstName,
-    clinica: vars.clinicName,
-    caduca: vars.expiresAtLabel,
-  };
+): MessageValues {
+  const minor = vars.patientFirstName?.trim();
+  return minor
+    ? {
+        paciente: minor,
+        responsable: vars.recipientFirstName,
+        clinica: vars.clinicName,
+        caduca: vars.expiresAtLabel,
+      }
+    : {
+        paciente: vars.recipientFirstName,
+        clinica: vars.clinicName,
+        caduca: vars.expiresAtLabel,
+      };
 }
 
 /**
@@ -357,7 +372,7 @@ function signatureRequest(
   const clinic = vars.clinicName;
   const patient = vars.patientFirstName?.trim() || null;
   const custom = customEmailText(
-    'signature-request',
+    emailMessageKey('signature-request', vars),
     locale,
     override,
     signatureRequestValues(vars),
@@ -652,13 +667,15 @@ export function slotOfferValues(vars: SlotOfferEmailVars): MessageValues {
   };
 }
 
+/** DX-435: la oferta de hueco con enlace. DX-565-bis: en el idioma del paciente. */
 function slotOffer(
   vars: SlotOfferEmailVars,
   brand: EmailBrand | null,
   locale: EmailLocale,
   override?: MessageText | null,
 ): RenderedEmail {
-  const withProvider = vars.providerName ? ` con ${vars.providerName}` : '';
+  const t = SLOT_OFFER_CATALOG[locale];
+  const withWhom = vars.providerName ? t.withWhom(vars.providerName) : '';
   // DX-565: el asunto y los dos párrafos de la clínica, si los guardó.
   const custom = customEmailText(
     'slot-offer',
@@ -668,26 +685,24 @@ function slotOffer(
   );
   return renderLayout({
     brand,
-    subject:
-      custom?.subject ?? `${vars.clinicName} tiene un hueco libre para ti`,
-    heading: `Hola, ${vars.patientFirstName}`,
+    chrome: t,
+    subject: custom?.subject ?? t.subject(vars.clinicName),
+    heading: t.heading(vars.patientFirstName),
     blocks: [
       ...(custom?.blocks ?? [
         {
           kind: 'paragraph' as const,
-          text: `Se liberó un hueco el ${vars.slotLabel} en ${vars.locationName}${withProvider}.`,
+          text: t.slot({
+            slotLabel: vars.slotLabel,
+            location: vars.locationName,
+            withWhom,
+          }),
         },
-        {
-          kind: 'paragraph' as const,
-          text: 'Si te viene bien, ábrelo y acéptalo: se lo queda el primero que lo acepte. Si no, puedes rechazarlo desde el mismo enlace.',
-        },
+        { kind: 'paragraph' as const, text: t.howTo },
       ]),
-      {
-        kind: 'note',
-        text: `La oferta caduca el ${vars.expiresAtLabel} y el enlace solo sirve una vez. Si no esperabas este correo, ignóralo.`,
-      },
+      { kind: 'note', text: t.note(vars.expiresAtLabel) },
     ],
-    action: { label: 'Ver el hueco', url: vars.url },
+    action: { label: t.action, url: vars.url },
   });
 }
 
@@ -891,12 +906,21 @@ const OPTION_LETTERS = ['A', 'B', 'C'] as const;
  * del paciente. Una opción: un botón. Varias (A/B): un enlace por opción con
  * su letra, nunca su etiqueta (puede nombrar el tratamiento). La baja, al pie.
  */
-/** DX-565: valores del texto de la clínica; null si escribe al responsable de un menor. */
+/**
+ * DX-565: valores del texto de la clínica. DX-565-bis: al responsable de un
+ * menor, los de su variante (`{paciente}` es el menor).
+ */
 export function quoteFollowUpValues(
   vars: QuoteFollowUpEmailVars,
-): MessageValues | null {
-  if (vars.patientFirstName?.trim()) return null;
-  return { paciente: vars.recipientFirstName, clinica: vars.clinicName };
+): MessageValues {
+  const minor = vars.patientFirstName?.trim();
+  return minor
+    ? {
+        paciente: minor,
+        responsable: vars.recipientFirstName,
+        clinica: vars.clinicName,
+      }
+    : { paciente: vars.recipientFirstName, clinica: vars.clinicName };
 }
 
 function quoteFollowUp(
@@ -912,7 +936,7 @@ function quoteFollowUp(
   const single = vars.urls.length === 1;
   // DX-565: el asunto y la introducción de la clínica, si los guardó.
   const custom = customEmailText(
-    'quote-follow-up',
+    emailMessageKey('quote-follow-up', vars),
     locale,
     override,
     quoteFollowUpValues(vars),
@@ -958,18 +982,23 @@ function quoteFollowUp(
  * dónde, con quién y la lista de fechas (numeradas, una por línea). Sin
  * botón: cada cita lleva su enlace de confirmación en su recordatorio.
  */
-/** DX-565: valores del texto de la clínica; null si escribe al responsable de un menor. */
+/**
+ * DX-565: valores del texto de la clínica. DX-565-bis: al responsable de un
+ * menor, los de su variante (`{paciente}` es el menor).
+ */
 export function appointmentSeriesValues(
   vars: AppointmentSeriesEmailVars,
-): MessageValues | null {
-  if (vars.patientFirstName?.trim()) return null;
-  return {
-    paciente: vars.recipientFirstName,
+): MessageValues {
+  const minor = vars.patientFirstName?.trim();
+  const common = {
     clinica: vars.clinicName,
     sede: vars.locationName,
     profesional: vars.providerName,
     cantidad: String(vars.dateLabels.length),
   };
+  return minor
+    ? { ...common, paciente: minor, responsable: vars.recipientFirstName }
+    : { ...common, paciente: vars.recipientFirstName };
 }
 
 function appointmentSeries(
@@ -985,7 +1014,7 @@ function appointmentSeries(
   // DX-565: el asunto y la introducción de la clínica, si los guardó; la
   // lista de fechas es fija (no se puede quitar).
   const custom = customEmailText(
-    'appointment-series',
+    emailMessageKey('appointment-series', vars),
     locale,
     override,
     appointmentSeriesValues(vars),

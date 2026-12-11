@@ -224,6 +224,8 @@ export interface LinkOfferWhatsAppInput {
   clinicName: string;
   url: string;
   expiresAtLabel: string;
+  /** DX-565-bis: idioma preferido del paciente (`null` = el de la clínica). */
+  patientLanguage?: string | null;
 }
 
 export function linkOfferWhatsAppValues(
@@ -241,31 +243,138 @@ export function linkOfferWhatsAppValues(
   };
 }
 
+interface SlotOfferCopy {
+  greeting: (name: string) => string;
+  /** «…, te escribimos de Sede Norte. Se liberó un hueco el … a las …[ con …]» (sin punto final). */
+  slot: (p: {
+    location: string;
+    day: string;
+    time: string;
+    withWhom: string;
+  }) => string;
+  withWhom: (provider: string) => string;
+  /** La oferta con enlace: qué hacer, con el enlace al final. */
+  linkTail: (url: string) => string;
+  /** DX-565-bis: la oferta sin enlace: se contesta por el chat. */
+  replyTail: string;
+}
+
+/**
+ * El texto de siempre de la oferta de hueco por WhatsApp (`linkOfferMessage`
+ * y `offerMessage` de la web) y, DX-565-bis, su versión en inglés.
+ */
+const SLOT_OFFER_COPY: Record<MessageLanguage, SlotOfferCopy> = {
+  es: {
+    greeting: (name) => (name ? `Hola ${name}` : 'Hola'),
+    slot: ({ location, day, time, withWhom }) =>
+      `te escribimos de ${location}. Se liberó un hueco el ${day} a las ${time}${withWhom}`,
+    withWhom: (provider) => ` con ${provider}`,
+    linkTail: (url) =>
+      ` Si te viene bien, acéptalo aquí (se lo queda el primero que lo acepte): ${url}`,
+    replyTail:
+      ' ¿Te gustaría tomarlo? Respóndenos por aquí y te lo reservamos.',
+  },
+  en: {
+    greeting: (name) => (name ? `Hello ${name}` : 'Hello'),
+    slot: ({ location, day, time, withWhom }) =>
+      `this is ${location}. A slot opened up on ${day} at ${time}${withWhom}`,
+    withWhom: (provider) => ` with ${provider}`,
+    linkTail: (url) =>
+      ` If it suits you, accept it here (the first person to accept it gets it): ${url}`,
+    replyTail:
+      ' Would you like to take it? Reply here and we will book it for you.',
+  },
+};
+
+/** El hueco con el saludo, cerrado con `endSentence` («10:00 a. m.» ya trae su punto). */
+function slotSentence(
+  t: SlotOfferCopy,
+  values: MessageValues,
+  input: { locationName: string; providerName: string | null },
+): string {
+  const withWhom = input.providerName ? t.withWhom(input.providerName) : '';
+  return endSentence(
+    `${t.greeting(values.paciente ?? '')}, ` +
+      t.slot({
+        location: input.locationName,
+        day: values.fecha ?? '',
+        time: values.hora ?? '',
+        withWhom,
+      }),
+  );
+}
+
 /**
  * El mensaje de WhatsApp de la oferta de hueco con enlace (DX-435): el
- * cuerpo de la clínica o el de siempre (`linkOfferMessage` de la web). Solo
- * en español (la oferta no tiene catálogo en otro idioma).
+ * cuerpo de la clínica o el de siempre (`linkOfferMessage` de la web).
+ * DX-565-bis: en el idioma del paciente (`override` es el texto de la
+ * clínica para ESE idioma).
  */
 export function linkOfferWhatsAppText(
   input: LinkOfferWhatsAppInput,
   override: MessageText | null,
 ): string {
+  const language = confirmationMessageLanguage(input.patientLanguage);
   const values = linkOfferWhatsAppValues(input);
   const custom = renderClinicText(
     'slot-offer',
     'WHATSAPP',
-    'es',
+    language,
     override,
     values,
   );
   if (custom) return custom.body;
-  const first = values.paciente ?? '';
-  const greeting = first ? `Hola ${first}` : 'Hola';
-  const withWhom = input.providerName ? ` con ${input.providerName}` : '';
-  // «10:00 a. m.» ya trae su punto: `endSentence` no pone otro.
-  const slot = endSentence(
-    `${greeting}, te escribimos de ${input.locationName}. Se liberó un hueco el ` +
-      `${values.fecha} a las ${values.hora}${withWhom}`,
+  const t = SLOT_OFFER_COPY[language];
+  return slotSentence(t, values, input) + t.linkTail(input.url);
+}
+
+/** DX-565-bis: la oferta sin enlace («Ofrecer por WhatsApp», DX-210). */
+export interface ReplyOfferWhatsAppInput {
+  /** Nombre del paciente tal como está en la ficha (se usa el de pila). */
+  firstName: string;
+  /** Día y hora del hueco en la sede (`sedeDayAndTime`). */
+  day: string;
+  time: string;
+  locationName: string;
+  providerName: string | null;
+  clinicName: string;
+  /** Idioma preferido del paciente (`null` = el de la clínica). */
+  patientLanguage: string | null;
+}
+
+export function replyOfferWhatsAppValues(
+  input: ReplyOfferWhatsAppInput,
+): MessageValues {
+  return {
+    paciente: input.firstName.trim().split(/\s+/)[0] ?? '',
+    clinica: input.clinicName,
+    sede: input.locationName,
+    fecha: input.day,
+    hora: input.time,
+    profesional: input.providerName,
+  };
+}
+
+/**
+ * DX-565-bis: el mensaje de WhatsApp de la oferta SIN enlace (antes
+ * `offerMessage` de la web): el de la clínica para el idioma del paciente
+ * (`overrides`) o el de siempre. Solo nombre de pila, día, hora, sede y
+ * profesional: nunca el motivo ni el tratamiento.
+ */
+export function replyOfferWhatsAppText(
+  input: ReplyOfferWhatsAppInput,
+  overrides: Readonly<Partial<Record<MessageLanguage, MessageText | null>>>,
+): string {
+  const language = confirmationMessageLanguage(input.patientLanguage);
+  const values = replyOfferWhatsAppValues(input);
+  const custom = renderClinicText(
+    'slot-offer-reply',
+    'WHATSAPP',
+    language,
+    overrides[language] ?? null,
+    values,
   );
-  return `${slot} Si te viene bien, acéptalo aquí (se lo queda el primero que lo acepte): ${input.url}`;
+  if (custom) return custom.body;
+  const t = SLOT_OFFER_COPY[language];
+  return slotSentence(t, values, input) + t.replyTail;
 }

@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { EmailOutbox } from '../../notifications/email/application/email-outbox.service';
-import type { SlotOfferEmailVars } from '../../notifications/email/domain/email-message';
+import type {
+  EmailLocale,
+  SlotOfferEmailVars,
+} from '../../notifications/email/domain/email-message';
 import { withEmailQuotaAs429 } from '../../notifications/email/application/email-quota-http';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 
@@ -15,6 +18,8 @@ export interface SlotOfferEmailSender {
     to: string;
     referenceId: string;
     vars: SlotOfferEmailVars;
+    /** DX-565-bis: el idioma del paciente (sin él, el de la clínica). */
+    locale?: EmailLocale;
   }): Promise<void>;
 }
 
@@ -50,6 +55,7 @@ export class OutboxSlotOfferEmailSender implements SlotOfferEmailSender {
     to: string;
     referenceId: string;
     vars: SlotOfferEmailVars;
+    locale?: EmailLocale;
   }): Promise<void> {
     await withEmailQuotaAs429(() =>
       this.outbox.enqueue({
@@ -57,6 +63,7 @@ export class OutboxSlotOfferEmailSender implements SlotOfferEmailSender {
         to: input.to,
         template: 'slot-offer',
         vars: input.vars,
+        ...(input.locale ? { locale: input.locale } : {}),
         referenceId: input.referenceId,
         enforceQuota: true,
       }),
