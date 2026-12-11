@@ -376,6 +376,110 @@ describe('DX-565 · message_templates en la BD (int)', () => {
     }
   });
 
+  it('DX-565-bis: al responsable de un menor, el texto de la variante; al paciente, el suyo (cada fila por su clave)', async () => {
+    for (const template of [
+      'appointment-reminder',
+      'quote-follow-up',
+      'appointment-series',
+      'signature-request',
+    ] as const) {
+      const variant = `${template}-guardian` as const;
+      await inTenant(tenantA, async () => {
+        await templates.save(
+          { key: template, channel: 'EMAIL', language: 'es' },
+          { subject: `Paciente ${template}`, body: 'Para {paciente}.' },
+          ctx(tenantA),
+        );
+        await templates.save(
+          { key: variant, channel: 'EMAIL', language: 'es' },
+          {
+            subject: `Responsable ${template}`,
+            body: 'Hola {responsable}, sobre {paciente}.',
+          },
+          ctx(tenantA),
+        );
+      });
+      const send = (guardian: boolean) =>
+        outbox.enqueue({
+          tenantId: tenantA,
+          to: 'carlos@ejemplo.com',
+          template,
+          vars: sampleEmailVars(template, 'Clínica dx565-int-a', guardian),
+        });
+      const toPatient = await payloadOf((await send(false)).id);
+      const toGuardian = await payloadOf((await send(true)).id);
+      expect([template, toPatient.subject]).toEqual([
+        template,
+        `Paciente ${template}`,
+      ]);
+      expect(toPatient.text).toContain('Para Ana.');
+      expect([template, toGuardian.subject]).toEqual([
+        template,
+        `Responsable ${template}`,
+      ]);
+      expect(toGuardian.text).toContain('Hola Carlos, sobre Ana.');
+    }
+    // Sin variante guardada, al responsable le llega el texto de siempre
+    // aunque la del paciente esté guardada.
+    await inTenant(tenantA, () =>
+      templates.reset(
+        { key: 'quote-follow-up-guardian', channel: 'EMAIL', language: 'es' },
+        ctx(tenantA),
+      ),
+    );
+    const plain = await payloadOf(
+      (
+        await outbox.enqueue({
+          tenantId: tenantA,
+          to: 'carlos@ejemplo.com',
+          template: 'quote-follow-up',
+          vars: sampleEmailVars('quote-follow-up', 'Clínica dx565-int-a', true),
+        })
+      ).id,
+    );
+    expect(plain.subject).toBe(
+      'Hay un presupuesto de Ana pendiente en Clínica dx565-int-a',
+    );
+  });
+
+  it('DX-565-bis: la oferta de hueco por email, en inglés con el texto de la clínica en inglés', async () => {
+    await owner.tenant.update({
+      where: { id: tenantA },
+      data: { patientLanguages: ['es', 'en'] },
+    });
+    try {
+      await inTenant(tenantA, () =>
+        templates.save(
+          { key: 'slot-offer', channel: 'EMAIL', language: 'en' },
+          {
+            subject: 'Free slot at {clinica}',
+            body: 'Hi {paciente}, slot on {fecha}.',
+          },
+          ctx(tenantA),
+        ),
+      );
+      const queued = await outbox.enqueue({
+        tenantId: tenantA,
+        to: 'john@ejemplo.com',
+        template: 'slot-offer',
+        locale: 'en',
+        vars: sampleEmailVars('slot-offer', 'Clínica dx565-int-a'),
+      });
+      const email = await payloadOf(queued.id);
+      expect(email.subject).toBe('Free slot at Clínica dx565-int-a');
+      expect(email.text).toContain(
+        'Hi Ana, slot on martes 20 de octubre de 2026.',
+      );
+      expect(email.html).toContain('<html lang="en">');
+      expect(email.text).toContain('View the slot');
+    } finally {
+      await owner.tenant.update({
+        where: { id: tenantA },
+        data: { patientLanguages: ['es'] },
+      });
+    }
+  });
+
   it('H8: el texto de un idioma que la clínica retiró no sale (sale el de por defecto); vuelve si lo ofrece otra vez', async () => {
     const EN = { ...REMINDER, language: 'en' } as const;
     const reader = new MessageTemplateReader(templates);

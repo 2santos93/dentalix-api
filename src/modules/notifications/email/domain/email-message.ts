@@ -128,6 +128,8 @@ export const LOCALIZED_EMAIL_TEMPLATES: readonly EmailTemplateName[] = [
   'appointment-series',
   // DX-565: el enlace para firmar a distancia.
   'signature-request',
+  // DX-565-bis: la oferta de hueco con enlace.
+  'slot-offer',
 ];
 
 /** Marca de la clínica que firma el email; `null` = email de plataforma. */

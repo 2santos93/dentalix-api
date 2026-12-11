@@ -5,9 +5,11 @@ import {
   confirmationMessageLanguage,
   confirmationWhatsAppText,
   linkOfferWhatsAppText,
+  replyOfferWhatsAppText,
   sedeDayAndTime,
   type ConfirmationWhatsAppInput,
   type LinkOfferWhatsAppInput,
+  type ReplyOfferWhatsAppInput,
 } from './whatsapp-messages';
 
 const FMT = regionalFormat({ locale: 'es-VE', hourCycle: 'h12' });
@@ -185,6 +187,122 @@ describe('DX-565: textos de wa.me en la API', () => {
       ).toBe(
         'Ana, hueco el martes, 20 de octubre hasta martes 20 de octubre de 2026 a las 9:00 a. m.: https://demo.dentalix.app/hueco/abc',
       );
+    });
+  });
+
+  describe('DX-565-bis: oferta con enlace en inglés', () => {
+    it('sin plantilla: el texto inglés de siempre', () => {
+      expect(
+        linkOfferWhatsAppText(
+          offer({ patientLanguage: 'en-US', providerName: 'Dra. Gómez' }),
+          null,
+        ),
+      ).toBe(
+        'Hello Ana, this is Sede Norte. A slot opened up on martes, 20 de octubre at 10:00 a. m. with Dra. Gómez. If it suits you, accept it here (the first person to accept it gets it): https://demo.dentalix.app/hueco/abc',
+      );
+    });
+
+    it('el texto por defecto inglés del catálogo da lo mismo', () => {
+      const text = defaultMessageText('slot-offer', 'WHATSAPP', 'en');
+      for (const c of [
+        offer({ patientLanguage: 'en' }),
+        offer({ patientLanguage: 'en', providerName: 'Dra. Gómez' }),
+        offer({ patientLanguage: 'en', firstName: '' }),
+        offer({
+          patientLanguage: 'en',
+          ...sedeDayAndTime(START, ZONE, FMT_24),
+        }),
+      ]) {
+        expect(linkOfferWhatsAppText(c, text)).toBe(
+          linkOfferWhatsAppText(c, null),
+        );
+      }
+    });
+  });
+
+  describe('DX-565-bis: oferta sin enlace (antes `offerMessage` de la web)', () => {
+    const reply = (
+      over: Partial<ReplyOfferWhatsAppInput> = {},
+    ): ReplyOfferWhatsAppInput => ({
+      firstName: 'Ana María',
+      ...sedeDayAndTime(START, ZONE, FMT),
+      locationName: 'Sede Norte',
+      providerName: null,
+      clinicName: 'Clínica Dental Altamira',
+      patientLanguage: null,
+      ...over,
+    });
+
+    it('sin plantilla: el texto de la web, sin doblar el punto de «a. m.»', () => {
+      expect(replyOfferWhatsAppText(reply(), {})).toBe(
+        'Hola Ana, te escribimos de Sede Norte. Se liberó un hueco el martes, 20 de octubre a las 10:00 a. m. ¿Te gustaría tomarlo? Respóndenos por aquí y te lo reservamos.',
+      );
+      expect(
+        replyOfferWhatsAppText(
+          reply({
+            providerName: 'Dra. Gómez',
+            ...sedeDayAndTime(START, ZONE, FMT_24),
+          }),
+          {},
+        ),
+      ).toBe(
+        'Hola Ana, te escribimos de Sede Norte. Se liberó un hueco el martes, 20 de octubre a las 10:00 con Dra. Gómez. ¿Te gustaría tomarlo? Respóndenos por aquí y te lo reservamos.',
+      );
+      expect(replyOfferWhatsAppText(reply({ firstName: ' ' }), {})).toMatch(
+        /^Hola, te escribimos/,
+      );
+    });
+
+    it('en inglés si el paciente lo prefiere', () => {
+      expect(
+        replyOfferWhatsAppText(reply({ patientLanguage: 'en-GB' }), {}),
+      ).toBe(
+        'Hello Ana, this is Sede Norte. A slot opened up on martes, 20 de octubre at 10:00 a. m. Would you like to take it? Reply here and we will book it for you.',
+      );
+    });
+
+    it('el texto por defecto del catálogo da lo mismo (es y en)', () => {
+      for (const language of ['es', 'en'] as const) {
+        const text = defaultMessageText(
+          'slot-offer-reply',
+          'WHATSAPP',
+          language,
+        );
+        for (const c of [
+          reply({ patientLanguage: language }),
+          reply({ patientLanguage: language, providerName: 'Dra. Gómez' }),
+          reply({ patientLanguage: language, providerName: 'Dr. J. P.' }),
+          reply({ patientLanguage: language, firstName: '' }),
+          reply({
+            patientLanguage: language,
+            ...sedeDayAndTime(START, ZONE, FMT_24),
+          }),
+        ]) {
+          expect(replyOfferWhatsAppText(c, { [language]: text })).toBe(
+            replyOfferWhatsAppText(c, {}),
+          );
+        }
+      }
+    });
+
+    it('con plantilla: la del idioma del paciente; la de otro idioma no se usa', () => {
+      const overrides = {
+        es: { subject: null, body: '{paciente}: hueco el {fecha} en {sede}.' },
+      };
+      expect(replyOfferWhatsAppText(reply(), overrides)).toBe(
+        'Ana: hueco el martes, 20 de octubre en Sede Norte.',
+      );
+      expect(
+        replyOfferWhatsAppText(reply({ patientLanguage: 'en' }), overrides),
+      ).toMatch(/^Hello Ana, this is Sede Norte/);
+    });
+
+    it('un texto guardado que ya no es válido cae al de siempre', () => {
+      expect(
+        replyOfferWhatsAppText(reply(), {
+          es: { subject: null, body: 'Hola {enlace}' },
+        }),
+      ).toBe(replyOfferWhatsAppText(reply(), {}));
     });
   });
 });

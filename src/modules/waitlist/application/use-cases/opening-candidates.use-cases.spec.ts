@@ -22,6 +22,7 @@ import type {
 } from '../../domain/ports/opening-candidates-repository.port';
 import type { LocationRepository } from '../../../locations/domain/ports/location-repository.port';
 import type { StaffRepository } from '../../../staff/domain/ports/staff-repository.port';
+import type { MessageTemplateReader } from '../../../message-templates/application/message-templates.use-cases';
 import type { RecordAuditEventUseCase } from '../../../audit/application/record-audit-event.use-case';
 import type { AuditEventDraft } from '../../../audit/domain/audit-event';
 import type { AuditRequestContext } from '../../../audit/domain/audit-request-context';
@@ -56,6 +57,8 @@ const locations = {
             country: 'VE',
             defaultPhoneRegion,
             timeZone: 'America/Caracas',
+            locale: 'es-VE',
+            hourCycle: 'h12',
           }
         : null,
     ),
@@ -266,6 +269,89 @@ describe('«Ocupar este hueco» (DX-210)', () => {
         offersToday: 1,
         offeredForSlot: true,
       });
+    });
+
+    it('DX-565-bis: cada candidato trae el texto de «Ofrecer por WhatsApp», en su idioma y con el texto de la clínica', async () => {
+      repo.addPatient({ id: 'p-es', firstName: 'Ana María' });
+      repo.addPatient({
+        id: 'p-en',
+        firstName: 'John',
+        preferredLanguage: 'en-US',
+      });
+      repo.addPatient({ id: 'p-baja', reminderOptOutAt: new Date() });
+      addEntry('e-es', 'p-es');
+      addEntry('e-en', 'p-en');
+      addEntry('e-baja', 'p-baja');
+      const byId = async (uc: ListOpeningCandidatesUseCase) =>
+        Object.fromEntries(
+          (await uc.execute(SLOT, RECEPTION)).items.map((i) => [
+            i.patientId,
+            i.whatsappText,
+          ]),
+        );
+      // Sin plantillas (o sin el lector): el texto de siempre.
+      expect(await byId(list)).toEqual({
+        'p-es':
+          'Hola Ana, te escribimos de Sede. Se liberó un hueco el martes, 20 de octubre a las 10:00 a. m. ¿Te gustaría tomarlo? Respóndenos por aquí y te lo reservamos.',
+        'p-en':
+          'Hello John, this is Sede. A slot opened up on martes, 20 de octubre at 10:00 a. m. Would you like to take it? Reply here and we will book it for you.',
+        // No se le puede escribir: sin texto.
+        'p-baja': null,
+      });
+      const templates = {
+        clinicName: () => Promise.resolve('Clínica Dental Altamira'),
+        findByLanguage: (key: string, channel: string) =>
+          Promise.resolve(
+            key === 'slot-offer-reply' && channel === 'WHATSAPP'
+              ? {
+                  es: {
+                    subject: null,
+                    body: '{paciente}: hueco en {clinica} el {fecha}.',
+                  },
+                  en: null,
+                }
+              : {},
+          ),
+      } as unknown as MessageTemplateReader;
+      const withTemplates = new ListOpeningCandidatesUseCase(
+        repo,
+        locations,
+        staff,
+        config,
+        clock,
+        new TenantContextService(),
+        inMemoryAvailability(providerSchedules),
+        inMemorySlotOfferSettings(slotOfferSettings),
+        templates,
+      );
+      const texts = await byId(withTemplates);
+      expect(texts['p-es']).toBe(
+        'Ana: hueco en Clínica Dental Altamira el martes, 20 de octubre.',
+      );
+      expect(texts['p-en']).toMatch(/^Hello John, this is Sede\./);
+    });
+
+    it('DX-565-bis: sin reloj de la sede, sin texto de WhatsApp', async () => {
+      addEntry('e1', 'p1');
+      const noClock = {
+        findById: async (id: string) => ({
+          ...(await locations.findById(id))!,
+          locale: null,
+        }),
+      } as unknown as LocationRepository;
+      const uc = new ListOpeningCandidatesUseCase(
+        repo,
+        noClock,
+        staff,
+        config,
+        clock,
+        new TenantContextService(),
+        inMemoryAvailability(providerSchedules),
+        inMemorySlotOfferSettings(slotOfferSettings),
+      );
+      const [item] = (await uc.execute(SLOT, RECEPTION)).items;
+      expect(item.whatsappPhone).not.toBeNull();
+      expect(item.whatsappText).toBeNull();
     });
 
     it('un paciente con baja de los avisos sale bloqueado para WhatsApp', async () => {

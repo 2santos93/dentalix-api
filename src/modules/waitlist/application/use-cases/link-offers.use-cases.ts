@@ -24,10 +24,16 @@ import { locationRegionalOrNull } from '../../../../shared/locations/location-re
 import { regionalFormat } from '../../../../shared/format/regional-format';
 import { MessageTemplateReader } from '../../../message-templates/application/message-templates.use-cases';
 import {
+  confirmationMessageLanguage,
   linkOfferWhatsAppText,
   sedeDayAndTime,
 } from '../../../message-templates/domain/whatsapp-messages';
 import { phoneRegionOrNull } from '../../../../shared/phone/phone-number';
+import { resolveCatalogLanguage } from '../../../../shared/i18n/patient-language';
+import {
+  DEFAULT_EMAIL_LOCALE,
+  EMAIL_LOCALES,
+} from '../../../notifications/email/domain/email-message';
 import {
   OPENING_CANDIDATES_REPOSITORY,
   type OpeningCandidatesRepository,
@@ -155,7 +161,7 @@ export class CreateLinkOfferUseCase {
     // nadie tiene. Después solo se compone (puro).
     const composeWhatsApp =
       input.channel === 'LINK_WA_ME'
-        ? await this.whatsappComposer(input, patient.firstName)
+        ? await this.whatsappComposer(input, patient)
         : null;
     const token = generateSlotOfferToken();
     const created = await this.createOffer.execute(
@@ -177,6 +183,12 @@ export class CreateLinkOfferUseCase {
         await this.email.send({
           to: patient.email!.trim(),
           referenceId: created.id,
+          // DX-565-bis: en el idioma del paciente (sin catálogo, el de la clínica).
+          locale: resolveCatalogLanguage(
+            patient.preferredLanguage,
+            EMAIL_LOCALES,
+            DEFAULT_EMAIL_LOCALE,
+          ).language,
           vars: {
             patientFirstName: firstNameOnly(patient.firstName),
             clinicName: clinic?.name ?? location.name,
@@ -219,32 +231,36 @@ export class CreateLinkOfferUseCase {
 
   /**
    * DX-565: el texto de `wa.me` en la API (antes lo componía la web): el de
-   * la clínica (oferta de hueco por WhatsApp, español) o el de siempre. Sin
+   * la clínica (oferta de hueco por WhatsApp) o el de siempre. DX-565-bis: en
+   * el idioma del paciente. Sin
    * zona, formato o reloj de la sede no hay texto (como en la web, que no
    * pintaba el botón): nunca el 409 de la sede. Lee todo ahora (antes de
    * crear la oferta, H6) y devuelve cómo componerlo con el enlace.
    */
   private async whatsappComposer(
     input: { locationId: string; slotStart: Date; providerId: string },
-    firstName: string,
+    patient: { firstName: string; preferredLanguage: string | null },
   ): Promise<((url: string, expiresAt: Date) => string | null) | null> {
     const location = await this.locations.findById(input.locationId);
     const regional = location ? locationRegionalOrNull(location) : null;
     if (!location || !regional) return null;
     const fmt = regionalFormat(regional);
+    // DX-565-bis: en el idioma del paciente, con el texto de la clínica de ese idioma.
+    const language = confirmationMessageLanguage(patient.preferredLanguage);
     const [provider, clinic, override] = await Promise.all([
       this.staff.findById(input.providerId),
       this.slotOffers.findClinicBranding(),
       this.templates?.find({
         key: 'slot-offer',
         channel: 'WHATSAPP',
-        language: 'es',
+        language,
       }) ?? null,
     ]);
     return (url, expiresAt) =>
       linkOfferWhatsAppText(
         {
-          firstName,
+          firstName: patient.firstName,
+          patientLanguage: patient.preferredLanguage,
           ...sedeDayAndTime(input.slotStart, regional.timeZone, fmt),
           locationName: location.name,
           providerName: provider?.fullName ?? null,
