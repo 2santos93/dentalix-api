@@ -6,10 +6,7 @@ import type { ClinicFiscalData } from '../../../../shared/clinic/clinic-fiscal';
 import type { DocumentType, PrescriptionStatus } from '@prisma/client';
 import type { HourCycle } from '../../../../shared/format/regional-format';
 import type { AllergyMatch } from '../allergy-match';
-import type {
-  LegacyPrescriptionCountry,
-  Phase1IssuerCompat,
-} from '../legacy-prescription';
+import type { LegacyPrescriptionCountry } from '../legacy-prescription';
 import type { PrescriptionItemContent } from '../prescription-hash';
 import type { SafetyAlert, SafetyAnamnesis } from '../prescription-safety';
 import type { PrescriptionSettings } from '../prescription-settings';
@@ -30,10 +27,9 @@ export interface Prescription {
   patientId: string;
   professionalId: string;
   /**
-   * País de la plantilla legada (v1/v2). En la receta única es solo el dato
-   * que la fila sigue llevando en fase 1 (spec D1): la proyección del país de
-   * la sede, o `null` fuera de los dos países legados (DX-312). La API no lo
-   * devuelve.
+   * País de la plantilla legada (v1/v2). `null` en la receta única: desde
+   * DX-373 no se escribe (las anteriores pueden llevar el de su sede, que nada
+   * lee). La API no lo devuelve en la receta única.
    */
   country: LegacyPrescriptionCountry | null;
   /** DX-324: receta única (hash v3); `false` en toda receta anterior. */
@@ -139,8 +135,6 @@ export interface PrescriptionIssuer {
   clinicFiscal: ClinicFiscalData;
   /** Lo que decide la emisión (el pie de la copia, DX-468, no). */
   settings: Omit<PrescriptionSettings, 'patientCopyFooter'>;
-  /** Solo para la web anterior a DX-324; ninguna regla lo lee (R1). */
-  phase1: Phase1IssuerCompat;
   professional: {
     id: string;
     name: string;

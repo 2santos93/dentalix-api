@@ -6,7 +6,6 @@ import type {
   PrescriptionLocationFormat,
   PrescriptionPatient,
 } from '../../domain/entities/prescription.entity';
-import type { LegacyPrescriptionCountry } from '../../domain/legacy-prescription';
 import type { PrescriptionSettings } from '../../domain/prescription-settings';
 import type {
   CreatePrescriptionRepoInput,
@@ -57,7 +56,6 @@ export function makeIssuer(
     clinicName: 'Clínica Demo',
     clinicFiscal: EMPTY_CLINIC_FISCAL,
     settings: { ...TEST_PRESCRIPTION_SETTINGS, ...extra.settings },
-    phase1: { country: 'CO' },
     professional: {
       id: DENTIST_ID,
       name: 'Dra. Laura Ruiz',
@@ -92,12 +90,6 @@ export class InMemoryPrescriptionRepository implements PrescriptionRepository {
   rows: Prescription[] = [];
   /** Lo último que el caso de uso pidió insertar, tal cual. */
   lastCreateInput: CreatePrescriptionRepoInput | null = null;
-  /**
-   * Fase 1 (spec D1): como el repositorio real, la fila lleva el país de la
-   * sede como dato (la columna legada no admite NULL); el caso de uso no lo
-   * conoce y ningún test que no sea legado lo cambia.
-   */
-  locationCountry: LegacyPrescriptionCountry = 'CO';
   savedLicenses: { userId: string; license: string }[] = [];
   userNames = new Map<string, string>([
     [DENTIST_ID, 'Dra. Laura Ruiz'],
@@ -166,7 +158,8 @@ export class InMemoryPrescriptionRepository implements PrescriptionRepository {
     const id = `00000000-0000-4000-8000-${String(this.seq).padStart(12, '0')}`;
     const row: Prescription = {
       ...input,
-      country: this.locationCountry,
+      // DX-373: como el repositorio real, la receta única no lleva país.
+      country: null,
       id,
       tenantId: TENANT_ID,
       status: PrescriptionStatus.ISSUED,

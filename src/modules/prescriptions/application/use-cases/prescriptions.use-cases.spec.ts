@@ -442,11 +442,11 @@ describe('Listar, ver y anular', () => {
     legacy.safetyRulesVersion = null;
     legacy.safetyAlerts = null;
     legacy.safetyOverrideReason = null;
-    const { country } = legacy;
-    if (country === null) throw new Error('la receta legada lleva país');
+    // Una legada lleva siempre país (prescriptions_legacy_country_present_check).
+    legacy.country = 'ES';
     legacy.contentHash = computePrescriptionHash({
       ...legacy,
-      country,
+      country: 'ES',
       singleFormat: false,
       items: legacy.items.map(({ id: _id, ...item }) => item),
     });
@@ -569,7 +569,7 @@ describe('Listar, ver y anular', () => {
 });
 
 describe('GetPrescriptionIssuerUseCase', () => {
-  it('issuer view carries the clinic settings, the specialty and the phase-1 block untouched; no country of its own', async () => {
+  it('issuer view carries the clinic settings and the specialty; no country nor phase-1 block (DX-373)', async () => {
     const repo = new InMemoryPrescriptionRepository();
     repo.issuer = makeIssuer({}, null, {
       settings: {
@@ -594,10 +594,9 @@ describe('GetPrescriptionIssuerUseCase', () => {
       maxItems: 10,
       printQuantityInWords: false,
       requireClinicalRecordNumber: true,
-      phase1: { country: 'CO' },
     });
-    expect(view.phase1).toBe(repo.issuer.phase1);
     expect('country' in view).toBe(false);
+    expect('phase1' in view).toBe(false);
   });
 });
 
@@ -652,11 +651,22 @@ describe('receta única (DX-324)', () => {
     expect(doc.integrityOk).toBe(true);
   });
 
-  it('words are always written; printQuantityInWords freezes the setting', async () => {
+  it('words are written only with the setting on; printQuantityInWords freezes the setting (DX-373)', async () => {
     setSettings({ printQuantityInWords: false });
     const off = await issue();
     expect(created().printQuantityInWords).toBe(false);
-    expect(created().items[0].quantityInWords).toBe('veintiuno');
+    expect(created().items[0].quantityInWords).toBeNull();
+    // Ningún hash v3 cambia: con el ajuste apagado las letras nunca se sellaron.
+    const { contentHash: offHash, locationId: _l, ...offSealed } = created();
+    expect(
+      computePrescriptionHash({
+        ...offSealed,
+        items: offSealed.items.map((i) => ({
+          ...i,
+          quantityInWords: 'veintiuno',
+        })),
+      }),
+    ).toBe(offHash);
 
     setSettings({ printQuantityInWords: true });
     await issue();

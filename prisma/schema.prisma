@@ -633,12 +633,11 @@ enum ExtraPermission {
 /// DENTRO del tenant, no un nivel de aislamiento: el RLS por tenant sigue
 /// siendo la frontera dura. Pacientes, historia y catálogo NO llevan sede —
 /// la ficha del paciente es de la clínica (ver docs/plans/2026-08-01-multi-sede.md).
-/// Excepción G5.3 (DX-334): país de sede anterior a DX-312. La API ya no lo
-/// lee: lo mantienen los triggers locations_country_code y
-/// pending_registrations_location_country_code para las réplicas anteriores,
-/// y lo conservan las recetas legadas (prescriptions.country). La fase 2 lo
-/// renombra a LegacyPrescriptionCountry y borra las demás columnas.
-enum ClinicCountry {
+/// Excepción G5.3 (DX-334): plantilla de una receta emitida antes de DX-324
+/// (prescriptions.country). Era el país de la sede anterior a DX-312; DX-373 lo
+/// renombra y borra las columnas de sede, registro y pagador que lo usaban.
+/// Solo lo leen el hash v1/v2 y la plantilla de las recetas legadas.
+enum LegacyPrescriptionCountry {
   CO
   ES
 }
@@ -654,9 +653,6 @@ model Location {
   /// "countryCode"). Obligatorio y sin default. Ninguna regla lo lee; hasta
   /// DX-329 da el indicativo de los teléfonos escritos sin «+».
   country                      String         @map("countryCode") @db.Char(2)
-  /// Excepción G5.3 (DX-334): columna anterior a DX-312, solo para las réplicas
-  /// anteriores. La mantiene el trigger; el cliente no la lee ni la escribe.
-  legacyCountry                ClinicCountry? @map("country") @ignore
   // GLOBAL-G1 (DX-313): moneda ISO 4217 de la sede (FK a currencies).
   // Obligatoria y sin default desde la fase 2 (DX-351): la elige quien crea la
   // sede; nunca se deduce del país (R19).
@@ -4987,10 +4983,10 @@ model Prescription {
   patientId             String             @db.Uuid
   // Quien prescribe: sale del token, nunca del cuerpo.
   professionalId        String             @db.Uuid
-  /// Excepción G5.3 (DX-334): plantilla de la receta legada. En la receta
-  /// única, la proyección del país de la sede (CO/ES) o NULL; nada decide con
-  /// él. DX-364 deja de escribirlo.
-  country               ClinicCountry?
+  /// Excepción G5.3 (DX-334): plantilla de la receta legada (obligatoria en
+  /// ellas: prescriptions_legacy_country_present_check). NULL en la receta
+  /// única desde DX-373 (DX-364); nada decide con él.
+  country               LegacyPrescriptionCountry?
   /// DX-324: receta única (hash v3). false en toda receta anterior.
   singleFormat          Boolean            @default(false)
   /// DX-324: el ajuste «cantidad en letras» al emitir; NULL en las legadas.
@@ -5119,9 +5115,9 @@ model PrescriptionItem {
   durationDays       Int
   totalQuantity      Int
   quantityUnit       String
-  /// Siempre escrita en fase 1 (réplicas anteriores). Una receta única solo la
-  /// muestra si su printQuantityInWords es true.
-  quantityInWords    String
+  /// Siempre presente en una receta legada. En la receta única, solo si su
+  /// printQuantityInWords es true; NULL si no (DX-373, antes DX-364).
+  quantityInWords    String?
   // Nº de envases (opcional).
   packages           Int?
   instructions       String?
@@ -5536,9 +5532,6 @@ model PendingRegistration {
   // alfa-2 de `countries` (columna "locationCountryCode").
   locationCountry       String         @map("locationCountryCode") @db.Char(2)
   locationCountryRef    Country        @relation(fields: [locationCountry], references: [code], onDelete: Restrict, map: "pending_registrations_location_country_code_fkey")
-  /// Excepción G5.3 (DX-334): columna anterior a DX-312, solo para las réplicas
-  /// anteriores. La mantiene el trigger; el cliente no la lee ni la escribe.
-  legacyLocationCountry ClinicCountry? @map("locationCountry") @ignore
   locationCurrency      String         @db.Char(3)
   locationTimeZone      String
   locationLocale        String
@@ -6351,10 +6344,6 @@ model Payer {
   tenantId    String         @db.Uuid
   name        String
   type        PayerType
-  /// Excepción G5.3 (DX-334): país anterior a DX-326. @ignore: el cliente no
-  /// lo lee ni lo escribe; la columna queda para las réplicas anteriores y la
-  /// borra DX-312 (§3.4).
-  country     ClinicCountry? @ignore
   active      Boolean        @default(true)
   /// Punteros suaves a User, como `Payment.createdById`.
   createdById String?        @db.Uuid
