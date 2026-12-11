@@ -362,13 +362,11 @@ describe('Recetas — /patients/:id/prescriptions, /prescriptions, /prescription
   });
 
   describe('emitir', () => {
-    it('issuer carries the deprecated legacy country of its location (phase 1, old web)', async () => {
-      // DX-312 (R6): la sede principal es de Nueva York, fuera de los dos
-      // valores legados, y el emisor da NULL; una sede con zona da el suyo.
+    it('issuer carries no legacy country of its location, in any location (DX-373)', async () => {
       const main = await as(clinicA, dentistA.token)
         .get('/prescriptions/issuer')
         .expect(200);
-      expect((main.body as { country: unknown }).country).toBeNull();
+      expect(main.body).not.toHaveProperty('country');
       const madrid = (
         await as(clinicA)
           .post(
@@ -383,7 +381,6 @@ describe('Recetas — /patients/:id/prescriptions, /prescriptions, /prescription
       const res = await as(clinicA, dentistA.token, madrid.id)
         .get('/prescriptions/issuer')
         .expect(200);
-      const issuerBody = res.body as { locationId: string; country: unknown };
       expect(res.body).toMatchObject({
         professionalName: 'Dra. Laura Ruiz',
         professionalLicense: 'RM-12345',
@@ -393,14 +390,10 @@ describe('Recetas — /patients/:id/prescriptions, /prescriptions, /prescription
         printQuantityInWords: true,
         requireClinicalRecordNumber: true,
       });
-      const site = await raw.location.findUniqueOrThrow({
-        where: { id: issuerBody.locationId },
-        select: { country: true },
-      });
-      expect(issuerBody.country).toBe(site.country);
+      // DX-373 (fase 2 de DX-324): sin el país legado de la sede (deprecated)
+      // ni el bloque de fase 1.
+      expect(res.body).not.toHaveProperty('country');
       expect(res.body).not.toHaveProperty('phase1');
-      // La forma que lee la web de main: «Sede (país)» con un país conocido.
-      expect(['CO', 'ES']).toContain(issuerBody.country);
     });
 
     it('un DENTIST emite con 2 medicamentos: foto legal, cantidad en letras y hash; autor y hora del servidor', async () => {
@@ -873,17 +866,15 @@ describe('Recetas — /patients/:id/prescriptions, /prescriptions, /prescription
         hc: false,
         days: 30,
       });
-      // Fase 1 (spec D1, R6): la fila sigue llevando las letras y la
-      // proyección del país de la sede para las réplicas anteriores: ES para
-      // una sede de Madrid y NULL para Nueva York, Tokio y Caracas, fuera de
-      // los dos valores de la columna antigua.
+      // DX-373 (fase 2 de DX-324): la fila no lleva país en ninguna sede, ni
+      // las letras con el ajuste apagado.
       const siteC = await createSite(REGIONAL_CARACAS_FIXTURE, 'Sede C');
       const siteD = await createSite(REGIONAL_MADRID_FIXTURE, 'Sede D');
-      for (const [site, siteCode, projected] of [
-        [siteA, REGIONAL_NEW_YORK_FIXTURE.country, null],
-        [siteB, REGIONAL_TOKYO_FIXTURE.country, null],
-        [siteC, REGIONAL_CARACAS_FIXTURE.country, null],
-        [siteD, REGIONAL_MADRID_FIXTURE.country, 'ES'],
+      for (const [site, siteCode] of [
+        [siteA, REGIONAL_NEW_YORK_FIXTURE.country],
+        [siteB, REGIONAL_TOKYO_FIXTURE.country],
+        [siteC, REGIONAL_CARACAS_FIXTURE.country],
+        [siteD, REGIONAL_MADRID_FIXTURE.country],
       ] as const) {
         const res = await issueAt(site, noDocA).expect(201);
         const rx = res.body as RxBody;
@@ -899,7 +890,7 @@ describe('Recetas — /patients/:id/prescriptions, /prescriptions, /prescription
             siteCode: string;
             singleFormat: boolean;
             printQuantityInWords: boolean | null;
-            quantityInWords: string;
+            quantityInWords: string | null;
           }[]
         >`
           SELECT p."country"::text AS "country", l."countryCode" AS "siteCode",
@@ -910,27 +901,25 @@ describe('Recetas — /patients/:id/prescriptions, /prescriptions, /prescription
            WHERE p."id" = ${rx.id}::uuid`;
         expect({ site, ...row }).toEqual({
           site,
-          country: projected,
+          country: null,
           siteCode,
           singleFormat: true,
           printQuantityInWords: false,
-          quantityInWords: 'veintiuno',
+          quantityInWords: null,
         });
       }
     });
 
-    it('legacy columns: a new prescription copies the country of its location as data and applies none of its rules', async () => {
-      const site = await createSite(REGIONAL_TOKYO_FIXTURE, 'Sede legado');
-      await raw.$executeRaw`
-        UPDATE "locations" SET "country" = 'ES' WHERE "id" = ${site}::uuid`;
-      // Fase 1: la vista del emisor reenvía el país guardado de ESTA sede
-      // (deprecated, para la web anterior), no uno por defecto.
+    it('legacy columns: a new prescription stores no country and keeps the words it prints (DX-373)', async () => {
+      await setRxSettings(clinicA.tenantId, SETTINGS_ON);
+      const site = await createSite(REGIONAL_MADRID_FIXTURE, 'Sede legado');
       const issuer = await as(clinicA, dentistA.token, site)
         .get('/prescriptions/issuer')
         .expect(200);
-      expect(issuer.body).toMatchObject({ locationId: site, country: 'ES' });
-      // Varios medicamentos, sin envases y sin fecha de nacimiento: la regla
-      // del país copiado no se aplica.
+      expect(issuer.body).toMatchObject({ locationId: site });
+      expect(issuer.body).not.toHaveProperty('country');
+      // Varios medicamentos, sin envases y sin fecha de nacimiento: ninguna
+      // regla de la plantilla legada se aplica.
       const res = await issueAt(site, patientA, {
         items: [amoxicilina, ibuprofeno],
       }).expect(201);
@@ -941,7 +930,7 @@ describe('Recetas — /patients/:id/prescriptions, /prescriptions, /prescription
         where: { id: rx.id },
         include: { items: { orderBy: { position: 'asc' } } },
       });
-      expect(row.country).toBe('ES');
+      expect(row.country).toBeNull();
       expect(row.items.map((i) => i.quantityInWords)).toEqual([
         'veintiuno',
         'nueve',
@@ -1459,7 +1448,7 @@ describe('Recetas — /patients/:id/prescriptions, /prescriptions, /prescription
             "safetyRulesVersion", "safetyAlerts", "safetyOverrideReason", "contentHash")
           VALUES (${id}::uuid, ${clinicA.tenantId}::uuid, ${locationId}::uuid,
             ${content.patientId}::uuid, ${content.professionalId}::uuid,
-            ${content.country}::"ClinicCountry", ${content.issuedAt},
+            ${content.country}::"LegacyPrescriptionCountry", ${content.issuedAt},
             ${content.dispensationDate}::date, ${content.validUntil}::date,
             ${content.patientName}, ${content.patientDocument}, ${content.patientBirthYear},
             ${content.clinicalRecordNumber}, ${content.professionalName},

@@ -343,13 +343,13 @@ describe('Elegibilidad para asignar un convenio (e2e, SEC-047)', () => {
     ).toBe('OTHER');
   });
 
-  it('a PUBLIC_SYSTEM payer inserted by SQL with a country stays external: an assignment without coverage is 400', async () => {
-    // Un pagador PUBLIC_SYSTEM guardado antes de DX-326, con país (externo):
-    // SEC-047 pide cobertura viva, también a ADMIN.
+  it('a PUBLIC_SYSTEM payer inserted by SQL stays external: an assignment without coverage is 400', async () => {
+    // Un pagador PUBLIC_SYSTEM guardado antes de DX-326 (externo; DX-373 borró
+    // su país): SEC-047 pide cobertura viva, también a ADMIN.
     const [{ id: payerId }] = await raw.$queryRaw<{ id: string }[]>`
-      INSERT INTO "payers" ("id", "tenantId", "name", "type", "country", "updatedAt")
+      INSERT INTO "payers" ("id", "tenantId", "name", "type", "updatedAt")
       VALUES (gen_random_uuid(), ${clinic.tenantId}::uuid, 'Plan Sur antiguo',
-              'PUBLIC_SYSTEM', 'ES', now())
+              'PUBLIC_SYSTEM', now())
       RETURNING id::text AS id`;
     const agreementId = await post(clinic, '/api/v1/agreements', {
       name: 'Plan Sur antiguo 100 %',

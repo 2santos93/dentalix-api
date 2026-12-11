@@ -78,7 +78,6 @@ import {
   SafetyConflictDto,
 } from './dto/prescription.dto';
 import {
-  presentIssuer,
   presentPrescription,
   presentPrescriptionDocument,
 } from './prescription.presenter';
@@ -258,7 +257,7 @@ export class PrescriptionsController {
   async issuer(
     @Req() req: TenantAuthenticatedRequest,
   ): Promise<PrescriptionIssuerDto> {
-    return presentIssuer(await this.getIssuer.execute(req.user.sub));
+    return this.getIssuer.execute(req.user.sub);
   }
 
   // También antes de `:id`: si no, `settings` se leería como el id de una

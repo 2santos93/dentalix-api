@@ -37,13 +37,10 @@ async function cleanup(): Promise<void> {
   await raw.tenant.deleteMany({ where: { subdomain: SUBDOMAIN } });
 }
 
-/** Las dos columnas del país (DX-312): la nueva y la antigua, en crudo. */
-async function countryColumns(
-  id: string,
-): Promise<{ countryCode: string; country: string | null }> {
-  const [row] = await raw.$queryRaw<
-    { countryCode: string; country: string | null }[]
-  >`SELECT "countryCode"::text AS "countryCode", "country"::text AS country
+/** El país de la sede en crudo (DX-373 borró la columna enum anterior). */
+async function countryColumns(id: string): Promise<{ countryCode: string }> {
+  const [row] = await raw.$queryRaw<{ countryCode: string }[]>`
+    SELECT "countryCode"::text AS "countryCode"
       FROM "locations" WHERE "id" = ${id}::uuid`;
   return row;
 }
@@ -166,11 +163,8 @@ describe('fixtures de sede (G1)', () => {
       hourCycle: REGIONAL_NEW_YORK_FIXTURE.hourCycle,
       regionalSettingsReviewedAt: null,
     });
-    // Fuera de los dos valores de la columna antigua, el trigger de DX-312 la
-    // deja en NULL.
     expect(await countryColumns(id)).toEqual({
       countryCode: REGIONAL_NEW_YORK_FIXTURE.country,
-      country: null,
     });
   });
 

@@ -43,7 +43,6 @@ import {
   validatePrescription,
   type PrescriptionItemInput,
 } from '../../domain/prescription-rules';
-import type { Phase1IssuerCompat } from '../../domain/legacy-prescription';
 import { quantityInWords } from '../../domain/quantity-in-words';
 import { PATIENT_NOT_FOUND_MESSAGE } from '../../../patients/application/assert-patient-in-clinic';
 import {
@@ -108,8 +107,6 @@ export interface PrescriptionIssuerView {
   maxItems: number;
   printQuantityInWords: boolean;
   requireClinicalRecordNumber: boolean;
-  /** Compatibilidad de fase 1, opaca aquí: solo el presenter la abre. */
-  phase1: Phase1IssuerCompat;
 }
 
 function trimmedOrNull(value: string | null | undefined): string | null {
@@ -167,9 +164,15 @@ function patientDocument(
   );
 }
 
+/**
+ * `printsWords`: el ajuste congelado en la receta. Las letras solo se guardan
+ * si se imprimen (DX-373, fase 2 de DX-324); el hash v3 ya las dejaba fuera
+ * con el ajuste apagado, así que ningún hash cambia.
+ */
 function toItemContent(
   item: PrescriptionItemInput,
   position: number,
+  printsWords: boolean,
 ): PrescriptionItemContent {
   // Tras validatePrescription los obligatorios existen; `?? ''`/`?? 0` solo
   // satisfacen al tipo.
@@ -186,7 +189,7 @@ function toItemContent(
     durationDays: item.durationDays ?? 0,
     totalQuantity,
     quantityUnit: (item.quantityUnit ?? '').trim(),
-    quantityInWords: quantityInWords(totalQuantity),
+    quantityInWords: printsWords ? quantityInWords(totalQuantity) : null,
     packages: item.packages ?? null,
     instructions: trimmedOrNull(item.instructions),
   };
@@ -235,7 +238,6 @@ export class GetPrescriptionIssuerUseCase {
       maxItems: MAX_PRESCRIPTION_ITEMS,
       printQuantityInWords: settings.printQuantityInWords,
       requireClinicalRecordNumber: settings.requireClinicalRecordNumber,
-      phase1: issuer.phase1,
     };
   }
 }
@@ -322,7 +324,9 @@ export class IssuePrescriptionUseCase {
       input.dispensationDate,
       today,
     );
-    const items = input.items.map((item, i) => toItemContent(item, i + 1));
+    const items = input.items.map((item, i) =>
+      toItemContent(item, i + 1, settings.printQuantityInWords),
+    );
 
     // DX-300: avisos recalculados AQUÍ, en el servidor, con la anamnesis
     // vigente: lo que el modal enseñó antes es solo una previsualización.
@@ -347,9 +351,8 @@ export class IssuePrescriptionUseCase {
     }
     const allergyMatches = safety.allergyMatches;
 
-    // Lo que se sella y lo que se inserta son el mismo objeto. Las letras se
-    // guardan siempre en fase 1 (réplicas anteriores); `printQuantityInWords`
-    // congela si esta receta las muestra.
+    // Lo que se sella y lo que se inserta son el mismo objeto.
+    // `printQuantityInWords` congela si esta receta muestra las letras.
     const content: Omit<CreatePrescriptionRepoInput, 'contentHash'> = {
       singleFormat: true,
       printQuantityInWords: settings.printQuantityInWords,

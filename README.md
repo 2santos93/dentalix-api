@@ -1553,7 +1553,8 @@ sus tres cifras (comprobado el 2026-12-03 en la única instalación). Migracione
    "locationTimeZone"/"locationLocale"/"locationHourCycle"`. Ninguna tiene
    default. **No** toca `locations."country"` ni
    `pending_registrations."locationCountry"` (enum `ClinicCountry`): las
-   retira la fase 2 de DX-312 (ver «País de la sede ISO 3166 (DX-312)»).
+   retiró la fase 2 de DX-312, DX-373 (ver «País de la sede ISO 3166
+   (DX-312)»).
 4. `20270215140300_dx351_drop_g1_phase1`: `DROP FUNCTION` de
    `dx_g1_backfill_location_regional(uuid)` y
    `dx_g1b_backfill_location_hour_cycle(uuid)` (ningún trigger ni vista las
@@ -3885,7 +3886,8 @@ RESTRICT`, `ON UPDATE CASCADE`). En Prisma y en el contrato HTTP el
 - **Registro**: el cuerpo sin campos de sede (la forma legada, anterior a G1)
   es 400 con `field: locationCountry`. Un pendiente legado (sin sede) da 410
   `REGISTRATION_LINK_EXPIRED` en `verify` y no se consume.
-- **Columnas legadas de la fase 1** (excepción G5.3, DX-334): se quedan
+- **Columnas legadas de la fase 1** (excepción G5.3, DX-334; **borradas por
+  la fase 2, DX-373**, ver abajo): se quedaban
   `locations."country"` y `pending_registrations."locationCountry"` (enum
   `ClinicCountry`, ahora nullable) para las réplicas anteriores. Las mantienen
   los triggers `locations_country_code` y
@@ -3901,8 +3903,9 @@ RESTRICT`, `ON UPDATE CASCADE`). En Prisma y en el contrato HTTP el
     pone por defecto.
   - `prescriptions.country` pasa a nullable. El CHECK
     `prescriptions_legacy_country_present_check` exige país en las recetas
-    legadas; la receta única guarda la proyección (o `NULL`) y nada decide
-    con ella. DX-364 deja de escribirlo.
+    legadas; la receta única guardaba la proyección (o `NULL`) y nada decide
+    con ella. Desde DX-373 (que absorbe DX-364) la receta única no lo
+    escribe.
 - **Guardas**: `src/architecture/no-location-fallbacks.spec.ts`, bloque
   «país de la sede libre (DX-312)». Ningún fichero de producción de `src/`
   compara el país con un literal o una constante en MAYÚSCULAS, hace `switch`
@@ -4031,8 +4034,13 @@ SELECT (SELECT count(*) FROM "locations" WHERE "country" IS NULL) AS sedes,
   los nombres de `countries` en inglés; producción no ejecuta el seed, y el
   `seed.ts` nuevo los deja otra vez en español.
 
-**Fase 2** (ticket aparte bajo DX-311, «G1.1 · Fase 2: fuera
-`ClinicCountry`»):
+**Fase 2** (DX-373, «Fuera ClinicCountry», absorbe DX-364; migración
+`20270215150000_dx373_drop_clinic_country`, hecha tal como se describe aquí).
+Además de lo de abajo, DX-373 retira `PrescriptionIssuerDto.country`
+(deprecated) y el bloque `phase1` del emisor, la receta única deja de
+escribir `country` y guarda `quantityInWords` solo si imprime las letras
+(`prescription_items."quantityInWords"` admite `NULL`; ningún hash v3 cambia,
+porque la v3 ya sellaba `null` con el ajuste apagado):
 
 - **Requisitos (todos):**
   - 0 réplicas y 0 workers anteriores a DX-312, y 0 réplicas anteriores a
@@ -4064,8 +4072,11 @@ SELECT (SELECT count(*) FROM "locations" WHERE "country" IS NULL) AS sedes,
   `LegacyPrescriptionCountry?`; la guarda «solo `legacy-clinic-country.ts`
   nombra `ClinicCountry`» pasa a «`ClinicCountry` no existe ni en el esquema
   ni en `src`».
-- **Tests:** los casos del trigger del int pasan a «no queda trigger ni
-  columna legada».
+- **Tests:** los casos del trigger del int de DX-312 se quedan en su etapa
+  (anterior a DX-373); `test/dx373-drop-clinic-country.int-spec.ts` comprueba
+  que no queda trigger, función ni columna legada, que el enum se llama
+  `LegacyPrescriptionCountry` y que las recetas legadas conservan su país y su
+  hash. `LEGACY_ENUM_COUNTRY` solo sirve a las migraciones por etapa.
 - Tras la fase 2, ninguna sede, pendiente ni pagador tiene un enum de país.
   Los dos valores solo sobreviven en `prescriptions.country`, como plantilla
   congelada de las recetas legadas (excepción permanente de DX-324).

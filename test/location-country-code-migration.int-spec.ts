@@ -11,7 +11,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { ISO3166_COUNTRIES } from '../prisma/reference/iso3166';
-import { legacyClinicCountry } from '../src/shared/locations/legacy-clinic-country';
 import {
   REGIONAL_CARACAS_FIXTURE,
   REGIONAL_TOKYO_FIXTURE,
@@ -865,7 +864,7 @@ describe('DX-312 · migraciones del país ISO de la sede (int)', () => {
     });
   });
 
-  it('the TS projection and dx_legacy_clinic_country agree for every listed country', async () => {
+  it('dx_legacy_clinic_country keeps CO and ES and gives NULL for every other listed country', async () => {
     reach(DX312_M3);
     const codes = ISO3166_COUNTRIES.map((c) => c.code);
     const rows = await target.$queryRaw<
@@ -875,7 +874,12 @@ describe('DX-312 · migraciones del país ISO de la sede (int)', () => {
         FROM unnest(${codes}::text[]) AS c ORDER BY c`;
     expect(rows).toHaveLength(250);
     expect(rows).toEqual(
-      codes.map((code) => ({ code, legacy: legacyClinicCountry(code) })),
+      // La proyección que usaba la API hasta DX-373 (legacy-clinic-country.ts,
+      // ya borrado): los dos valores del enum, y NULL fuera de ellos.
+      codes.map((code) => ({
+        code,
+        legacy: code === 'CO' || code === 'ES' ? code : null,
+      })),
     );
   });
 
