@@ -11,6 +11,7 @@ import { PrismaTokenMaintenanceRepository } from '../src/modules/auth/infrastruc
 import { USER_TOKEN_GRACE_MS } from '../src/modules/auth/application/token-maintenance.jobs';
 import { PrismaUserProfileRepository } from '../src/modules/me/infrastructure/repositories/prisma-user-profile.repository';
 import { passwordChangeAuditEvent } from '../src/modules/me/domain/own-account-audit';
+import { purgeTenantsAndMembersBySubdomain } from './support/tenant-purge';
 
 /**
  * DX-010: tabla `user_tokens` contra Postgres real, con el rol de la app
@@ -32,11 +33,12 @@ describe('PrismaPasswordResetRepository (int)', () => {
   let userId: string;
 
   async function cleanup(): Promise<void> {
+    // Purga común (DX-495-sexies): todas las tablas de clínica, auditoría incluida, y las cuentas miembro.
+    await purgeTenantsAndMembersBySubdomain(raw, SUBDOMAINS);
     await raw.clinicMembership.deleteMany({
       where: { user: { email: EMAIL.toLowerCase() } },
     });
     await raw.user.deleteMany({ where: { email: EMAIL.toLowerCase() } });
-    await raw.tenant.deleteMany({ where: { subdomain: { in: SUBDOMAINS } } });
   }
 
   beforeAll(async () => {

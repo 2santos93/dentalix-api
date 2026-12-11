@@ -12,6 +12,7 @@ import {
   REGIONAL_CARACAS_FIXTURE,
   locationData,
 } from './support/location-fixtures';
+import { purgeTenantsAndMembersBySubdomain } from './support/tenant-purge';
 
 // DX-306 contra Postgres: patient_certificates con RLS FORCE, FK compuestas a
 // paciente (y cita del MISMO paciente), sede y membresía, trigger de
@@ -56,21 +57,8 @@ const snapshot: CertificateSnapshot = {
 };
 
 async function cleanup(): Promise<void> {
-  const tenants = await owner.tenant.findMany({
-    where: { subdomain: { in: SUBDOMAINS } },
-    select: { id: true },
-  });
-  const ids = tenants.map((t) => t.id);
-  if (ids.length === 0) return;
-  const where = { tenantId: { in: ids } };
-  // El owner es superusuario: el trigger le deja borrar.
-  await owner.patientCertificate.deleteMany({ where });
-  await owner.$executeRaw`DELETE FROM "patient_documents" WHERE "tenantId" = ANY(${ids}::uuid[])`;
-  await owner.appointment.deleteMany({ where });
-  await owner.patient.deleteMany({ where });
-  await owner.clinicMembership.deleteMany({ where });
-  await owner.location.deleteMany({ where });
-  await owner.tenant.deleteMany({ where: { id: { in: ids } } });
+  // Purga común (DX-495-sexies): todas las tablas de clínica, auditoría incluida, y las cuentas miembro.
+  await purgeTenantsAndMembersBySubdomain(owner, SUBDOMAINS);
 }
 
 async function seedClinic(subdomain: string): Promise<Clinic> {

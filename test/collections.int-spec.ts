@@ -10,6 +10,7 @@ import {
   REGIONAL_CARACAS_FIXTURE,
   locationData,
 } from './support/location-fixtures';
+import { purgeTenantsAndMembersBySubdomain } from './support/tenant-purge';
 
 // DX-150, capa DB: notas de cobranza y compromisos de pago (RLS FORCE, FK
 // compuestas, append-only por trigger, un compromiso abierto por paciente) y
@@ -69,23 +70,8 @@ async function seedClinic(subdomain: string): Promise<Clinic> {
 }
 
 async function cleanup(): Promise<void> {
-  const tenants = await raw.tenant.findMany({
-    where: { subdomain: { in: SUBDOMAINS } },
-    select: { id: true },
-  });
-  const ids = tenants.map((t) => t.id);
-  if (ids.length === 0) return;
-  const where = { tenantId: { in: ids } };
-  // Superusuario: los triggers append-only dejan la purga administrativa.
-  await raw.collectionNote.deleteMany({ where });
-  await raw.paymentPromise.deleteMany({ where });
-  await raw.paymentReceipt.deleteMany({ where });
-  await raw.payment.deleteMany({ where });
-  await raw.treatmentPlan.deleteMany({ where });
-  await raw.patientLedger.deleteMany({ where });
-  await raw.patient.deleteMany({ where });
-  await raw.location.deleteMany({ where });
-  await raw.tenant.deleteMany({ where: { id: { in: ids } } });
+  // Purga común (DX-495-sexies): todas las tablas de clínica, auditoría incluida, y las cuentas miembro.
+  await purgeTenantsAndMembersBySubdomain(raw, SUBDOMAINS);
 }
 
 describe('cobranza: notas y compromisos de pago (int, DX-150)', () => {
