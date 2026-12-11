@@ -33,7 +33,10 @@ const BACKFILL = readFileSync(
   // columna y la marca renombradas y el tipo genérico del código anterior.
   .replaceAll('"insurerEps"', '"legacyInsurerName"')
   .replaceAll('"migratedFromInsurerEps"', '"migratedFromLegacyInsurer"')
-  .replaceAll("'OTRO'", "'OTHER'");
+  .replaceAll("'OTRO'", "'OTHER'")
+  // DX-373 borró `payers.country`: el relleno lo dejaba NULL.
+  .replace('"type", "country", "active"', '"type", "active"')
+  .replace("'OTHER', NULL, true,", "'OTHER', true,");
 
 interface Clinic {
   tenantId: string;
@@ -161,24 +164,15 @@ describe('pagadores y coberturas (int, DX-153)', () => {
     ).rejects.toThrow(/23503|foreign key/i);
   });
 
-  it('an INSURER with a country inserts because payers_type_country_check no longer exists', async () => {
-    // DX-326: cualquier tipo con cualquier país o ninguno.
-    const [check] = await raw.$queryRaw<{ n: number }[]>`
-      SELECT count(*)::int AS n FROM pg_constraint
-       WHERE conrelid = 'public.payers'::regclass
-         AND conname = 'payers_type_country_check'`;
-    expect(check.n).toBe(0);
-    try {
-      await expect(
-        raw.$executeRaw`INSERT INTO payers
-          ("id", "tenantId", "name", "type", "country", "updatedAt")
-          VALUES (gen_random_uuid(), ${a.tenantId}::uuid, 'Mutua con VE',
-                  'INSURER', 'ES', now())`,
-      ).resolves.toBe(1);
-    } finally {
-      await raw.$executeRaw`DELETE FROM payers
-        WHERE "tenantId" = ${a.tenantId}::uuid AND "name" = 'Mutua con VE'`;
-    }
+  it('payers have no country: neither the column (DX-373) nor payers_type_country_check (DX-326)', async () => {
+    const [left] = await raw.$queryRaw<{ n: number }[]>`
+      SELECT ((SELECT count(*) FROM pg_constraint
+                WHERE conrelid = 'public.payers'::regclass
+                  AND conname = 'payers_type_country_check')
+            + (SELECT count(*) FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = 'payers'
+                  AND column_name = 'country'))::int AS n`;
+    expect(left.n).toBe(0);
   });
 
   it('CHECK de vigencia: validTo anterior a validFrom se rechaza; igual o sin validTo vale', async () => {
@@ -319,12 +313,8 @@ describe('pagadores y coberturas (int, DX-153)', () => {
         expect(p.type).toBe('OTHER');
         expect(p.active).toBe(true);
       }
-      // `country` lleva @ignore en el cliente (DX-326): se lee por SQL.
-      const countries = await raw.$queryRaw<{ country: string | null }[]>`
-        SELECT "country"::text AS country FROM "payers"
-        WHERE "tenantId" = ${a.tenantId}::uuid`;
-      expect(countries).toHaveLength(payers.length);
-      expect(countries.every((c) => c.country === null)).toBe(true);
+      // DX-373: el pagador ya no tiene columna de país.
+      expect(payers.every((p) => !('country' in p))).toBe(true);
     });
 
     it('una cobertura principal migrada por paciente con texto (archivado incluido); vacío o nulo, ninguna', async () => {

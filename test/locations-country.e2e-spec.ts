@@ -49,11 +49,11 @@ describe('País de la sede: cualquier código de la lista (DX-312, e2e)', () => 
         .set('Authorization', `Bearer ${token}`),
   });
 
+  /** El país guardado en crudo; DX-373 borró la columna enum anterior. */
   const rawCountries = async (id: string) =>
     (
-      await raw.$queryRaw<{ country: string | null; countryCode: string }[]>`
-        SELECT "country"::text AS "country", "countryCode"
-        FROM "locations" WHERE "id" = ${id}::uuid`
+      await raw.$queryRaw<{ countryCode: string }[]>`
+        SELECT "countryCode" FROM "locations" WHERE "id" = ${id}::uuid`
     )[0];
 
   const create = (country: unknown, name = 'Sede país') => {
@@ -144,20 +144,23 @@ describe('País de la sede: cualquier código de la lista (DX-312, e2e)', () => 
     }
   });
 
-  it('a location outside the legacy pair stores no legacy country', async () => {
-    const res = await create('VE', 'Sede Caracas').expect(201);
-    expect(await rawCountries((res.body as LocationBody).id)).toEqual({
-      country: null,
-      countryCode: 'VE',
-    });
-  });
-
-  it('legacy: a location in ES still stores the legacy ES', async () => {
-    const res = await create('ES', 'Sede Madrid').expect(201);
-    expect(await rawCountries((res.body as LocationBody).id)).toEqual({
-      country: 'ES',
-      countryCode: 'ES',
-    });
+  it('a location stores only its ISO country: no legacy column nor trigger (DX-373)', async () => {
+    for (const [sent, name] of [
+      ['VE', 'Sede Caracas'],
+      ['ES', 'Sede Madrid'],
+    ]) {
+      const res = await create(sent, name).expect(201);
+      expect(await rawCountries((res.body as LocationBody).id)).toEqual({
+        countryCode: sent,
+      });
+    }
+    const [leftover] = await raw.$queryRaw<{ n: number }[]>`
+      SELECT ((SELECT count(*) FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = 'locations'
+                  AND column_name = 'country')
+            + (SELECT count(*) FROM pg_trigger
+                WHERE tgname = 'locations_country_code'))::int AS n`;
+    expect(leftover.n).toBe(0);
   });
 
   it('PATCH /locations/:id with country null is 400; with a listed code is 200; with an unknown code is 400', async () => {
@@ -188,10 +191,7 @@ describe('País de la sede: cualquier código de la lista (DX-312, e2e)', () => 
       .send({ country: 've' })
       .expect(200);
     expect((ok.body as LocationBody).country).toBe('VE');
-    expect(await rawCountries(id)).toEqual({
-      country: null,
-      countryCode: 'VE',
-    });
+    expect(await rawCountries(id)).toEqual({ countryCode: 'VE' });
   });
 
   it('changing the country is audited with its before and after (DX-512)', async () => {

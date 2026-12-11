@@ -1099,14 +1099,7 @@ describe('tipos de documento genéricos (DX-327, DX-323)', () => {
  * de DX-312, M4).
  */
 const COUNTRY = 'coun' + 'try';
-const LEGACY_CLINIC_COUNTRY_FILE = join(
-  SRC,
-  'shared',
-  'locations',
-  'legacy-clinic-country.ts',
-);
 const COUNTRY_EXCEPTIONS = [
-  LEGACY_CLINIC_COUNTRY_FILE,
   join(PRESCRIPTIONS, 'domain', 'legacy-prescription.ts'),
   join(PRESCRIPTIONS, 'domain', 'prescription-hash.ts'),
 ];
@@ -1301,13 +1294,20 @@ describe('país de la sede libre (DX-312)', () => {
     expect(countryOffenders(domain, domainImportHits)).toEqual([]);
   });
 
-  it('architecture: only legacy-clinic-country.ts names ClinicCountry in src', () => {
-    const naming = production.filter((file) =>
+  it('architecture: ClinicCountry exists neither in the schema nor in src (DX-373)', () => {
+    // Todo `src` (también pruebas) y el esquema: el enum es ya
+    // `LegacyPrescriptionCountry`, solo de las recetas legadas.
+    const files = [...tsFiles(SRC), join(PRISMA_DIR, 'schema.prisma')];
+    expect(files.length).toBeGreaterThan(500);
+    const naming = files.filter((file) =>
       CLINIC_COUNTRY.test(readFileSync(file, 'utf8')),
     );
-    expect(naming.map((file) => relative(SRC, file))).toEqual([
-      relative(SRC, LEGACY_CLINIC_COUNTRY_FILE),
-    ]);
+    expect(naming.map((file) => relative(ROOT, file))).toEqual([]);
+    expect(
+      existsSync(
+        join(SRC, 'shared', 'locations', 'legacy-clinic-' + COUNTRY + '.ts'),
+      ),
+    ).toBe(false);
   });
 
   it('architecture: the location and registration code names no country', () => {
@@ -1318,9 +1318,7 @@ describe('país de la sede libre (DX-312)', () => {
       join(SRC, 'shared', 'phone'),
     ]
       .flatMap(tsFiles)
-      .filter(
-        (file) => isProduction(file) && file !== LEGACY_CLINIC_COUNTRY_FILE,
-      );
+      .filter(isProduction);
     expect(files.length).toBeGreaterThan(30);
     expect(offending(files, countryNameHit)).toEqual([]);
   });

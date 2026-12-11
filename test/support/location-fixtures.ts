@@ -30,8 +30,7 @@ export const REGIONAL_CARACAS_FIXTURE: RegionalFixture = {
 };
 
 /**
- * Sede de Madrid: otra región telefónica que la principal, y un país que
- * cabe en la columna legada `ClinicCountry` (CO/ES).
+ * Sede de Madrid: otra región telefónica y otra moneda que la principal.
  */
 export const REGIONAL_MADRID_FIXTURE: RegionalFixture = {
   country: 'ES',
@@ -136,7 +135,8 @@ export function registerBody<T extends object>(
 /**
  * Excepción G5.3 (DX-334): columna anterior a DX-312: solo admite CO/ES. País
  * de las sedes que los int de migraciones insertan en una etapa ANTERIOR a
- * DX-312 (sin la columna "countryCode"); no decide nada.
+ * DX-312 (sin la columna "countryCode"); no decide nada. Solo vale en esas
+ * etapas: DX-373 borra la columna y renombra el enum.
  */
 // El enum `ClinicCountry` solo admite CO/ES: un dato de esquema, no un ejemplo.
 export const LEGACY_ENUM_COUNTRY = 'CO';
@@ -158,27 +158,6 @@ export function regionalSql(regional: RegionalFixture): {
       quote(regional.locale),
       quote(regional.hourCycle),
       quote(regional.defaultPhoneRegion),
-    ].join(', '),
-  };
-}
-
-/**
- * Como `regionalSql`, para una etapa anterior a DX-312: el país va en la
- * columna enum de entonces (`LEGACY_ENUM_COUNTRY`), y sin prefijo telefónico
- * (DX-329 es posterior).
- */
-export function legacyEnumRegionalSql(regional: RegionalFixture): {
-  columns: string;
-  values: string;
-} {
-  return {
-    columns: '"country", "currency", "timeZone", "locale", "hourCycle"',
-    values: [
-      quote(LEGACY_ENUM_COUNTRY),
-      quote(regional.currency),
-      quote(regional.timeZone),
-      quote(regional.locale),
-      quote(regional.hourCycle),
     ].join(', '),
   };
 }
@@ -268,26 +247,6 @@ export async function regionalLocationInsert(
                 ${regional.currency}, ${regional.timeZone}, ${regional.locale},
                 ${regional.hourCycle}, now())
         RETURNING "id"`;
-  return rows[0].id;
-}
-
-/**
- * Como `g1LocationInsert`, para una etapa anterior a DX-312: el país va en la
- * columna enum de entonces (`LEGACY_ENUM_COUNTRY`).
- */
-export async function legacyEnumG1LocationInsert(
-  prisma: Pick<PrismaClient, '$queryRaw'>,
-  tenantId: string,
-  name: string,
-  regional: RegionalFixture,
-): Promise<string> {
-  const rows = await prisma.$queryRaw<{ id: string }[]>`
-    INSERT INTO "locations" ("id", "tenantId", "name", "country", "currency",
-                             "timeZone", "locale", "updatedAt")
-    VALUES (gen_random_uuid(), ${tenantId}::uuid, ${name},
-            ${LEGACY_ENUM_COUNTRY}::"ClinicCountry", ${regional.currency},
-            ${regional.timeZone}, ${regional.locale}, now())
-    RETURNING "id"`;
   return rows[0].id;
 }
 

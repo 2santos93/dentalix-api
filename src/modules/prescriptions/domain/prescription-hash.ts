@@ -27,7 +27,8 @@ export interface PrescriptionItemContent {
   durationDays: number;
   totalQuantity: number;
   quantityUnit: string;
-  quantityInWords: string;
+  /** Siempre en la legada; en la única, `null` si no se imprimen (DX-373). */
+  quantityInWords: string | null;
   packages: number | null;
   instructions: string | null;
 }
@@ -90,8 +91,8 @@ export interface LegacyPrescriptionHashInput extends PrescriptionHashContent {
 
 /**
  * Receta única (v3, spec §3.3): con sus avisos de seguridad y el ajuste de
- * las letras como booleano. No sella el país: si la fila de fase 1 lo trae
- * (lo copia el repositorio), se ignora.
+ * las letras como booleano. No sella el país: si una fila anterior a DX-373
+ * lo trae (lo copiaba el repositorio en la fase 1), se ignora.
  */
 export interface SingleFormatPrescriptionHashInput extends PrescriptionHashContent {
   singleFormat: true;

@@ -18,7 +18,6 @@ import { PrismaService } from '../../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../../shared/tenancy/tenant-context.service';
 import { resolveLocationTimeZones } from '../../../../shared/locations/location-time-zone';
 import { isHourCycle } from '../../../../shared/locations/location-regional';
-import { legacyClinicCountry } from '../../../../shared/locations/legacy-clinic-country';
 import { prismaRuleCode } from '../../../../shared/prisma/prisma-exception.filter';
 import { writeAuditEvent } from '../../../audit/infrastructure/prisma-audit-event.repository';
 import type { AllergyMatch } from '../../domain/allergy-match';
@@ -317,7 +316,7 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
       const [location, tenant, user, membership, zoneOf] = await Promise.all([
         tx.location.findFirstOrThrow({
           where: { id: locationId, deletedAt: null },
-          select: { id: true, name: true, address: true, country: true },
+          select: { id: true, name: true, address: true },
         }),
         tx.tenant.findFirstOrThrow({
           where: { id: tenantId },
@@ -339,15 +338,10 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
         }),
         resolveLocationTimeZones(tx, tenantId, [locationId]),
       ]);
-      const { country, ...site } = location;
       return {
-        location: { ...site, timeZone: zoneOf(location.id) },
+        location: { ...location, timeZone: zoneOf(location.id) },
         clinicName: tenant.name,
         clinicFiscal: clinicFiscalOf(tenant),
-        // Fase 1 (spec §4.4, §7): el país legado de la sede, solo para la web
-        // anterior a DX-324; la fase 2 lo retira. DX-312: la proyección del
-        // país ISO de la sede (null fuera de los dos países legados).
-        phase1: { country: legacyClinicCountry(country) },
         settings: {
           printQuantityInWords: tenant.prescriptionPrintQuantityInWords,
           requireClinicalRecordNumber:
@@ -452,16 +446,8 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
         validUntil,
         ...rest
       } = sealed;
-      // Fase 1 (spec D1, pre-flight I5): las réplicas anteriores leen
-      // `country` como no nulo, así que la receta única sigue llevando el país
-      // ACTUAL de su sede, leído en esta transacción. Es solo un dato: no
-      // entra en el hash v3 ni decide nada. La fase 2 deja de escribirlo.
-      // DX-312: la proyección del país ISO de la sede, o NULL fuera de los
-      // dos países legados (spec R6).
-      const { country } = await tx.location.findFirstOrThrow({
-        where: { id: rest.locationId },
-        select: { country: true },
-      });
+      // DX-373 (fase 2 de DX-324): la receta única no lleva país (`country`
+      // queda NULL); solo las legadas lo tienen, para su hash y su plantilla.
       // DX-019-bis (B): la receta congela la clave del logo de este instante,
       // leída en la transacción que la emite (fuera del hash: la protege el
       // trigger, que compara la fila entera). NULL = se emitió sin logo.
@@ -476,7 +462,6 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
           clinicFiscal:
             (rest.clinicFiscal as unknown as Prisma.InputJsonValue | null) ??
             Prisma.DbNull,
-          country: legacyClinicCountry(country),
           verificationCode,
           // DX-574: inalterables como el resto de la receta sellada.
           idempotencyKey: idempotency?.key ?? null,

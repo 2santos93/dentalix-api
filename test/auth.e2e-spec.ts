@@ -337,10 +337,9 @@ describe('Auth (e2e)', () => {
         hourCycle: 'h12',
       });
       expect(
-        await raw.$queryRaw<{ country: string | null; countryCode: string }[]>`
-          SELECT "country"::text AS "country", "countryCode"
-          FROM "locations" WHERE "id" = ${location.id}::uuid`,
-      ).toEqual([{ country: null, countryCode: 'VE' }]);
+        await raw.$queryRaw<{ countryCode: string }[]>`
+          SELECT "countryCode" FROM "locations" WHERE "id" = ${location.id}::uuid`,
+      ).toEqual([{ countryCode: 'VE' }]);
     });
 
     it('registration with a subset of the fields is 400', async () => {

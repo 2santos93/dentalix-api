@@ -71,23 +71,22 @@ describe('Pagadores (e2e, DX-153)', () => {
   }
 
   /** Pagador por SQL crudo: lo que una réplica anterior dejó guardado. */
-  async function insertPayer(
-    name: string,
-    type: string,
-    country: string | null,
-  ): Promise<string> {
+  async function insertPayer(name: string, type: string): Promise<string> {
     const rows = await raw.$queryRaw<{ id: string }[]>`
-      INSERT INTO "payers" ("id", "tenantId", "name", "type", "country", "updatedAt")
+      INSERT INTO "payers" ("id", "tenantId", "name", "type", "updatedAt")
       VALUES (gen_random_uuid(), ${clinic.tenantId}::uuid, ${name},
-              ${type}::"PayerType", ${country}::"ClinicCountry", now())
+              ${type}::"PayerType", now())
       RETURNING "id"`;
     return rows[0].id;
   }
 
-  async function storedCountry(id: string): Promise<string | null> {
-    const rows = await raw.$queryRaw<{ country: string | null }[]>`
-      SELECT "country"::text AS country FROM "payers" WHERE id = ${id}::uuid`;
-    return rows[0].country;
+  /** DX-373: `payers` ya no tiene columna de país (DX-326 dejó de usarla). */
+  async function payerCountryColumns(): Promise<number> {
+    const [row] = await raw.$queryRaw<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'payers'
+         AND column_name = 'country'`;
+    return row.n;
   }
 
   async function names(query = '', token = tokens.ADMIN, c = clinic) {
@@ -224,14 +223,13 @@ describe('Pagadores (e2e, DX-153)', () => {
   it('new and edited payers store the generic type as it is, and no country', async () => {
     const stored = async (id: string) =>
       (
-        await raw.$queryRaw<{ type: string; country: string | null }[]>`
-          SELECT "type"::text AS type, "country"::text AS country
-          FROM "payers" WHERE id = ${id}::uuid`
+        await raw.$queryRaw<{ type: string }[]>`
+          SELECT "type"::text AS type FROM "payers" WHERE id = ${id}::uuid`
       )[0];
     for (const [i, type] of PAYER_TYPES.entries()) {
       const payer = await createPayer({ name: `Genérico ${type}`, type });
       expect(payer.type).toBe(type);
-      expect(await stored(payer.id)).toEqual({ type, country: null });
+      expect(await stored(payer.id)).toEqual({ type });
       const next = PAYER_TYPES[(i + 1) % PAYER_TYPES.length];
       const res = await as(
         api().patch(`/api/v1/payers/${payer.id}`),
@@ -389,19 +387,17 @@ describe('Pagadores (e2e, DX-153)', () => {
       country: 'XX',
     });
     expect(created).not.toHaveProperty('country');
-    expect(await storedCountry(created.id)).toBeNull();
+    expect(await payerCountryColumns()).toBe(0);
   });
 
-  it('a payer stored with a country keeps it when the API edits the payer', async () => {
-    // Un pagador guardado antes de DX-326 con país conserva ese dato: la API
-    // no lo toca.
-    const legacy = await insertPayer('Plan Sur Antiguo', 'PUBLIC_SYSTEM', 'ES');
+  it('a country in the PATCH body is ignored on a payer inserted by SQL', async () => {
+    const legacy = await insertPayer('Plan Sur Antiguo', 'PUBLIC_SYSTEM');
     const res = await as(api().patch(`/api/v1/payers/${legacy}`), tokens.ADMIN)
       .send({ name: 'Plan Sur Renombrado', country: 'ES' })
       .expect(200);
     expect(res.body).not.toHaveProperty('country');
     expect((res.body as PayerBody).type).toBe('PUBLIC_SYSTEM');
-    expect(await storedCountry(legacy)).toBe('ES');
+    expect((res.body as PayerBody).name).toBe('Plan Sur Renombrado');
   });
 
   it.each<[string, RegionalFixture]>([
@@ -442,11 +438,7 @@ describe('Pagadores (e2e, DX-153)', () => {
   );
 
   it('a payer row inserted by SQL reads back with its type, same id and coverages', async () => {
-    const id = await insertPayer(
-      'Sistema Público Antiguo',
-      'PUBLIC_SYSTEM',
-      'ES',
-    );
+    const id = await insertPayer('Sistema Público Antiguo', 'PUBLIC_SYSTEM');
     const patientId = await newPatient('9002');
     await raw.$executeRaw`
       INSERT INTO "patient_coverages" ("id", "tenantId", "patientId", "payerId", "updatedAt")
@@ -469,7 +461,7 @@ describe('Pagadores (e2e, DX-153)', () => {
 
   it('a payer stored with a generic code reads back unchanged', async () => {
     // Preparación de la fase 2: la fila ya guarda el código genérico.
-    const id = await insertPayer('Aseguradora Fase Dos', 'INSURER', null);
+    const id = await insertPayer('Aseguradora Fase Dos', 'INSURER');
     const listed = await as(api().get('/api/v1/payers'), tokens.ADMIN).expect(
       200,
     );
