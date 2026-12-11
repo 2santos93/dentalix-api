@@ -6,6 +6,7 @@ import { PrismaService } from '../src/shared/prisma/prisma.service';
 import { TenantContextService } from '../src/shared/tenancy/tenant-context.service';
 import { PrismaInvitationRepository } from '../src/modules/invitations/infrastructure/repositories/prisma-invitation.repository';
 import { AccountClaimBlockedError } from '../src/modules/invitations/domain/ports/invitation-repository.port';
+import { purgeTenantsAndMembersBySubdomain } from './support/tenant-purge';
 
 /**
  * DX-143 (SEC-033): el reclamo de una cuenta sin verificar al aceptar una
@@ -57,12 +58,14 @@ describe('DX-143 · reclamo de cuenta y membresías en otras clínicas (int)', (
   let tenantB: string;
 
   async function cleanup(): Promise<void> {
+    // Purga común (DX-495-sexies): todas las tablas de clínica, auditoría incluida, y las cuentas miembro.
+    await purgeTenantsAndMembersBySubdomain(raw, SUBDOMAINS);
+    // Cuentas sembradas sin membresía (o con membresías solo en otras clínicas).
     const where = { email: { endsWith: EMAIL_DOMAIN } };
     await raw.clinicInvitation.deleteMany({ where });
     await raw.clinicMembership.deleteMany({ where: { user: where } });
     await raw.userToken.deleteMany({ where: { user: where } });
     await raw.user.deleteMany({ where });
-    await raw.tenant.deleteMany({ where: { subdomain: { in: SUBDOMAINS } } });
   }
 
   async function newUser(

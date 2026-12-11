@@ -8,6 +8,7 @@ import { waitForLockWaiters } from './support/locks';
 import { backendPid } from './support/postgres-concurrency';
 import { PrismaPayerRepository } from '../src/modules/payers/infrastructure/repositories/prisma-payer.repository';
 import { PrismaPatientCoverageRepository } from '../src/modules/patient-coverages/infrastructure/repositories/prisma-patient-coverage.repository';
+import { purgeTenantsAndMembersBySubdomain } from './support/tenant-purge';
 
 // DX-153, capa DB: pagadores (payers) y coberturas del paciente
 // (patient_coverages). RLS FORCE, FK COMPUESTAS (cruzar clínicas falla), las
@@ -63,17 +64,8 @@ async function seedClinic(subdomain: string): Promise<Clinic> {
 }
 
 async function cleanup(): Promise<void> {
-  const tenants = await raw.tenant.findMany({
-    where: { subdomain: { in: SUBDOMAINS } },
-    select: { id: true },
-  });
-  const ids = tenants.map((t) => t.id);
-  if (ids.length === 0) return;
-  const where = { tenantId: { in: ids } };
-  await raw.patientCoverage.deleteMany({ where });
-  await raw.payer.deleteMany({ where });
-  await raw.patient.deleteMany({ where });
-  await raw.tenant.deleteMany({ where: { id: { in: ids } } });
+  // Purga común (DX-495-sexies): todas las tablas de clínica, auditoría incluida, y las cuentas miembro.
+  await purgeTenantsAndMembersBySubdomain(raw, SUBDOMAINS);
 }
 
 /** Ejecuta el SQL de la migración (varias sentencias) en UNA transacción, como Prisma. */
