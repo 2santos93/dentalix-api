@@ -533,10 +533,9 @@ describe('seed demo (prisma/seed-demo.ts)', () => {
 
   it('demo payers use generic types and no country', async () => {
     const tenantId = await liveDemoTenantId();
-    const rows = await raw.$queryRawUnsafe<
-      { name: string; type: string; country: string | null }[]
-    >(
-      `SELECT name, type::text AS type, country FROM payers WHERE "tenantId" = $1::uuid ORDER BY name`,
+    // DX-373: `payers` ya no tiene columna de país.
+    const rows = await raw.$queryRawUnsafe<{ name: string; type: string }[]>(
+      `SELECT name, type::text AS type FROM payers WHERE "tenantId" = $1::uuid ORDER BY name`,
       tenantId,
     );
     const demo = [...DEMO_PAYERS, DEMO_ALFA_PAYER];
@@ -547,15 +546,11 @@ describe('seed demo (prisma/seed-demo.ts)', () => {
       // La demo pide tipos genéricos y la BD los guarda tal cual.
       expect(PAYER_TYPES).toContain(payer.type);
       const row = rows.find((r) => r.name === payer.name);
-      expect({
-        name: payer.name,
-        type: row?.type,
-        country: row?.country,
-      }).toEqual({
+      expect({ name: payer.name, type: row?.type }).toEqual({
         name: payer.name,
         type: payer.type,
-        country: null,
       });
+      expect('country' in payer).toBe(false);
     }
   });
 

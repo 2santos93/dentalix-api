@@ -362,13 +362,11 @@ describe('Recetas — /patients/:id/prescriptions, /prescriptions, /prescription
   });
 
   describe('emitir', () => {
-    it('issuer carries the deprecated legacy country of its location (phase 1, old web)', async () => {
-      // DX-312 (R6): la sede principal es de Nueva York, fuera de los dos
-      // valores legados, y el emisor da NULL; una sede con zona da el suyo.
+    it('issuer carries no legacy country of its location, in any location (DX-373)', async () => {
       const main = await as(clinicA, dentistA.token)
         .get('/prescriptions/issuer')
         .expect(200);
-      expect((main.body as { country: unknown }).country).toBeNull();
+      expect(main.body).not.toHaveProperty('country');
       const madrid = (
         await as(clinicA)
           .post(
