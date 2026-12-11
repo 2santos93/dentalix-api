@@ -1295,9 +1295,13 @@ describe('país de la sede libre (DX-312)', () => {
   });
 
   it('architecture: ClinicCountry exists neither in the schema nor in src (DX-373)', () => {
-    // Todo `src` (también pruebas) y el esquema: el enum es ya
-    // `LegacyPrescriptionCountry`, solo de las recetas legadas.
-    const files = [...tsFiles(SRC), join(PRISMA_DIR, 'schema.prisma')];
+    // Todo `src` (también pruebas, salvo esta guarda, que lo nombra en sus
+    // títulos) y el esquema: el enum es ya `LegacyPrescriptionCountry`, solo
+    // de las recetas legadas.
+    const files = [
+      ...tsFiles(SRC).filter((file) => file !== __filename),
+      join(PRISMA_DIR, 'schema.prisma'),
+    ];
     expect(files.length).toBeGreaterThan(500);
     const naming = files.filter((file) =>
       CLINIC_COUNTRY.test(readFileSync(file, 'utf8')),
