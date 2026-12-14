@@ -9,7 +9,9 @@ import {
 import { Prisma } from '@prisma/client';
 import {
   REGISTRATION_EMAIL_TAKEN,
+  REGISTRATION_IN_USE,
   REGISTRATION_LINK_INVALID,
+  REGISTRATION_SUBDOMAIN_TAKEN,
   RegisterClinicUseCase,
 } from './register-clinic.use-case';
 import type { PasswordService } from '../../../../shared/crypto/password.service';
@@ -703,6 +705,107 @@ describe('RegisterClinicUseCase (DX-029)', () => {
       await expect(
         uc.verify(token, INPUT.password, REQ),
       ).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    describe('DX-195-bis: un conflicto definitivo consume el pendiente', () => {
+      it('otra clínica tomó el subdominio -> 409 y el pendiente se borra; el enlace pasa a 404', async () => {
+        const { repo, pending, uc, token } = await pendingWithToken();
+        repo.findTenantBySubdomain = () => Promise.resolve({ id: 't9' });
+
+        await expect(
+          uc.verify(token, INPUT.password, REQ),
+        ).rejects.toMatchObject({
+          status: 409,
+          message: REGISTRATION_SUBDOMAIN_TAKEN,
+        });
+        expect(pending.rows).toHaveLength(0);
+        expect(pending.consumedIn).toEqual([undefined]);
+        expect(createClinic).not.toHaveBeenCalled();
+
+        await expect(uc.verify(token, INPUT.password, REQ)).rejects.toThrow(
+          REGISTRATION_LINK_INVALID,
+        );
+      });
+
+      it('tras el 409 se puede volver a registrar con otro subdominio dentro del enfriamiento', async () => {
+        const pending = new InMemoryPending();
+        const notifier = makeNotifier(600);
+        const repo = makeRepo();
+        const uc = newUseCase(repo, pending, notifier, realPassword);
+        await uc.execute(INPUT);
+        const token = tokenFrom(
+          notifier.sendVerification.mock.calls[0][0].verifyUrl,
+        );
+        repo.findTenantBySubdomain = (subdomain: string) =>
+          Promise.resolve(subdomain === 'sonrisa' ? { id: 't9' } : null);
+
+        await expect(
+          uc.verify(token, INPUT.password, REQ),
+        ).rejects.toBeInstanceOf(ConflictException);
+        expect(await uc.execute({ ...INPUT, subdomain: 'otra' })).toBe(
+          'VERIFICATION_SENT',
+        );
+
+        const second = tokenFrom(
+          notifier.sendVerification.mock.calls[1][0].verifyUrl,
+        );
+        await expect(
+          uc.verify(second, INPUT.password, REQ),
+        ).resolves.toMatchObject({ subdomain: 'otra' });
+      });
+
+      it('el email ya tiene cuenta -> 409 y el pendiente se borra', async () => {
+        const { repo, pending, uc, token } = await pendingWithToken();
+        repo.findUserByEmail = () =>
+          Promise.resolve({ id: 'u9', fullName: 'X' });
+
+        await expect(uc.verify(token, INPUT.password, REQ)).rejects.toThrow(
+          REGISTRATION_EMAIL_TAKEN,
+        );
+        expect(pending.rows).toHaveLength(0);
+      });
+
+      it('carrera de índices únicos (P2002) -> 409 y el pendiente que dejó el rollback se borra', async () => {
+        const { pending, uc, token } = await pendingWithToken();
+        createClinic.mockRejectedValue(
+          new Prisma.PrismaClientKnownRequestError('dup', {
+            code: 'P2002',
+            clientVersion: 'x',
+          }),
+        );
+
+        await expect(
+          uc.verify(token, INPUT.password, REQ),
+        ).rejects.toMatchObject({ status: 409, message: REGISTRATION_IN_USE });
+        expect(pending.rows).toHaveLength(0);
+      });
+
+      it('P2002 con el pendiente ya consumido por otro uso -> 404 de enlace usado', async () => {
+        const { pending, uc, token } = await pendingWithToken();
+        createClinic.mockImplementation(() => {
+          pending.rows.splice(0, 1);
+          return Promise.reject(
+            new Prisma.PrismaClientKnownRequestError('dup', {
+              code: 'P2002',
+              clientVersion: 'x',
+            }),
+          );
+        });
+
+        await expect(uc.verify(token, INPUT.password, REQ)).rejects.toThrow(
+          REGISTRATION_LINK_INVALID,
+        );
+      });
+
+      it('contraseña errónea con el subdominio tomado -> 404 genérico y el pendiente NO se toca', async () => {
+        const { repo, pending, uc, token } = await pendingWithToken();
+        repo.findTenantBySubdomain = () => Promise.resolve({ id: 't9' });
+
+        await expect(uc.verify(token, 'otra-clave', REQ)).rejects.toThrow(
+          REGISTRATION_LINK_INVALID,
+        );
+        expect(pending.rows).toHaveLength(1);
+      });
     });
   });
 

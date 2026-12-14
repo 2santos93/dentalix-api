@@ -25,7 +25,7 @@ import { purgeTenantsBySubdomain } from './support/tenant-purge';
 import { deferred, waitFor } from './support/wait-for';
 
 /**
- * DX-195 (TST-023): caminos de fallo de la confirmación del registro (DX-144,
+ * DX-195 (TST-023), DX-195-bis: caminos de fallo de la confirmación del registro (DX-144,
  * DX-149-bis) por HTTP, con la app entera:
  * - otra clínica toma el subdominio entre la petición y la confirmación;
  * - dos confirmaciones simultáneas del mismo enlace.
@@ -157,13 +157,27 @@ describe('DX-195 · confirmación del registro: subdominio tomado y doble uso (e
         where: { user: { email: late.email } },
       }),
     ).toBe(0);
-    // El pendiente NO se consume (DX-149-bis): sigue hasta caducar o hasta que
-    // un registro nuevo del mismo email lo reemplace; reintentar el enlace da
-    // el mismo 409 (DB-034 / DX-149).
-    expect(await pendingWith(token)).toBe(1);
+    // DX-195-bis: el 409 es definitivo, así que consume el pendiente (ni email
+    // ni hash de la contraseña se quedan hasta la purga); reintentar el
+    // enlace da el 404 de enlace usado.
+    expect(await pendingWith(token)).toBe(0);
+    expect(
+      await raw.pendingRegistration.count({ where: { email: late.email } }),
+    ).toBe(0);
     const again = await confirm(token);
-    expect(again.status).toBe(409);
+    expect(again.status).toBe(404);
+    expect((again.body as { message: string }).message).toBe(
+      REGISTRATION_LINK_INVALID,
+    );
     expect(await raw.user.count({ where: { email: late.email } })).toBe(0);
+
+    // Y puede volver a registrarse en el acto con otro subdominio, sin
+    // esperar al enfriamiento (DX-144): el pendiente viejo ya no lo bloquea.
+    const other = newSubdomain('otro');
+    const { token: retry } = await requestLink({ ...late, subdomain: other });
+    const created = await confirm(retry);
+    expect(created.status).toBe(201);
+    expect(await raw.tenant.count({ where: { subdomain: other } })).toBe(1);
   });
 
   it('dos confirmaciones simultáneas del mismo enlace: una clínica, un 201 y un 404 REGISTRATION_LINK_INVALID', async () => {
