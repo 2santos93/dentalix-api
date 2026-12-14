@@ -27,6 +27,11 @@ export interface DentalCatalogItem {
   /** DX-566: días hábiles de la sede tras el procedimiento (1–30). */
   postOpCheckAfterDays: number;
   /**
+   * DX-283-bis: duración del procedimiento en minutos (múltiplo de 5, 5–480);
+   * null = sin duración. «Agendar visita» suma la de los ítems de la visita.
+   */
+  durationMinutes: number | null;
+  /**
    * DX-560: «Descripción para el paciente» por idioma, como lista ordenada
    * (español primero y luego alfabético). Vacía = sin descripción: el
    * paciente lee el nombre del catálogo en su idioma.

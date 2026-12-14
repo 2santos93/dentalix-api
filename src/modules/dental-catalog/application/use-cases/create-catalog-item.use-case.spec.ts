@@ -1,6 +1,10 @@
 import { BadRequestException } from '@nestjs/common';
 import { CatalogKind } from '@prisma/client';
-import { CreateCatalogItemUseCase } from './create-catalog-item.use-case';
+import {
+  catalogDurationError,
+  CATALOG_DURATION_MESSAGE,
+  CreateCatalogItemUseCase,
+} from './create-catalog-item.use-case';
 import { DentalCatalogItem } from '../../domain/entities/dental-catalog-item.entity';
 import {
   CreateDentalCatalogItemRepoInput,
@@ -27,6 +31,7 @@ function fakeItemFrom(
     allowDiscount: input.allowDiscount ?? true,
     requiresPostOpCheck: input.requiresPostOpCheck ?? false,
     postOpCheckAfterDays: input.postOpCheckAfterDays ?? 1,
+    durationMinutes: input.durationMinutes ?? null,
     active: input.active ?? true,
     clinicalNoteTemplateId: input.clinicalNoteTemplateId ?? null,
     suggestedClinicalNoteTemplateId: input.clinicalNoteTemplateId ?? null,
@@ -416,5 +421,63 @@ describe('CreateCatalogItemUseCase · descripción para el paciente (DX-560)', (
     });
     await new CreateCatalogItemUseCase(repo, noTemplates).execute(base);
     expect(inputs[0].patientDescription).toBeUndefined();
+  });
+});
+
+describe('catalogDurationError (DX-283-bis)', () => {
+  it.each([null, undefined, 5, 30, 45, 480])('%p es válida', (minutes) => {
+    expect(catalogDurationError(minutes)).toBeNull();
+  });
+
+  it.each([0, 4, 7, 485, 500, 30.5, -5])('%p no es válida', (minutes) => {
+    expect(catalogDurationError(minutes)).toBe(CATALOG_DURATION_MESSAGE);
+  });
+
+  it('el mensaje dice el rango en español', () => {
+    expect(CATALOG_DURATION_MESSAGE).toBe(
+      'La duración debe ser un múltiplo de 5 entre 5 y 480 minutos.',
+    );
+  });
+});
+
+describe('CreateCatalogItemUseCase · duración (DX-283-bis)', () => {
+  const procedure = {
+    code: 'END-001',
+    kind: CatalogKind.PROCEDURE,
+    labelEs: 'Endodoncia molar',
+    color: '#00FF00',
+  };
+
+  function capture() {
+    const captured: CreateDentalCatalogItemRepoInput[] = [];
+    const repo = makeRepo({
+      create: (input) => {
+        captured.push(input);
+        return Promise.resolve(fakeItemFrom('c9', input));
+      },
+    });
+    return { uc: new CreateCatalogItemUseCase(repo, noTemplates), captured };
+  }
+
+  it('con duración, llega al repositorio y vuelve', async () => {
+    const { uc, captured } = capture();
+    const result = await uc.execute({ ...procedure, durationMinutes: 90 });
+    expect(captured[0].durationMinutes).toBe(90);
+    expect(result.durationMinutes).toBe(90);
+  });
+
+  it('sin duración, null', async () => {
+    const { uc, captured } = capture();
+    const result = await uc.execute(procedure);
+    expect(captured[0].durationMinutes).toBeNull();
+    expect(result.durationMinutes).toBeNull();
+  });
+
+  it.each([3, 7, 485])('fuera de rango (%p): 400 y no se crea', async (m) => {
+    const { uc, captured } = capture();
+    await expect(
+      uc.execute({ ...procedure, durationMinutes: m }),
+    ).rejects.toThrow(new BadRequestException(CATALOG_DURATION_MESSAGE));
+    expect(captured).toHaveLength(0);
   });
 });

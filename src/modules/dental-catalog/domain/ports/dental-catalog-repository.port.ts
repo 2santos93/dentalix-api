@@ -15,6 +15,8 @@ export interface CreateDentalCatalogItemRepoInput {
   requiresPostOpCheck?: boolean;
   /** DX-566: 1–30 días hábiles. */
   postOpCheckAfterDays?: number;
+  /** DX-283-bis: minutos (múltiplo de 5, 5–480); null o sin el campo = sin duración. */
+  durationMinutes?: number | null;
   /** DX-560: el mapa ya validado (idioma → texto); sin él, '{}'. */
   patientDescription?: Record<string, string>;
   active?: boolean;
@@ -36,6 +38,8 @@ export interface UpdateDentalCatalogItemRepoInput {
   requiresPostOpCheck?: boolean;
   /** DX-566: 1–30 días hábiles. */
   postOpCheckAfterDays?: number;
+  /** DX-283-bis: minutos (múltiplo de 5, 5–480); null o sin el campo = sin duración. */
+  durationMinutes?: number | null;
   /** DX-560: el mapa ENTERO ya validado; undefined = no cambia. */
   patientDescription?: Record<string, string>;
   active?: boolean;

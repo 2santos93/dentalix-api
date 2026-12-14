@@ -41,6 +41,7 @@ function mapToEntity(item: PrismaDentalCatalogItem): DentalCatalogItem {
     allowDiscount: item.allowDiscount,
     requiresPostOpCheck: item.requiresPostOpCheck,
     postOpCheckAfterDays: item.postOpCheckAfterDays,
+    durationMinutes: item.durationMinutes,
     patientDescription: patientDescriptionEntries(
       localizedTextMapFromJson(item.patientDescription),
     ),
@@ -81,6 +82,7 @@ export class PrismaDentalCatalogRepository implements DentalCatalogRepository {
           allowDiscount: input.allowDiscount,
           requiresPostOpCheck: input.requiresPostOpCheck,
           postOpCheckAfterDays: input.postOpCheckAfterDays,
+          durationMinutes: input.durationMinutes ?? null,
           patientDescription: input.patientDescription ?? {},
           active: input.active,
           clinicalNoteTemplateId: input.clinicalNoteTemplateId,

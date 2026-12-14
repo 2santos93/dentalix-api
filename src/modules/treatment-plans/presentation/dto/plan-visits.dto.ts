@@ -77,6 +77,13 @@ export class PlanVisitItemDetailDto {
   @ApiProperty() toothNumber!: string;
   @ApiProperty({ enum: ToothSurface, isArray: true }) surfaces!: ToothSurface[];
   @ApiProperty() procedureName!: string;
+  @ApiProperty({
+    type: 'integer',
+    nullable: true,
+    description:
+      'DX-283-bis: duración del procedimiento del catálogo en minutos; null = sin duración.',
+  })
+  durationMinutes!: number | null;
 }
 export class PlanVisitSummaryDto {
   @ApiProperty() number!: number;
