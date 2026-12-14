@@ -48,6 +48,11 @@ interface LinkBody {
   url: string;
   expiresAt: string;
   whatsappPhone: string | null;
+  whatsappRecipient: {
+    recipientKind: 'PATIENT' | 'RESPONSIBLE';
+    name: string | null;
+    missing: 'NO_MOBILE' | 'RESPONSIBLE_NO_MOBILE' | null;
+  } | null;
   whatsappText: string | null;
   appointment: Record<string, unknown>;
 }
@@ -242,6 +247,12 @@ describe('Confirmación de cita por enlace (e2e)', () => {
       expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
       expect(body.expiresAt).toBe(appt.start);
       expect(body.whatsappPhone).toBe('584145550101');
+      // DX-565-quater: un adulto sin responsable, a su propio teléfono.
+      expect(body.whatsappRecipient).toEqual({
+        recipientKind: 'PATIENT',
+        name: 'Ana',
+        missing: null,
+      });
       expect(body.appointment).toEqual({
         patientFirstName: 'Ana',
         start: appt.start,
@@ -1264,6 +1275,174 @@ describe('Confirmación de cita por enlace (e2e)', () => {
       };
       expect(body.status).toBe('RESPONDED');
       expect(body.preVisitInstructions).toEqual([]);
+    });
+  });
+
+  describe('DX-565-quater: el wa.me va al responsable de avisos (la regla de DX-126-ter)', () => {
+    const MOM_MOBILE = '+584241112233';
+    const MINOR_MOBILE = '+584141110011';
+    const GUARDIAN_TEMPLATE =
+      '/api/v1/message-templates/appointment-confirmation-guardian/WHATSAPP/es';
+    const BASE_TEMPLATE =
+      '/api/v1/message-templates/appointment-confirmation/WHATSAPP/es';
+    let docs = 0;
+
+    async function createMinor(firstName: string, phone: string | null) {
+      docs += 1;
+      const res = await request(server)
+        .post('/api/v1/patients')
+        .set('X-Tenant-Host', clinicA.host)
+        .set('Authorization', `Bearer ${clinicA.accessToken}`)
+        .send({
+          firstName,
+          lastName: 'Rojas',
+          docType: 'NATIONAL_ID',
+          docNumber: `565400${docs}`,
+          sex: Sex.F,
+          birthDate: '2016-04-10',
+          ...(phone ? { phone } : {}),
+        })
+        .expect(201);
+      return (res.body as { id: string }).id;
+    }
+
+    async function addResponsible(
+      patientId: string,
+      body: Record<string, unknown>,
+    ) {
+      await request(server)
+        .post(`/api/v1/patients/${patientId}/responsible-parties`)
+        .set('X-Tenant-Host', clinicA.host)
+        .set('Authorization', `Bearer ${clinicA.accessToken}`)
+        .send({ relationship: 'MOTHER', isPayer: true, ...body })
+        .expect(201);
+    }
+
+    const putTemplate = (path: string, body: string) =>
+      request(server)
+        .put(path)
+        .set('X-Tenant-Host', clinicA.host)
+        .set('Authorization', `Bearer ${clinicA.accessToken}`)
+        .send({ body })
+        .expect(200);
+
+    const dayOf = (body: LinkBody) =>
+      sedeDayAndTime(
+        new Date((body.appointment as { start: string }).start),
+        'America/Caracas',
+        regionalFormat({ locale: 'es-VE', hourCycle: 'h23' }),
+      );
+
+    afterEach(async () => {
+      await raw.messageTemplate.deleteMany({
+        where: { tenantId: clinicA.tenantId },
+      });
+    });
+
+    it('2. menor con responsable de avisos con móvil: el wa.me abre el móvil del responsable, con el texto de siempre (byte a byte) o la variante de la clínica', async () => {
+      const minor = await createMinor('Sofía', MINOR_MOBILE);
+      await addResponsible(minor, {
+        fullName: 'María González',
+        phone: MOM_MOBILE,
+      });
+      const appt = await createAppointment(clinicA, minor);
+      const { body } = await newLink(clinicA, appt.id);
+      expect(body.whatsappPhone).toBe(MOM_MOBILE.slice(1));
+      expect(body.whatsappRecipient).toEqual({
+        recipientKind: 'RESPONSIBLE',
+        name: 'María',
+        missing: null,
+      });
+      const { day, time } = dayOf(body);
+      const a = body.appointment as { locationName: string };
+      expect(body.whatsappText).toBe(
+        `Hola Sofía, te recordamos tu cita del ${day} a las ${time} con Dra. Dueña en ${a.locationName}. ` +
+          `Confírmala, cancélala o pide que te llamemos aquí: ${body.url}`,
+      );
+
+      // El texto del paciente no le llega al responsable; el suyo, sí.
+      await putTemplate(BASE_TEMPLATE, '{paciente}, tu cita: {enlace}');
+      const withBase = (await newLink(clinicA, appt.id)).body;
+      expect(withBase.whatsappText).toMatch(/^Hola Sofía, te recordamos/);
+      const adult = (
+        await newLink(clinicA, (await createAppointment(clinicA, patientA)).id)
+      ).body;
+      expect(adult.whatsappText).toBe(`Ana, tu cita: ${adult.url}`);
+
+      await putTemplate(
+        GUARDIAN_TEMPLATE,
+        'Hola {responsable}, la cita de {paciente} es el {fecha}: {enlace}',
+      );
+      const custom = (await newLink(clinicA, appt.id)).body;
+      expect(custom.whatsappText).toBe(
+        `Hola María, la cita de Sofía es el ${day}: ${custom.url}`,
+      );
+
+      // Un texto guardado que ya no vale (sin {enlace}): sale el de siempre.
+      await raw.messageTemplate.updateMany({
+        where: {
+          tenantId: clinicA.tenantId,
+          key: 'appointment-confirmation-guardian',
+        },
+        data: { body: 'Hola {responsable}' },
+      });
+      const fallback = (await newLink(clinicA, appt.id)).body;
+      expect(fallback.whatsappText).toMatch(/^Hola Sofía, te recordamos/);
+      expect(fallback.whatsappText).toContain(fallback.url);
+    });
+
+    it('3. menor con responsable sin móvil: se emite el enlace pero no el wa.me (RESPONSIBLE_NO_MOBILE), nunca al móvil del menor', async () => {
+      const minor = await createMinor('Mateo', MINOR_MOBILE);
+      await addResponsible(minor, {
+        fullName: 'Carmen Díaz',
+        email: 'carmen@example.com',
+      });
+      const appt = await createAppointment(clinicA, minor);
+      const { body, token } = await newLink(clinicA, appt.id);
+      expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+      expect(body.whatsappPhone).toBeNull();
+      expect(body.whatsappRecipient).toEqual({
+        recipientKind: 'RESPONSIBLE',
+        name: 'Carmen',
+        missing: 'RESPONSIBLE_NO_MOBILE',
+      });
+      expect(JSON.stringify(body)).not.toContain(MINOR_MOBILE.slice(1));
+    });
+
+    it('4. menor sin responsable: el teléfono de su ficha, como el recordatorio', async () => {
+      const minor = await createMinor('Luis', MINOR_MOBILE);
+      const appt = await createAppointment(clinicA, minor);
+      const { body } = await newLink(clinicA, appt.id);
+      expect(body.whatsappPhone).toBe(MINOR_MOBILE.slice(1));
+      expect(body.whatsappRecipient).toEqual({
+        recipientKind: 'PATIENT',
+        name: 'Luis',
+        missing: null,
+      });
+      expect(body.whatsappText).toMatch(/^Hola Luis, te recordamos/);
+
+      const noPhone = await createMinor('Elena', null);
+      const other = await newLink(
+        clinicA,
+        (await createAppointment(clinicA, noPhone)).id,
+      );
+      expect(other.body.whatsappPhone).toBeNull();
+      expect(other.body.whatsappRecipient).toEqual({
+        recipientKind: 'PATIENT',
+        name: 'Elena',
+        missing: 'NO_MOBILE',
+      });
+    });
+
+    it('aislamiento: la variante de A no sale en B', async () => {
+      await putTemplate(
+        GUARDIAN_TEMPLATE,
+        'Hola {responsable}, la cita de {paciente}: {enlace}',
+      );
+      const apptB = await createAppointment(clinicB, patientB);
+      expect((await newLink(clinicB, apptB.id)).body.whatsappText).toMatch(
+        /^Hola Ana, te recordamos/,
+      );
     });
   });
 

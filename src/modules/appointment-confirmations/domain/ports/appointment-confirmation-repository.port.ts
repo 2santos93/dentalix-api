@@ -7,6 +7,7 @@ import {
   AppointmentConfirmation,
   ClinicBranding,
   ConfirmationAppointment,
+  ConfirmationWhatsappNotice,
 } from '../entities/appointment-confirmation.entity';
 import type { LinkCancellationPolicy } from '../link-cancellation-policy';
 import type {
@@ -99,6 +100,15 @@ export interface AppointmentConfirmationRepository {
   findAppointment(
     appointmentId: string,
   ): Promise<ConfirmationAppointment | null>;
+
+  /**
+   * DX-565-quater: los datos de la regla de destinatario del WhatsApp de una
+   * cita viva del tenant en contexto, o `null` (no existe / otra clínica /
+   * borrada).
+   */
+  findWhatsappNotice(
+    appointmentId: string,
+  ): Promise<ConfirmationWhatsappNotice | null>;
 
   /**
    * En una transacción: conserva o revoca los enlaces pendientes según

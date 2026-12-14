@@ -24,7 +24,15 @@ import {
   linkResponseBlock,
   type LinkCancellationPolicy,
 } from '../../domain/link-cancellation-policy';
-import { phoneRegionOrNull } from '../../../../shared/phone/phone-number';
+import {
+  parsePhone,
+  phoneRegionOrNull,
+} from '../../../../shared/phone/phone-number';
+import {
+  loadMajorityReview,
+  loadNoticeResponsibles,
+  loadTenantMajorityAge,
+} from '../../../patients/infrastructure/notices/notice-context';
 import { PrismaService } from '../../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../../shared/tenancy/tenant-context.service';
 import {
@@ -40,6 +48,7 @@ import {
   AppointmentConfirmation,
   ClinicBranding,
   ConfirmationAppointment,
+  ConfirmationWhatsappNotice,
 } from '../../domain/entities/appointment-confirmation.entity';
 import {
   membershipNameSelect,
@@ -210,6 +219,63 @@ export class PrismaAppointmentConfirmationRepository implements AppointmentConfi
         select: APPOINTMENT_SELECT,
       });
       return appointment ? this.toAppointment(tx, appointment) : null;
+    });
+  }
+
+  /**
+   * DX-565-quater: lo mismo que lee el envío por WhatsApp (`loadSendContext`):
+   * los responsables con su móvil y su baja de WhatsApp, la última revisión
+   * de la mayoría de edad y la mayoría de edad de la clínica.
+   */
+  async findWhatsappNotice(
+    appointmentId: string,
+  ): Promise<ConfirmationWhatsappNotice | null> {
+    const tenantId = this.tenantContext.requireTenantId();
+    return this.prisma.runWithTenant(async (tx) => {
+      const appointment = await tx.appointment.findFirst({
+        where: { id: appointmentId, deletedAt: null },
+        select: {
+          locationId: true,
+          patient: {
+            select: {
+              id: true,
+              firstName: true,
+              birthDate: true,
+              emergencyContactName: true,
+              phone: true,
+              phoneE164: true,
+            },
+          },
+          location: { select: { timeZone: true, defaultPhoneRegion: true } },
+        },
+      });
+      if (!appointment) return null;
+      const { patient } = appointment;
+      const [responsibles, majorityReview, majorityAge] = await Promise.all([
+        loadNoticeResponsibles(tx, patient.id, 'WHATSAPP'),
+        loadMajorityReview(tx, patient.id),
+        loadTenantMajorityAge(tx, tenantId),
+      ]);
+      const mobile = parsePhone(patient.phoneE164, null);
+      return {
+        locationId: appointment.locationId,
+        locationTimeZone: appointment.location.timeZone,
+        patientPhone: patient.phone,
+        locationPhoneRegion: phoneRegionOrNull(
+          appointment.location.defaultPhoneRegion,
+        ),
+        notice: {
+          patient: {
+            firstName: patient.firstName,
+            birthDate: patient.birthDate,
+            emergencyContactName: patient.emergencyContactName,
+            mobileE164: mobile?.mobile ? mobile.e164 : null,
+          },
+          responsibles,
+          majorityAge,
+          majorityReview,
+        },
+      };
     });
   }
 

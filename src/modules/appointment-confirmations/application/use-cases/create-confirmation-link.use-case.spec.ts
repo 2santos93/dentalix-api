@@ -47,7 +47,12 @@ describe('CreateConfirmationLinkUseCase', () => {
 
     const result = await uc.execute({ appointmentId: appointment.id });
 
-    expect(result.whatsappPhone).toBe('584145550101');
+    expect(await uc.whatsappRecipient(appointment.id)).toEqual({
+      recipientKind: 'PATIENT',
+      name: 'Ana',
+      phone: '584145550101',
+      missing: null,
+    });
     expect(result.appointment).toEqual({
       patientFirstName: 'Ana',
       start: appointment.start,
@@ -97,10 +102,14 @@ describe('CreateConfirmationLinkUseCase', () => {
     );
   });
 
-  it('whatsappPhone es null si el paciente no tiene un teléfono utilizable', async () => {
+  it('sin un teléfono utilizable no hay wa.me (NO_MOBILE)', async () => {
     const appointment = repo.addAppointment({ patientPhone: null });
-    const result = await uc.execute({ appointmentId: appointment.id });
-    expect(result.whatsappPhone).toBeNull();
+    expect(await uc.whatsappRecipient(appointment.id)).toEqual({
+      recipientKind: 'PATIENT',
+      name: 'Ana',
+      phone: null,
+      missing: 'NO_MOBILE',
+    });
   });
 
   it("a number without + is read with the appointment's location region", async () => {
@@ -108,20 +117,16 @@ describe('CreateConfirmationLinkUseCase', () => {
       patientPhone: '0412-1234567',
       locationPhoneRegion: 'VE',
     });
-    expect(
-      (await uc.execute({ appointmentId: withRegion.id })).whatsappPhone,
-    ).toBe('584121234567');
+    expect((await uc.whatsappRecipient(withRegion.id))?.phone).toBe(
+      '584121234567',
+    );
     const withoutRegion = repo.addAppointment({ patientPhone: '0412-1234567' });
-    expect(
-      (await uc.execute({ appointmentId: withoutRegion.id })).whatsappPhone,
-    ).toBeNull();
+    expect((await uc.whatsappRecipient(withoutRegion.id))?.phone).toBeNull();
     const ambiguous = repo.addAppointment({
       patientPhone: '0058 412 1234567',
       locationPhoneRegion: 'TH',
     });
-    expect(
-      (await uc.execute({ appointmentId: ambiguous.id })).whatsappPhone,
-    ).toBeNull();
+    expect((await uc.whatsappRecipient(ambiguous.id))?.phone).toBeNull();
   });
 
   it('emitir otro enlace revoca el anterior (solo vale el último)', async () => {

@@ -97,6 +97,98 @@ describe('DX-565: textos de wa.me en la API', () => {
       }
     });
 
+    it('DX-565-quater: la variante del responsable da por defecto el texto de siempre, byte a byte, en los dos idiomas', () => {
+      const cases = [
+        confirmation(),
+        confirmation({ patientFirstName: null }),
+        confirmation({ providerName: null, locationAddress: null }),
+        confirmation({
+          providerName: 'Dr. Luis R.',
+          clinicName: 'Odontología C.A.',
+        }),
+        confirmation({ anamnesisUrl: 'https://demo.dentalix.app/anamnesis/x' }),
+        confirmation({ anamnesisPending: true }),
+        confirmation({
+          preVisitInstructions: { es: 'Ven en ayunas.', en: 'Come fasting.' },
+        }),
+        confirmation(sedeDayAndTime(START, ZONE, FMT_24)),
+      ];
+      for (const language of ['es', 'en'] as const) {
+        const variant = defaultMessageText(
+          'appointment-confirmation-guardian',
+          'WHATSAPP',
+          language,
+        );
+        expect(variant).toEqual(
+          defaultMessageText('appointment-confirmation', 'WHATSAPP', language),
+        );
+        for (const c of cases) {
+          for (const guardian of [
+            { firstName: 'Carlos' },
+            { firstName: null },
+          ]) {
+            const input = { ...c, patientLanguage: language, guardian };
+            expect(confirmationWhatsAppText(input, variant)).toBe(
+              confirmationWhatsAppText({ ...input, guardian: null }, null),
+            );
+          }
+        }
+      }
+    });
+
+    it('DX-565-quater: al responsable, la variante con {responsable} y {paciente} = el menor', () => {
+      const text = confirmationWhatsAppText(
+        confirmation({
+          patientFirstName: 'Sofía',
+          guardian: { firstName: 'Carlos' },
+        }),
+        {
+          subject: null,
+          body: 'Hola {responsable}, la cita de {paciente} es el {fecha}. {enlace}',
+        },
+      );
+      expect(text).toBe(
+        'Hola Carlos, la cita de Sofía es el martes, 20 de octubre. https://demo.dentalix.app/confirmar/tok',
+      );
+      // Sin nombre del responsable, el tramo opcional se cae.
+      expect(
+        confirmationWhatsAppText(
+          confirmation({
+            patientFirstName: 'Sofía',
+            guardian: { firstName: null },
+          }),
+          {
+            subject: null,
+            body: 'Hola[ {responsable}], cita de {paciente}: {enlace}',
+          },
+        ),
+      ).toBe('Hola, cita de Sofía: https://demo.dentalix.app/confirmar/tok');
+    });
+
+    it('DX-565-quater: un texto de la variante que no vale (variable ajena, sin enlace) sale como el de siempre', () => {
+      const input = confirmation({ guardian: { firstName: 'Carlos' } });
+      const byDefault = confirmationWhatsAppText(
+        { ...input, guardian: null },
+        null,
+      );
+      expect(
+        confirmationWhatsAppText(input, {
+          subject: null,
+          body: 'Hola {responsable}',
+        }),
+      ).toBe(byDefault);
+      expect(
+        confirmationWhatsAppText(input, { subject: null, body: '   ' }),
+      ).toBe(byDefault);
+      // Al paciente, {responsable} no existe: el texto no vale y sale el de siempre.
+      expect(
+        confirmationWhatsAppText(
+          { ...input, guardian: null },
+          { subject: null, body: 'Hola {responsable} {enlace}' },
+        ),
+      ).toBe(byDefault);
+    });
+
     it('con plantilla: el cuerpo de la clínica y detrás, fijos, anamnesis e indicaciones', () => {
       const text = confirmationWhatsAppText(
         confirmation({

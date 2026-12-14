@@ -13,13 +13,16 @@ import {
   generateConfirmationToken,
   hashConfirmationToken,
 } from '../confirmation-token';
-import { whatsAppDigits } from '../../../../shared/phone/phone-number';
 import {
   PublicAppointmentView,
   toPublicAppointmentView,
 } from '../public-confirmation-view';
 import { TenantContextService } from '../../../../shared/tenancy/tenant-context.service';
 import type { AuditRequestContext } from '../../../audit/domain/audit-request-context';
+import {
+  confirmationWhatsappRecipient,
+  type ConfirmationWhatsappRecipient,
+} from '../confirmation-whatsapp-recipient';
 
 /** Solo una cita que todavía va a ocurrir tiene algo que confirmar. */
 const CONFIRMABLE: ReadonlySet<AppointmentStatus> = new Set([
@@ -43,8 +46,6 @@ export interface CreateConfirmationLinkResult {
   /** Texto plano del token: se entrega SOLO aquí, nunca se persiste. */
   token: string;
   expiresAt: Date;
-  /** Número E.164 sin `+` para `wa.me`, o `null` si no hay uno utilizable. */
-  whatsappPhone: string | null;
   /** Lo que el mensaje prellenado cuenta de la cita (sin nada clínico). */
   appointment: PublicAppointmentView;
   /**
@@ -68,6 +69,22 @@ export class CreateConfirmationLinkUseCase {
     private readonly repo: AppointmentConfirmationRepository,
     private readonly tenantContext: TenantContextService,
   ) {}
+
+  /**
+   * DX-565-quater: a qué móvil se abre el wa.me de la confirmación (la regla
+   * de DX-126-ter), leído ANTES de emitir: el controlador elige con él el
+   * texto (la variante del responsable). Una cita de una sede no permitida es
+   * 403, como al emitir; `null` si no existe (emitir dará el 404) o si la
+   * sede no tiene zona válida (no hay enlace).
+   */
+  async whatsappRecipient(
+    appointmentId: string,
+  ): Promise<ConfirmationWhatsappRecipient | null> {
+    const notice = await this.repo.findWhatsappNotice(appointmentId);
+    if (!notice) return null;
+    this.tenantContext.assertLocationAllowed(notice.locationId);
+    return confirmationWhatsappRecipient(notice, new Date());
+  }
 
   async execute(
     input: CreateConfirmationLinkInput,
@@ -110,11 +127,6 @@ export class CreateConfirmationLinkUseCase {
     return {
       token,
       expiresAt: appointment.start,
-      // Con la región de la sede de la cita, nunca el país del paciente (P1).
-      whatsappPhone: whatsAppDigits(
-        appointment.patientPhone,
-        appointment.locationPhoneRegion,
-      ),
       appointment: toPublicAppointmentView(appointment),
       patientLanguage: appointment.patientPreferredLanguage,
       preVisitInstructions: localizedTextEntries(

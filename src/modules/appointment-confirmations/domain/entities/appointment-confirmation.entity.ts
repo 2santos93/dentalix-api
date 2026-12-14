@@ -1,4 +1,5 @@
 import type { HourCycle } from '../../../../shared/format/regional-format';
+import type { MobileNoticeRecipientInput } from '../../../patients/domain/communication/notice-recipient';
 import {
   AppointmentConfirmationResponse,
   AppointmentStatus,
@@ -76,4 +77,20 @@ export interface ClinicBranding {
   name: string;
   primaryColor: string;
   logoUrl: string | null;
+}
+
+/**
+ * DX-565-quater: lo que la regla de destinatario del WhatsApp (DX-126-ter /
+ * DX-203, `whatsappReplyContact`) necesita para decidir a qué móvil se abre
+ * el wa.me de la confirmación: el paciente, sus responsables con su móvil y
+ * su baja de WhatsApp, la mayoría de edad y la zona de la sede.
+ */
+export interface ConfirmationWhatsappNotice {
+  locationId: string;
+  /** Zona de la sede (el día civil con el que se cuenta la edad). */
+  locationTimeZone: string | null;
+  /** Teléfono del paciente tal como está en la ficha (el wa.me de siempre). */
+  patientPhone: string | null;
+  locationPhoneRegion: string | null;
+  notice: Omit<MobileNoticeRecipientInput, 'today' | 'timeZone' | 'automatic'>;
 }

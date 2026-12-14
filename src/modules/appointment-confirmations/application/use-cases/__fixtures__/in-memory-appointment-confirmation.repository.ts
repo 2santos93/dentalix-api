@@ -13,7 +13,9 @@ import {
   AppointmentConfirmation,
   ClinicBranding,
   ConfirmationAppointment,
+  ConfirmationWhatsappNotice,
 } from '../../../domain/entities/appointment-confirmation.entity';
+import { parsePhone } from '../../../../../shared/phone/phone-number';
 import {
   isLateLinkCancellation,
   linkResponseBlock,
@@ -93,6 +95,41 @@ export class InMemoryAppointmentConfirmationRepository implements AppointmentCon
     };
     this.appointments.set(appointment.id, appointment);
     return appointment;
+  }
+
+  /**
+   * DX-565-quater: lo que la regla de destinatario del WhatsApp lee de cada
+   * cita, por id. Sin entrada: un adulto sin responsables cuyo móvil es su
+   * teléfono.
+   */
+  readonly whatsappNotices = new Map<
+    string,
+    Partial<ConfirmationWhatsappNotice['notice']>
+  >();
+
+  findWhatsappNotice(id: string): Promise<ConfirmationWhatsappNotice | null> {
+    const a = this.appointments.get(id);
+    if (!a) return Promise.resolve(null);
+    const phone = parsePhone(a.patientPhone, null);
+    const notice = this.whatsappNotices.get(id) ?? {};
+    return Promise.resolve({
+      locationId: a.locationId,
+      locationTimeZone: a.locationTimeZone,
+      patientPhone: a.patientPhone,
+      locationPhoneRegion: a.locationPhoneRegion,
+      notice: {
+        patient: {
+          firstName: a.patientFirstName ?? '',
+          birthDate: null,
+          emergencyContactName: null,
+          mobileE164: phone?.mobile ? phone.e164 : null,
+        },
+        responsibles: [],
+        majorityAge: 18,
+        majorityReview: null,
+        ...notice,
+      },
+    });
   }
 
   findAppointment(id: string): Promise<ConfirmationAppointment | null> {
