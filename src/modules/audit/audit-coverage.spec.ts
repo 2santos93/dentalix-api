@@ -86,6 +86,7 @@ import { ChairOccupancyController } from '../reports/presentation/chair-occupanc
 import { ClosingQueueController } from '../closing-queue/presentation/closing-queue.controller';
 import { PostOpChecksController } from '../post-op-checks/presentation/post-op-checks.controller';
 import { LeadsController } from '../leads/presentation/leads.controller';
+import { StaffTasksController } from '../staff-tasks/presentation/staff-tasks.controller';
 import { LeadReasonsController } from '../leads/presentation/lead-reasons.controller';
 import { ContingencyAgendaController } from '../contingency-agenda/presentation/contingency-agenda.controller';
 import { CollectionsController } from '../collections/presentation/collections.controller';
@@ -1849,6 +1850,21 @@ const EXPECTED: Record<string, AuditOptions> = {
     resource: 'LEAD',
     reason: 'LEAD_REASON_REMOVED',
   },
+  // DX-201: la bandeja de tareas y su detalle llevan títulos y nombres de
+  // pacientes; el contador, los iconos de la agenda (ids y números) y los
+  // responsables posibles, no.
+  'GET /tasks': {
+    action: 'VIEW',
+    resource: 'STAFF_TASK',
+    reason: 'STAFF_TASK_LIST',
+  },
+  'GET /tasks/:id': {
+    action: 'VIEW',
+    resource: 'STAFF_TASK',
+    resourceId: { param: 'id' },
+    patient: { response: 'patientId' },
+    reason: 'STAFF_TASK_VIEWED',
+  },
   // DX-566: la lista de llamadas de control postoperatorio lleva el nombre y
   // el teléfono de cada paciente; el contador, no.
   'GET /post-op-checks': {
@@ -2323,6 +2339,15 @@ const AUDITED_IN_USE_CASE: Record<string, string> = {
   // el texto) y conversión (CREATE PATIENT + UPDATE LEAD, LEAD_CONVERTED o
   // LEAD_LINKED), en la transacción de cada escritura; nunca el nombre, el
   // teléfono ni las notas.
+  // DX-201: tareas. Alta (CREATE STAFF_TASK), edición (UPDATE con los
+  // nombres de campo), nota (UPDATE sin el texto), cierre y reapertura
+  // (UPDATE con el estado antes y después), en la transacción de cada
+  // escritura; nunca el título ni las notas.
+  'POST /tasks': 'staff-tasks.int-spec.ts y staff-tasks.e2e-spec.ts',
+  'PATCH /tasks/:id': 'staff-tasks.e2e-spec.ts',
+  'POST /tasks/:id/notes': 'staff-tasks.int-spec.ts y staff-tasks.e2e-spec.ts',
+  'POST /tasks/:id/done': 'staff-tasks.int-spec.ts y staff-tasks.e2e-spec.ts',
+  'POST /tasks/:id/reopen': 'staff-tasks.int-spec.ts y staff-tasks.e2e-spec.ts',
   'POST /leads': 'leads.int-spec.ts y leads.e2e-spec.ts',
   'PATCH /leads/:id': 'leads.e2e-spec.ts',
   'POST /leads/:id/stage': 'leads.int-spec.ts y leads.e2e-spec.ts',
@@ -2939,6 +2964,7 @@ const KNOWN_UNAUDITED: Record<string, string> = {
 };
 
 const CONTROLLERS: Type[] = [
+  StaffTasksController,
   AcquisitionController,
   RetentionController,
   TimingController,

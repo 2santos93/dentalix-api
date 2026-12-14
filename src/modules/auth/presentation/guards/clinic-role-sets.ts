@@ -696,6 +696,16 @@ export const LEAD_ROLES: ClinicRole[] = [
 // Ajustes de prospectos (retención) y motivos propios: solo ADMIN.
 export const LEAD_ADMIN_ROLES: ClinicRole[] = [ClinicRole.ADMIN];
 
+// Tareas internas (DX-201): los cuatro roles se pasan encargos (recepción al
+// doctor y al revés); cada uno ve las de sus sedes y, si son de un paciente,
+// solo con el paciente vivo (la regla de la ficha).
+export const STAFF_TASK_ROLES: ClinicRole[] = [
+  ClinicRole.DENTIST,
+  ClinicRole.ASSISTANT,
+  ClinicRole.RECEPTION,
+  ClinicRole.ADMIN,
+];
+
 // «¿Cómo nos conoció?» (DX-172). El catálogo lo lee quien da de alta o edita
 // pacientes (PATIENT_ROLES); lo cambia solo gestión. El informe de captación
 // (pacientes nuevos y lo cobrado por fuente): ADMIN, o quien tenga

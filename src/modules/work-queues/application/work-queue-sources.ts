@@ -13,6 +13,7 @@ import { CountPaymentReportsUseCase } from '../../payment-links/application/use-
 import type { WorkQueueSources } from './work-queues-summary.use-case';
 import { PostOpChecksUseCases } from '../../post-op-checks/application/post-op-checks.use-cases';
 import { LeadsUseCases } from '../../leads/application/leads.use-cases';
+import { StaffTasksUseCases } from '../../staff-tasks/application/staff-tasks.use-cases';
 
 /** Lo exigible ya vencido de una moneda: la deuda menos las cuotas que aún no vencen. */
 export function overdueOf(buckets: {
@@ -42,6 +43,7 @@ export function workQueueSources(deps: {
   paymentReports: CountPaymentReportsUseCase;
   postOpChecks: PostOpChecksUseCases;
   leads: LeadsUseCases;
+  staffTasks: StaffTasksUseCases;
   anamnesis: CountAnamnesisInboxUseCase;
   followUp: ListPendingFollowUpUseCase;
   visits: PlanVisitsService;
@@ -53,6 +55,16 @@ export function workQueueSources(deps: {
 }): WorkQueueSources {
   const { tenantContext } = deps;
   return {
+    // GET /tasks/count (DX-201): mis abiertas (a mí o a mi rol), con la sede
+    // de la cabecera o las permitidas.
+    STAFF_TASKS: async (actor) => ({
+      count: (
+        await deps.staffTasks.countMine(
+          {},
+          { userId: actor.userId, role: actor.role },
+        )
+      ).open,
+    }),
     // GET /closing-queue/count (ClosingQueueController.query + count).
     CLOSING_QUEUE: async (actor) => {
       const active = tenantContext.getLocationId();

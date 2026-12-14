@@ -9,6 +9,8 @@ import { ClinicRole } from '@prisma/client';
  * llama, luego el material).
  */
 export const WORK_QUEUE_KEYS = [
+  // DX-201: mis tareas internas abiertas (a mí o a mi rol).
+  'STAFF_TASKS',
   'CLOSING_QUEUE',
   // DX-569: pagos que reportaron los pacientes por enlace, por confirmar.
   'PAYMENT_REPORTS',
@@ -36,6 +38,13 @@ export type WorkQueueKey = (typeof WORK_QUEUE_KEYS)[number];
  * bloque «Pendientes» de Inicio (`inicio-roles.ts` en la web).
  */
 export const WORK_QUEUE_ROLES: Record<WorkQueueKey, readonly ClinicRole[]> = {
+  // GET /tasks/count — STAFF_TASK_ROLES (DX-201): cada uno, las suyas.
+  STAFF_TASKS: [
+    ClinicRole.ADMIN,
+    ClinicRole.DENTIST,
+    ClinicRole.ASSISTANT,
+    ClinicRole.RECEPTION,
+  ],
   // GET /closing-queue/count — CLOSING_QUEUE_ROLES.
   CLOSING_QUEUE: [ClinicRole.ADMIN, ClinicRole.DENTIST, ClinicRole.RECEPTION],
   // GET /payment-reports/count — PAYMENT_ROLES (DX-569).

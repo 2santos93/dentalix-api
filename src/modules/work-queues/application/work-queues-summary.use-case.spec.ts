@@ -10,6 +10,7 @@ import {
   PAYMENT_ROLES,
   POST_OP_CHECK_LIST_ROLES,
   LEAD_ROLES,
+  STAFF_TASK_ROLES,
   RECALL_LIST_ROLES,
   RECEIVABLES_ROLES,
   TREATMENT_PLAN_FOLLOW_UP_ROLES,
@@ -63,6 +64,7 @@ describe('WORK_QUEUE_ROLES (DX-503)', () => {
   // Nunca amplía el @Roles del endpoint de la lista: quien no puede abrirla no
   // la cuenta.
   const ENDPOINT_ROLES: Record<WorkQueueKey, readonly ClinicRole[]> = {
+    STAFF_TASKS: STAFF_TASK_ROLES,
     CLOSING_QUEUE: CLOSING_QUEUE_ROLES,
     PAYMENT_REPORTS: PAYMENT_ROLES,
     ANAMNESIS_REVIEW: CLINICAL_ROLES,
@@ -85,11 +87,13 @@ describe('WORK_QUEUE_ROLES (DX-503)', () => {
   it('reparte las listas por rol, en el orden de la bandeja', () => {
     expect(workQueuesFor(ClinicRole.ADMIN)).toEqual([...WORK_QUEUE_KEYS]);
     expect(workQueuesFor(ClinicRole.DENTIST)).toEqual([
+      'STAFF_TASKS',
       'CLOSING_QUEUE',
       'ANAMNESIS_REVIEW',
       'POST_OP_CHECKS',
     ]);
     expect(workQueuesFor(ClinicRole.RECEPTION)).toEqual([
+      'STAFF_TASKS',
       'CLOSING_QUEUE',
       'PAYMENT_REPORTS',
       'POST_OP_CHECKS',
@@ -101,6 +105,7 @@ describe('WORK_QUEUE_ROLES (DX-503)', () => {
       'RECEIVABLES',
     ]);
     expect(workQueuesFor(ClinicRole.ASSISTANT)).toEqual([
+      'STAFF_TASKS',
       'ANAMNESIS_REVIEW',
       'POST_OP_CHECKS',
       'LOW_STOCK',
@@ -149,15 +154,16 @@ describe('GetWorkQueuesSummaryUseCase (DX-503)', () => {
     });
     const result = await useCase(src).execute(actor(ClinicRole.RECEPTION));
     expect(result.items).toEqual([
-      { key: 'CLOSING_QUEUE', status: 'OK', count: 1 },
-      { key: 'PAYMENT_REPORTS', status: 'OK', count: 2 },
-      { key: 'POST_OP_CHECKS', status: 'OK', count: 4 },
-      { key: 'LEADS_UNCONTACTED', status: 'OK', count: 5 },
+      { key: 'STAFF_TASKS', status: 'OK', count: 1 },
+      { key: 'CLOSING_QUEUE', status: 'OK', count: 2 },
+      { key: 'PAYMENT_REPORTS', status: 'OK', count: 3 },
+      { key: 'POST_OP_CHECKS', status: 'OK', count: 5 },
+      { key: 'LEADS_UNCONTACTED', status: 'OK', count: 6 },
       { key: 'QUOTE_FOLLOW_UP', status: 'ERROR', count: null },
-      { key: 'ACCEPTED_UNSCHEDULED', status: 'OK', count: 7 },
-      { key: 'WAITLIST', status: 'OK', count: 8 },
-      { key: 'RECALL', status: 'OK', count: 9 },
-      { key: 'RECEIVABLES', status: 'OK', count: 10 },
+      { key: 'ACCEPTED_UNSCHEDULED', status: 'OK', count: 8 },
+      { key: 'WAITLIST', status: 'OK', count: 9 },
+      { key: 'RECALL', status: 'OK', count: 10 },
+      { key: 'RECEIVABLES', status: 'OK', count: 11 },
     ]);
   });
 

@@ -404,6 +404,21 @@ export const ID_INPUTS_COVERED_ELSEWHERE: Record<string, string> = {
   // lista sin filas de A, y 404 sin descarte».
   // DX-566: la sede de otra clínica en la lista de controles
   // postoperatorios y en su contador → 403 sin datos de A.
+  // DX-201: tareas. B manda la sede de A (403 sin datos de A), el usuario de
+  // A como responsable (400 «responsable no válido», o la lista sin filas de
+  // A), o el paciente o la cita de A (404) — staff-tasks.e2e-spec.ts.
+  'GET /tasks ?locationId': 'staff-tasks.e2e-spec.ts',
+  'GET /tasks ?assigneeUserId': 'staff-tasks.e2e-spec.ts',
+  'GET /tasks ?patientId': 'staff-tasks.e2e-spec.ts',
+  'GET /tasks ?appointmentId': 'staff-tasks.e2e-spec.ts',
+  'GET /tasks/count ?locationId': 'staff-tasks.e2e-spec.ts',
+  'GET /tasks/appointment-flags ?locationId': 'staff-tasks.e2e-spec.ts',
+  'GET /tasks/assignees ?locationId': 'staff-tasks.e2e-spec.ts',
+  'POST /tasks body.locationId': 'staff-tasks.e2e-spec.ts',
+  'POST /tasks body.assigneeUserId': 'staff-tasks.e2e-spec.ts',
+  'POST /tasks body.patientId': 'staff-tasks.e2e-spec.ts',
+  'POST /tasks body.appointmentId': 'staff-tasks.e2e-spec.ts',
+  'PATCH /tasks/:id body.assigneeUserId': 'staff-tasks.e2e-spec.ts',
   'GET /post-op-checks ?locationId': 'post-op-checks.e2e-spec.ts',
   // DX-556: prospectos. B manda la sede de A (403 sin datos de A), el
   // usuario de A como responsable (400 «responsable no válido», o la lista

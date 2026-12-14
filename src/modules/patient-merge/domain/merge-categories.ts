@@ -123,4 +123,6 @@ export const MERGE_TABLE_CATEGORY: Record<string, MergeCategory> = {
   patient_access_links: 'other',
   // DX-556: prospectos convertidos en (o enlazados a) el paciente.
   leads: 'other',
+  // DX-201: tareas internas ligadas al paciente (o a una de sus citas).
+  staff_tasks: 'other',
 };

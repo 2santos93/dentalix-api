@@ -818,6 +818,21 @@ export const ROUTE_ACCESS: Record<string, RouteAccess> = {
   'GET /post-op-checks/count': EVERY_ROLE,
   'POST /post-op-checks/:id/attempts': CLINICAL,
 
+  // --- Tareas internas (DX-201) ---------------------------------------------
+  // .planning/DX-201. Encargos entre el personal dentro de «Pendientes»: los
+  // cuatro roles las crean, las ven (sus sedes; con paciente, la regla de la
+  // ficha), las anotan, las cierran y las reabren.
+  'GET /tasks': EVERY_ROLE,
+  'GET /tasks/count': EVERY_ROLE,
+  'GET /tasks/appointment-flags': EVERY_ROLE,
+  'GET /tasks/assignees': EVERY_ROLE,
+  'POST /tasks': EVERY_ROLE,
+  'GET /tasks/:id': EVERY_ROLE,
+  'PATCH /tasks/:id': EVERY_ROLE,
+  'POST /tasks/:id/notes': EVERY_ROLE,
+  'POST /tasks/:id/done': EVERY_ROLE,
+  'POST /tasks/:id/reopen': EVERY_ROLE,
+
   // --- Prospectos (DX-556) ---------------------------------------------------
   // .planning/DX-556/PROGRESS.md. La bandeja comercial (datos personales sin
   // relación asistencial): ADMIN y recepción. La retención y los motivos
