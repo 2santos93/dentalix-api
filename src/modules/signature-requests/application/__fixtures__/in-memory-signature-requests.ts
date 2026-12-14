@@ -1,3 +1,4 @@
+import { isConsentProfessional } from '../../../consents/domain/consent-professional';
 import { ConflictException } from '@nestjs/common';
 import type {
   PublicSignatureContext,
@@ -93,12 +94,16 @@ export class InMemorySignatureRequestRepository implements SignatureRequestRepos
 
   findProfessional(userId: string): Promise<SignatureProfessional | null> {
     return Promise.resolve(
-      this.professionals.find((p) => p.id === userId) ?? null,
+      this.professionals.find(
+        (p) => p.id === userId && isConsentProfessional(p.role),
+      ) ?? null,
     );
   }
 
   listProfessionals(): Promise<SignatureProfessional[]> {
-    return Promise.resolve([...this.professionals]);
+    return Promise.resolve(
+      this.professionals.filter((p) => isConsentProfessional(p.role)),
+    );
   }
 
   listPlans(): Promise<SignaturePlanOption[]> {

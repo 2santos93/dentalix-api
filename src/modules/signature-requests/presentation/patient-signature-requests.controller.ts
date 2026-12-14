@@ -32,7 +32,7 @@ import {
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import {
-  CLINICAL_ROLES,
+  CONSENT_PROFESSIONAL_ROLES,
   SIGNATURE_REQUEST_ROLES,
   TREATMENT_PLAN_DECISION_ROLES,
 } from '../../auth/presentation/guards/clinic-role-sets';
@@ -57,8 +57,9 @@ import type { AuthenticatedHttpRequest } from '../../../shared/auth/authenticate
 function actorOf(req: AuthenticatedHttpRequest): SignatureActor {
   return {
     userId: req.user.sub,
-    clinical:
-      isTenantPayload(req.user) && CLINICAL_ROLES.includes(req.user.role),
+    consentProfessional:
+      isTenantPayload(req.user) &&
+      CONSENT_PROFESSIONAL_ROLES.includes(req.user.role),
     decidesPlans:
       isTenantPayload(req.user) &&
       TREATMENT_PLAN_DECISION_ROLES.includes(req.user.role),

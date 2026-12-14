@@ -23,10 +23,11 @@ import {
   type ConsentTemplateRepository,
 } from '../../../consents/domain/ports/consent-template-repository.port';
 import {
+  composeConsentBody,
   ConsentDocumentRenderer,
   guardianOf,
-  withRepresentation,
 } from '../../../consents/application/use-cases/patient-consents.use-cases';
+import { CONSENT_PROFESSIONAL_NOT_ELIGIBLE_CODE } from '../../../consents/domain/consent-professional';
 import { usesVariable } from '../../../consents/domain/render-consent';
 import {
   composeQuoteContent,
@@ -120,8 +121,9 @@ export const BUDGET_ACCEPTANCE_TERMS =
 export const SIGNATURE_TEMPLATE_REQUIRED_MESSAGE =
   'Elige la plantilla del consentimiento que quieres enviar.';
 export const SIGNATURE_INVALID_HOST_MESSAGE = 'Host no válido';
+// DX-421: la misma regla que la firma en la clínica (CONSENT_PROFESSIONAL_ROLES).
 export const SIGNATURE_PROFESSIONAL_INVALID_MESSAGE =
-  'Ese profesional no puede firmar consentimientos en esta clínica: elige un odontólogo, asistente o administrador activo.';
+  'Ese profesional no puede firmar consentimientos en esta clínica: elige un odontólogo o un administrador activo.';
 export const SIGNATURE_PROFESSIONAL_REQUIRED_MESSAGE =
   'Elige el profesional que firmará el consentimiento después en la app.';
 export const SIGNATURE_REQUEST_NOT_FOUND_MESSAGE =
@@ -134,8 +136,12 @@ export const PATIENT_SIGNATURE_REQUESTS_LIMIT = 50;
 
 export interface SignatureActor {
   userId: string;
-  /** Rol clínico: puede ser el profesional que firma (si no elige otro). */
-  clinical: boolean;
+  /**
+   * DX-421: su rol es de CONSENT_PROFESSIONAL_ROLES (odontólogo o ADMIN):
+   * sin `professionalId`, el profesional que firma es él. Si no (asistente,
+   * recepción), tiene que elegir uno.
+   */
+  consentProfessional: boolean;
   /**
    * DX-415: decide el plan (TREATMENT_PLAN_DECISION_ROLES: odontólogo y
    * ADMIN). Solo él envía un presupuesto a aceptar: al firmarlo el paciente,
@@ -240,7 +246,10 @@ export interface SignatureRequestOptions {
     /** La última vez que el paciente lo firmó y quedó completo (o null). */
     lastCompletedAt: Date | null;
   }[];
-  /** Quienes firman un consentimiento como profesional (CLINICAL_ROLES). */
+  /**
+   * Quienes firman un consentimiento como profesional (DX-421:
+   * CONSENT_PROFESSIONAL_ROLES, odontólogo y ADMIN vivos).
+   */
   professionals: SignatureProfessional[];
   /** El propio usuario si es uno de ellos; si no, null (debe elegir). */
   defaultProfessionalId: string | null;
@@ -428,13 +437,18 @@ export class CreateSignatureRequestUseCase {
       throw new BadRequestException(SIGNATURE_INVALID_HOST_MESSAGE);
     }
     const professionalId =
-      input.professionalId ?? (actor.clinical ? actor.userId : null);
+      input.professionalId ?? (actor.consentProfessional ? actor.userId : null);
     if (!professionalId) {
       throw new BadRequestException(SIGNATURE_PROFESSIONAL_REQUIRED_MESSAGE);
     }
     const professional = await this.repo.findProfessional(professionalId);
     if (!professional) {
-      throw new BadRequestException(SIGNATURE_PROFESSIONAL_INVALID_MESSAGE);
+      throw new BadRequestException({
+        statusCode: 400,
+        error: 'Bad Request',
+        code: CONSENT_PROFESSIONAL_NOT_ELIGIBLE_CODE,
+        message: SIGNATURE_PROFESSIONAL_INVALID_MESSAGE,
+      });
     }
 
     const now = this.clock();
@@ -477,12 +491,9 @@ export class CreateSignatureRequestUseCase {
               undefined,
           })
         : null;
-    const { patient } = prepared.context;
-    const body = withRepresentation(
-      prepared.body,
-      guardian,
-      `${patient.firstName} ${patient.lastName}`,
-    );
+    // DX-421: con el responsable, «Yo, <responsable>, en representación de
+    // <menor>, autorizo…» (y la cláusula del principio).
+    const body = composeConsentBody(prepared.source, prepared.values, guardian);
     // El formato de la sede pinta la caducidad del email (409 si le falta).
     const format = requireLocationFormat(prepared.context.location);
     await this.email.assertCanSend(recipient.email);

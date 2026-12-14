@@ -34,9 +34,16 @@ import {
 import {
   formatConsentDate,
   renderConsent,
+  renderConsentAsRepresentative,
   usesVariable,
   withoutTreatmentLabelLines,
+  type ConsentVariables,
 } from '../../domain/render-consent';
+import {
+  CONSENT_PROFESSIONAL_NOT_ELIGIBLE_CODE,
+  CONSENT_PROFESSIONAL_NOT_ELIGIBLE_MESSAGE,
+  isConsentProfessional,
+} from '../../domain/consent-professional';
 import { representationClause } from '../../domain/representation-clause';
 import {
   computeConsentHash,
@@ -217,6 +224,13 @@ async function prepare(
   document: string | null;
   /** Quien firma por el paciente, ya validado (o `null`). */
   guardian: Guardian | null;
+  /**
+   * DX-421: la plantilla (ya sin los rótulos vacíos) y sus variables, para
+   * recomponer el cuerpo con otro firmante (`composeConsentBody`): la firma a
+   * distancia sabe quién firma después de resolver el contexto.
+   */
+  source: string;
+  values: ConsentVariables;
 }> {
   // Las validaciones baratas, antes de tocar la base.
   const guardian = guardianOf(input);
@@ -240,6 +254,16 @@ async function prepare(
   if (context.plan === null) {
     throw new NotFoundException(PLAN_NOT_FOUND_MESSAGE);
   }
+  // DX-421: el texto nombra al profesional («autorizo a …»): solo un
+  // odontólogo o ADMIN vivo de la clínica. Antes de pintar nada.
+  if (!isConsentProfessional(context.professionalRole)) {
+    throw new BadRequestException({
+      statusCode: 400,
+      error: 'Bad Request',
+      code: CONSENT_PROFESSIONAL_NOT_ELIGIBLE_CODE,
+      message: CONSENT_PROFESSIONAL_NOT_ELIGIBLE_MESSAGE,
+    });
+  }
   // DX-524: el nombre de la sede donde se firma.
   const document = documentOf(
     context.patient,
@@ -250,7 +274,7 @@ async function prepare(
   const source = hasTreatment(context.plan)
     ? template.body
     : withoutTreatmentLabelLines(template.body);
-  const rendered = renderConsent(source, {
+  const values: ConsentVariables = {
     paciente: patientName,
     documento: document ?? NO_DOCUMENT,
     profesional: context.professionalName,
@@ -264,9 +288,39 @@ async function prepare(
         )
       : '',
     tratamiento: treatmentOf(context.plan),
-  });
-  const body = withRepresentation(rendered, guardian, patientName);
-  return { template, context, title: template.title, body, document, guardian };
+  };
+  const body = composeConsentBody(source, values, guardian);
+  return {
+    template,
+    context,
+    title: template.title,
+    body,
+    document,
+    guardian,
+    source,
+    values,
+  };
+}
+
+/**
+ * El cuerpo resuelto según quién firma. El paciente: la plantilla tal cual.
+ * DX-421: un responsable (tutor del menor o representante): la apertura en
+ * primera persona va en su nombre («Yo, <responsable>, en representación de
+ * <paciente>, autorizo…») y el documento abre con la cláusula de
+ * representación (DX-060). Solo rige para lo que se firma o envía desde
+ * ahora: lo ya firmado está sellado y no se recalcula.
+ */
+export function composeConsentBody(
+  source: string,
+  values: ConsentVariables,
+  guardian: Guardian | null,
+): string {
+  if (!guardian) return renderConsent(source, values);
+  return withRepresentation(
+    renderConsentAsRepresentative(source, values, guardian.name),
+    guardian,
+    values.paciente,
+  );
 }
 
 /**

@@ -855,7 +855,9 @@ describe('Firma a distancia de consentimientos (e2e, DX-243)', () => {
       new RegExp(
         '^Firma en representación del paciente: Claudia Navarro, identificado\\(a\\) con [^,]*C01, ' +
           'otorga este consentimiento en nombre de Sofía Ortiz, como su madre\\. ' +
-          'Lo que este documento dice en primera persona lo declara Claudia Navarro en representación de Sofía Ortiz\\.\n\nYo, Sofía Ortiz',
+          'Lo que este documento dice en primera persona lo declara Claudia Navarro en representación de Sofía Ortiz\\.\n\n' +
+          // DX-421: el «Yo» del texto va en nombre del responsable.
+          'Yo, Claudia Navarro, en representación de Sofía Ortiz \\(',
       ),
     );
 
@@ -876,7 +878,11 @@ describe('Firma a distancia de consentimientos (e2e, DX-243)', () => {
       'Firma en representación del paciente: Claudia Navarro de Ortiz, identificado(a) con V-20111222, ' +
       'otorga este consentimiento en nombre de Sofía Ortiz, como su tutor legal. Lo que este documento ' +
       'dice en primera persona lo declara Claudia Navarro de Ortiz en representación de Sofía Ortiz.';
-    expect(row.body.startsWith(`${clause}\n\n`)).toBe(true);
+    expect(
+      row.body.startsWith(
+        `${clause}\n\nYo, Claudia Navarro de Ortiz, en representación de Sofía Ortiz (`,
+      ),
+    ).toBe(true);
     expect(row.signerDocument).toBe('V-20111222');
 
     const code = await requestCode(token, GUARDIAN_EMAIL);
