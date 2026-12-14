@@ -429,8 +429,46 @@ describe('Consentimientos informados — /consent-templates y /patients/:id/cons
       expect(row.patientSignature).toBe(PNG_A);
     });
 
-    it('un asistente también firma; un tutor necesita nombre y documento', async () => {
-      await as(clinicA, assistantA)
+    // DX-421: solo un odontólogo o un ADMIN figura como profesional (el texto
+    // dice «autorizo a <profesional>»): la asistente ya no firma como tal.
+    it('DX-421: la asistente no figura como profesional (400 con código en la vista previa y en la firma); el ADMIN sí', async () => {
+      const count = await raw.patientConsent.count();
+      const notEligible = {
+        statusCode: 400,
+        code: 'CONSENT_PROFESSIONAL_NOT_ELIGIBLE',
+        message:
+          'Solo un odontólogo o un administrador activo de la clínica puede figurar como profesional del consentimiento.',
+      };
+      const previewed = await as(clinicA, assistantA)
+        .get(
+          `/patients/${patientA}/consents/preview?templateId=${templateA.id}`,
+        )
+        .expect(400);
+      expect(previewed.body).toMatchObject(notEligible);
+      const signedByAssistant = await as(clinicA, assistantA)
+        .post(`/patients/${patientA}/consents`, signBody(templateA))
+        .expect(400);
+      expect(signedByAssistant.body).toMatchObject(notEligible);
+      // Recepción ni siquiera entra al controlador (CLINICAL_ROLES).
+      await as(clinicA, receptionA)
+        .post(`/patients/${patientA}/consents`, signBody(templateA))
+        .expect(403);
+      expect(await raw.patientConsent.count()).toBe(count);
+
+      // El ADMIN (suele ser el odontólogo titular) sí: vista previa con su
+      // nombre. No se firma aquí para no alterar la lista de más abajo.
+      const asAdmin = await as(clinicA)
+        .get(
+          `/patients/${patientA}/consents/preview?templateId=${templateA.id}`,
+        )
+        .expect(200);
+      expect(
+        (asAdmin.body as { professionalName: string }).professionalName,
+      ).not.toBe('');
+    });
+
+    it('un tutor necesita nombre y documento', async () => {
+      await as(clinicA, dentistA)
         .post(
           `/patients/${patientA}/consents`,
           signBody(templateA, {
@@ -439,7 +477,7 @@ describe('Consentimientos informados — /consent-templates y /patients/:id/cons
           }),
         )
         .expect(400);
-      const res = await as(clinicA, assistantA)
+      const res = await as(clinicA, dentistA)
         .post(
           `/patients/${patientA}/consents`,
           signBody(templateA, {
@@ -454,6 +492,10 @@ describe('Consentimientos informados — /consent-templates y /patients/:id/cons
         signerName: 'Marta Consentida',
         signerDocument: 'DOC 777',
       });
+      // DX-421: el «Yo» del texto va en nombre del responsable.
+      expect((res.body as ConsentBody).body).toContain(
+        'Yo, Marta Consentida, en representación de Ana Consentida',
+      );
     });
 
     it('400 sin firma del paciente, con una firma que no es PNG o de más de 200 KB', async () => {

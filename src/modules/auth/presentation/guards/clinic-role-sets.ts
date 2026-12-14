@@ -37,7 +37,8 @@ export const CATALOG_READ_ROLES: ClinicRole[] = [
 export const CATALOG_WRITE_ROLES: ClinicRole[] = [ClinicRole.ADMIN];
 
 // Plantillas de consentimiento (DX-006) — crear/editar/desactivar: solo
-// gestión. Leerlas y firmar consentimientos: CLINICAL_ROLES (recepción no).
+// gestión. Leerlas y abrir la firma: CLINICAL_ROLES (recepción no); figurar
+// como profesional del consentimiento: CONSENT_PROFESSIONAL_ROLES (DX-421).
 export const CONSENT_TEMPLATE_WRITE_ROLES: ClinicRole[] = [ClinicRole.ADMIN];
 
 // Agenda de citas (Fase 3): todas las rutas, los 4 roles — recepción SÍ
@@ -203,6 +204,20 @@ export const PRIVACY_POLICY_WRITE_ROLES: ClinicRole[] = [ClinicRole.ADMIN];
 // gestión (ADMIN, que en la clínica suele ser el odontólogo titular). La
 // asistente las LEE (CLINICAL_ROLES) pero no prescribe; recepción, nada.
 export const PRESCRIPTION_ISSUE_ROLES: ClinicRole[] = [
+  ClinicRole.DENTIST,
+  ClinicRole.ADMIN,
+];
+
+// Consentimientos (DX-421) — quién puede figurar como «Profesional que
+// firmará» y firmar como tal: el texto dice «autorizo a <profesional> a
+// realizar el tratamiento…», así que solo quien lo realiza: odontólogo y
+// ADMIN (suele ser el odontólogo titular), como recetar o decidir el plan.
+// UNA sola regla para la firma en la clínica (el usuario que firma en la
+// pantalla) y la firma a distancia (el profesional elegido al enviar, que
+// firma después en la app). La asistente ve y prepara los consentimientos
+// (CLINICAL_ROLES) y recepción los envía (SIGNATURE_REQUEST_ROLES), pero
+// ninguna de las dos figura como profesional.
+export const CONSENT_PROFESSIONAL_ROLES: ClinicRole[] = [
   ClinicRole.DENTIST,
   ClinicRole.ADMIN,
 ];
@@ -410,7 +425,8 @@ export const ANAMNESIS_REQUEST_ROLES: ClinicRole[] = [
 // Firma a distancia (DX-243) — ENVIAR un consentimiento a firmar por enlace,
 // ver su estado en la ficha y ANULARLO: los cuatro roles, como la anamnesis
 // por enlace (recepción lo envía antes de la cita). La lista no lleva el
-// texto del documento. FIRMAR como profesional: CLINICAL_ROLES (consentimientos).
+// texto del documento. FIRMAR como profesional: CONSENT_PROFESSIONAL_ROLES
+// (DX-421: odontólogo y ADMIN).
 export const SIGNATURE_REQUEST_ROLES: ClinicRole[] = [
   ClinicRole.DENTIST,
   ClinicRole.ASSISTANT,

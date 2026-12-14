@@ -61,15 +61,20 @@ const EVIDENCE = {
   userAgent: 'Mobile',
   requestId: null,
 };
-const DENTIST = { userId: 'dentist-1', clinical: true, decidesPlans: true };
+const DENTIST = {
+  userId: 'dentist-1',
+  consentProfessional: true,
+  decidesPlans: true,
+};
 const RECEPTION = {
   userId: 'reception-1',
-  clinical: false,
+  consentProfessional: false,
   decidesPlans: false,
 };
+// DX-421: la asistente no figura como profesional del consentimiento.
 const ASSISTANT = {
   userId: 'assistant-1',
-  clinical: true,
+  consentProfessional: false,
   decidesPlans: false,
 };
 const LINK = { protocol: 'https', host: 'demo.dentalix.app' };
@@ -420,8 +425,9 @@ describe('enviar a firmar a distancia (DX-243)', () => {
       `Firma en representación del paciente: ${tutor}, identificado(a) con ${doc}, ` +
       `otorga este consentimiento en nombre de Ana Pérez, como su ${relation}. Lo que este documento ` +
       `dice en primera persona lo declara ${tutor} en representación de Ana Pérez.`;
-    const rendered =
-      'Yo, Ana Pérez (Documento nacional 1020304050), autorizo a Dra. Laura Gómez.';
+    // DX-421: el «Yo» del texto va en nombre del responsable.
+    const rendered = (tutor: string) =>
+      `Yo, ${tutor}, en representación de Ana Pérez (Documento nacional 1020304050), autorizo a Dra. Laura Gómez.`;
 
     it('sin datos en la petición: el texto congelado abre con la cláusula, con los datos del responsable en la ficha', async () => {
       const ctx = setup();
@@ -429,7 +435,7 @@ describe('enviar a firmar a distancia (DX-243)', () => {
       await send(ctx);
       const [row] = ctx.repo.rows;
       expect(row.body).toBe(
-        `${clause('Claudia Navarro', 'Documento nacional V-20111222', 'madre')}\n\n${rendered}`,
+        `${clause('Claudia Navarro', 'Documento nacional V-20111222', 'madre')}\n\n${rendered('Claudia Navarro')}`,
       );
       expect(row).toMatchObject({
         signerType: 'GUARDIAN',
@@ -449,7 +455,7 @@ describe('enviar a firmar a distancia (DX-243)', () => {
       });
       const [row] = ctx.repo.rows;
       expect(row.body).toBe(
-        `${clause('Claudia Navarro de Pérez', 'V-20.111.222', 'tutor legal')}\n\n${rendered}`,
+        `${clause('Claudia Navarro de Pérez', 'V-20.111.222', 'tutor legal')}\n\n${rendered('Claudia Navarro de Pérez')}`,
       );
       expect(row).toMatchObject({
         signerName: 'Claudia Navarro de Pérez',
@@ -505,7 +511,7 @@ describe('enviar a firmar a distancia (DX-243)', () => {
         guardianRelationship: 'MOTHER',
       });
       expect(ctx.repo.rows[0]).toMatchObject({
-        body: rendered,
+        body: 'Yo, Ana Pérez (Documento nacional 1020304050), autorizo a Dra. Laura Gómez.',
         signerType: 'PATIENT',
         signerName: 'Ana Pérez',
       });
@@ -664,17 +670,22 @@ describe('enviar a firmar a distancia (DX-243)', () => {
 });
 
 describe('opciones del modal «Enviar a firmar» (QA DX-243)', () => {
-  it('solo ofrece profesionales que firman como en la clínica (roles clínicos, con su rol); el por defecto es quien envía solo si es uno de ellos', async () => {
+  it('solo ofrece profesionales que firman como en la clínica (DX-421: odontólogo y ADMIN, con su rol); el por defecto es quien envía solo si es uno de ellos', async () => {
     const ctx = setup();
     ctx.repo.professionals = [
       { id: 'dentist-1', fullName: 'Dra. Laura Gómez', role: 'DENTIST' },
       { id: 'assistant-1', fullName: 'Ana Ruiz', role: 'ASSISTANT' },
+      { id: 'admin-1', fullName: 'Dr. Pedro Rojas', role: 'ADMIN' },
+      { id: 'reception-1', fullName: 'Rosa Díaz', role: 'RECEPTION' },
     ];
     const asReception = await ctx.options.execute('p1', RECEPTION);
     expect(asReception.professionals.map((p) => p.id)).toEqual([
       'dentist-1',
-      'assistant-1',
+      'admin-1',
     ]);
+    expect(
+      (await ctx.options.execute('p1', ASSISTANT)).defaultProfessionalId,
+    ).toBeNull();
     expect(asReception.professionals[0]).toMatchObject({ role: 'DENTIST' });
     expect(asReception.defaultProfessionalId).toBeNull();
     // Un clínico que ya no es miembro vivo (no está en la lista) no queda por defecto.
@@ -682,7 +693,7 @@ describe('opciones del modal «Enviar a firmar» (QA DX-243)', () => {
       (
         await ctx.options.execute('p1', {
           userId: 'gone-1',
-          clinical: true,
+          consentProfessional: true,
           decidesPlans: true,
         })
       ).defaultProfessionalId,
@@ -690,6 +701,38 @@ describe('opciones del modal «Enviar a firmar» (QA DX-243)', () => {
     expect(
       (await ctx.options.execute('p1', DENTIST)).defaultProfessionalId,
     ).toBe('dentist-1');
+  });
+
+  it('DX-421: la asistente o recepción no figuran como profesional (400 con código); el ADMIN sí; sin elegir, la asistente debe elegir', async () => {
+    const ctx = setup();
+    ctx.repo.professionals = [
+      { id: 'dentist-1', fullName: 'Dra. Laura Gómez', role: 'DENTIST' },
+      { id: 'assistant-1', fullName: 'Ana Ruiz', role: 'ASSISTANT' },
+      { id: 'reception-1', fullName: 'Rosa Díaz', role: 'RECEPTION' },
+      { id: 'admin-1', fullName: 'Dr. Pedro Rojas', role: 'ADMIN' },
+    ];
+    ctx.consents.users['admin-1'] = 'Dr. Pedro Rojas';
+    ctx.consents.roles.set('admin-1', 'ADMIN');
+    for (const professionalId of ['assistant-1', 'reception-1']) {
+      await expect(
+        send(ctx, RECEPTION, { professionalId }),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({
+          statusCode: 400,
+          code: 'CONSENT_PROFESSIONAL_NOT_ELIGIBLE',
+          message: SIGNATURE_PROFESSIONAL_INVALID_MESSAGE,
+        }) as unknown,
+      });
+    }
+    await expect(send(ctx, ASSISTANT)).rejects.toThrow(
+      SIGNATURE_PROFESSIONAL_REQUIRED_MESSAGE,
+    );
+    expect(ctx.repo.rows).toHaveLength(0);
+    await send(ctx, ASSISTANT, { professionalId: 'admin-1' });
+    expect(ctx.repo.rows[0]).toMatchObject({
+      professionalUserId: 'admin-1',
+      professionalName: 'Dr. Pedro Rojas',
+    });
   });
 
   it('enviar con un profesional no elegible es 400 en español y no crea nada', async () => {
@@ -701,7 +744,11 @@ describe('opciones del modal «Enviar a firmar» (QA DX-243)', () => {
     );
     // Un clínico que ya no está en la clínica tampoco se usa por defecto.
     await expect(
-      send(ctx, { userId: 'gone-1', clinical: true, decidesPlans: true }),
+      send(ctx, {
+        userId: 'gone-1',
+        consentProfessional: true,
+        decidesPlans: true,
+      }),
     ).rejects.toThrow(SIGNATURE_PROFESSIONAL_INVALID_MESSAGE);
     expect(ctx.repo.rows).toHaveLength(0);
   });
@@ -714,6 +761,10 @@ describe('opciones del modal «Enviar a firmar» (QA DX-243)', () => {
         status: 'PRESENTED',
         optionLabel: 'Opción A: implante',
         createdAt: new Date('2026-10-20T15:00:00.000Z'),
+        currency: 'USD',
+        procedures: ['Implante dental', 'Corona', 'Endodoncia'],
+        procedureCount: 4,
+        total: 1250,
       },
     ];
     const options = await ctx.options.execute('p1', RECEPTION);
@@ -723,6 +774,11 @@ describe('opciones del modal «Enviar a firmar» (QA DX-243)', () => {
         status: 'PRESENTED',
         optionLabel: 'Opción A: implante',
         createdAt: new Date('2026-10-20T15:00:00.000Z'),
+        // DX-421: la etiqueta del selector, tal cual la da el repositorio.
+        currency: 'USD',
+        procedures: ['Implante dental', 'Corona', 'Endodoncia'],
+        procedureCount: 4,
+        total: 1250,
       },
     ]);
     expect(options.templates[0]).toMatchObject({ usesTreatment: false });

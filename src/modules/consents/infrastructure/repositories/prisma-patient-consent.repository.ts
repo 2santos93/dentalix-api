@@ -203,7 +203,7 @@ export class PrismaPatientConsentRepository implements PatientConsentRepository 
         });
         if (!patient) return null;
 
-        const [tenant, user, location] = await Promise.all([
+        const [tenant, user, membership, location] = await Promise.all([
           tx.tenant.findFirst({
             where: { id: tenantId, deletedAt: null },
             select: { name: true },
@@ -211,6 +211,16 @@ export class PrismaPatientConsentRepository implements PatientConsentRepository 
           tx.user.findFirst({
             where: { id: params.professionalUserId },
             select: staffNameSelect(tenantId),
+          }),
+          // DX-421: el rol de la membresía VIVA (la regla del profesional).
+          tx.clinicMembership.findFirst({
+            where: {
+              tenantId,
+              userId: params.professionalUserId,
+              deletedAt: null,
+              user: { deletedAt: null },
+            },
+            select: { role: true },
           }),
           resolveReferenceLocation(
             tx,
@@ -259,6 +269,7 @@ export class PrismaPatientConsentRepository implements PatientConsentRepository 
           patient: { ...rest, docType: documentType },
           clinicName: tenant?.name ?? '',
           professionalName: staffDisplayName(user) ?? UNKNOWN_PROFESSIONAL,
+          professionalRole: membership?.role ?? null,
           timeZone: location.timeZone,
           location: {
             id: location.id,
