@@ -1680,6 +1680,10 @@ model DentalCatalogItem {
   // false en DIAGNOSIS).
   requiresPostOpCheck    Boolean     @default(false)
   postOpCheckAfterDays   Int         @default(1) @db.SmallInt
+  // DX-283-bis: duración del procedimiento en minutos; NULL = sin duración.
+  // «Agendar visita» suma la de los ítems para sugerir la del hueco. CHECK
+  // dental_catalog_items_duration_check: NULL o múltiplo de 5 entre 5 y 480.
+  durationMinutes        Int?
   // DX-560: «Descripción para el paciente», mapa idioma BCP 47 → texto (≤ 300
   // caracteres, sin enlaces ni HTML; lo valida la API). '{}' = sin descripción:
   // el paciente lee el nombre del catálogo en su idioma. CHECK

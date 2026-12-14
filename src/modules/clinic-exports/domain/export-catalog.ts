@@ -205,6 +205,7 @@ export const EXPORT_CATALOG: readonly ExportTable[] = [
       text('Moneda', 'tn."catalogCurrency"'),
       bool('Activo', 't."active"'),
       bool('Admite descuento', 't."allowDiscount"'),
+      int('Duración (min)', 't."durationMinutes"'),
       instant('Creado el', 't."createdAt"'),
       instant('Retirado el', 't."deletedAt"'),
     ],

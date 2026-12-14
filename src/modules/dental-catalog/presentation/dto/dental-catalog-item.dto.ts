@@ -60,6 +60,16 @@ export class DentalCatalogItemDto {
   postOpCheckAfterDays!: number;
 
   @ApiProperty({
+    type: 'integer',
+    nullable: true,
+    minimum: 5,
+    maximum: 480,
+    description:
+      'DX-283-bis: duración del procedimiento en minutos (múltiplo de 5); null = sin duración.',
+  })
+  durationMinutes!: number | null;
+
+  @ApiProperty({
     type: [PatientDescriptionDto],
     description:
       'DX-560: descripción para el paciente por idioma, el español primero y luego en orden alfabético. Vacía = sin descripción: el paciente lee el nombre del catálogo en su idioma.',

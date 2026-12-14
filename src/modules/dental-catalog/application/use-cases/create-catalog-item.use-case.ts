@@ -67,6 +67,36 @@ export function assertPostOpCheckFields(
   }
 }
 
+/**
+ * DX-283-bis: duración del procedimiento, el mismo rango que la de un tipo de
+ * cita (y que el CHECK dental_catalog_items_duration_check).
+ */
+export const CATALOG_DURATION_MIN = 5;
+export const CATALOG_DURATION_MAX = 480;
+export const CATALOG_DURATION_STEP = 5;
+export const CATALOG_DURATION_MESSAGE = `La duración debe ser un múltiplo de ${CATALOG_DURATION_STEP} entre ${CATALOG_DURATION_MIN} y ${CATALOG_DURATION_MAX} minutos.`;
+
+/** DX-283-bis: null o undefined = sin duración (válido). */
+export function catalogDurationError(
+  minutes: number | null | undefined,
+): string | null {
+  if (minutes === null || minutes === undefined) return null;
+  const valid =
+    Number.isInteger(minutes) &&
+    minutes >= CATALOG_DURATION_MIN &&
+    minutes <= CATALOG_DURATION_MAX &&
+    minutes % CATALOG_DURATION_STEP === 0;
+  return valid ? null : CATALOG_DURATION_MESSAGE;
+}
+
+/** DX-283-bis: la red del caso de uso (el DTO ya lo valida). */
+export function assertCatalogDuration(
+  minutes: number | null | undefined,
+): void {
+  const error = catalogDurationError(minutes);
+  if (error) throw new BadRequestException(error);
+}
+
 // NOTE: deliberately NO `tenantId` field — the tenant comes from the guarded
 // request context, never from the client (same convention as patients).
 export interface CreateCatalogItemInput {
@@ -84,6 +114,8 @@ export interface CreateCatalogItemInput {
   requiresPostOpCheck?: boolean;
   /** DX-566: días hábiles tras el procedimiento (1–30, por defecto 1). */
   postOpCheckAfterDays?: number;
+  /** DX-283-bis: minutos (múltiplo de 5, 5–480); null o sin el campo = sin duración. */
+  durationMinutes?: number | null;
   /** DX-560: la lista entera (vacía o sin el campo = sin descripción). */
   patientDescription?: PatientDescriptionEntry[];
   active?: boolean;
@@ -116,6 +148,7 @@ export class CreateCatalogItemUseCase {
     }
 
     assertPostOpCheckFields(input.kind, input);
+    assertCatalogDuration(input.durationMinutes);
 
     const code = input.code.trim();
     if (code === '') {
@@ -144,6 +177,7 @@ export class CreateCatalogItemUseCase {
       allowDiscount: input.allowDiscount,
       requiresPostOpCheck: input.requiresPostOpCheck,
       postOpCheckAfterDays: input.postOpCheckAfterDays,
+      durationMinutes: input.durationMinutes ?? null,
       patientDescription,
       active: input.active,
       clinicalNoteTemplateId: input.clinicalNoteTemplateId ?? undefined,

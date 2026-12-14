@@ -18,6 +18,7 @@ import {
 } from '../../../../shared/validation/input-limits';
 import { CatalogKind } from '@prisma/client';
 import { NoteTemplateLinkField } from './note-template-link.field';
+import { DurationMinutesField } from './duration-minutes.field';
 import {
   PatientDescriptionDto,
   PatientDescriptionField,
@@ -123,6 +124,9 @@ export class CreateCatalogItemDto {
     message: POST_OP_CHECK_AFTER_DAYS_MESSAGE,
   })
   postOpCheckAfterDays?: number;
+
+  @DurationMinutesField()
+  durationMinutes?: number | null;
 
   @ApiPropertyOptional({ default: true })
   @IsOptional()

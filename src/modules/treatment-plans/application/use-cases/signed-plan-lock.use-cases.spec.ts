@@ -37,6 +37,7 @@ const CATALOG_ITEM: DentalCatalogItem = {
   allowDiscount: true,
   requiresPostOpCheck: false,
   postOpCheckAfterDays: 1,
+  durationMinutes: null,
   active: true,
   clinicalNoteTemplateId: null,
   suggestedClinicalNoteTemplateId: null,

@@ -21,6 +21,7 @@ import {
   LINK_TEMPLATE_DIAGNOSIS_MESSAGE,
 } from '../note-template-link';
 import {
+  assertCatalogDuration,
   assertPostOpCheckFields,
   isValidCatalogKind,
   isValidHexColor,
@@ -107,6 +108,7 @@ export class UpdateCatalogItemUseCase {
     // diagnóstico deja de pedirlo (como pierde su plantilla, pero sin 400 si
     // no lo manda: el CHECK de la BD no admite un diagnóstico con control).
     assertPostOpCheckFields(kind, patch);
+    assertCatalogDuration(patch.durationMinutes);
     const { patientDescription: descriptionEntries, ...rest } = patch;
     const normalizedPatch: UpdateDentalCatalogItemRepoInput = { ...rest };
     // DX-560: un idioma ya retirado de la clínica se conserva si su texto no

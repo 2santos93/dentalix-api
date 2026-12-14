@@ -28,6 +28,7 @@ function fakeItem(
     allowDiscount: true,
     requiresPostOpCheck: false,
     postOpCheckAfterDays: 1,
+    durationMinutes: null,
     active: true,
     clinicalNoteTemplateId: null,
     suggestedClinicalNoteTemplateId: null,
@@ -402,5 +403,52 @@ describe('UpdateCatalogItemUseCase · descripción para el paciente (DX-560)', (
     const { uc, patches } = capture(fakeItem(), ['es']);
     await uc.execute('c1', { labelEs: 'Otra' }, ACTOR);
     expect('patientDescription' in patches[0]).toBe(false);
+  });
+});
+
+describe('UpdateCatalogItemUseCase · duración (DX-283-bis)', () => {
+  function capture(existing: DentalCatalogItem) {
+    const patches: UpdateDentalCatalogItemRepoInput[] = [];
+    const repo = makeRepo({
+      findById: () => Promise.resolve(existing),
+      update: (_id, patch) => {
+        patches.push(patch);
+        return Promise.resolve({ ...existing, ...patch } as DentalCatalogItem);
+      },
+    });
+    return { uc: new UpdateCatalogItemUseCase(repo, noTemplates), patches };
+  }
+
+  it('fija la duración', async () => {
+    const { uc, patches } = capture(fakeItem({ kind: CatalogKind.PROCEDURE }));
+    const result = await uc.execute('c1', { durationMinutes: 60 }, ACTOR);
+    expect(patches).toEqual([{ durationMinutes: 60 }]);
+    expect(result.durationMinutes).toBe(60);
+  });
+
+  it('null la quita', async () => {
+    const { uc, patches } = capture(
+      fakeItem({ kind: CatalogKind.PROCEDURE, durationMinutes: 60 }),
+    );
+    await uc.execute('c1', { durationMinutes: null }, ACTOR);
+    expect(patches).toEqual([{ durationMinutes: null }]);
+  });
+
+  it('sin el campo no la toca', async () => {
+    const { uc, patches } = capture(
+      fakeItem({ kind: CatalogKind.PROCEDURE, durationMinutes: 60 }),
+    );
+    await uc.execute('c1', { labelEs: 'Endodoncia' }, ACTOR);
+    expect(patches[0]).not.toHaveProperty('durationMinutes');
+  });
+
+  it.each([0, 12, 481])('fuera de rango (%p): 400', async (m) => {
+    const { uc, patches } = capture(fakeItem({ kind: CatalogKind.PROCEDURE }));
+    await expect(
+      uc.execute('c1', { durationMinutes: m }, ACTOR),
+    ).rejects.toThrow(
+      'La duración debe ser un múltiplo de 5 entre 5 y 480 minutos.',
+    );
+    expect(patches).toHaveLength(0);
   });
 });

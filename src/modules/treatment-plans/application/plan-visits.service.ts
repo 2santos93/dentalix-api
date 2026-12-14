@@ -32,6 +32,7 @@ import {
  * DX-283: diente, superficies y nombre del procedimiento de cada ítem, para que
  * «Agendar visita» diga qué entra. El ítem no tiene relación con el catálogo, así
  * que el nombre se lee aparte; recepción no puede leer `/catalog/items`.
+ * DX-283-bis: por lo mismo, la duración del procedimiento viaja aquí.
  */
 async function visitItemDetails(
   tx: Prisma.TransactionClient,
@@ -39,9 +40,9 @@ async function visitItemDetails(
 ) {
   const catalog = await tx.dentalCatalogItem.findMany({
     where: { id: { in: [...new Set(items.map((i) => i.catalogItemId))] } },
-    select: { id: true, labelEs: true },
+    select: { id: true, labelEs: true, durationMinutes: true },
   });
-  const nameOf = new Map(catalog.map((c) => [c.id, c.labelEs]));
+  const byId = new Map(catalog.map((c) => [c.id, c]));
   return (item: {
     id: string;
     toothNumber: string;
@@ -51,7 +52,10 @@ async function visitItemDetails(
     id: item.id,
     toothNumber: item.toothNumber,
     surfaces: item.surfaces,
-    procedureName: nameOf.get(item.catalogItemId) ?? '',
+    procedureName: byId.get(item.catalogItemId)?.labelEs ?? '',
+    // DX-283-bis: la duración del procedimiento (null = sin duración); la web
+    // suma la de los ítems para sugerir la del hueco.
+    durationMinutes: byId.get(item.catalogItemId)?.durationMinutes ?? null,
   });
 }
 

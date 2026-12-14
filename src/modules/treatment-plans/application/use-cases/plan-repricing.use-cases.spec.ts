@@ -70,6 +70,7 @@ function catalogItem(
     allowDiscount: true,
     requiresPostOpCheck: false,
     postOpCheckAfterDays: 1,
+    durationMinutes: null,
     active: true,
     clinicalNoteTemplateId: null,
     suggestedClinicalNoteTemplateId: null,
