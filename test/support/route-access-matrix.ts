@@ -833,6 +833,29 @@ export const ROUTE_ACCESS: Record<string, RouteAccess> = {
   'POST /tasks/:id/done': EVERY_ROLE,
   'POST /tasks/:id/reopen': EVERY_ROLE,
 
+  // --- Libro de esterilización (DX-192) ---------------------------------------
+  // .planning/DX-192. El libro, registrar cargas, liberarlas o rechazarlas, el
+  // biológico, la exportación y los paquetes usados en una cita: el personal
+  // clínico (el ASSISTANT lleva el autoclave); recepción no lo lee. Autoclaves,
+  // la frecuencia del biológico y la lista de afectados (datos de pacientes,
+  // auditada): solo ADMIN.
+  'GET /sterilization/settings': CLINICAL,
+  'PUT /sterilization/settings': ADMIN_ONLY,
+  'GET /sterilization/sterilizers': CLINICAL,
+  'POST /sterilization/sterilizers': ADMIN_ONLY,
+  'PATCH /sterilization/sterilizers/:id': ADMIN_ONLY,
+  'GET /sterilization/loads': CLINICAL,
+  'GET /sterilization/loads/export': CLINICAL,
+  'GET /sterilization/loads/by-code/:code': CLINICAL,
+  'POST /sterilization/loads': CLINICAL,
+  'GET /sterilization/loads/:id': CLINICAL,
+  'POST /sterilization/loads/:id/release': CLINICAL,
+  'POST /sterilization/loads/:id/reject': CLINICAL,
+  'POST /sterilization/loads/:id/biological-result': CLINICAL,
+  'GET /sterilization/loads/:id/affected': ADMIN_ONLY,
+  'POST /sterilization/uses': CLINICAL,
+  'GET /sterilization/uses': CLINICAL,
+
   // --- Prospectos (DX-556) ---------------------------------------------------
   // .planning/DX-556/PROGRESS.md. La bandeja comercial (datos personales sin
   // relación asistencial): ADMIN y recepción. La retención y los motivos

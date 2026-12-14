@@ -180,7 +180,8 @@ BEGIN
     'post_op_check_attempts',
     'quote_follow_up_messages', 'clinic_sessions',
     'appointment_series', 'payment_change_lines',
-    'bank_statement_imports', 'bank_movements'
+    'bank_statement_imports', 'bank_movements',
+    'sterilization_package_uses'
   ] LOOP
     IF pg_catalog.to_regclass('public.' || t) IS NOT NULL THEN
       EXECUTE pg_catalog.format('REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public.%I FROM dentalix_app', t);
@@ -215,7 +216,7 @@ BEGIN
     'bank_accounts', 'bank_reconciliation_matches',
     'waiting_room_screens', 'location_turn_counters',
     'location_check_in_settings', 'location_check_in_attempts', 'clinic_exports',
-    'staff_tasks'
+    'staff_tasks', 'sterilizers', 'sterilization_loads'
   ] LOOP
     IF pg_catalog.to_regclass('public.' || t) IS NOT NULL THEN
       EXECUTE pg_catalog.format('REVOKE DELETE, TRUNCATE ON TABLE public.%I FROM dentalix_app', t);

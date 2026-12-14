@@ -92,6 +92,8 @@ model Tenant {
   orthoOverdueDays                        Int                              @default(30) @db.SmallInt
   /// DX-556: meses tras los que un prospecto PERDIDO se anonimiza (1–120, CHECK tenants_lead_lost_retention_months_check; 12 de fábrica). Solo ADMIN (PUT /leads/settings).
   leadLostRetentionMonths                 Int                              @default(12) @db.SmallInt
+  /// DX-192: días como máximo entre dos indicadores biológicos NEGATIVOS de una sede antes del aviso del libro de esterilización (1–30, CHECK tenants_sterilization_bi_max_days_check; 7 de fábrica). Solo ADMIN (PUT /sterilization/settings).
+  sterilizationBiMaxDays                  Int                              @default(7) @db.SmallInt
   /// DX-066: sondaje (mm) desde el que un sitio del periodontograma está en alerta (2–10, 4 de fábrica) y desde el que es severo (3–12, 6 de fábrica); alerta < severo (CHECK tenants_perio_pd_thresholds_check). Colorean la carta y cuentan en los índices. Solo ADMIN (PUT /perio/settings, auditado).
   perioPdAlertMm                          Int                              @default(4) @db.SmallInt
   perioPdSevereMm                         Int                              @default(6) @db.SmallInt
@@ -278,6 +280,10 @@ model Tenant {
   // DX-201: tareas internas y su hilo de notas.
   staffTasks                              StaffTask[]
   staffTaskNotes                          StaffTaskNote[]
+  // DX-192: libro de esterilización (autoclaves, cargas y paquetes usados).
+  sterilizers                             Sterilizer[]
+  sterilizationLoads                      SterilizationLoad[]
+  sterilizationPackageUses                SterilizationPackageUse[]
   leadReasons                             LeadReason[]
   // DX-172: catálogo «¿Cómo nos conoció?» de la clínica.
   patientSources                          PatientSource[]
@@ -738,6 +744,8 @@ model Location {
   leads                      Lead[]
   // DX-201: tareas internas de la sede.
   staffTasks                 StaffTask[]
+  // DX-192: autoclaves de la sede.
+  sterilizers                Sterilizer[]
   appointments               Appointment[]
   payments                   Payment[]
   inventoryItems             InventoryItem[]
@@ -1141,6 +1149,8 @@ model Patient {
   leads                       Lead[]
   // DX-201: tareas internas ligadas al paciente.
   staffTasks                  StaffTask[]
+  // DX-192: paquetes esterilizados usados en el paciente.
+  sterilizationPackageUses    SterilizationPackageUse[]
   // DX-101: enlaces de acceso del paciente (estado de cuenta por enlace).
   patientAccessLinks          PatientAccessLink[]
   // DX-561: avisos del seguimiento automático de presupuestos.
@@ -2016,6 +2026,8 @@ model Appointment {
   leads                        Lead[]
   // DX-201: tareas internas ligadas a la cita.
   staffTasks                   StaffTask[]
+  // DX-192: paquetes esterilizados usados en la cita.
+  sterilizationPackageUses     SterilizationPackageUse[]
   // DX-016: la solicitud o reserva online que creó esta cita.
   onlineBookingRequest         OnlineBookingRequest?
 
@@ -5330,6 +5342,11 @@ enum AuditResourceType {
   // DX-201: tarea interna (alta, edición, notas, cierre, reapertura y
   // lecturas de la bandeja).
   STAFF_TASK
+  // DX-192: autoclaves del libro de esterilización (alta y cambios).
+  STERILIZER
+  // DX-192: cargas de esterilización (registro, liberación, rechazo,
+  // indicador biológico, paquetes usados y la lista de afectados).
+  STERILIZATION_LOAD
 }
 
 /// Registro de auditoría (DX-009): quién vio o cambió qué dato clínico o
@@ -10968,4 +10985,134 @@ model StaffTaskNote {
   @@index([tenantId, taskId, createdAt], map: "staff_task_notes_task_idx")
   @@index([authorId], map: "staff_task_notes_author_idx")
   @@map("staff_task_notes")
+}
+
+// ---------------------------------------------------------------------------
+// DX-192 · Libro de esterilización por autoclave
+// ---------------------------------------------------------------------------
+
+/// Resultado de un control de la carga (parámetros físicos o indicador químico).
+enum SterilizationCheckResult {
+  OK
+  FAIL
+}
+
+/// Indicador biológico de la carga: sin él (NOT_RUN), en incubación (PENDING)
+/// o leído (NEGATIVE = estéril; POSITIVE = fallo).
+enum SterilizationBiResult {
+  NOT_RUN
+  PENDING
+  NEGATIVE
+  POSITIVE
+}
+
+enum SterilizationLoadStatus {
+  QUARANTINE
+  RELEASED
+  REJECTED
+}
+
+/// Autoclave de una sede (DX-192). Su código en la etiqueta es `A<number>`
+/// (número por sede, 1–999, fijo). No se borra: se desactiva.
+model Sterilizer {
+  id             String   @id @default(uuid()) @db.Uuid
+  tenantId       String   @db.Uuid
+  /// Fija: el código de las etiquetas lleva la sede.
+  locationId     String   @db.Uuid
+  /// A<number> en la etiqueta; por sede, por orden de alta (fijo).
+  number         Int      @db.SmallInt
+  name           String   @db.VarChar(120)
+  brand          String?  @db.VarChar(80)
+  model          String?  @db.VarChar(80)
+  serialNumber   String?  @db.VarChar(80)
+  active         Boolean  @default(true)
+  /// Contador de cargas: la siguiente es lastLoadNumber + 1 (solo sube; la
+  /// fila bloqueada numera sin carreras).
+  lastLoadNumber Int      @default(0)
+  /// Punteros suaves a User, como los de `equipment`.
+  createdById    String?  @db.Uuid
+  updatedById    String?  @db.Uuid
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  tenant   Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  location Location            @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict, map: "sterilizers_location_fkey")
+  loads    SterilizationLoad[]
+
+  @@unique([tenantId, id], map: "sterilizers_tenant_id_key")
+  /// Destino de la FK compuesta de las cargas (la carga es de la sede del equipo).
+  @@unique([tenantId, locationId, id], map: "sterilizers_tenant_location_id_key")
+  @@unique([tenantId, locationId, number], map: "sterilizers_tenant_location_number_key")
+  @@map("sterilizers")
+}
+
+/// Carga (ciclo) de un autoclave (DX-192). Nace en cuarentena; se libera o se
+/// rechaza; liberada o rechazada no se edita (solo el indicador biológico,
+/// con evento en audit_events).
+model SterilizationLoad {
+  id                   String                   @id @default(uuid()) @db.Uuid
+  tenantId             String                   @db.Uuid
+  locationId           String                   @db.Uuid
+  sterilizerId         String                   @db.Uuid
+  /// Correlativo por equipo (UNIQUE con el equipo).
+  loadNumber           Int
+  startedAt            DateTime
+  program              String                   @db.VarChar(80)
+  durationMinutes      Decimal                  @db.Decimal(5, 1)
+  temperatureC         Decimal                  @db.Decimal(4, 1)
+  pressureBar          Decimal?                 @db.Decimal(4, 2)
+  physicalResult       SterilizationCheckResult
+  chemicalResult       SterilizationCheckResult
+  biologicalResult     SterilizationBiResult    @default(NOT_RUN)
+  biologicalResultAt   DateTime?
+  biologicalResultById String?                  @db.Uuid
+  containsImplants     Boolean                  @default(false)
+  packageCount         Int                      @db.SmallInt
+  contents             String
+  /// Día civil (zona de la sede) hasta el que el paquete se considera estéril.
+  expiresOn            DateTime                 @db.Date
+  status               SterilizationLoadStatus  @default(QUARANTINE)
+  decidedAt            DateTime?
+  decidedById          String?                  @db.Uuid
+  rejectionReason      String?
+  /// Responsable (quien la registra). Puntero suave a User.
+  createdById          String                   @db.Uuid
+  createdAt            DateTime                 @default(now())
+  updatedAt            DateTime                 @updatedAt
+
+  tenant     Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  sterilizer Sterilizer                @relation(fields: [tenantId, locationId, sterilizerId], references: [tenantId, locationId, id], onDelete: Restrict, map: "sterilization_loads_sterilizer_fkey")
+  uses       SterilizationPackageUse[]
+
+  @@unique([tenantId, id], map: "sterilization_loads_tenant_id_key")
+  /// Destino de la FK compuesta de los usos (el uso es de la sede de la carga).
+  @@unique([tenantId, locationId, id], map: "sterilization_loads_tenant_location_id_key")
+  @@unique([tenantId, sterilizerId, loadNumber], map: "sterilization_loads_sterilizer_number_key")
+  @@index([tenantId, locationId, startedAt], map: "sterilization_loads_location_started_idx")
+  @@map("sterilization_loads")
+}
+
+/// Paquete de una carga usado en una cita (DX-192): historia clínica de la
+/// visita. Solo de añadir (la fusión de pacientes reasigna el paciente).
+model SterilizationPackageUse {
+  id                 String   @id @default(uuid()) @db.Uuid
+  tenantId           String   @db.Uuid
+  locationId         String   @db.Uuid
+  loadId             String   @db.Uuid
+  appointmentId      String   @db.Uuid
+  patientId          String   @db.Uuid
+  packageDescription String?  @db.VarChar(200)
+  /// Quien lo registra. Puntero suave a User.
+  createdById        String   @db.Uuid
+  createdAt          DateTime @default(now())
+
+  tenant      Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  load        SterilizationLoad @relation(fields: [tenantId, locationId, loadId], references: [tenantId, locationId, id], onDelete: Restrict, map: "sterilization_package_uses_load_fkey")
+  patient     Patient           @relation(fields: [tenantId, patientId], references: [tenantId, id], onDelete: Restrict, map: "sterilization_package_uses_patient_fkey")
+  appointment Appointment       @relation(fields: [tenantId, patientId, appointmentId], references: [tenantId, patientId, id], onDelete: Restrict, map: "sterilization_package_uses_appointment_fkey")
+
+  @@index([tenantId, loadId], map: "sterilization_package_uses_load_idx")
+  @@index([tenantId, patientId, createdAt(sort: Desc)], map: "sterilization_package_uses_patient_idx")
+  @@index([tenantId, patientId, appointmentId], map: "sterilization_package_uses_appointment_idx")
+  @@map("sterilization_package_uses")
 }

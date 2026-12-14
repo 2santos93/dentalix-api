@@ -706,6 +706,18 @@ export const STAFF_TASK_ROLES: ClinicRole[] = [
   ClinicRole.ADMIN,
 ];
 
+// Libro de esterilización (DX-192): registrar cargas, liberarlas o
+// rechazarlas, anotar el biológico y usar paquetes en una cita, el personal
+// clínico (el ASSISTANT lleva el autoclave); recepción no lo lee. Autoclaves,
+// la frecuencia del biológico y la lista de afectados por un positivo (datos
+// de pacientes): solo ADMIN.
+export const STERILIZATION_ROLES: ClinicRole[] = [
+  ClinicRole.DENTIST,
+  ClinicRole.ASSISTANT,
+  ClinicRole.ADMIN,
+];
+export const STERILIZATION_ADMIN_ROLES: ClinicRole[] = [ClinicRole.ADMIN];
+
 // «¿Cómo nos conoció?» (DX-172). El catálogo lo lee quien da de alta o edita
 // pacientes (PATIENT_ROLES); lo cambia solo gestión. El informe de captación
 // (pacientes nuevos y lo cobrado por fuente): ADMIN, o quien tenga

@@ -420,6 +420,20 @@ export const ID_INPUTS_COVERED_ELSEWHERE: Record<string, string> = {
   'POST /tasks body.appointmentId': 'staff-tasks.e2e-spec.ts',
   'PATCH /tasks/:id body.assigneeUserId': 'staff-tasks.e2e-spec.ts',
   'GET /post-op-checks ?locationId': 'post-op-checks.e2e-spec.ts',
+  // DX-192: libro de esterilización. B manda la sede de A (403 sin datos de
+  // A), el autoclave de A (lista vacía, o 404 al registrar o exportar), la
+  // cita o el paciente de A (404) — sterilization.e2e-spec.ts.
+  'GET /sterilization/sterilizers ?locationId': 'sterilization.e2e-spec.ts',
+  'POST /sterilization/sterilizers body.locationId':
+    'sterilization.e2e-spec.ts',
+  'GET /sterilization/loads ?locationId': 'sterilization.e2e-spec.ts',
+  'GET /sterilization/loads ?sterilizerId': 'sterilization.e2e-spec.ts',
+  'GET /sterilization/loads/export ?locationId': 'sterilization.e2e-spec.ts',
+  'GET /sterilization/loads/export ?sterilizerId': 'sterilization.e2e-spec.ts',
+  'POST /sterilization/loads body.sterilizerId': 'sterilization.e2e-spec.ts',
+  'POST /sterilization/uses body.appointmentId': 'sterilization.e2e-spec.ts',
+  'GET /sterilization/uses ?appointmentId': 'sterilization.e2e-spec.ts',
+  'GET /sterilization/uses ?patientId': 'sterilization.e2e-spec.ts',
   // DX-556: prospectos. B manda la sede de A (403 sin datos de A), el
   // usuario de A como responsable (400 «responsable no válido», o la lista
   // sin filas de A) o el paciente de A al convertir (400: no es candidato).

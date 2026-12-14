@@ -577,6 +577,9 @@ describe('patient_import_batches/rows: RLS, FK, CHECKs, único por documento y d
       // DX-201: una tarea interna sobre el paciente es trabajo del personal
       // (auditado, sin borrado): bloquea el deshacer.
       'staff_tasks.patientId',
+      // DX-192: un paquete esterilizado usado en una cita del paciente es
+      // historia clínica de la visita (solo de añadir): bloquea el deshacer.
+      'sterilization_package_uses.patientId',
       'tooth_records.patientId',
       'treatment_plans.patientId',
       'waitlist_offers.patientId',

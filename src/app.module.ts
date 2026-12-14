@@ -88,6 +88,7 @@ import { LabOrdersModule } from './modules/lab-orders/lab-orders.module';
 import { PostOpChecksModule } from './modules/post-op-checks/post-op-checks.module';
 import { LeadsModule } from './modules/leads/leads.module';
 import { StaffTasksModule } from './modules/staff-tasks/staff-tasks.module';
+import { SterilizationModule } from './modules/sterilization/sterilization.module';
 import { PatientSourcesModule } from './modules/patient-sources/patient-sources.module';
 import { CommissionsModule } from './modules/commissions/commissions.module';
 import { PatientDocumentsModule } from './modules/patient-documents/patient-documents.module';
@@ -231,6 +232,8 @@ import { TenantHostMiddleware } from './shared/tenancy/tenant-host.middleware';
     LeadsModule,
     // DX-201: tareas internas dentro de «Pendientes».
     StaffTasksModule,
+    // DX-192: libro de esterilización por autoclave.
+    SterilizationModule,
     // DX-172: «¿Cómo nos conoció?» y la captación del paciente.
     PatientSourcesModule,
     CommissionsModule,

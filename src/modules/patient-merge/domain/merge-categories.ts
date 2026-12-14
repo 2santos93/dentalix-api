@@ -125,4 +125,7 @@ export const MERGE_TABLE_CATEGORY: Record<string, MergeCategory> = {
   leads: 'other',
   // DX-201: tareas internas ligadas al paciente (o a una de sus citas).
   staff_tasks: 'other',
+  // DX-192: paquetes esterilizados usados en sus citas (historia clínica de
+  // la visita).
+  sterilization_package_uses: 'clinicalEntries',
 };

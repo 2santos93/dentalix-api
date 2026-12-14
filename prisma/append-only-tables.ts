@@ -97,6 +97,9 @@ export const NO_APP_UPDATE_DELETE = [
   // movimientos de entrada; dx_bank_statement_guard).
   'bank_statement_imports',
   'bank_movements',
+  // DX-192: el paquete esterilizado usado en una cita (historia clínica de
+  // la visita; la app solo inserta y lee; dx_sterilization_package_uses_guard).
+  'sterilization_package_uses',
 ] as const;
 
 /** Sin DELETE (ni TRUNCATE); conservan UPDATE para anular, cerrar o bloquear. */
@@ -193,6 +196,11 @@ export const NO_APP_DELETE = [
   // DX-201: la tarea interna se cierra (y se reabre), nunca se borra
   // (dx_staff_tasks_guard).
   'staff_tasks',
+  // DX-192: el autoclave se desactiva (y numera sus cargas) y la carga se
+  // libera, se rechaza o anota su biológico; nunca se borran
+  // (dx_sterilizers_guard, dx_sterilization_loads_guard).
+  'sterilizers',
+  'sterilization_loads',
 ] as const;
 
 /**
