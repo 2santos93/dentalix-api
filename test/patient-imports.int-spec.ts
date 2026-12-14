@@ -574,6 +574,9 @@ describe('patient_import_batches/rows: RLS, FK, CHECKs, único por documento y d
       // DX-422: el estado del PDF firmado; solo existe con un consentimiento
       // firmado (que ya bloquea el deshacer): bloquea igual.
       'signed_consent_pdfs.patientId',
+      // DX-201: una tarea interna sobre el paciente es trabajo del personal
+      // (auditado, sin borrado): bloquea el deshacer.
+      'staff_tasks.patientId',
       'tooth_records.patientId',
       'treatment_plans.patientId',
       'waitlist_offers.patientId',
