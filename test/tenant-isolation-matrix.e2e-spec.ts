@@ -5112,12 +5112,10 @@ describe('Tenant isolation matrix (e2e, DX-068)', () => {
     {
       spec: 'satisfaction-surveys.e2e-spec.ts',
       checks:
-        'B → 404 al leer el estado de la encuesta de una cita de A o al mandarla por WhatsApp; el token de A en el host de B → 404 al leer y al responder (DX-171)',
+        'B → 404 al leer el estado de la encuesta de una cita de A o al mandarla por WhatsApp (DX-171)',
       routes: [
         'GET /appointments/:id/satisfaction-survey',
         'POST /appointments/:id/satisfaction-survey/whatsapp',
-        'GET /public/satisfaction-surveys/:token',
-        'POST /public/satisfaction-surveys/:token',
       ],
     },
     {
@@ -5408,6 +5406,15 @@ describe('Tenant isolation matrix (e2e, DX-068)', () => {
    * `COVERED_ELSEWHERE`).
    */
   const PUBLIC_TOKEN_COVERED_ELSEWHERE: readonly IsolationExemption[] = [
+    {
+      spec: 'satisfaction-surveys.e2e-spec.ts',
+      checks:
+        'B → el mismo 404 con el enlace de la encuesta de A en su host, al leer y al responder, igual que uno alterado o mal formado (DX-171)',
+      routes: [
+        'GET /public/satisfaction-surveys/:token',
+        'POST /public/satisfaction-surveys/:token',
+      ],
+    },
     {
       spec: 'self-check-in.e2e-spec.ts',
       checks:

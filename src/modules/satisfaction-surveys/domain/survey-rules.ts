@@ -1,3 +1,4 @@
+import { wholePercent } from '../../../shared/format/whole-percent';
 import type { ContactChannel } from '@prisma/client';
 import { inSendWindow } from '../../quote-follow-up/domain/quote-follow-up-schedule';
 
@@ -185,9 +186,7 @@ export function npsOf(counts: {
     nps:
       responses === 0
         ? null
-        : Math.round(
-            ((counts.promoters - counts.detractors) * 100) / responses,
-          ),
+        : wholePercent((counts.promoters - counts.detractors) / responses),
   };
 }
 
@@ -206,5 +205,6 @@ export function computeNps(scores: readonly number[]): NpsSummary {
 /** Tasa de respuesta en % (una decimal); null sin envíos. */
 export function responseRate(sent: number, answered: number): number | null {
   if (sent <= 0) return null;
-  return Math.round((answered * 1000) / sent) / 10;
+  // Una decimal: el % entero de diez veces la fracción, entre 10.
+  return wholePercent((answered / sent) * 10) / 10;
 }
