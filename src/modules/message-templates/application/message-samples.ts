@@ -37,8 +37,8 @@ const SAMPLE_DAY = longAppointmentDay(
   'UTC',
 );
 
-/** DX-565-ter: teléfono ficticio de la sede (Venezuela). */
-const SAMPLE_PHONE = '+58 212 555 0134';
+/** DX-565-ter: teléfono de la sede en la vista previa: ficticio y sin país (DX-368). */
+const SAMPLE_PHONE = '+00 000 000 0000';
 
 /** DX-565-ter: el estado de la reserva online de cada clave. */
 const ONLINE_BOOKING_STATES: Partial<
