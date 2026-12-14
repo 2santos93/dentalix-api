@@ -48,8 +48,14 @@ const DAY_MS = 86_400_000;
 
 const EXPECTED_KEYS: Record<ClinicRole, WorkQueueKey[]> = {
   ADMIN: [...WORK_QUEUE_KEYS],
-  DENTIST: ['CLOSING_QUEUE', 'ANAMNESIS_REVIEW', 'POST_OP_CHECKS'],
+  DENTIST: [
+    'STAFF_TASKS',
+    'CLOSING_QUEUE',
+    'ANAMNESIS_REVIEW',
+    'POST_OP_CHECKS',
+  ],
   RECEPTION: [
+    'STAFF_TASKS',
     'CLOSING_QUEUE',
     'PAYMENT_REPORTS',
     'POST_OP_CHECKS',
@@ -60,7 +66,7 @@ const EXPECTED_KEYS: Record<ClinicRole, WorkQueueKey[]> = {
     'RECALL',
     'RECEIVABLES',
   ],
-  ASSISTANT: ['ANAMNESIS_REVIEW', 'POST_OP_CHECKS', 'LOW_STOCK'],
+  ASSISTANT: ['STAFF_TASKS', 'ANAMNESIS_REVIEW', 'POST_OP_CHECKS', 'LOW_STOCK'],
 };
 
 interface Seeded {
@@ -119,6 +125,8 @@ describe('«Mi día»: GET /work-queues/summary (DX-503, e2e)', () => {
         unknown
       >;
     switch (key) {
+      case 'STAFF_TASKS':
+        return (await body('/tasks/count')).open as number;
       case 'CLOSING_QUEUE':
         return (await body('/closing-queue/count')).total as number;
       case 'PAYMENT_REPORTS':
@@ -336,6 +344,20 @@ describe('«Mi día»: GET /work-queues/summary (DX-503, e2e)', () => {
           updatedById: dentistId,
         },
       });
+      // DX-201: una tarea abierta para cada rol en esta sede (la del rol
+      // ADMIN es la única «mía» del administrador).
+      for (const role of Object.values(ClinicRole)) {
+        await raw.staffTask.create({
+          data: {
+            tenantId,
+            locationId,
+            title: `Llamar ${locationId.slice(0, 4)}-${i}`,
+            assigneeRole: role,
+            patientId,
+            createdById: dentistId,
+          },
+        });
+      }
       // Bajo stock: mínimo 5, sin existencias.
       await raw.inventoryItem.create({
         data: {
@@ -545,6 +567,7 @@ describe('«Mi día»: GET /work-queues/summary (DX-503, e2e)', () => {
       });
       const rest = body.items.filter((i) => i.key !== 'QUOTE_FOLLOW_UP');
       expect(rest.map((i) => i.key)).toEqual([
+        'STAFF_TASKS',
         'CLOSING_QUEUE',
         'PAYMENT_REPORTS',
         'POST_OP_CHECKS',

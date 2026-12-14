@@ -87,6 +87,7 @@ import { OrthodonticsModule } from './modules/orthodontics/orthodontics.module';
 import { LabOrdersModule } from './modules/lab-orders/lab-orders.module';
 import { PostOpChecksModule } from './modules/post-op-checks/post-op-checks.module';
 import { LeadsModule } from './modules/leads/leads.module';
+import { StaffTasksModule } from './modules/staff-tasks/staff-tasks.module';
 import { PatientSourcesModule } from './modules/patient-sources/patient-sources.module';
 import { CommissionsModule } from './modules/commissions/commissions.module';
 import { PatientDocumentsModule } from './modules/patient-documents/patient-documents.module';
@@ -228,6 +229,8 @@ import { TenantHostMiddleware } from './shared/tenancy/tenant-host.middleware';
     PostOpChecksModule,
     // DX-556: prospectos (bandeja comercial antes de ser paciente).
     LeadsModule,
+    // DX-201: tareas internas dentro de «Pendientes».
+    StaffTasksModule,
     // DX-172: «¿Cómo nos conoció?» y la captación del paciente.
     PatientSourcesModule,
     CommissionsModule,

@@ -25,6 +25,8 @@ import { PostOpChecksUseCases } from '../post-op-checks/application/post-op-chec
 import { PostOpChecksModule } from '../post-op-checks/post-op-checks.module';
 import { LeadsUseCases } from '../leads/application/leads.use-cases';
 import { LeadsModule } from '../leads/leads.module';
+import { StaffTasksUseCases } from '../staff-tasks/application/staff-tasks.use-cases';
+import { StaffTasksModule } from '../staff-tasks/staff-tasks.module';
 import {
   WORK_QUEUES_CACHE_TTL_MS,
   WorkQueuesSummaryCache,
@@ -59,6 +61,8 @@ import { WorkQueuesController } from './presentation/work-queues.controller';
     PostOpChecksModule,
     // DX-556: prospectos sin contactar.
     LeadsModule,
+    // DX-201: mis tareas internas abiertas.
+    StaffTasksModule,
   ],
   controllers: [WorkQueuesController],
   providers: [
@@ -82,6 +86,7 @@ import { WorkQueuesController } from './presentation/work-queues.controller';
         CountPaymentReportsUseCase,
         PostOpChecksUseCases,
         LeadsUseCases,
+        StaffTasksUseCases,
         CountAnamnesisInboxUseCase,
         ListPendingFollowUpUseCase,
         PlanVisitsService,
@@ -96,6 +101,7 @@ import { WorkQueuesController } from './presentation/work-queues.controller';
         paymentReports: CountPaymentReportsUseCase,
         postOpChecks: PostOpChecksUseCases,
         leads: LeadsUseCases,
+        staffTasks: StaffTasksUseCases,
         anamnesis: CountAnamnesisInboxUseCase,
         followUp: ListPendingFollowUpUseCase,
         visits: PlanVisitsService,
@@ -110,6 +116,7 @@ import { WorkQueuesController } from './presentation/work-queues.controller';
           paymentReports,
           postOpChecks,
           leads,
+          staffTasks,
           anamnesis,
           followUp,
           visits,

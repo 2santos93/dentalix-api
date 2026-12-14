@@ -32,6 +32,9 @@ describe('workQueueSources (DX-503)', () => {
     },
     inventory: { execute: jest.fn().mockResolvedValue({ total: 7 }) },
     leads: { count: jest.fn().mockResolvedValue({ open: 9, stale: 4 }) },
+    staffTasks: {
+      countMine: jest.fn().mockResolvedValue({ open: 6, overdue: 2 }),
+    },
     tenantContext,
   };
   const sources = workQueueSources(deps as never);
@@ -80,6 +83,12 @@ describe('workQueueSources (DX-503)', () => {
       count: 4,
     });
     expect(deps.leads.count).toHaveBeenCalledWith({});
+    // DX-201: mis tareas abiertas (a mí o a mi rol), sin filtros.
+    await expect(sources.STAFF_TASKS(actor)).resolves.toEqual({ count: 6 });
+    expect(deps.staffTasks.countMine).toHaveBeenCalledWith(
+      {},
+      { userId: 'u-1', role: ClinicRole.DENTIST },
+    );
     await expect(sources.LOW_STOCK(actor)).resolves.toEqual({ count: 7 });
     expect(deps.inventory.execute).toHaveBeenCalledWith({
       page: 1,

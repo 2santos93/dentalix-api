@@ -5092,6 +5092,18 @@ describe('Tenant isolation matrix (e2e, DX-068)', () => {
       ],
     },
     {
+      spec: 'staff-tasks.e2e-spec.ts',
+      checks:
+        'B → 404 al leer, editar, anotar, cerrar o reabrir una tarea de A; 403 con la sede de A en la bandeja, el contador, los iconos de la agenda y los responsables; 404 con el paciente o la cita de A y 400 con un miembro de A como responsable (DX-201)',
+      routes: [
+        'GET /tasks/:id',
+        'PATCH /tasks/:id',
+        'POST /tasks/:id/notes',
+        'POST /tasks/:id/done',
+        'POST /tasks/:id/reopen',
+      ],
+    },
+    {
       spec: 'leads.e2e-spec.ts',
       checks:
         'B → 404 al leer, editar, cambiar de etapa, anotar o convertir un prospecto de A y al retirar un motivo propio de A; 403 con la sede de A en la lista, el tablero, el contador y el informe (DX-556)',

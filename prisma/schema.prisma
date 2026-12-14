@@ -275,6 +275,9 @@ model Tenant {
   // DX-565: textos de los mensajes al paciente reescritos por la clínica.
   messageTemplates                        MessageTemplate[]
   leadNotes                               LeadNote[]
+  // DX-201: tareas internas y su hilo de notas.
+  staffTasks                              StaffTask[]
+  staffTaskNotes                          StaffTaskNote[]
   leadReasons                             LeadReason[]
   // DX-172: catálogo «¿Cómo nos conoció?» de la clínica.
   patientSources                          PatientSource[]
@@ -534,6 +537,11 @@ model User {
   leadsCreated                      Lead[]                           @relation("LeadCreatedBy")
   leadsConverted                    Lead[]                           @relation("LeadConvertedBy")
   leadNotes                         LeadNote[]
+  // DX-201: tareas internas (responsable, autor y cierre) y sus notas.
+  staffTasksAssigned                StaffTask[]                      @relation("StaffTaskAssignee")
+  staffTasksCreated                 StaffTask[]                      @relation("StaffTaskCreatedBy")
+  staffTasksDone                    StaffTask[]                      @relation("StaffTaskDoneBy")
+  staffTaskNotes                    StaffTaskNote[]
   leadReasons                       LeadReason[]
   // DX-562: series de citas que creó o canceló.
   appointmentSeriesCreated          AppointmentSeries[]              @relation("AppointmentSeriesCreatedBy")
@@ -728,6 +736,8 @@ model Location {
   postOpChecks               PostOpCheck[]
   // DX-556: prospectos de la sede.
   leads                      Lead[]
+  // DX-201: tareas internas de la sede.
+  staffTasks                 StaffTask[]
   appointments               Appointment[]
   payments                   Payment[]
   inventoryItems             InventoryItem[]
@@ -1129,6 +1139,8 @@ model Patient {
   postOpChecks                PostOpCheck[]
   // DX-556: prospectos convertidos en (o enlazados a) este paciente.
   leads                       Lead[]
+  // DX-201: tareas internas ligadas al paciente.
+  staffTasks                  StaffTask[]
   // DX-101: enlaces de acceso del paciente (estado de cuenta por enlace).
   patientAccessLinks          PatientAccessLink[]
   // DX-561: avisos del seguimiento automático de presupuestos.
@@ -1998,6 +2010,8 @@ model Appointment {
   postOpChecks                 PostOpCheck[]
   // DX-556: prospectos cuya primera cita es esta.
   leads                        Lead[]
+  // DX-201: tareas internas ligadas a la cita.
+  staffTasks                   StaffTask[]
   // DX-016: la solicitud o reserva online que creó esta cita.
   onlineBookingRequest         OnlineBookingRequest?
 
@@ -5309,6 +5323,9 @@ enum AuditResourceType {
   WAITING_ROOM_SCREEN
   // DX-053: pedir y descargar la exportación de los datos de la clínica.
   CLINIC_EXPORT
+  // DX-201: tarea interna (alta, edición, notas, cierre, reapertura y
+  // lecturas de la bandeja).
+  STAFF_TASK
 }
 
 /// Registro de auditoría (DX-009): quién vio o cambió qué dato clínico o
@@ -10860,4 +10877,91 @@ model LocationWhatsappSettings {
 
   @@id([tenantId, locationId])
   @@map("location_whatsapp_settings")
+}
+
+// ---------------------------------------------------------------------------
+// DX-201 · Tareas internas («Pendientes»)
+// ---------------------------------------------------------------------------
+// Un encargo entre el personal con responsable (una persona o un rol de la
+// sede), vencimiento opcional (día civil de la sede), prioridad y paciente o
+// cita opcionales, con un hilo de notas de solo añadir. No es historia
+// clínica. Guardas, RLS y la puerta de la fusión en
+// 20270218090200_dx201_staff_tasks.
+
+enum StaffTaskStatus {
+  OPEN
+  DONE
+}
+
+enum StaffTaskPriority {
+  NORMAL
+  HIGH
+}
+
+model StaffTask {
+  id             String            @id @default(uuid()) @db.Uuid
+  tenantId       String            @db.Uuid
+  locationId     String            @db.Uuid
+  /// 1–200 caracteres (CHECK). Sin diagnósticos: no es historia clínica.
+  title          String
+  /// Responsable: una persona (miembro activo, lo comprueba la API) O un rol
+  /// de la sede (CHECK: exactamente uno).
+  assigneeUserId String?           @db.Uuid
+  assigneeRole   ClinicRole?
+  /// Día civil del vencimiento en la zona de la sede.
+  dueOn          DateTime?         @db.Date
+  priority       StaffTaskPriority @default(NORMAL)
+  patientId      String?           @db.Uuid
+  /// Con cita hay paciente (CHECK) y es el de la cita (FK compuesta).
+  appointmentId  String?           @db.Uuid
+  status         StaffTaskStatus   @default(OPEN)
+  createdById    String            @db.Uuid
+  /// La pone el servidor de BD al cerrar (trigger).
+  doneAt         DateTime?
+  doneById       String?           @db.Uuid
+  /// Supresión parcial del paciente (DX-039): título retirado y notas borradas.
+  suppressedAt   DateTime?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  tenant      Tenant          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  location    Location        @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict, map: "staff_tasks_location_fkey")
+  assignee    User?           @relation("StaffTaskAssignee", fields: [assigneeUserId], references: [id], onDelete: Restrict, map: "staff_tasks_assignee_fkey")
+  patient     Patient?        @relation(fields: [tenantId, patientId], references: [tenantId, id], onDelete: Restrict, map: "staff_tasks_patient_fkey")
+  appointment Appointment?    @relation(fields: [tenantId, patientId, appointmentId], references: [tenantId, patientId, id], onDelete: Restrict, map: "staff_tasks_appointment_fkey")
+  createdBy   User            @relation("StaffTaskCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, map: "staff_tasks_created_by_fkey")
+  doneBy      User?           @relation("StaffTaskDoneBy", fields: [doneById], references: [id], onDelete: Restrict, map: "staff_tasks_done_by_fkey")
+  notes       StaffTaskNote[]
+
+  // Destino de la FK compuesta de las notas (SEC-004).
+  @@unique([tenantId, id], map: "staff_tasks_tenant_id_key")
+  @@index([tenantId, locationId, status, dueOn], map: "staff_tasks_location_status_idx")
+  @@index([createdById], map: "staff_tasks_created_by_idx")
+  // PARCIALES, no declarables en Prisma:
+  //   staff_tasks_assignee_user_idx ("tenantId", "assigneeUserId", "status", "dueOn") WHERE "assigneeUserId" IS NOT NULL
+  //   staff_tasks_assignee_role_open_idx ("tenantId", "locationId", "assigneeRole", "dueOn") WHERE status = 'OPEN' AND "assigneeRole" IS NOT NULL
+  //   staff_tasks_patient_idx ("tenantId", "patientId", "createdAt" DESC) WHERE "patientId" IS NOT NULL
+  //   staff_tasks_appointment_idx ("tenantId", "patientId", "appointmentId") WHERE "appointmentId" IS NOT NULL
+  //   staff_tasks_assignee_idx ("assigneeUserId") WHERE "assigneeUserId" IS NOT NULL
+  //   staff_tasks_done_by_idx ("doneById") WHERE "doneById" IS NOT NULL
+  @@map("staff_tasks")
+}
+
+model StaffTaskNote {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @db.Uuid
+  taskId    String   @db.Uuid
+  /// 1–1000 caracteres (CHECK). Solo de añadir.
+  body      String
+  authorId  String   @db.Uuid
+  /// La pone el servidor de BD (trigger).
+  createdAt DateTime @default(now())
+
+  tenant Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  task   StaffTask @relation(fields: [tenantId, taskId], references: [tenantId, id], onDelete: Restrict, map: "staff_task_notes_task_fkey")
+  author User      @relation(fields: [authorId], references: [id], onDelete: Restrict, map: "staff_task_notes_author_fkey")
+
+  @@index([tenantId, taskId, createdAt], map: "staff_task_notes_task_idx")
+  @@index([authorId], map: "staff_task_notes_author_idx")
+  @@map("staff_task_notes")
 }

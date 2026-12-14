@@ -63,6 +63,8 @@ import {
   recordConsentsInTx,
   recordLegacyConsentInTx,
 } from '../../../data-consents/infrastructure/record-consents-in-tx';
+import { suppressPatientStaffTasksInTx } from '../../../staff-tasks/infrastructure/prisma-staff-task.repository';
+import { STAFF_TASK_SUPPRESSED_TITLE } from '../../../staff-tasks/domain/staff-task-rules';
 
 export type PrismaPatient = Prisma.PatientGetPayload<Record<string, never>>;
 
@@ -905,6 +907,15 @@ export class PrismaPatientRepository implements PatientRepository {
         where: { tenantId, referredByPatientId: id },
         data: { referredByPatientId: null },
       });
+      // DX-201: sus tareas internas pierden el título y el hilo de notas (lo
+      // escrito sobre el paciente); quedan la sede, el responsable y las
+      // fechas, sin datos suyos.
+      await suppressPatientStaffTasksInTx(
+        tx,
+        tenantId,
+        id,
+        STAFF_TASK_SUPPRESSED_TITLE,
+      );
       const patient = await tx.patient.update({
         where: { id },
         data: {

@@ -190,6 +190,9 @@ export const NO_APP_DELETE = [
   // DX-053: el historial de exportaciones no se borra (el fichero sí, del
   // almacén, a los 7 días: `fileDeletedAt`).
   'clinic_exports',
+  // DX-201: la tarea interna se cierra (y se reabre), nunca se borra
+  // (dx_staff_tasks_guard).
+  'staff_tasks',
 ] as const;
 
 /**
