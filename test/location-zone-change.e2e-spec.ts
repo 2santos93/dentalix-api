@@ -78,6 +78,15 @@ describe('Locations / cambio regional (e2e)', () => {
       },
     });
 
+  /** Caja ya cerrada: nace abierta y se cierra con su arqueo (DX-027). */
+  const closedCash = async (locationId: string) => {
+    const session = await openCash(locationId);
+    await api('post', `/cash-sessions/${session.id}/close`)
+      .send({ counts: [] })
+      .expect(201);
+    return session;
+  };
+
   const addExpense = (locationId: string) =>
     raw.expense.create({
       data: {
@@ -419,6 +428,35 @@ describe('Locations / cambio regional (e2e)', () => {
             unit: 'u',
           },
         }),
+      // DX-353: las sondas que no tenían e2e. Cada fila es el ÚNICO historial
+      // de la sede. El pago de gasto y el ajuste de caja nunca van solos
+      // (tests de abajo).
+      appointment: async (locationId) => {
+        const patient = await raw.patient.create({
+          data: { tenantId: clinic.tenantId, firstName: 'A', lastName: 'B' },
+        });
+        return raw.appointment.create({
+          data: {
+            tenantId: clinic.tenantId,
+            locationId,
+            patientId: patient.id,
+            providerId: adminId,
+            start: new Date('2026-10-01T14:00:00Z'),
+            end: new Date('2026-10-01T14:30:00Z'),
+          },
+        });
+      },
+      cancellationPolicyVersion: async (locationId) =>
+        raw.cancellationPolicyVersion.create({
+          data: {
+            tenantId: clinic.tenantId,
+            locationId,
+            version: 1,
+            noticeHours: 24,
+            createdById: adminId,
+          },
+        }),
+      closedCashSession: (locationId) => closedCash(locationId),
     };
     for (const [name, seed] of Object.entries(seeds)) {
       const id = await newLocation();
@@ -429,7 +467,85 @@ describe('Locations / cambio regional (e2e)', () => {
         'LOCATION_REGIONAL_CHANGE_UNCONFIRMED',
       );
     }
+    // Control: una sede sin historial cambia de moneda sin confirmar, así que
+    // cada 409 de arriba lo pone su fila.
+    expect((await patch(await newLocation(), { currency: 'EUR' })).status).toBe(
+      200,
+    );
   });
+  it('DX-353: un pago de gasto siempre comparte sede con su gasto, así que la sonda del gasto ya lo cubre', async () => {
+    const elsewhere = await addExpense(await newLocation());
+    const id = await newLocation();
+    // La FK compuesta (tenantId, expenseId, locationId) impide un pago de
+    // gasto en una sede distinta de la del gasto: no existe un historial
+    // hecho solo de pagos de gasto.
+    await expect(
+      raw.expensePayment.create({
+        data: {
+          tenantId: clinic.tenantId,
+          expenseId: elsewhere.id,
+          locationId: id,
+          amount: 100,
+          currency: 'VES',
+          method: 'TRANSFER',
+          paidOn: new Date('2026-10-02'),
+          createdById: adminId,
+        },
+      }),
+    ).rejects.toMatchObject({ code: 'P2003' });
+
+    const expense = await addExpense(id);
+    await raw.expensePayment.create({
+      data: {
+        tenantId: clinic.tenantId,
+        expenseId: expense.id,
+        locationId: id,
+        amount: 100,
+        currency: 'VES',
+        method: 'TRANSFER',
+        paidOn: new Date('2026-10-02'),
+        createdById: adminId,
+      },
+    });
+    const res = await patch(id, { currency: 'EUR' });
+    expect(res.status).toBe(409);
+    expect((res.body as ErrorBody).code).toBe(
+      'LOCATION_REGIONAL_CHANGE_UNCONFIRMED',
+    );
+  });
+  it('DX-353: un ajuste de caja siempre va con una caja o un abono de su sede, así que esas sondas ya lo cubren', async () => {
+    // Cada «kind» exige su caja de origen o su abono (o la línea de vuelto de
+    // un abono) en la MISMA sede (dx_cash_adjustment_guard y DX-570): no
+    // existe un historial hecho solo de ajustes.
+    const original = await closedCash(await newLocation());
+    const id = await newLocation();
+    const correction = (originalSessionId: string) =>
+      raw.cashSessionAdjustment.create({
+        data: {
+          tenantId: clinic.tenantId,
+          locationId: id,
+          kind: 'CORRECTION',
+          originalSessionId,
+          currency: 'VES',
+          method: 'CASH',
+          amount: 50,
+          reason: 'Corrección de cuadre',
+          createdById: adminId,
+        },
+      });
+    // Prisma no expone el texto del RAISE: P2003 es su foreign_key_violation.
+    await expect(correction(original.id)).rejects.toMatchObject({
+      code: 'P2003',
+    });
+
+    await correction((await closedCash(id)).id);
+    const res = await patch(id, { currency: 'EUR' });
+    expect(res.status).toBe(409);
+    expect((res.body as ErrorBody).code).toBe(
+      'LOCATION_REGIONAL_CHANGE_UNCONFIRMED',
+    );
+  });
+
   // G1-B (DX-350, spec §7): la zona se guarda con su mayúscula canónica, y
   // una zona igual a la guardada salvo mayúsculas no es un cambio.
   it('POST /locations with asia/kolkata stores Asia/Kolkata', async () => {
