@@ -268,6 +268,12 @@ function sampleWhatsAppText(
         sampleConfirmationInput(clinicName, id.language),
         text,
       );
+    // DX-565-quater: escribe a «Carlos», el responsable, por «Ana», la menor.
+    case 'appointment-confirmation-guardian':
+      return confirmationWhatsAppText(
+        sampleConfirmationInput(clinicName, id.language, true),
+        text,
+      );
     // DX-565-ter: los WhatsApp con enlace que ya componía la API.
     case 'payment-link':
     case 'post-op-instructions':

@@ -269,6 +269,36 @@ export class RespondAppointmentConfirmationDto {
 }
 
 // Respuesta de POST /appointments/:id/confirmation-link.
+/**
+ * DX-565-quater: a quién se abre el wa.me de la confirmación: la misma regla
+ * que el recordatorio por WhatsApp y «Contestar por WhatsApp» (DX-126-ter).
+ */
+export class ConfirmationWhatsappRecipientDto {
+  @ApiProperty({
+    enum: ['PATIENT', 'RESPONSIBLE'],
+    description:
+      'PATIENT: al propio paciente. RESPONSIBLE: a su responsable de avisos (DX-203); el mensaje es la variante «appointment-confirmation-guardian»',
+  })
+  recipientKind!: 'PATIENT' | 'RESPONSIBLE';
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Nombre de pila de quien recibe el mensaje (nunca el apellido)',
+    example: 'María',
+  })
+  name!: string | null;
+
+  @ApiProperty({
+    enum: ['NO_MOBILE', 'RESPONSIBLE_NO_MOBILE'],
+    nullable: true,
+    description:
+      'Por qué no hay wa.me (`whatsappPhone` null), con los códigos de DX-126-ter: NO_MOBILE (el paciente no tiene un teléfono válido) o RESPONSIBLE_NO_MOBILE (su responsable de avisos no tiene móvil válido: nunca se usa el del menor); null si lo hay',
+  })
+  missing!: 'NO_MOBILE' | 'RESPONSIBLE_NO_MOBILE' | null;
+}
+
 export class ConfirmationLinkDto {
   @ApiProperty({
     description:
@@ -283,15 +313,23 @@ export class ConfirmationLinkDto {
     type: String,
     nullable: true,
     description:
-      'Teléfono del paciente en E.164 sin "+", listo para https://wa.me/<número>. null si no hay uno utilizable.',
+      'DX-565-quater: el móvil al que se abre el wa.me, en E.164 sin "+", listo para https://wa.me/<número>: el del responsable de avisos si lo hay (la regla de DX-126-ter); si no, el teléfono del paciente. null si no hay uno utilizable (ver `whatsappRecipient.missing`).',
   })
   whatsappPhone!: string | null;
+
+  @ApiProperty({
+    type: () => ConfirmationWhatsappRecipientDto,
+    nullable: true,
+    description:
+      'DX-565-quater: a quién va el wa.me y, sin él, por qué. null si la sede no tiene zona válida (no se puede contar la edad del paciente).',
+  })
+  whatsappRecipient!: ConfirmationWhatsappRecipientDto | null;
 
   @ApiProperty({
     type: String,
     nullable: true,
     description:
-      'DX-565: el mensaje prellenado de WhatsApp ya compuesto, en el idioma del paciente (la plantilla «Confirmación de cita por WhatsApp» de la clínica o el de siempre) con el cuestionario de salud y «Antes de tu cita» detrás; hasta 1500 caracteres. La web lo usa tal cual: `https://wa.me/<whatsappPhone>?text=<encodeURIComponent(whatsappText)>`. null si la sede de la cita no tiene zona, formato y reloj.',
+      'DX-565: el mensaje prellenado de WhatsApp ya compuesto, en el idioma del paciente (la plantilla «Confirmación de cita por WhatsApp» de la clínica o el de siempre; DX-565-quater: si va al responsable, su variante) con el cuestionario de salud y «Antes de tu cita» detrás; hasta 1500 caracteres. La web lo usa tal cual: `https://wa.me/<whatsappPhone>?text=<encodeURIComponent(whatsappText)>`. null si la sede de la cita no tiene zona, formato y reloj.',
   })
   whatsappText!: string | null;
 

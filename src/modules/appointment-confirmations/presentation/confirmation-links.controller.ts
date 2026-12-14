@@ -21,6 +21,7 @@ import {
   type CreateConfirmationLinkResult,
 } from '../application/use-cases/create-confirmation-link.use-case';
 import { ConfirmationLinkDto } from './dto/appointment-confirmation.dto';
+import type { ConfirmationWhatsappRecipient } from '../application/confirmation-whatsapp-recipient';
 import { buildConfirmationUrl, safeLinkHost } from './confirmation-url';
 import { resolvePublicWebProtocol } from '../../../shared/tenancy/public-link';
 import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
@@ -41,6 +42,7 @@ import type {
   MessageText,
 } from '../../message-templates/domain/message-catalog';
 import {
+  confirmationMessageKey,
   confirmationMessageLanguage,
   confirmationWhatsAppText,
   sedeDayAndTime,
@@ -53,6 +55,8 @@ import type { AuthenticatedHttpRequest } from '../../../shared/auth/authenticate
 interface ClinicTexts {
   byLanguage: Record<MessageLanguage, MessageText | null>;
   clinicName: string | null;
+  /** DX-565-quater: son los de la variante del responsable. */
+  toGuardian: boolean;
 }
 
 // Mismos roles que el resto de la agenda (APPOINTMENT_ROLES): quien puede
@@ -82,7 +86,7 @@ export class ConfirmationLinksController {
     summary:
       'Genera (o reenvía) el enlace de confirmación de la cita; el anterior deja de valer',
     description:
-      'DX-361: queda en la auditoría como UPDATE de APPOINTMENT (la cita), origen STAFF y `reason` CONFIRMATION_LINK_CREATED, o CONFIRMATION_LINK_RESENT si la cita ya tenía un enlace enviado. Sin el token ni la URL. DX-290: si la sede envía la anamnesis con el recordatorio y el paciente es nuevo o su anamnesis caduca el día de la cita, también emite su enlace de anamnesis (`anamnesisUrl`, para el mensaje de WhatsApp) si no tiene ya uno vivo; con uno vivo no emite otro ni lo anula (`anamnesisPending`) y lo audita como CREATE de MEDICAL_HISTORY_SUBMISSION (ANAMNESIS_LINK_CREATED).',
+      'DX-361: queda en la auditoría como UPDATE de APPOINTMENT (la cita), origen STAFF y `reason` CONFIRMATION_LINK_CREATED, o CONFIRMATION_LINK_RESENT si la cita ya tenía un enlace enviado. Sin el token ni la URL. DX-290: si la sede envía la anamnesis con el recordatorio y el paciente es nuevo o su anamnesis caduca el día de la cita, también emite su enlace de anamnesis (`anamnesisUrl`, para el mensaje de WhatsApp) si no tiene ya uno vivo; con uno vivo no emite otro ni lo anula (`anamnesisPending`) y lo audita como CREATE de MEDICAL_HISTORY_SUBMISSION (ANAMNESIS_LINK_CREATED). DX-565-quater: el wa.me (`whatsappPhone`) va al móvil que da la regla de destinatario del WhatsApp (DX-126-ter/DX-203): el del responsable de avisos si lo hay, con la variante «appointment-confirmation-guardian» del texto; si no, el del paciente. Sin móvil válido, `whatsappPhone` es null y `whatsappRecipient.missing` dice por qué; el enlace de confirmación se emite igual.',
   })
   @ApiCreatedResponse({ type: ConfirmationLinkDto })
   async create(
@@ -100,9 +104,14 @@ export class ConfirmationLinksController {
     if (!host) {
       throw new BadRequestException('El dominio de la solicitud no es válido.');
     }
+    // DX-565-quater: a qué móvil va el wa.me (la regla de DX-126-ter), antes
+    // de emitir: decide qué texto se lee.
+    const recipient = await this.createLink.whatsappRecipient(id);
     // DX-565 (H6): los textos de la clínica se leen ANTES de emitir el enlace:
     // si la lectura falla, no queda un enlace emitido que nadie recibe.
-    const clinicTexts = await this.clinicTexts();
+    const clinicTexts = await this.clinicTexts(
+      recipient?.recipientKind === 'RESPONSIBLE',
+    );
     const result = await this.createLink.execute({
       appointmentId: id,
       createdById: req.user.sub,
@@ -126,9 +135,17 @@ export class ConfirmationLinksController {
     return {
       url,
       expiresAt: result.expiresAt,
-      whatsappPhone: result.whatsappPhone,
+      whatsappPhone: recipient?.phone ?? null,
+      whatsappRecipient: recipient
+        ? {
+            recipientKind: recipient.recipientKind,
+            name: recipient.name,
+            missing: recipient.missing,
+          }
+        : null,
       whatsappText: this.whatsappText(
         clinicTexts,
+        recipient,
         result,
         url,
         anamnesisUrl,
@@ -148,23 +165,23 @@ export class ConfirmationLinksController {
    * siempre. Sin zona, formato y reloj de la sede no hay texto (la web
    * tampoco pintaba el botón).
    */
-  private async clinicTexts(): Promise<ClinicTexts> {
+  private async clinicTexts(toGuardian: boolean): Promise<ClinicTexts> {
+    // DX-565-quater: al responsable, su variante (sin fila, el de siempre).
+    const guardian = toGuardian ? { firstName: null } : null;
+    const key = confirmationMessageKey({ guardian });
     const find = (language: MessageLanguage) =>
-      this.templates.find({
-        key: 'appointment-confirmation',
-        channel: 'WHATSAPP',
-        language,
-      });
+      this.templates.find({ key, channel: 'WHATSAPP', language });
     const [es, en, clinicName] = await Promise.all([
       find('es'),
       find('en'),
       this.templates.clinicName(),
     ]);
-    return { byLanguage: { es, en }, clinicName };
+    return { byLanguage: { es, en }, clinicName, toGuardian };
   }
 
   private whatsappText(
     texts: ClinicTexts,
+    recipient: ConfirmationWhatsappRecipient | null,
     result: CreateConfirmationLinkResult,
     url: string,
     anamnesisUrl: string | null,
@@ -191,6 +208,9 @@ export class ConfirmationLinksController {
         preVisitInstructions: Object.fromEntries(
           result.preVisitInstructions.map((v) => [v.language, v.text]),
         ),
+        guardian: texts.toGuardian
+          ? { firstName: recipient?.name ?? null }
+          : null,
       },
       override,
     );

@@ -186,8 +186,11 @@ export function sampleEmailVars<T extends EditableEmailTemplate>(
 export function sampleConfirmationInput(
   clinicName: string,
   language: string,
+  /** DX-565-quater: la variante del responsable: escribe a «Carlos» por «Ana». */
+  guardian = false,
 ): ConfirmationWhatsAppInput {
   return {
+    guardian: guardian ? { firstName: S.responsable.sample } : null,
     url: S.enlace.sample,
     patientFirstName: S.paciente.sample,
     day: SAMPLE_DAY,

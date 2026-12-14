@@ -40,7 +40,7 @@ const ALLOWED_DATA = new Set([
 ]);
 
 describe('DX-565: catálogo de mensajes editables', () => {
-  it('es un catálogo cerrado: 22 claves con sus canales (DX-565-bis: variantes del responsable y oferta sin enlace; DX-565-ter: seis mensajes más)', () => {
+  it('es un catálogo cerrado: 23 claves con sus canales (DX-565-bis: variantes del responsable y oferta sin enlace; DX-565-ter: seis mensajes más; DX-565-quater: la confirmación al responsable)', () => {
     expect(
       Object.fromEntries(
         MESSAGE_KEYS.map((k) => [k, Object.keys(MESSAGE_CATALOG[k].channels)]),
@@ -49,6 +49,7 @@ describe('DX-565: catálogo de mensajes editables', () => {
       'appointment-reminder': ['EMAIL'],
       'appointment-reminder-guardian': ['EMAIL'],
       'appointment-confirmation': ['WHATSAPP'],
+      'appointment-confirmation-guardian': ['WHATSAPP'],
       'slot-offer': ['EMAIL', 'WHATSAPP'],
       'slot-offer-reply': ['WHATSAPP'],
       'quote-follow-up': ['EMAIL'],
@@ -78,6 +79,7 @@ describe('DX-565: catálogo de mensajes editables', () => {
     );
     expect(variants).toEqual([
       'appointment-reminder-guardian',
+      'appointment-confirmation-guardian',
       'quote-follow-up-guardian',
       'appointment-series-guardian',
       'signature-request-guardian',
@@ -188,6 +190,7 @@ describe('DX-565: catálogo de mensajes editables', () => {
       LISTED_MESSAGE_KEYS.filter((k) => MESSAGE_CATALOG[k].guardianVariant),
     ).toEqual([
       'appointment-reminder',
+      'appointment-confirmation',
       'quote-follow-up',
       'appointment-series',
       'signature-request',

@@ -137,6 +137,22 @@ export interface ConfirmationWhatsAppInput {
   patientLanguage: string | null;
   /** DX-564: las indicaciones previas del tipo, por idioma. */
   preVisitInstructions: LocalizedTextMap | null;
+  /**
+   * DX-565-quater: el wa.me se abre en el móvil del responsable de avisos (la
+   * regla de DX-126-ter): sale la variante `appointment-confirmation-guardian`
+   * con `{responsable}` = su nombre de pila. `{paciente}` sigue siendo el
+   * menor.
+   */
+  guardian?: { firstName: string | null } | null;
+}
+
+/** DX-565-quater: la clave del mensaje según a quién va el wa.me. */
+export function confirmationMessageKey(
+  input: Pick<ConfirmationWhatsAppInput, 'guardian'>,
+): 'appointment-confirmation' | 'appointment-confirmation-guardian' {
+  return input.guardian
+    ? 'appointment-confirmation-guardian'
+    : 'appointment-confirmation';
 }
 
 /** Los valores de la plantilla de confirmación (los mismos datos que pinta la web). */
@@ -144,6 +160,7 @@ export function confirmationWhatsAppValues(
   input: ConfirmationWhatsAppInput,
 ): MessageValues {
   return {
+    ...(input.guardian ? { responsable: input.guardian.firstName } : {}),
     paciente: input.patientFirstName,
     clinica: input.clinicName,
     sede: input.locationName,
@@ -157,7 +174,8 @@ export function confirmationWhatsAppValues(
 
 /**
  * El mensaje de WhatsApp del enlace de confirmación, en el idioma del
- * paciente: el cuerpo de la clínica (`override`, para `language`) o el de
+ * paciente: el cuerpo de la clínica (`override`, para `language` y para la
+ * clave de `confirmationMessageKey`: la del responsable si va a él) o el de
  * siempre, y detrás, fijos, el cuestionario de salud y «Antes de tu cita: …»
  * recortado para no pasar de {@link CONFIRMATION_MESSAGE_MAX}.
  */
@@ -168,7 +186,7 @@ export function confirmationWhatsAppText(
   const language = confirmationMessageLanguage(input.patientLanguage);
   const t = CONFIRMATION_COPY[language];
   const clinicText = renderClinicText(
-    'appointment-confirmation',
+    confirmationMessageKey(input),
     'WHATSAPP',
     language,
     override,

@@ -27,6 +27,8 @@ export const MESSAGE_KEYS = [
   'appointment-reminder',
   'appointment-reminder-guardian',
   'appointment-confirmation',
+  // DX-565-quater: la confirmación por WhatsApp que va al responsable.
+  'appointment-confirmation-guardian',
   'slot-offer',
   'slot-offer-reply',
   'quote-follow-up',
@@ -226,6 +228,21 @@ function onlineBookingBooked(): MessageChannelSpec {
   };
 }
 
+/**
+ * El wa.me de la confirmación (DX-565): el texto de siempre. DX-565-quater: la
+ * variante del responsable sale con el mismo, byte a byte.
+ */
+const CONFIRMATION_WHATSAPP_DEFAULTS: MessageChannelSpec['defaults'] = {
+  es: {
+    subject: null,
+    body: 'Hola[ {paciente}], te recordamos tu cita del {fecha} a las {hora}[ con {profesional}] en {sede}[ ({direccion})]. Confírmala, cancélala o pide que te llamemos aquí: {enlace}',
+  },
+  en: {
+    subject: null,
+    body: 'Hello[ {paciente}], this is a reminder of your appointment on {fecha} at {hora}[ with {profesional}] at {sede}[ ({direccion})]. Confirm it, cancel it or ask us to call you here: {enlace}',
+  },
+};
+
 export const MESSAGE_CATALOG: Readonly<Record<MessageKey, MessageSpec>> = {
   'appointment-reminder': {
     key: 'appointment-reminder',
@@ -308,20 +325,35 @@ export const MESSAGE_CATALOG: Readonly<Record<MessageKey, MessageSpec>> = {
     guardianUsesDefault: false,
     audience: 'PATIENT',
     group: 'APPOINTMENTS',
+    guardianVariant: 'appointment-confirmation-guardian',
     channels: {
       WHATSAPP: {
         variables: [...APPOINTMENT_VARS, 'enlace'],
         required: ['enlace'],
-        defaults: {
-          es: {
-            subject: null,
-            body: 'Hola[ {paciente}], te recordamos tu cita del {fecha} a las {hora}[ con {profesional}] en {sede}[ ({direccion})]. Confírmala, cancélala o pide que te llamemos aquí: {enlace}',
-          },
-          en: {
-            subject: null,
-            body: 'Hello[ {paciente}], this is a reminder of your appointment on {fecha} at {hora}[ with {profesional}] at {sede}[ ({direccion})]. Confirm it, cancel it or ask us to call you here: {enlace}',
-          },
-        },
+        defaults: CONFIRMATION_WHATSAPP_DEFAULTS,
+      },
+    },
+  },
+  // DX-565-quater: el wa.me de la confirmación va al móvil del responsable de
+  // avisos (la regla de DX-126-ter/DX-203). Su texto por defecto es el de
+  // siempre, que saluda al menor por su nombre de pila.
+  'appointment-confirmation-guardian': {
+    key: 'appointment-confirmation-guardian',
+    title: 'Confirmación de cita por WhatsApp (responsable de un menor)',
+    description:
+      'El mensaje prellenado de WhatsApp con el enlace de confirmación de la cita de un menor, que se abre en el móvil de quien recibe sus avisos.' +
+      GUARDIAN_DESCRIPTION_SUFFIX,
+    noun: 'la confirmación por WhatsApp al responsable',
+    guardianUsesDefault: false,
+    audience: 'GUARDIAN',
+    group: 'APPOINTMENTS',
+    variantOf: 'appointment-confirmation',
+    channels: {
+      WHATSAPP: {
+        variables: [...APPOINTMENT_VARS, 'enlace', 'responsable'],
+        required: ['enlace'],
+        variableDescriptions: GUARDIAN_DESCRIPTIONS,
+        defaults: CONFIRMATION_WHATSAPP_DEFAULTS,
       },
     },
   },
