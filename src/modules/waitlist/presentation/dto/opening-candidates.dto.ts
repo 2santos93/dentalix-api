@@ -172,6 +172,14 @@ export class OpeningCandidateDto {
   })
   linkOfferState!:
     'OPEN' | 'ACCEPTED' | 'DECLINED' | 'EXPIRED' | 'TAKEN' | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'DX-565-bis: el texto prellenado de «Ofrecer por WhatsApp» (la oferta sin enlace) para `wa.me`, con el texto de la clínica en el idioma del paciente o el de siempre. null si no se le puede escribir por WhatsApp o la sede no tiene zona, formato y reloj.',
+  })
+  whatsappText!: string | null;
 }
 
 export class LinkOfferAcceptedByDto {

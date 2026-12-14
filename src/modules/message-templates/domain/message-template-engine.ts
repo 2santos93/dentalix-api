@@ -30,15 +30,16 @@ import {
  * sus variables tienen valor). La sustitución es de una pasada sobre el texto
  * de la clínica, nunca sobre un valor ya sustituido: un nombre «{enlace}» o
  * «[x]» sale tal cual. El HTML lo escapa después el layout del email.
+ * DX-565-bis: `{{`, `}}`, `[[` y `]]` escriben la llave o el corchete.
  */
 
 type Piece = { kind: 'text'; text: string } | { kind: 'var'; name: string };
 type Token = Piece | { kind: 'optional'; pieces: Piece[] };
 
 export const MESSAGE_BRACES_MESSAGE =
-  'Revisa las llaves: cada variable va entre llaves, como {paciente}.';
+  'Revisa las llaves: cada variable va entre llaves, como {paciente}. Para escribir una llave como texto, duplícala: {{ o }}.';
 export const MESSAGE_BRACKETS_MESSAGE =
-  'Revisa los corchetes: un tramo opcional va entre corchetes y lleva una variable, como [ con {profesional}].';
+  'Revisa los corchetes: un tramo opcional va entre corchetes y lleva una variable, como [ con {profesional}]. Para escribir un corchete como texto, duplícalo: [[ o ]].';
 export const MESSAGE_MULTILINE_OPTIONAL_MESSAGE =
   'Un tramo entre corchetes no puede ocupar varias líneas.';
 export const MESSAGE_BODY_EMPTY_MESSAGE = 'Escribe el texto del mensaje.';
@@ -49,6 +50,12 @@ export const MESSAGE_EMAIL_LINKS_MESSAGE =
   'El texto no puede llevar enlaces, direcciones web, correos ni HTML: el enlace lo pone el botón del email.';
 export const MESSAGE_WHATSAPP_LINKS_MESSAGE =
   'El texto no puede llevar enlaces, direcciones web, correos ni HTML: el enlace va con {enlace}.';
+/** DX-565-bis: un WhatsApp sin `{enlace}` (la oferta sin enlace): se contesta por el chat. */
+export const MESSAGE_WHATSAPP_NO_LINK_MESSAGE =
+  'El texto no puede llevar enlaces, direcciones web, correos ni HTML: el paciente contesta por el mismo chat.';
+
+/** DX-565-bis: los caracteres de la sintaxis; duplicados, salen como texto. */
+const SYNTAX_CHARS = ['{', '}', '[', ']'];
 
 type ParseResult =
   { ok: true; tokens: Token[] } | { ok: false; message: string };
@@ -64,7 +71,11 @@ function parse(text: string): ParseResult {
   };
   for (let i = 0; i < text.length; i += 1) {
     const c = text[i];
-    if (c === '{') {
+    // DX-565-bis: «{{», «}}», «[[» y «]]» son la llave o el corchete literal.
+    if (SYNTAX_CHARS.includes(c) && text[i + 1] === c) {
+      literal += c;
+      i += 1;
+    } else if (c === '{') {
       const end = text.indexOf('}', i + 1);
       const name = end === -1 ? '' : text.slice(i + 1, end);
       if (end === -1 || name.trim() === '' || /[{\n[\]]/.test(name)) {
@@ -215,13 +226,22 @@ function variants(
   return out;
 }
 
+/**
+ * DX-565-bis: el detector de enlaces no corta un dominio en una llave o un
+ * corchete («pagos.com{x}»), y un cliente de correo o de chat sí lo enlaza:
+ * las llaves y los corchetes escritos cuentan como un espacio.
+ */
+function hasLink(text: string): boolean {
+  return hasLinkOrHtml(text.replace(/[{}[\]]/g, ' '));
+}
+
 function hasLinkInAnyVariant(
   tokens: readonly Token[],
   collapse: (name: string) => boolean,
 ): boolean {
   return (
-    hasLinkOrHtml(literalText(tokens)) ||
-    variants(tokens, collapse).some((text) => hasLinkOrHtml(text))
+    hasLink(literalText(tokens)) ||
+    variants(tokens, collapse).some((text) => hasLink(text))
   );
 }
 
@@ -290,7 +310,9 @@ export function validateMessageTemplate(
   const linksMessage =
     channel === 'EMAIL'
       ? MESSAGE_EMAIL_LINKS_MESSAGE
-      : MESSAGE_WHATSAPP_LINKS_MESSAGE;
+      : spec.variables.includes('enlace')
+        ? MESSAGE_WHATSAPP_LINKS_MESSAGE
+        : MESSAGE_WHATSAPP_NO_LINK_MESSAGE;
 
   let subject: string | null = null;
   const rawSubject = input.subject ?? '';
@@ -427,7 +449,7 @@ export function renderMessageTemplate(
   // Solo enlaces: un «<» de un dato no es HTML (el email lo escapa y en un
   // chat es texto); el HTML escrito por la clínica ya lo rechazó la validación.
   const linked = (r: { subject: string | null; body: string | null }) =>
-    hasLinkOrHtml(`${r.subject ?? ''}\n${r.body ?? ''}`.replace(/[<>]/g, ' '));
+    hasLink(`${r.subject ?? ''}\n${r.body ?? ''}`.replace(/[<>]/g, ' '));
   if (linked(render(valid.text, withoutLink))) {
     const fallback = defaultMessageText(key, channel, language);
     if (!fallback || !linked(render(fallback, withoutLink))) {

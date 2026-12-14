@@ -41,6 +41,7 @@ const PATIENT_SELECT = {
   reminderOptOutAt: true,
   whatsappOptInAt: true,
   email: true,
+  preferredLanguage: true,
 } as const satisfies Prisma.PatientSelect;
 
 const TYPE_SELECT = { select: APPOINTMENT_TYPE_SUMMARY_SELECT } as const;

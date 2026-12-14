@@ -38,6 +38,7 @@ export class InMemoryOpeningCandidatesRepository implements OpeningCandidatesRep
       reminderOptOutAt: null,
       whatsappOptInAt: new Date('2026-01-10T15:00:00Z'),
       email: `${over.id}@example.com`,
+      preferredLanguage: null,
       ...over,
     };
     this.patients.push(patient);

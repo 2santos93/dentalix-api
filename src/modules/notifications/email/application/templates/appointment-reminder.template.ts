@@ -17,6 +17,7 @@ import type { MessageValues } from '../../../../message-templates/domain/message
 import {
   APPOINTMENT_REMINDER_TEMPLATE,
   customEmailText,
+  emailMessageKey,
   splitDateTimeLabel,
 } from './editable-text';
 
@@ -43,16 +44,17 @@ export function cancellationPolicyText(
 }
 
 /**
- * DX-565: los valores del texto de la clínica para este recordatorio, o null
- * si va al responsable de un menor (el texto editable habla de «tu cita»: ese
- * envío sigue con el de siempre, que nombra al paciente).
+ * DX-565: los valores del texto de la clínica para este recordatorio.
+ * DX-565-bis: al responsable de un menor, los de su variante: `{paciente}`
+ * es el menor y `{responsable}`, quien lo recibe.
  */
 export function appointmentReminderValues(
   vars: AppointmentReminderEmailVars,
   brand: EmailBrand | null,
-): MessageValues | null {
-  if (vars.guardianName?.trim()) return null;
+): MessageValues {
+  const guardian = vars.guardianName?.trim();
   return {
+    ...(guardian ? { responsable: guardian } : {}),
     paciente: vars.patientName,
     clinica: brand?.clinicName ?? PRODUCT_NAME,
     sede: vars.locationName,
@@ -82,7 +84,7 @@ export function appointmentReminder(
   const guardian = vars.guardianName?.trim() || null;
   const whose = guardian ? t.appointmentOf(vars.patientName) : t.ownAppointment;
   const custom = customEmailText(
-    APPOINTMENT_REMINDER_TEMPLATE,
+    emailMessageKey(APPOINTMENT_REMINDER_TEMPLATE, vars),
     locale,
     override,
     appointmentReminderValues(vars, brand),

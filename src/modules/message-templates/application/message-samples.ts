@@ -5,6 +5,7 @@ import {
   longAppointmentDay,
   type ConfirmationWhatsAppInput,
   type LinkOfferWhatsAppInput,
+  type ReplyOfferWhatsAppInput,
 } from '../domain/whatsapp-messages';
 
 /**
@@ -28,11 +29,15 @@ const SAMPLE_DATES = [
 export function sampleEmailVars<T extends EditableEmailTemplate>(
   template: T,
   clinicName: string,
+  /** DX-565-bis: la variante del responsable: el ejemplo escribe a «Carlos» por «Ana». */
+  guardian = false,
 ): EmailVarsByTemplate[T] {
+  const recipient = guardian ? S.responsable.sample : S.paciente.sample;
+  const minor = guardian ? S.paciente.sample : null;
   const vars: Pick<EmailVarsByTemplate, EditableEmailTemplate> = {
     'appointment-reminder': {
       patientName: S.paciente.sample,
-      guardianName: null,
+      guardianName: guardian ? S.responsable.sample : null,
       startsAtLabel: `${S.fecha.sample} a las ${S.hora.sample}`,
       locationName: S.sede.sample,
       locationAddress: S.direccion.sample,
@@ -52,16 +57,16 @@ export function sampleEmailVars<T extends EditableEmailTemplate>(
       expiresAtLabel: S.caduca.sample,
     },
     'quote-follow-up': {
-      recipientFirstName: S.paciente.sample,
-      patientFirstName: null,
+      recipientFirstName: recipient,
+      patientFirstName: minor,
       clinicName,
       urls: [S.enlace.sample],
       expiresInHours: 72,
       unsubscribeUrl: null,
     },
     'appointment-series': {
-      recipientFirstName: S.paciente.sample,
-      patientFirstName: null,
+      recipientFirstName: recipient,
+      patientFirstName: minor,
       clinicName,
       locationName: S.sede.sample,
       providerName: S.profesional.sample,
@@ -69,8 +74,8 @@ export function sampleEmailVars<T extends EditableEmailTemplate>(
       unsubscribeUrl: null,
     },
     'signature-request': {
-      recipientFirstName: S.paciente.sample,
-      patientFirstName: null,
+      recipientFirstName: recipient,
+      patientFirstName: minor,
       clinicName,
       url: S.enlace.sample,
       expiresAtLabel: S.caduca.sample,
@@ -101,8 +106,10 @@ export function sampleConfirmationInput(
 
 export function sampleLinkOfferInput(
   clinicName: string,
+  language: string,
 ): LinkOfferWhatsAppInput {
   return {
+    patientLanguage: language,
     firstName: S.paciente.sample,
     day: SAMPLE_DAY,
     time: S.hora.sample,
@@ -111,5 +118,21 @@ export function sampleLinkOfferInput(
     clinicName,
     url: S.enlace.sample,
     expiresAtLabel: S.caduca.sample,
+  };
+}
+
+/** DX-565-bis: la oferta sin enlace de ejemplo. */
+export function sampleReplyOfferInput(
+  clinicName: string,
+  language: string,
+): ReplyOfferWhatsAppInput {
+  return {
+    firstName: S.paciente.sample,
+    day: SAMPLE_DAY,
+    time: S.hora.sample,
+    locationName: S.sede.sample,
+    providerName: S.profesional.sample,
+    clinicName,
+    patientLanguage: language,
   };
 }

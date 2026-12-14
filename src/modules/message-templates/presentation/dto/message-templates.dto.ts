@@ -38,7 +38,7 @@ export class MessageTemplateTextDto {
     example:
       'Te recordamos tu cita en {clinica}.\n\nFecha y hora: {fecha} a las {hora} (hora de la sede)',
     description:
-      'Texto plano con `{variable}` y tramos opcionales «[ con {profesional}]» (salen solo si sus variables tienen valor). Una línea en blanco separa párrafos. Sin HTML ni enlaces: el enlace va con `{enlace}` (WhatsApp) o en el botón (email). Hasta 2000 caracteres en email y 1000 en WhatsApp.',
+      'Texto plano con `{variable}` y tramos opcionales «[ con {profesional}]» (salen solo si sus variables tienen valor). Una llave o un corchete duplicado ({{ }} [[ ]]) sale como texto. Una línea en blanco separa párrafos. Sin HTML ni enlaces: el enlace va con `{enlace}` (WhatsApp) o en el botón (email). Hasta 2000 caracteres en email y 1000 en WhatsApp.',
   })
   @IsString({ message: MESSAGE_TEMPLATE_BODY_TEXT_MESSAGE })
   @MaxLength(BODY_TRANSPORT_MAX, { message: MESSAGE_TEMPLATE_TOO_LONG_MESSAGE })
@@ -165,6 +165,26 @@ export class MessageChannelDto {
   languages!: MessageLanguageDto[];
 }
 
+/** DX-565-bis: la versión de un mensaje para el responsable de un menor. */
+export class MessageVariantDto {
+  @ApiProperty({
+    enum: MESSAGE_KEYS,
+    example: 'appointment-reminder-guardian',
+    description:
+      'Su propia clave: la de las rutas de guardar, restablecer, vista previa y prueba.',
+  })
+  key!: string;
+
+  @ApiProperty({ example: 'Recordatorio de cita (responsable de un menor)' })
+  title!: string;
+
+  @ApiProperty()
+  description!: string;
+
+  @ApiProperty({ type: [MessageChannelDto] })
+  channels!: MessageChannelDto[];
+}
+
 export class MessageDto {
   @ApiProperty({ enum: MESSAGE_KEYS })
   key!: string;
@@ -177,12 +197,20 @@ export class MessageDto {
 
   @ApiProperty({
     description:
-      'Al responsable de un menor le llega siempre el texto por defecto (el editable habla de «tu cita»).',
+      'Al responsable de un menor le llega siempre el texto por defecto: el mensaje no tiene versión propia para él. false si tiene `guardian`.',
   })
   guardianUsesDefault!: boolean;
 
   @ApiProperty({ type: [MessageChannelDto] })
   channels!: MessageChannelDto[];
+
+  @ApiProperty({
+    type: MessageVariantDto,
+    nullable: true,
+    description:
+      'DX-565-bis: la versión que recibe quien responde por un menor (`{paciente}` es el menor y `{responsable}`, quien la recibe); null si el mensaje no va a responsables.',
+  })
+  guardian!: MessageVariantDto | null;
 }
 
 export class MessageTemplatesDto {
@@ -196,7 +224,7 @@ export class MessageTemplatesDto {
 
   @ApiProperty({
     description:
-      'Ayuda de la sintaxis para el editor: variables, tramos opcionales, párrafos y que las llaves y los corchetes no se pueden escribir como texto.',
+      'Ayuda de la sintaxis para el editor: variables, tramos opcionales, párrafos y cómo escribir llaves y corchetes como texto (duplicados: {{ }} [[ ]]).',
   })
   syntaxHelp!: string;
 

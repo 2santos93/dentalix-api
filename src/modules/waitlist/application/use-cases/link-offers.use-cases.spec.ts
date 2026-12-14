@@ -77,7 +77,12 @@ const LINK = { protocol: 'https' as const, host: 'demo.dentalix.app' };
 describe('«Enviar oferta con enlace» (DX-435)', () => {
   let repo: InMemoryOpeningCandidatesRepository;
   let drafts: AuditEventDraft[];
-  let sent: { to: string; referenceId: string; vars: SlotOfferEmailVars }[];
+  let sent: {
+    to: string;
+    referenceId: string;
+    vars: SlotOfferEmailVars;
+    locale?: string;
+  }[];
   let useCase: CreateLinkOfferUseCase;
   /** El valor de la instalación (WAITLIST_LINK_OFFER_EXPIRY_LEAD_MINUTES). */
   let leadMinutes: number;
@@ -210,6 +215,58 @@ describe('«Enviar oferta con enlace» (DX-435)', () => {
     ).rejects.toThrow('BD caída');
     expect(repo.offers).toHaveLength(0);
     expect(drafts).toHaveLength(0);
+  });
+
+  it('DX-565-bis: por email, en el idioma del paciente (sin catálogo para el suyo, el de la clínica)', async () => {
+    repo.addPatient({
+      id: 'p-en',
+      firstName: 'John',
+      preferredLanguage: 'en-GB',
+    });
+    repo.addPatient({
+      id: 'p-pt',
+      firstName: 'João',
+      preferredLanguage: 'pt-BR',
+    });
+    await useCase.execute({ ...base, channel: 'LINK_EMAIL' }, LINK, CTX);
+    await useCase.execute(
+      { ...base, patientId: 'p-en', channel: 'LINK_EMAIL' },
+      LINK,
+      CTX,
+    );
+    await useCase.execute(
+      { ...base, patientId: 'p-pt', channel: 'LINK_EMAIL' },
+      LINK,
+      CTX,
+    );
+    expect(sent.map((s) => s.locale)).toEqual(['es', 'en', 'es']);
+  });
+
+  it('DX-565-bis: por WhatsApp, el texto en el idioma del paciente con el texto de la clínica de ese idioma', async () => {
+    repo.addPatient({ id: 'p-en', firstName: 'John', preferredLanguage: 'en' });
+    const asked: string[] = [];
+    (useCase as unknown as { templates: MessageTemplateReader }).templates = {
+      find: (id: { language: string }) => {
+        asked.push(id.language);
+        return Promise.resolve(
+          id.language === 'en'
+            ? {
+                subject: null,
+                body: 'Hi {paciente}, slot on {fecha}: {enlace}',
+              }
+            : null,
+        );
+      },
+    } as unknown as MessageTemplateReader;
+    const view = await useCase.execute(
+      { ...base, patientId: 'p-en', channel: 'LINK_WA_ME' },
+      LINK,
+      CTX,
+    );
+    expect(asked).toEqual(['en']);
+    expect(view.whatsappText).toBe(
+      `Hi John, slot on martes, 20 de octubre: ${view.url}`,
+    );
   });
 
   it('con antelación configurada, caduca antes del hueco', async () => {

@@ -6,6 +6,7 @@ import {
   MESSAGE_MULTILINE_OPTIONAL_MESSAGE,
   MESSAGE_SUBJECT_EMPTY_MESSAGE,
   MESSAGE_WHATSAPP_LINKS_MESSAGE,
+  MESSAGE_WHATSAPP_NO_LINK_MESSAGE,
   MESSAGE_WHATSAPP_SUBJECT_MESSAGE,
   messageParagraphs,
   renderMessageTemplate,
@@ -298,7 +299,7 @@ describe('DX-565: motor de textos de los mensajes al paciente', () => {
       'Hola [ con {profesional}',
       'Hola ]',
       'Hola [sin variable]',
-      '[[ {sede}]]',
+      '[ [{sede}] ]',
     ])('corchetes mal usados: %s', (body) => {
       expect(email(body)).toEqual({
         ok: false,
@@ -401,12 +402,12 @@ describe('DX-565: motor de textos de los mensajes al paciente', () => {
       });
     });
 
-    it('asunto: al guardar, el peor caso no puede pasar de 200', () => {
+    it('asunto: al guardar, el peor caso no puede pasar de 250', () => {
       expect(email('Hola', '{direccion} {sede}')).toEqual({
         ok: false,
         field: 'subject',
         message:
-          'El asunto puede pasar de 200 caracteres con los datos más largos (nombres, sede, dirección): acórtalo o usa menos variables.',
+          'El asunto puede pasar de 250 caracteres con los datos más largos (nombres, sede, dirección): acórtalo o usa menos variables.',
       });
     });
 
@@ -470,6 +471,117 @@ describe('DX-565: motor de textos de los mensajes al paciente', () => {
       expect(r).toMatchObject({
         ok: true,
         text: { body: 'Con Dr. J. P. https://x.co/h' },
+      });
+    });
+  });
+
+  describe('DX-565-bis: llaves y corchetes como texto (duplicados)', () => {
+    it('{{, }}, [[ y ]] salen como una llave o un corchete', () => {
+      expect(render('Hola {paciente} {{ok}} [[nota]]: {enlace}')).toBe(
+        'Hola Ana {ok} [nota]: https://demo.dentalix.app/confirmar/tok',
+      );
+    });
+
+    it('{{paciente}} es texto, no la variable', () => {
+      expect(render('{{paciente}}: {enlace}')).toBe(
+        '{paciente}: https://demo.dentalix.app/confirmar/tok',
+      );
+    });
+
+    it('dentro de un tramo opcional, también; el tramo sigue saliendo solo con sus variables', () => {
+      expect(render('Hola[ [[{profesional}]]]: {enlace}')).toBe(
+        'Hola [Dra. Laura Gómez]: https://demo.dentalix.app/confirmar/tok',
+      );
+      expect(
+        render('Hola[ [[{profesional}]]]: {enlace}', {
+          ...VALUES,
+          profesional: null,
+        }),
+      ).toBe('Hola: https://demo.dentalix.app/confirmar/tok');
+    });
+
+    it('una sola sigue siendo un error, con la ayuda de cómo escribirla', () => {
+      expect(email('Precio {')).toEqual({
+        ok: false,
+        field: 'body',
+        message: MESSAGE_BRACES_MESSAGE,
+      });
+      expect(MESSAGE_BRACES_MESSAGE).toContain('{{ o }}');
+      expect(email('Nota ]')).toEqual({
+        ok: false,
+        field: 'body',
+        message: MESSAGE_BRACKETS_MESSAGE,
+      });
+      expect(MESSAGE_BRACKETS_MESSAGE).toContain('[[ o ]]');
+      // «{{paciente}» = «{» + «paciente}»: la llave de cierre queda suelta.
+      expect(email('Hola {{paciente}')).toMatchObject({
+        ok: false,
+        message: MESSAGE_BRACES_MESSAGE,
+      });
+    });
+
+    it('una llave escrita no cuenta como variable: {{enlace}} no cumple con {enlace}', () => {
+      expect(wa('Hola {{enlace}}')).toMatchObject({ ok: false, field: 'body' });
+    });
+
+    it('las llaves escritas no esconden un enlace', () => {
+      expect(email('Visita pagos.com{{x}}')).toEqual({
+        ok: false,
+        field: 'body',
+        message: MESSAGE_EMAIL_LINKS_MESSAGE,
+      });
+    });
+
+    it('el texto guardado con llaves escritas se valida y se guarda tal cual', () => {
+      expect(email('Trae tu carnet {{si lo tienes}}.')).toEqual({
+        ok: true,
+        text: { subject: 'Asunto', body: 'Trae tu carnet {{si lo tienes}}.' },
+      });
+    });
+  });
+
+  describe('DX-565-bis: la oferta sin enlace', () => {
+    const reply = (body: string) =>
+      validateMessageTemplate('slot-offer-reply', 'WHATSAPP', { body });
+
+    it('no admite {enlace} ni enlaces escritos, con su propio motivo', () => {
+      expect(reply('Hola {paciente}: {enlace}')).toMatchObject({
+        ok: false,
+        field: 'body',
+      });
+      expect(reply('Hola {paciente}, mira dentalix.app')).toEqual({
+        ok: false,
+        field: 'body',
+        message: MESSAGE_WHATSAPP_NO_LINK_MESSAGE,
+      });
+    });
+
+    it('no exige {enlace}', () => {
+      expect(
+        reply('Hola {paciente}, ¿te viene bien el {fecha}?'),
+      ).toMatchObject({
+        ok: true,
+      });
+    });
+  });
+
+  describe('DX-565-bis: variante del responsable', () => {
+    it('admite {responsable} y {paciente}; la del paciente no admite {responsable}', () => {
+      expect(
+        validateMessageTemplate('appointment-reminder-guardian', 'EMAIL', {
+          subject: 'Cita de {paciente}',
+          body: 'Hola {responsable}, te recordamos la cita de {paciente}.',
+        }),
+      ).toMatchObject({ ok: true });
+      expect(
+        validateMessageTemplate('appointment-reminder', 'EMAIL', {
+          subject: 'Cita',
+          body: 'Hola {responsable}',
+        }),
+      ).toEqual({
+        ok: false,
+        field: 'body',
+        message: '{responsable} no se puede usar en el recordatorio.',
       });
     });
   });

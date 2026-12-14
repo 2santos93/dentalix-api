@@ -9,13 +9,16 @@ import type { AuditRequestContext } from '../../audit/domain/audit-request-conte
 import { EmailOutbox } from '../../notifications/email/application/email-outbox.service';
 import { withEmailQuotaAs429 } from '../../notifications/email/application/email-quota-http';
 import { EmailQuotaExceededError } from '../../notifications/email/domain/email-quota-exceeded.error';
-import type { EditableEmailTemplate } from '../../notifications/email/application/templates/editable-text';
+import {
+  emailTemplateOf,
+  type EditableEmailTemplate,
+} from '../../notifications/email/application/templates/editable-text';
 import { maskEmail } from '../../../shared/privacy/mask-email';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import {
   MESSAGE_CATALOG,
+  LISTED_MESSAGE_KEYS,
   MESSAGE_CHANNELS,
-  MESSAGE_KEYS,
   MESSAGE_LANGUAGES,
   MESSAGE_SUBJECT_MAX,
   MESSAGE_SYNTAX_HELP,
@@ -43,6 +46,7 @@ import {
 import {
   confirmationWhatsAppText,
   linkOfferWhatsAppText,
+  replyOfferWhatsAppText,
 } from '../domain/whatsapp-messages';
 import {
   MESSAGE_TEMPLATE_REPOSITORY,
@@ -54,6 +58,7 @@ import {
   sampleConfirmationInput,
   sampleEmailVars,
   sampleLinkOfferInput,
+  sampleReplyOfferInput,
 } from './message-samples';
 
 export const MESSAGE_TEMPLATE_NOT_FOUND_MESSAGE =
@@ -124,13 +129,27 @@ export interface MessageChannelView {
   languages: MessageLanguageView[];
 }
 
+/** DX-565-bis: la variante de un mensaje para el responsable de un menor. */
+export interface MessageVariantView {
+  /** Su propia clave (la de las rutas de guardar, restablecer, vista previa y prueba). */
+  key: MessageKey;
+  title: string;
+  description: string;
+  channels: MessageChannelView[];
+}
+
 export interface MessageView {
   key: MessageKey;
   title: string;
   description: string;
-  /** Al responsable de un menor le llega siempre el texto por defecto. */
+  /**
+   * Al responsable de un menor le llega siempre el texto por defecto (el
+   * mensaje no tiene variante propia). DX-565-bis: false si tiene `guardian`.
+   */
   guardianUsesDefault: boolean;
   channels: MessageChannelView[];
+  /** DX-565-bis: la versión para el responsable de un menor, o null. */
+  guardian: MessageVariantView | null;
 }
 
 export interface MessageTemplatesView {
@@ -212,6 +231,43 @@ function validated(
   return result.text;
 }
 
+/** La plantilla de email de una clave con canal EMAIL (el catálogo lo garantiza). */
+function requireEmailTemplate(key: MessageKey): {
+  template: EditableEmailTemplate;
+  guardian: boolean;
+} {
+  const email = emailTemplateOf(key);
+  if (!email) throw new Error(`${key} no tiene plantilla de email`);
+  return email;
+}
+
+/** El WhatsApp de ejemplo de la vista previa, con el borrador. */
+function sampleWhatsAppText(
+  id: MessageTemplateId,
+  clinicName: string,
+  text: MessageText,
+): string {
+  switch (id.key) {
+    case 'slot-offer':
+      return linkOfferWhatsAppText(
+        sampleLinkOfferInput(clinicName, id.language),
+        text,
+      );
+    case 'slot-offer-reply':
+      return replyOfferWhatsAppText(
+        sampleReplyOfferInput(clinicName, id.language),
+        { [id.language]: text },
+      );
+    case 'appointment-confirmation':
+      return confirmationWhatsAppText(
+        sampleConfirmationInput(clinicName, id.language),
+        text,
+      );
+    default:
+      throw new Error(`${id.key} no tiene WhatsApp`);
+  }
+}
+
 const rowKey = (r: { key: string; channel: string; language: string }) =>
   `${r.key}|${r.channel}|${r.language}`;
 
@@ -230,54 +286,79 @@ export class ListMessageTemplatesUseCase {
     ]);
     const offered = offeredMessageLanguages(patientLanguages);
     const byKey = new Map(rows.map((r) => [rowKey(r), r]));
+    const channelsOf = (key: MessageKey) =>
+      channelViews(key, offered, (id) => byKey.get(rowKey(id)));
     return {
       languages: offered,
       syntaxHelp: MESSAGE_SYNTAX_HELP,
-      messages: MESSAGE_KEYS.map((key) => {
+      messages: LISTED_MESSAGE_KEYS.map((key) => {
         const spec = MESSAGE_CATALOG[key];
+        const variant = spec.guardianVariant
+          ? MESSAGE_CATALOG[spec.guardianVariant]
+          : null;
         return {
           key,
           title: spec.title,
           description: spec.description,
           guardianUsesDefault: spec.guardianUsesDefault,
-          channels: MESSAGE_CHANNELS.flatMap((channel) => {
-            const ch = spec.channels[channel];
-            if (!ch) return [];
-            return [
-              {
-                channel,
-                variables: ch.variables.map((name) => ({
-                  name,
-                  ...MESSAGE_VARIABLE_INFO[name],
-                })),
-                required: [...ch.required],
-                subjectMaxLength:
-                  channel === 'EMAIL' ? MESSAGE_SUBJECT_MAX : null,
-                bodyMaxLength: messageBodyMax(channel),
-                // Los idiomas ofrecidos y, aunque la clínica lo haya
-                // retirado, el que tenga un texto guardado (para restablecerlo).
-                languages: MESSAGE_LANGUAGES.flatMap((language) => {
-                  const defaults = ch.defaults[language];
-                  const row = byKey.get(rowKey({ key, channel, language }));
-                  if (!defaults || (!offered.includes(language) && !row)) {
-                    return [];
-                  }
-                  return [
-                    {
-                      language,
-                      offered: offered.includes(language),
-                      default: defaults,
-                      custom: customOf(row, { key, channel }),
-                    },
-                  ];
-                }),
-              },
-            ];
-          }),
+          channels: channelsOf(key),
+          guardian: variant
+            ? {
+                key: variant.key,
+                title: variant.title,
+                description: variant.description,
+                channels: channelsOf(variant.key),
+              }
+            : null,
         };
       }),
     };
   }
+}
+
+/**
+ * Los canales de una clave con sus variables y, por idioma, el texto por
+ * defecto y el guardado: los idiomas ofrecidos y, aunque la clínica lo haya
+ * retirado, el que tenga un texto guardado (para restablecerlo).
+ */
+function channelViews(
+  key: MessageKey,
+  offered: readonly MessageLanguage[],
+  rowOf: (id: MessageTemplateId) => StoredMessageTemplate | undefined,
+): MessageChannelView[] {
+  const spec = MESSAGE_CATALOG[key];
+  return MESSAGE_CHANNELS.flatMap((channel) => {
+    const ch = spec.channels[channel];
+    if (!ch) return [];
+    return [
+      {
+        channel,
+        variables: ch.variables.map((name) => ({
+          name,
+          ...MESSAGE_VARIABLE_INFO[name],
+          description:
+            ch.variableDescriptions?.[name] ??
+            MESSAGE_VARIABLE_INFO[name].description,
+        })),
+        required: [...ch.required],
+        subjectMaxLength: channel === 'EMAIL' ? MESSAGE_SUBJECT_MAX : null,
+        bodyMaxLength: messageBodyMax(channel),
+        languages: MESSAGE_LANGUAGES.flatMap((language) => {
+          const defaults = ch.defaults[language];
+          const row = rowOf({ key, channel, language });
+          if (!defaults || (!offered.includes(language) && !row)) return [];
+          return [
+            {
+              language,
+              offered: offered.includes(language),
+              default: defaults,
+              custom: customOf(row, { key, channel }),
+            },
+          ];
+        }),
+      },
+    ];
+  });
 }
 
 /** `PUT /message-templates/:key/:channel/:language`. */
@@ -357,22 +438,16 @@ export class PreviewMessageTemplateUseCase {
         channel: id.channel,
         subject: null,
         html: null,
-        text:
-          id.key === 'slot-offer'
-            ? linkOfferWhatsAppText(sampleLinkOfferInput(clinicName), text)
-            : confirmationWhatsAppText(
-                sampleConfirmationInput(clinicName, id.language),
-                text,
-              ),
+        text: sampleWhatsAppText(id, clinicName, text),
       };
     }
     const tenantId = this.tenantContext.getTenantId();
     if (!tenantId) throw new Error('No tenant in context');
-    const template = id.key as EditableEmailTemplate;
+    const { template, guardian } = requireEmailTemplate(id.key);
     const email = await this.email.preview(
       tenantId,
       template,
-      sampleEmailVars(template, clinicName),
+      sampleEmailVars(template, clinicName, guardian),
       { locale: id.language, messageText: text },
     );
     return { channel: id.channel, ...email };
@@ -435,13 +510,17 @@ export class SendMessageTemplateTestUseCase {
     if (wait > 0)
       throw new EmailQuotaExceededError(testWaitMessage(wait), wait);
 
-    const template = id.key as EditableEmailTemplate;
+    const { template, guardian } = requireEmailTemplate(id.key);
     const prepared = await this.email.prepareInTx({
       tenantId: ctx.tenantId,
       to: me.email,
       template,
       locale: id.language,
-      vars: sampleEmailVars(template, (await this.repo.clinicName()) ?? ''),
+      vars: sampleEmailVars(
+        template,
+        (await this.repo.clinicName()) ?? '',
+        guardian,
+      ),
       ...(draft ? { messageText: draft } : {}),
       subjectPrefix: MESSAGE_TEMPLATE_TEST_PREFIX,
       // Lo pide una persona: aplica los topes de la clínica y del destinatario.
@@ -480,6 +559,21 @@ export class MessageTemplateReader {
   async find(id: MessageTemplateId): Promise<MessageText | null> {
     const offered = offeredMessageLanguages(await this.repo.patientLanguages());
     return offered.includes(id.language) ? this.repo.find(id) : null;
+  }
+
+  /**
+   * DX-565-bis: el texto guardado de (clave, canal) en cada idioma que la
+   * clínica ofrece hoy, para elegir después el del paciente.
+   */
+  async findByLanguage(
+    key: MessageKey,
+    channel: MessageChannel,
+  ): Promise<Partial<Record<MessageLanguage, MessageText | null>>> {
+    const offered = offeredMessageLanguages(await this.repo.patientLanguages());
+    const texts = await Promise.all(
+      offered.map((language) => this.repo.find({ key, channel, language })),
+    );
+    return Object.fromEntries(offered.map((l, i) => [l, texts[i]]));
   }
 
   /** El nombre de la clínica del contexto (la variable `{clinica}`). */

@@ -25,6 +25,8 @@ export interface CandidatePatient {
   whatsappOptInAt: Date | null;
   /** DX-435: para la oferta con enlace por email. */
   email: string | null;
+  /** DX-565-bis: el idioma de los textos de la oferta (null = el de la clínica). */
+  preferredLanguage: string | null;
 }
 
 export interface EntryCandidateRow extends EntryCandidateSource {

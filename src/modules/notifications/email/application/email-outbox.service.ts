@@ -22,7 +22,10 @@ import { EmailQuotaExceededError } from '../domain/email-quota-exceeded.error';
 import { maskEmail } from '../../../../shared/privacy/mask-email';
 import { EmailDispatcher } from './email-dispatcher.service';
 import { renderEmail } from './templates/templates';
-import { isEditableEmailTemplate } from './templates/editable-text';
+import {
+  emailMessageKey,
+  isEditableEmailTemplate,
+} from './templates/editable-text';
 import type { MessageText } from '../../../message-templates/domain/message-catalog';
 
 /** Email de plataforma (sin clínica): firma Dentalix y tiene tope propio. */
@@ -249,6 +252,7 @@ export class EmailOutbox {
     const locale = options.locale ?? 'es';
     const text = await this.clinicTextOf(tenantId, {
       template,
+      vars,
       locale,
       ...('messageText' in options ? { messageText: options.messageText } : {}),
     });
@@ -260,20 +264,26 @@ export class EmailOutbox {
    * ENCOLAR: cambiarlo afecta a los siguientes envíos, nunca a lo ya
    * encolado (el payload guarda el email ya renderizado).
    */
-  private async clinicTextOf(
+  private async clinicTextOf<T extends EmailTemplateName>(
     tenantId: string,
     input: {
-      template: EmailTemplateName;
+      template: T;
+      vars: EmailVarsByTemplate[T];
       locale?: EmailLocale;
     } & EmailTextChoice,
   ): Promise<MessageText | null> {
-    if (!isEditableEmailTemplate(input.template)) return null;
+    const template: EmailTemplateName = input.template;
+    if (!isEditableEmailTemplate(template)) return null;
     if ('messageText' in input && input.messageText !== undefined) {
       return input.messageText;
     }
+    // DX-565-bis: al responsable de un menor, el texto de su variante.
     return this.repo.findMessageTemplate(
       tenantId,
-      input.template,
+      emailMessageKey(
+        template,
+        input.vars as EmailVarsByTemplate[typeof template],
+      ),
       input.locale ?? 'es',
     );
   }

@@ -147,7 +147,7 @@ describe('Ajustes › Mensajes (e2e, DX-565)', () => {
     expect(await events()).toHaveLength(0);
   });
 
-  it('el catálogo: 6 mensajes con sus canales, variables y textos por defecto; solo español mientras la clínica no ofrezca inglés', async () => {
+  it('el catálogo: 7 mensajes (DX-565-bis: + la oferta sin enlace) con sus canales, variables y textos por defecto; solo español mientras la clínica no ofrezca inglés', async () => {
     const res = await as(api().get('/api/v1/message-templates')).expect(200);
     const body = res.body as CatalogBody;
     const extra = res.body as {
@@ -156,19 +156,17 @@ describe('Ajustes › Mensajes (e2e, DX-565)', () => {
     };
     expect(body.languages).toEqual(['es']);
     // Revisión H7/H13: lo que la web explica sin texto fijo.
-    expect(extra.syntaxHelp).toContain('no se pueden escribir como texto');
-    expect(extra.messages.map((m) => m.guardianUsesDefault)).toEqual([
-      true,
-      false,
-      false,
-      true,
-      true,
-      true,
-    ]);
+    // DX-565-bis: las llaves y los corchetes se escriben duplicados.
+    expect(extra.syntaxHelp).toContain('duplícalo');
+    // DX-565-bis: ninguno deja al responsable con el texto por defecto.
+    expect(extra.messages.map((m) => m.guardianUsesDefault)).toEqual(
+      Array(7).fill(false),
+    );
     expect(body.messages.map((m) => m.key)).toEqual([
       'appointment-reminder',
       'appointment-confirmation',
       'slot-offer',
+      'slot-offer-reply',
       'quote-follow-up',
       'appointment-series',
       'signature-request',
@@ -215,12 +213,17 @@ describe('Ajustes › Mensajes (e2e, DX-565)', () => {
         (l) => l.language,
       ),
     ).toEqual(['es', 'en']);
-    // La oferta de hueco solo tiene texto en español.
-    expect(
-      channelOf(after, 'slot-offer', 'WHATSAPP').languages.map(
-        (l) => l.language,
-      ),
-    ).toEqual(['es']);
+    // DX-565-bis: la oferta de hueco, también en inglés (email y WhatsApp,
+    // con y sin enlace).
+    for (const [key, channel] of [
+      ['slot-offer', 'EMAIL'],
+      ['slot-offer', 'WHATSAPP'],
+      ['slot-offer-reply', 'WHATSAPP'],
+    ]) {
+      expect(
+        channelOf(after, key, channel).languages.map((l) => l.language),
+      ).toEqual(['es', 'en']);
+    }
   });
 
   it('404 si el mensaje no existe o no va por ese canal; 400 si el idioma no tiene texto', async () => {
@@ -236,9 +239,9 @@ describe('Ajustes › Mensajes (e2e, DX-565)', () => {
         MESSAGE_TEMPLATE_NOT_FOUND_MESSAGE,
       );
     }
-    await as(api().put('/api/v1/message-templates/slot-offer/WHATSAPP/en'))
-      .send({ body: 'Hi {enlace}' })
-      .expect(400);
+    await as(api().put('/api/v1/message-templates/slot-offer-reply/EMAIL/es'))
+      .send({ subject: 'x', body: 'y' })
+      .expect(404);
     await as(
       api().put('/api/v1/message-templates/appointment-reminder/EMAIL/fr'),
     )
@@ -661,5 +664,174 @@ describe('Ajustes › Mensajes (e2e, DX-565)', () => {
     expect(
       await raw.messageTemplate.count({ where: { tenantId: clinic.tenantId } }),
     ).toBe(0);
+  });
+
+  describe('DX-565-bis', () => {
+    const GUARDIAN =
+      '/api/v1/message-templates/appointment-reminder-guardian/EMAIL/es';
+    const REPLY = '/api/v1/message-templates/slot-offer-reply/WHATSAPP/es';
+
+    afterEach(async () => {
+      await raw.messageTemplate.deleteMany({
+        where: { tenantId: clinic.tenantId },
+      });
+    });
+
+    it('el GET trae la variante del responsable dentro de su mensaje, con {responsable} y {paciente} = el menor', async () => {
+      const body = (
+        await as(api().get('/api/v1/message-templates')).expect(200)
+      ).body as {
+        messages: {
+          key: string;
+          guardian: {
+            key: string;
+            title: string;
+            channels: {
+              channel: string;
+              variables: { name: string; description: string }[];
+              languages: LanguageView[];
+            }[];
+          } | null;
+        }[];
+      };
+      expect(
+        body.messages.map((m) => [m.key, m.guardian?.key ?? null]),
+      ).toEqual([
+        ['appointment-reminder', 'appointment-reminder-guardian'],
+        ['appointment-confirmation', null],
+        ['slot-offer', null],
+        ['slot-offer-reply', null],
+        ['quote-follow-up', 'quote-follow-up-guardian'],
+        ['appointment-series', 'appointment-series-guardian'],
+        ['signature-request', 'signature-request-guardian'],
+      ]);
+      const variant = body.messages[0].guardian!;
+      const email = variant.channels[0];
+      expect(email.channel).toBe('EMAIL');
+      expect(email.variables.map((v) => v.name)).toContain('responsable');
+      expect(
+        email.variables.find((v) => v.name === 'paciente')!.description,
+      ).toMatch(/menor/);
+      expect(email.languages[0]).toMatchObject({
+        language: 'es',
+        default: defaultMessageText(
+          'appointment-reminder-guardian',
+          'EMAIL',
+          'es',
+        ),
+        custom: null,
+      });
+    });
+
+    it('guardar, previsualizar y restablecer la variante del responsable por su clave, con auditoría que la nombra', async () => {
+      const before = (await events()).length;
+      await as(api().put(GUARDIAN))
+        .send({
+          subject: 'La cita de {paciente}',
+          body: 'Hola {responsable}: {paciente} tiene cita el {fecha}.',
+        })
+        .expect(200);
+      const [created] = (await events()).slice(before);
+      expect(created.metadata).toMatchObject({
+        messageTemplate: {
+          key: 'appointment-reminder-guardian',
+          channel: 'EMAIL',
+          language: 'es',
+        },
+      });
+      // La del paciente sigue sin texto guardado.
+      const res = await as(api().get('/api/v1/message-templates')).expect(200);
+      const catalog = res.body as CatalogBody;
+      const variants = res.body as {
+        messages: {
+          guardian: { channels: { languages: LanguageView[] }[] } | null;
+        }[];
+      };
+      expect(
+        channelOf(catalog, 'appointment-reminder', 'EMAIL').languages[0].custom,
+      ).toBeNull();
+      expect(
+        variants.messages[0].guardian!.channels[0].languages[0].custom,
+      ).toMatchObject({ subject: 'La cita de {paciente}' });
+
+      const preview = await as(api().post(`${GUARDIAN}/preview`))
+        .send({
+          subject: 'La cita de {paciente}',
+          body: 'Hola {responsable}: {paciente} tiene cita el {fecha}.',
+        })
+        .expect(200);
+      expect(preview.body).toMatchObject({
+        channel: 'EMAIL',
+        subject: 'La cita de Ana',
+      });
+      // El ejemplo escribe al responsable («Carlos») por la menor («Ana»).
+      expect((preview.body as { text: string }).text).toContain(
+        'Hola Carlos: Ana tiene cita el martes 20 de octubre de 2026.',
+      );
+      // {responsable} no existe en la del paciente.
+      const bad = await as(api().put(REMINDER))
+        .send({ subject: 'x', body: 'Hola {responsable}' })
+        .expect(400);
+      expect((bad.body as { message: string }).message).toBe(
+        '{responsable} no se puede usar en el recordatorio.',
+      );
+      await as(api().delete(GUARDIAN)).expect(200);
+      expect(
+        await raw.messageTemplate.count({
+          where: { tenantId: clinic.tenantId },
+        }),
+      ).toBe(0);
+    });
+
+    it('la oferta sin enlace: vista previa sin enlace, {enlace} no existe en ella y se guarda por su clave', async () => {
+      const preview = await as(api().post(`${REPLY}/preview`))
+        .send({
+          body: 'Hola {paciente}, ¿te viene bien el {fecha} a las {hora}?',
+        })
+        .expect(200);
+      expect(preview.body).toEqual({
+        channel: 'WHATSAPP',
+        subject: null,
+        html: null,
+        text: 'Hola Ana, ¿te viene bien el martes, 20 de octubre a las 9:30 a. m.?',
+      });
+      const bad = await as(api().put(REPLY))
+        .send({ body: 'Acepta aquí: {enlace}' })
+        .expect(400);
+      expect((bad.body as { message: string }).message).toBe(
+        '{enlace} no se puede usar en la oferta de hueco sin enlace.',
+      );
+      await as(api().put(REPLY))
+        .send({ body: 'Hola {paciente}, hay hueco el {fecha}.' })
+        .expect(200);
+      expect(
+        await raw.messageTemplate.findMany({
+          where: { tenantId: clinic.tenantId },
+          select: { key: true, channel: true, language: true },
+        }),
+      ).toEqual([
+        { key: 'slot-offer-reply', channel: 'WHATSAPP', language: 'es' },
+      ]);
+      // Solo por email se prueba.
+      await as(api().post(`${REPLY}/test`))
+        .send({})
+        .expect(400);
+    });
+
+    it('llaves y corchetes duplicados: se guardan tal cual y salen sencillos en la vista previa', async () => {
+      const text = {
+        subject: 'Tu cita {{confirmada}}',
+        body: 'Hola {paciente} [[recordatorio]]',
+      };
+      const preview = await as(api().post(`${REMINDER}/preview`))
+        .send(text)
+        .expect(200);
+      expect(preview.body).toMatchObject({ subject: 'Tu cita {confirmada}' });
+      expect((preview.body as { text: string }).text).toContain(
+        'Hola Ana [recordatorio]',
+      );
+      const saved = await as(api().put(REMINDER)).send(text).expect(200);
+      expect(saved.body).toMatchObject({ custom: { ...text, invalid: null } });
+    });
   });
 });

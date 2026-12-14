@@ -1,7 +1,9 @@
 import { regionalFormat } from '../../../../../shared/format/regional-format';
 import {
   defaultMessageText,
+  MESSAGE_KEYS,
   MESSAGE_LANGUAGES,
+  type MessageKey,
   type MessageLanguage,
 } from '../../../../message-templates/domain/message-catalog';
 import type {
@@ -14,7 +16,8 @@ import type {
   SlotOfferEmailVars,
 } from '../../domain/email-message';
 import {
-  EDITABLE_EMAIL_TEMPLATES,
+  emailMessageKey,
+  emailTemplateOf,
   splitDateTimeLabel,
   type EditableEmailTemplate,
 } from './editable-text';
@@ -135,29 +138,79 @@ const CASES: {
   'signature-request': [signature()],
 };
 
-function languagesOf(template: EditableEmailTemplate): MessageLanguage[] {
+/** DX-565-bis: las variantes del responsable, con sus casos (al menor). */
+const GUARDIAN_CASES: {
+  [T in EditableEmailTemplate]?: EmailVarsByTemplate[T][];
+} = {
+  'appointment-reminder': [
+    reminder({ guardianName: 'Carlos' }),
+    reminder({ guardianName: 'Carlos', providerName: null }),
+    reminder({ guardianName: 'Carlos', locationAddress: null }),
+    reminder({ guardianName: 'Carlos', providerName: 'Dr. J. P.' }),
+  ],
+  'quote-follow-up': [
+    quote({ recipientFirstName: 'Carlos', patientFirstName: 'Luis' }),
+    quote({ recipientFirstName: null, patientFirstName: 'Luis' }),
+  ],
+  'appointment-series': [
+    series({ recipientFirstName: 'Carlos', patientFirstName: 'Luis' }),
+    series({
+      recipientFirstName: 'Carlos',
+      patientFirstName: 'Luis',
+      providerName: null,
+    }),
+  ],
+  'signature-request': [
+    signature({ recipientFirstName: 'Carlos', patientFirstName: 'Luis' }),
+  ],
+};
+
+/** Cada clave de email del catálogo con su plantilla y sus casos. */
+const EMAIL_KEYS: {
+  key: MessageKey;
+  template: EditableEmailTemplate;
+  cases: object[];
+}[] = MESSAGE_KEYS.flatMap((key) => {
+  const email = emailTemplateOf(key);
+  if (!email) return [];
+  const cases = email.guardian
+    ? GUARDIAN_CASES[email.template]
+    : CASES[email.template];
+  return [{ key, template: email.template, cases: cases ?? [] }];
+});
+
+function languagesOf(key: MessageKey): MessageLanguage[] {
   return MESSAGE_LANGUAGES.filter(
-    (l) => defaultMessageText(template, 'EMAIL', l) !== null,
+    (l) => defaultMessageText(key, 'EMAIL', l) !== null,
   );
 }
 
 describe('DX-565: texto de la clínica en los emails editables', () => {
+  it('DX-565-bis: cada clave de email del catálogo tiene casos (también las del responsable)', () => {
+    expect(EMAIL_KEYS.map((k) => [k.key, k.cases.length > 0])).toEqual(
+      EMAIL_KEYS.map((k) => [k.key, true]),
+    );
+    expect(EMAIL_KEYS).toHaveLength(9);
+  });
+
   describe('el texto por defecto del catálogo sale IGUAL que el de siempre', () => {
-    for (const template of EDITABLE_EMAIL_TEMPLATES) {
-      for (const language of languagesOf(template)) {
-        it(`${template} (${language})`, () => {
-          const text = defaultMessageText(template, 'EMAIL', language)!;
+    for (const { key, template, cases } of EMAIL_KEYS) {
+      for (const language of languagesOf(key)) {
+        it(`${key} (${language})`, () => {
+          const text = defaultMessageText(key, 'EMAIL', language)!;
           // Revisión: también con un nombre de clínica que acaba en «.».
           for (const brand of [
             BRAND,
             { ...BRAND, clinicName: 'Odontología C.A.' },
           ]) {
-            for (const base of CASES[template] as object[]) {
+            for (const base of cases) {
               const vars = (
                 'clinicName' in base
                   ? { ...base, clinicName: brand.clinicName }
                   : base
               ) as never;
+              // El envío elige la clave por los datos: la de este caso.
+              expect(emailMessageKey(template, vars)).toBe(key);
               expect(
                 renderEmail(template, vars, brand, language, text),
               ).toEqual(renderEmail(template, vars, brand, language));
@@ -212,53 +265,101 @@ describe('DX-565: texto de la clínica en los emails editables', () => {
     expect(email.text).toContain('Línea uno\nlínea dos\nOtro párrafo');
   });
 
-  it('al responsable de un menor le sigue llegando el texto de siempre, también en inglés', () => {
-    const custom = { subject: 'Your visit', body: 'Custom text.' };
-    expect(
-      renderEmail(
-        'appointment-reminder',
-        reminder({ guardianName: 'Carlos' }),
-        BRAND,
-        'en',
-        custom,
-      ),
-    ).toEqual(
-      renderEmail(
-        'appointment-reminder',
-        reminder({ guardianName: 'Carlos' }),
-        BRAND,
-        'en',
-      ),
+  it('DX-565-bis: al responsable de un menor, su variante: {responsable} es quien recibe y {paciente}, el menor', () => {
+    const custom = {
+      subject: 'Cita de {paciente} en {clinica}',
+      body: 'Hola {responsable}: {paciente} tiene cita el {fecha}[ a las {hora}].',
+    };
+    const email = renderEmail(
+      'appointment-reminder',
+      reminder({ guardianName: 'Carlos', patientName: 'Luis' }),
+      BRAND,
+      'es',
+      custom,
     );
+    expect(email.subject).toBe('Cita de Luis en Clínica Dental Altamira');
+    expect(email.text).toContain(
+      'Hola Carlos: Luis tiene cita el martes 20 de octubre de 2026 a las 9:30 a. m.',
+    );
+    // Fijos: el saludo al responsable, el botón y la baja.
+    expect(email.text).toContain('Hola, Carlos');
+    expect(email.text).toContain('Confirmar o cancelar');
+
+    for (const [template, vars] of [
+      [
+        'quote-follow-up',
+        quote({ recipientFirstName: 'Carlos', patientFirstName: 'Luis' }),
+      ],
+      [
+        'appointment-series',
+        series({ recipientFirstName: 'Carlos', patientFirstName: 'Luis' }),
+      ],
+      [
+        'signature-request',
+        signature({ recipientFirstName: 'Carlos', patientFirstName: 'Luis' }),
+      ],
+    ] as const) {
+      const out = renderEmail(template, vars as never, BRAND, 'en', {
+        subject: 'For {paciente}',
+        body: 'Hi {responsable}, about {paciente}.',
+      });
+      expect([template, out.subject]).toEqual([template, 'For Luis']);
+      expect(out.text).toContain('Hi Carlos, about Luis.');
+    }
   });
 
-  it('al responsable de un menor le sigue llegando el texto de siempre', () => {
-    const custom = { subject: 'Asunto propio', body: 'Cuerpo propio' };
-    expect(
-      renderEmail(
-        'appointment-reminder',
-        reminder({ guardianName: 'Carlos' }),
-        BRAND,
-        'es',
-        custom,
-      ),
-    ).toEqual(
-      renderEmail(
-        'appointment-reminder',
-        reminder({ guardianName: 'Carlos' }),
-        BRAND,
-        'es',
-      ),
+  it('DX-565-bis: emailMessageKey elige la variante solo si escribe al responsable', () => {
+    expect(emailMessageKey('appointment-reminder', reminder())).toBe(
+      'appointment-reminder',
     );
-    for (const [template, vars] of [
-      ['quote-follow-up', quote({ patientFirstName: 'Luis' })],
-      ['appointment-series', series({ patientFirstName: 'Luis' })],
-      ['signature-request', signature({ patientFirstName: 'Luis' })],
-    ] as const) {
-      expect(renderEmail(template, vars as never, BRAND, 'es', custom)).toEqual(
-        renderEmail(template, vars as never, BRAND, 'es'),
-      );
-    }
+    expect(
+      emailMessageKey('appointment-reminder', reminder({ guardianName: ' ' })),
+    ).toBe('appointment-reminder');
+    expect(
+      emailMessageKey(
+        'appointment-reminder',
+        reminder({ guardianName: 'Carlos' }),
+      ),
+    ).toBe('appointment-reminder-guardian');
+    expect(
+      emailMessageKey('quote-follow-up', quote({ patientFirstName: 'Luis' })),
+    ).toBe('quote-follow-up-guardian');
+    expect(
+      emailMessageKey(
+        'appointment-series',
+        series({ patientFirstName: 'Luis' }),
+      ),
+    ).toBe('appointment-series-guardian');
+    expect(
+      emailMessageKey(
+        'signature-request',
+        signature({ patientFirstName: 'Luis' }),
+      ),
+    ).toBe('signature-request-guardian');
+    expect(emailMessageKey('slot-offer', slot())).toBe('slot-offer');
+  });
+
+  it('DX-565-bis: la variable de la otra versión no existe en esta: el texto cae al de siempre', () => {
+    // Un texto con {responsable} guardado para el paciente no es válido.
+    expect(
+      renderEmail('appointment-reminder', reminder(), BRAND, 'es', {
+        subject: 'Hola',
+        body: 'Hola {responsable}',
+      }),
+    ).toEqual(renderEmail('appointment-reminder', reminder(), BRAND, 'es'));
+  });
+
+  it('DX-565-bis: la oferta de hueco sale en inglés con su catálogo', () => {
+    const email = renderEmail('slot-offer', slot(), BRAND, 'en');
+    expect(email.subject).toBe(
+      'Clínica Dental Altamira has an open slot for you',
+    );
+    expect(email.html).toContain('<html lang="en">');
+    expect(email.text).toContain('Hello Ana,');
+    expect(email.text).toContain(
+      'A slot opened up on martes 20 de octubre de 2026 a las 9:30 a. m. at Sede Altamira with Dra. Laura Gómez.',
+    );
+    expect(email.text).toContain('View the slot');
   });
 
   it('un texto guardado que ya no es válido cae al de siempre (nunca sale una {variable} cruda)', () => {

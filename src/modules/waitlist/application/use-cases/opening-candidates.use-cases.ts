@@ -6,6 +6,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import type {
   AppointmentStatus,
@@ -85,6 +86,13 @@ import { GetSlotOfferSettingsUseCase } from './slot-offer-settings.use-cases';
 import { assertAttendsAt } from '../../../staff/domain/provider-location';
 import { ProviderAvailabilityService } from '../../../provider-schedule/application/provider-availability.service';
 import { requireLocationTimeZone } from '../../../../shared/locations/location-time-zone';
+import { locationRegionalOrNull } from '../../../../shared/locations/location-regional';
+import { regionalFormat } from '../../../../shared/format/regional-format';
+import { MessageTemplateReader } from '../../../message-templates/application/message-templates.use-cases';
+import {
+  replyOfferWhatsAppText,
+  sedeDayAndTime,
+} from '../../../message-templates/domain/whatsapp-messages';
 
 /** DX-437: la franja pedida por el paciente, como texto del panel (ANY = sin preferencia). */
 function earlierWindowLabel(
@@ -145,6 +153,12 @@ export interface OpeningCandidate {
    * enviada y vigente); `null` si no se le envió enlace.
    */
   linkOfferState: Exclude<PublicSlotOfferState, 'UNAVAILABLE'> | null;
+  /**
+   * DX-565-bis: el texto prellenado de «Ofrecer por WhatsApp» (la oferta sin
+   * enlace), con la plantilla de la clínica en el idioma del paciente o el de
+   * siempre. null si no se le puede escribir o la sede no tiene reloj.
+   */
+  whatsappText: string | null;
 }
 
 /** DX-435: el estado de las ofertas con enlace del hueco («Oferta enviada (n)»). */
@@ -309,6 +323,9 @@ export class ListOpeningCandidatesUseCase {
     private readonly availability: ProviderAvailabilityService,
     // DX-448: caducidad y antelación mínima de la oferta por enlace.
     private readonly slotOfferSettings: GetSlotOfferSettingsUseCase,
+    // DX-565-bis: el texto de «Ofrecer por WhatsApp»; opcional para los tests
+    // que construyen el caso a mano (sin él, el texto de siempre).
+    @Optional() private readonly templates?: MessageTemplateReader,
   ) {}
 
   async execute(
@@ -393,10 +410,16 @@ export class ListOpeningCandidatesUseCase {
       : [];
 
     const region = phoneRegionOrNull(location.defaultPhoneRegion);
+    const replyText = await this.replyComposer(location, slot);
     const items = ranked.items.map((item): OpeningCandidate => {
       const offers = summary.get(item.source.patient.id);
+      const contact = contactOf(item.source.patient, region);
       const common = {
-        ...contactOf(item.source.patient, region),
+        ...contact,
+        whatsappText:
+          contact.whatsappPhone && !contact.whatsappBlocked
+            ? (replyText?.(item.source.patient) ?? null)
+            : null,
         appointmentType: item.source.appointmentType,
         offersToday: offers?.today ?? 0,
         offeredForSlot: offers?.forSlot ?? false,
@@ -461,6 +484,45 @@ export class ListOpeningCandidatesUseCase {
       items,
       truncated: ranked.truncated,
     };
+  }
+
+  /**
+   * DX-565-bis: cómo componer el texto de «Ofrecer por WhatsApp» (antes
+   * `offerMessage` de la web) para cada candidato: día y hora con el reloj de
+   * la sede, el profesional de la columna y el texto de la clínica en el
+   * idioma del paciente. Sin zona, formato o reloj de la sede, no hay texto
+   * (la web no pinta el botón), como en la oferta con enlace.
+   */
+  private async replyComposer(
+    location: Location,
+    slot: CandidateSlot,
+  ): Promise<
+    | ((
+        patient: Pick<CandidatePatient, 'firstName' | 'preferredLanguage'>,
+      ) => string)
+    | null
+  > {
+    const regional = locationRegionalOrNull(location);
+    if (!regional) return null;
+    const fmt = regionalFormat(regional);
+    const [provider, clinicName, overrides] = await Promise.all([
+      slot.providerId ? this.staff.findById(slot.providerId) : null,
+      this.templates?.clinicName() ?? null,
+      this.templates?.findByLanguage('slot-offer-reply', 'WHATSAPP') ?? {},
+    ]);
+    const when = sedeDayAndTime(slot.start, regional.timeZone, fmt);
+    return (patient) =>
+      replyOfferWhatsAppText(
+        {
+          firstName: patient.firstName,
+          ...when,
+          locationName: location.name,
+          providerName: provider?.fullName ?? null,
+          clinicName: clinicName ?? location.name,
+          patientLanguage: patient.preferredLanguage,
+        },
+        overrides,
+      );
   }
 }
 
