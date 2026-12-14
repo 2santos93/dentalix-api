@@ -128,4 +128,7 @@ export const MERGE_TABLE_CATEGORY: Record<string, MergeCategory> = {
   // DX-171: envíos y respuestas de la encuesta de satisfacción.
   satisfaction_survey_dispatches: 'other',
   satisfaction_survey_responses: 'other',
+  // DX-192: paquetes esterilizados usados en sus citas (historia clínica de
+  // la visita).
+  sterilization_package_uses: 'clinicalEntries',
 };
