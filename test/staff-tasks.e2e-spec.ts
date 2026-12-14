@@ -147,9 +147,9 @@ describe('Tareas internas (DX-201, e2e)', () => {
     const user = await raw.user.create({
       data: {
         email: `norte@${a.subdomain}.test`,
-        passwordHash: (await raw.user.findUniqueOrThrow({
-          where: { id: users.DENTIST },
-        }))!.passwordHash,
+        passwordHash: (
+          await raw.user.findUniqueOrThrow({ where: { id: users.DENTIST } })
+        ).passwordHash,
         fullName: 'Dr. Luis Méndez',
         emailVerifiedAt: new Date(),
       },
