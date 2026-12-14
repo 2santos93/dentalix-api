@@ -84,7 +84,7 @@ async function seedClinic(subdomain: string): Promise<Clinic> {
     data: locationData(REGIONAL_CARACAS_FIXTURE, {
       tenantId: tenant.id,
       name: 'Sede Centro',
-      address: 'Calle 1 # 2-3',
+      address: 'Av. Francisco de Miranda, Torre Europa, piso 3',
     }),
   });
   const provider = await owner.user.create({
@@ -581,7 +581,9 @@ describe('DX-026 · recordatorios automáticos por email (int)', () => {
         regionalFormat(REGIONAL_CARACAS_FIXTURE),
       )} (hora de la sede)`,
     );
-    expect(text).toContain('Sede: Sede Centro (Calle 1 # 2-3)');
+    expect(text).toContain(
+      'Sede: Sede Centro (Av. Francisco de Miranda, Torre Europa, piso 3)',
+    );
     expect(text).toContain('Profesional: Dra. Laura Gómez');
     // Sin petición: el host de plataforma de la clínica (SEC-033), con el
     // primer TENANT_BASE_DOMAINS de .env.test y sin puerto.

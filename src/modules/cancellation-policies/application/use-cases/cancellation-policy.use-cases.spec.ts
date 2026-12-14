@@ -73,7 +73,7 @@ class FakeRepo implements CancellationPolicyRepository {
         ? {
             id: locationId,
             name: 'Sede Principal',
-            address: 'Calle 1 # 2-3',
+            address: 'Av. Francisco de Miranda, Torre Europa, piso 3',
             timeZone: 'America/Caracas',
             ...this.previewRegional,
           }
