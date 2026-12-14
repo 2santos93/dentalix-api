@@ -147,7 +147,7 @@ describe('Ajustes › Mensajes (e2e, DX-565)', () => {
     expect(await events()).toHaveLength(0);
   });
 
-  it('el catálogo: 7 mensajes (DX-565-bis: + la oferta sin enlace) con sus canales, variables y textos por defecto; solo español mientras la clínica no ofrezca inglés', async () => {
+  it('el catálogo: 15 mensajes (DX-565-bis: + la oferta sin enlace; DX-565-ter: seis más, la reserva online en tres) ordenados por grupo, con sus canales, variables y textos por defecto; solo español mientras la clínica no ofrezca inglés', async () => {
     const res = await as(api().get('/api/v1/message-templates')).expect(200);
     const body = res.body as CatalogBody;
     const extra = res.body as {
@@ -160,16 +160,36 @@ describe('Ajustes › Mensajes (e2e, DX-565)', () => {
     expect(extra.syntaxHelp).toContain('duplícalo');
     // DX-565-bis: ninguno deja al responsable con el texto por defecto.
     expect(extra.messages.map((m) => m.guardianUsesDefault)).toEqual(
-      Array(7).fill(false),
+      Array(15).fill(false),
     );
     expect(body.messages.map((m) => m.key)).toEqual([
       'appointment-reminder',
       'appointment-confirmation',
+      'appointment-series',
+      'online-booking-received-booked',
+      'online-booking-received-accepted',
+      'online-booking-received-requested',
       'slot-offer',
       'slot-offer-reply',
       'quote-follow-up',
-      'appointment-series',
+      'payment-link',
+      'payment-report-rejected',
       'signature-request',
+      'post-op-instructions',
+      'signed-consent-copy',
+      'external-order-copy',
+    ]);
+    // DX-565-ter: cada uno con su grupo, en el orden de los grupos.
+    expect(
+      (res.body as { messages: { group: string }[] }).messages.map(
+        (m) => m.group,
+      ),
+    ).toEqual([
+      ...Array(3).fill('APPOINTMENTS'),
+      ...Array(3).fill('ONLINE_BOOKING'),
+      ...Array(2).fill('SLOT_OFFERS'),
+      ...Array(3).fill('PAYMENTS'),
+      ...Array(4).fill('DOCUMENTS'),
     ]);
     const reminder = channelOf(body, 'appointment-reminder', 'EMAIL');
     expect(reminder.variables.map((v) => v.name)).toEqual([
@@ -699,11 +719,19 @@ describe('Ajustes › Mensajes (e2e, DX-565)', () => {
       ).toEqual([
         ['appointment-reminder', 'appointment-reminder-guardian'],
         ['appointment-confirmation', null],
+        ['appointment-series', 'appointment-series-guardian'],
+        ['online-booking-received-booked', null],
+        ['online-booking-received-accepted', null],
+        ['online-booking-received-requested', null],
         ['slot-offer', null],
         ['slot-offer-reply', null],
         ['quote-follow-up', 'quote-follow-up-guardian'],
-        ['appointment-series', 'appointment-series-guardian'],
+        ['payment-link', null],
+        ['payment-report-rejected', null],
         ['signature-request', 'signature-request-guardian'],
+        ['post-op-instructions', 'post-op-instructions-guardian'],
+        ['signed-consent-copy', 'signed-consent-copy-guardian'],
+        ['external-order-copy', 'external-order-copy-guardian'],
       ]);
       const variant = body.messages[0].guardian!;
       const email = variant.channels[0];
@@ -832,6 +860,200 @@ describe('Ajustes › Mensajes (e2e, DX-565)', () => {
       );
       const saved = await as(api().put(REMINDER)).send(text).expect(200);
       expect(saved.body).toMatchObject({ custom: { ...text, invalid: null } });
+    });
+  });
+
+  describe('DX-565-ter', () => {
+    const path = (key: string, channel: string, language = 'es') =>
+      `/api/v1/message-templates/${key}/${channel}/${language}`;
+
+    afterEach(async () => {
+      await raw.messageTemplate.deleteMany({
+        where: { tenantId: clinic.tenantId },
+      });
+    });
+
+    it('la serie: quitar {fechas} es un 400 con el motivo; con ella se guarda y la vista previa pinta la lista con su rótulo', async () => {
+      const SERIES = path('appointment-series', 'EMAIL');
+      const bad = await as(api().put(SERIES))
+        .send({ subject: 'Tus citas', body: 'Te agendamos {cantidad} citas.' })
+        .expect(400);
+      expect(bad.body).toMatchObject({
+        code: 'MESSAGE_TEMPLATE_INVALID',
+        field: 'body',
+        message: 'El aviso de la serie de citas tiene que llevar {fechas}.',
+      });
+      const inline = await as(api().put(SERIES))
+        .send({ subject: 'Tus citas', body: 'Tus citas: {fechas}' })
+        .expect(400);
+      expect((inline.body as { message: string }).message).toBe(
+        '{fechas} va sola en su línea, sin texto delante ni detrás y fuera de los corchetes.',
+      );
+      const text = {
+        subject: 'Tus {cantidad} citas',
+        body: 'Te esperamos.\n\nApunta:\n{fechas}',
+      };
+      const preview = await as(api().post(`${SERIES}/preview`))
+        .send(text)
+        .expect(200);
+      expect(preview.body).toMatchObject({ subject: 'Tus 4 citas' });
+      expect((preview.body as { html: string }).html).toContain(
+        '<strong>Apunta:</strong><br />1. martes 20 de octubre de 2026 a las 9:30 a. m.<br />2. ',
+      );
+      await as(api().put(SERIES)).send(text).expect(200);
+      // La variante del responsable también la exige.
+      await as(api().put(path('appointment-series-guardian', 'EMAIL')))
+        .send({ subject: 'Citas de {paciente}', body: 'Hola {responsable}.' })
+        .expect(400);
+    });
+
+    it('los seis mensajes nuevos: vista previa de cada canal con datos de ejemplo (email y wa.me) y nada clínico', async () => {
+      const cases: [string, string, Record<string, string | null>, string][] = [
+        [
+          'payment-link',
+          'WHATSAPP',
+          { body: 'Hola {paciente}, paga en {clinica}: {enlace}' },
+          'Hola Ana, paga en ',
+        ],
+        [
+          'post-op-instructions',
+          'WHATSAPP',
+          { body: 'Hola {paciente}, tus cuidados: {enlace}' },
+          'Hola Ana, tus cuidados: https://example.com/dentalix/vista-previa',
+        ],
+        [
+          'external-order-copy',
+          'WHATSAPP',
+          { body: 'Hola {paciente}, aquí {documento}: {enlace}' },
+          'Hola Ana, aquí la orden de laboratorio clínico: https://example.com/dentalix/vista-previa',
+        ],
+        [
+          'external-order-copy-guardian',
+          'WHATSAPP',
+          { body: 'Hola {responsable}, {documento} de {paciente}: {enlace}' },
+          'Hola Carlos, la orden de laboratorio clínico de Ana: https://example.com/dentalix/vista-previa',
+        ],
+        [
+          'payment-report-rejected',
+          'EMAIL',
+          {
+            subject: 'Tu pago',
+            body: '{clinica} revisará tu pago, {paciente}.',
+          },
+          'revisará tu pago, Ana.',
+        ],
+        [
+          'signed-consent-copy-guardian',
+          'EMAIL',
+          {
+            subject: 'Copia',
+            body: 'Hola {responsable}, la copia de {paciente}.',
+          },
+          'Hola Carlos, la copia de Ana.',
+        ],
+        [
+          'post-op-instructions-guardian',
+          'EMAIL',
+          { subject: 'Cuidados', body: 'Los cuidados de {paciente}.' },
+          'Los cuidados de Ana.',
+        ],
+        [
+          'online-booking-received-requested',
+          'EMAIL',
+          { subject: 'Solicitud', body: 'Pediste el {fecha}[ a las {hora}].' },
+          'Pediste el martes 20 de octubre de 2026 a las 9:30 a. m.',
+        ],
+        [
+          'online-booking-received-booked',
+          'EMAIL',
+          { subject: 'Reservada', body: 'Reservaste en {sede}.' },
+          'Reservaste en Sede Altamira.',
+        ],
+      ];
+      for (const [key, channel, draft, expected] of cases) {
+        const res = await as(api().post(`${path(key, channel)}/preview`))
+          .send(draft)
+          .expect(200);
+        expect([key, (res.body as { text: string }).text]).toEqual([
+          key,
+          expect.stringContaining(expected) as string,
+        ]);
+      }
+      // La solicitud no lleva botón; la reserva, sí.
+      const requested = await as(
+        api().post(
+          `${path('online-booking-received-requested', 'EMAIL')}/preview`,
+        ),
+      )
+        .send({ subject: 'S', body: 'x' })
+        .expect(200);
+      expect((requested.body as { html: string }).html).not.toContain(
+        'Ver mi cita',
+      );
+      // Nada clínico ni importes: {importe} y {tratamiento} se rechazan.
+      for (const [key, channel, variable] of [
+        ['payment-link', 'WHATSAPP', 'importe'],
+        ['post-op-instructions', 'EMAIL', 'tratamiento'],
+        ['external-order-copy', 'EMAIL', 'nota'],
+      ]) {
+        const res = await as(api().put(path(key, channel)))
+          .send({
+            subject: channel === 'EMAIL' ? 'x' : null,
+            body: `Hola {${variable}} {enlace}`,
+          })
+          .expect(400);
+        expect((res.body as { message: string }).message).toMatch(
+          /no se puede usar en .*importes ni datos clínicos/,
+        );
+      }
+      expect(
+        await raw.messageTemplate.count({
+          where: { tenantId: clinic.tenantId },
+        }),
+      ).toBe(0);
+    });
+
+    it('guardar y restablecer un mensaje nuevo por su clave, con la auditoría que lo nombra; en inglés cuando la clínica lo ofrece', async () => {
+      const before = (await events()).length;
+      const ORDER_EN = path('external-order-copy', 'EMAIL', 'en');
+      await raw.tenant.update({
+        where: { id: clinic.tenantId },
+        data: { patientLanguages: ['es', 'en'] },
+      });
+      try {
+        await as(api().put(ORDER_EN))
+          .send({ subject: 'Your copy', body: 'Hi {paciente}, {documento}.' })
+          .expect(200);
+        const preview = await as(api().post(`${ORDER_EN}/preview`))
+          .send({ subject: 'Your copy', body: 'Hi {paciente}, {documento}.' })
+          .expect(200);
+        // {documento} en el idioma del mensaje.
+        expect((preview.body as { text: string }).text).toContain(
+          'Hi Ana, the lab test order.',
+        );
+        expect((preview.body as { html: string }).html).toContain(
+          '<html lang="en">',
+        );
+        const [created] = (await events()).slice(before);
+        expect(created.metadata).toMatchObject({
+          messageTemplate: {
+            key: 'external-order-copy',
+            channel: 'EMAIL',
+            language: 'en',
+          },
+        });
+        await as(api().delete(ORDER_EN)).expect(200);
+        expect(
+          await raw.messageTemplate.count({
+            where: { tenantId: clinic.tenantId },
+          }),
+        ).toBe(0);
+      } finally {
+        await raw.tenant.update({
+          where: { id: clinic.tenantId },
+          data: { patientLanguages: ['es'] },
+        });
+      }
     });
   });
 });
