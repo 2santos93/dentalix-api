@@ -1,3 +1,4 @@
+import { resolveCatalogLanguage } from '../../../shared/i18n/patient-language';
 import type { MessageVariable } from './message-variables';
 
 /**
@@ -34,6 +35,18 @@ export const MESSAGE_KEYS = [
   'appointment-series-guardian',
   'signature-request',
   'signature-request-guardian',
+  // DX-565-ter: seis mensajes más (la reserva online, uno por estado).
+  'payment-link',
+  'payment-report-rejected',
+  'post-op-instructions',
+  'post-op-instructions-guardian',
+  'signed-consent-copy',
+  'signed-consent-copy-guardian',
+  'external-order-copy',
+  'external-order-copy-guardian',
+  'online-booking-received-booked',
+  'online-booking-received-accepted',
+  'online-booking-received-requested',
 ] as const;
 export type MessageKey = (typeof MESSAGE_KEYS)[number];
 
@@ -107,6 +120,19 @@ export interface MessageChannelSpec {
 
 export type MessageAudience = 'PATIENT' | 'GUARDIAN';
 
+/**
+ * DX-565-ter: el grupo de la lista de Ajustes › Mensajes, en este orden. La
+ * web pone el rótulo de cada uno.
+ */
+export const MESSAGE_GROUPS = [
+  'APPOINTMENTS',
+  'ONLINE_BOOKING',
+  'SLOT_OFFERS',
+  'PAYMENTS',
+  'DOCUMENTS',
+] as const;
+export type MessageGroup = (typeof MESSAGE_GROUPS)[number];
+
 export interface MessageSpec {
   key: MessageKey;
   /** Título en Ajustes › Mensajes. */
@@ -123,6 +149,14 @@ export interface MessageSpec {
   guardianUsesDefault: boolean;
   /** DX-565-bis: a quién escribe: al paciente o al responsable de un menor. */
   audience: MessageAudience;
+  /** DX-565-ter: el grupo de la lista (el de su mensaje, en una variante). */
+  group: MessageGroup;
+  /**
+   * DX-565-ter: la plantilla de email con la que sale cuando no se llama
+   * como la clave (los tres estados de la reserva online). Sin el campo, la
+   * de la clave o, en una variante, la de su mensaje.
+   */
+  emailTemplate?: string;
   /** DX-565-bis: la variante para el responsable de un menor (su propia clave). */
   guardianVariant?: MessageKey;
   /** DX-565-bis: el mensaje del que esta es la variante del responsable. */
@@ -140,12 +174,57 @@ const APPOINTMENT_VARS: readonly MessageVariable[] = [
   'profesional',
 ];
 
+/** DX-565-ter: la serie lleva su lista de fechas como variable. */
+const SERIES_VARS: readonly MessageVariable[] = [
+  'paciente',
+  'clinica',
+  'sede',
+  'profesional',
+  'cantidad',
+  'fechas',
+];
+
 /** DX-565-bis: la variable `{paciente}` en las variantes del responsable. */
 const MINOR_PATIENT_DESCRIPTION =
   'Nombre de pila del menor (el paciente). El mensaje va a quien responde por él.';
 const GUARDIAN_DESCRIPTIONS = { paciente: MINOR_PATIENT_DESCRIPTION } as const;
 const GUARDIAN_DESCRIPTION_SUFFIX =
   ' Esta es la versión que recibe quien responde por un menor.';
+
+/** DX-565-ter: las variables del acuse de la reserva online. */
+const ONLINE_BOOKING_VARS: readonly MessageVariable[] = [
+  'paciente',
+  'clinica',
+  'sede',
+  'fecha',
+  'hora',
+  'profesional',
+];
+
+/**
+ * DX-565-ter: la cita reservada y la solicitud aceptada dicen lo mismo (el
+ * texto de siempre); cada una es su propia clave para poder distinguirlas.
+ */
+function onlineBookingBooked(): MessageChannelSpec {
+  return {
+    variables: ONLINE_BOOKING_VARS,
+    required: [],
+    defaults: {
+      es: {
+        subject: 'Tu cita en {clinica} está reservada',
+        body:
+          'Tu cita quedó reservada para el {fecha}[ a las {hora}] en {sede}[ con {profesional}].\n\n' +
+          'Desde el enlace puedes confirmarla o, si no puedes ir, cancelarla para que otra persona aproveche la hora.',
+      },
+      en: {
+        subject: 'Your appointment at {clinica} is booked',
+        body:
+          'Your appointment is booked for {fecha}[ a las {hora}] at {sede}[ with {profesional}].\n\n' +
+          'From the link you can confirm it or, if you cannot make it, cancel it so that someone else can use the time.',
+      },
+    },
+  };
+}
 
 export const MESSAGE_CATALOG: Readonly<Record<MessageKey, MessageSpec>> = {
   'appointment-reminder': {
@@ -156,6 +235,7 @@ export const MESSAGE_CATALOG: Readonly<Record<MessageKey, MessageSpec>> = {
     noun: 'el recordatorio',
     guardianUsesDefault: false,
     audience: 'PATIENT',
+    group: 'APPOINTMENTS',
     guardianVariant: 'appointment-reminder-guardian',
     channels: {
       EMAIL: {
@@ -191,6 +271,7 @@ export const MESSAGE_CATALOG: Readonly<Record<MessageKey, MessageSpec>> = {
     noun: 'el recordatorio al responsable',
     guardianUsesDefault: false,
     audience: 'GUARDIAN',
+    group: 'APPOINTMENTS',
     variantOf: 'appointment-reminder',
     channels: {
       EMAIL: {
@@ -226,6 +307,7 @@ export const MESSAGE_CATALOG: Readonly<Record<MessageKey, MessageSpec>> = {
     noun: 'la confirmación por WhatsApp',
     guardianUsesDefault: false,
     audience: 'PATIENT',
+    group: 'APPOINTMENTS',
     channels: {
       WHATSAPP: {
         variables: [...APPOINTMENT_VARS, 'enlace'],
@@ -251,6 +333,7 @@ export const MESSAGE_CATALOG: Readonly<Record<MessageKey, MessageSpec>> = {
     noun: 'la oferta de hueco',
     guardianUsesDefault: false,
     audience: 'PATIENT',
+    group: 'SLOT_OFFERS',
     channels: {
       EMAIL: {
         variables: [
@@ -314,6 +397,7 @@ export const MESSAGE_CATALOG: Readonly<Record<MessageKey, MessageSpec>> = {
     noun: 'la oferta de hueco sin enlace',
     guardianUsesDefault: false,
     audience: 'PATIENT',
+    group: 'SLOT_OFFERS',
     channels: {
       WHATSAPP: {
         variables: [
@@ -347,6 +431,7 @@ export const MESSAGE_CATALOG: Readonly<Record<MessageKey, MessageSpec>> = {
     noun: 'el seguimiento del presupuesto',
     guardianUsesDefault: false,
     audience: 'PATIENT',
+    group: 'PAYMENTS',
     guardianVariant: 'quote-follow-up-guardian',
     channels: {
       EMAIL: {
@@ -374,6 +459,7 @@ export const MESSAGE_CATALOG: Readonly<Record<MessageKey, MessageSpec>> = {
     noun: 'el seguimiento del presupuesto al responsable',
     guardianUsesDefault: false,
     audience: 'GUARDIAN',
+    group: 'PAYMENTS',
     variantOf: 'quote-follow-up',
     channels: {
       EMAIL: {
@@ -397,23 +483,29 @@ export const MESSAGE_CATALOG: Readonly<Record<MessageKey, MessageSpec>> = {
     key: 'appointment-series',
     title: 'Aviso de serie de citas',
     description:
-      'El email único al crear una serie de citas. La lista de fechas y la baja se añaden solas.',
+      'El email único al crear una serie de citas, con la lista de fechas ({fechas}). La baja se añade sola.',
     noun: 'el aviso de la serie de citas',
     guardianUsesDefault: false,
     audience: 'PATIENT',
+    group: 'APPOINTMENTS',
     guardianVariant: 'appointment-series-guardian',
     channels: {
       EMAIL: {
-        variables: ['paciente', 'clinica', 'sede', 'profesional', 'cantidad'],
-        required: [],
+        variables: SERIES_VARS,
+        // DX-565-ter: la lista de fechas va en el texto y no se puede quitar.
+        required: ['fechas'],
         defaults: {
           es: {
             subject: 'Tus próximas citas en {clinica}',
-            body: 'Te agendamos {cantidad} citas en {sede}[ con {profesional}].',
+            body:
+              'Te agendamos {cantidad} citas en {sede}[ con {profesional}].\n\n' +
+              'Fechas y horas:\n{fechas}',
           },
           en: {
             subject: 'Your upcoming appointments at {clinica}',
-            body: 'We booked {cantidad} appointments for you at {sede}[ with {profesional}].',
+            body:
+              'We booked {cantidad} appointments for you at {sede}[ with {profesional}].\n\n' +
+              'Dates and times:\n{fechas}',
           },
         },
       },
@@ -428,27 +520,25 @@ export const MESSAGE_CATALOG: Readonly<Record<MessageKey, MessageSpec>> = {
     noun: 'el aviso de la serie de citas al responsable',
     guardianUsesDefault: false,
     audience: 'GUARDIAN',
+    group: 'APPOINTMENTS',
     variantOf: 'appointment-series',
     channels: {
       EMAIL: {
-        variables: [
-          'paciente',
-          'responsable',
-          'clinica',
-          'sede',
-          'profesional',
-          'cantidad',
-        ],
-        required: [],
+        variables: [...SERIES_VARS, 'responsable'],
+        required: ['fechas'],
         variableDescriptions: GUARDIAN_DESCRIPTIONS,
         defaults: {
           es: {
             subject: 'Las próximas citas de {paciente} en {clinica}',
-            body: 'Agendamos {cantidad} citas de {paciente} en {sede}[ con {profesional}].',
+            body:
+              'Agendamos {cantidad} citas de {paciente} en {sede}[ con {profesional}].\n\n' +
+              'Fechas y horas:\n{fechas}',
           },
           en: {
             subject: 'Upcoming appointments for {paciente} at {clinica}',
-            body: 'We booked {cantidad} appointments for {paciente} at {sede}[ with {profesional}].',
+            body:
+              'We booked {cantidad} appointments for {paciente} at {sede}[ with {profesional}].\n\n' +
+              'Dates and times:\n{fechas}',
           },
         },
       },
@@ -462,6 +552,7 @@ export const MESSAGE_CATALOG: Readonly<Record<MessageKey, MessageSpec>> = {
     noun: 'la solicitud de firma',
     guardianUsesDefault: false,
     audience: 'PATIENT',
+    group: 'DOCUMENTS',
     guardianVariant: 'signature-request-guardian',
     channels: {
       EMAIL: {
@@ -489,6 +580,7 @@ export const MESSAGE_CATALOG: Readonly<Record<MessageKey, MessageSpec>> = {
     noun: 'la solicitud de firma al responsable',
     guardianUsesDefault: false,
     audience: 'GUARDIAN',
+    group: 'DOCUMENTS',
     variantOf: 'signature-request',
     channels: {
       EMAIL: {
@@ -503,6 +595,358 @@ export const MESSAGE_CATALOG: Readonly<Record<MessageKey, MessageSpec>> = {
           en: {
             subject: '{clinica} sent you a document to sign',
             body: '{clinica} sent you a document for {paciente} to read and sign from your phone or computer.',
+          },
+        },
+      },
+    },
+  },
+  // DX-565-ter: el enlace de pago (DX-569): sin importes ni el concepto.
+  'payment-link': {
+    key: 'payment-link',
+    title: 'Enlace de pago',
+    description:
+      'El mensaje con el enlace para ver los datos de pago y avisar del pago, por email o WhatsApp. Nunca lleva el importe. La caducidad y el botón se añaden solos en el email.',
+    noun: 'el enlace de pago',
+    guardianUsesDefault: false,
+    audience: 'PATIENT',
+    group: 'PAYMENTS',
+    channels: {
+      EMAIL: {
+        variables: ['paciente', 'clinica', 'caduca'],
+        required: [],
+        defaults: {
+          es: {
+            subject: '{clinica} te envía los datos para tu pago',
+            body: 'En el enlace tienes los datos de {clinica} para hacer tu pago. Cuando lo hagas, avísanos desde la misma página con la referencia y, si puedes, el comprobante.',
+          },
+          en: {
+            subject: '{clinica} sent you the details for your payment',
+            body: 'The link has the details from {clinica} to make your payment. Once you have paid, let us know from the same page with the reference and, if you can, the receipt.',
+          },
+        },
+      },
+      WHATSAPP: {
+        variables: ['paciente', 'clinica', 'enlace'],
+        required: ['enlace'],
+        defaults: {
+          es: {
+            subject: null,
+            body: 'Hola[ {paciente}], te saludamos de {clinica}. Aquí tienes los datos para hacer tu pago y avisarnos cuando lo hagas (el enlace es personal): {enlace}',
+          },
+          en: {
+            subject: null,
+            body: 'Hello[ {paciente}], this is {clinica}. Here are the details to make your payment and let us know once you have paid (the link is personal): {enlace}',
+          },
+        },
+      },
+    },
+  },
+  'payment-report-rejected': {
+    key: 'payment-report-rejected',
+    title: 'Pago reportado no confirmado',
+    description:
+      'El email cuando la clínica no puede confirmar un pago que el paciente reportó. Nunca lleva el motivo interno ni el importe.',
+    noun: 'el aviso del pago no confirmado',
+    guardianUsesDefault: false,
+    audience: 'PATIENT',
+    group: 'PAYMENTS',
+    channels: {
+      EMAIL: {
+        variables: ['paciente', 'clinica'],
+        required: [],
+        defaults: {
+          es: {
+            subject: '{clinica} no pudo confirmar tu pago',
+            body: '{clinica} no pudo confirmar el pago que nos reportaste. La clínica te contactará para revisarlo.',
+          },
+          en: {
+            subject: '{clinica} could not confirm your payment',
+            body: '{clinica} could not confirm the payment you reported. The clinic will contact you to look into it.',
+          },
+        },
+      },
+    },
+  },
+  // DX-565-ter: las indicaciones de cuidado (DX-222): nunca el procedimiento.
+  'post-op-instructions': {
+    key: 'post-op-instructions',
+    title: 'Indicaciones de cuidado',
+    description:
+      'El mensaje con el enlace a las indicaciones tras la visita, por email o WhatsApp. Nunca lleva el procedimiento. El teléfono de la sede y el botón se añaden solos en el email.',
+    noun: 'el envío de las indicaciones',
+    guardianUsesDefault: false,
+    audience: 'PATIENT',
+    group: 'DOCUMENTS',
+    guardianVariant: 'post-op-instructions-guardian',
+    channels: {
+      EMAIL: {
+        variables: ['paciente', 'clinica'],
+        required: [],
+        defaults: {
+          es: {
+            subject: 'Indicaciones de {clinica}',
+            body: 'Te enviamos tus indicaciones de cuidado tras tu visita a {clinica}.',
+          },
+          en: {
+            subject: 'Care instructions from {clinica}',
+            body: 'Here are your care instructions after your visit to {clinica}.',
+          },
+        },
+      },
+      // Por WhatsApp van siempre al móvil del paciente: sin variante.
+      WHATSAPP: {
+        variables: ['paciente', 'clinica', 'enlace'],
+        required: ['enlace'],
+        defaults: {
+          es: {
+            subject: null,
+            body: 'Hola[ {paciente}], te saludamos de {clinica}. Aquí tienes tus indicaciones de cuidado tras la visita: {enlace}',
+          },
+          en: {
+            subject: null,
+            body: 'Hello[ {paciente}], this is {clinica}. Here are your care instructions after your visit: {enlace}',
+          },
+        },
+      },
+    },
+  },
+  'post-op-instructions-guardian': {
+    key: 'post-op-instructions-guardian',
+    title: 'Indicaciones de cuidado (responsable de un menor)',
+    description:
+      'El email con el enlace a las indicaciones de un menor tras su visita.' +
+      GUARDIAN_DESCRIPTION_SUFFIX,
+    noun: 'el envío de las indicaciones al responsable',
+    guardianUsesDefault: false,
+    audience: 'GUARDIAN',
+    group: 'DOCUMENTS',
+    variantOf: 'post-op-instructions',
+    channels: {
+      EMAIL: {
+        variables: ['paciente', 'responsable', 'clinica'],
+        required: [],
+        variableDescriptions: GUARDIAN_DESCRIPTIONS,
+        defaults: {
+          es: {
+            subject: 'Indicaciones de {clinica}',
+            body: 'Te enviamos las indicaciones de cuidado de {paciente} tras su visita a {clinica}.',
+          },
+          en: {
+            subject: 'Care instructions from {clinica}',
+            body: 'Here are the care instructions for {paciente} after their visit to {clinica}.',
+          },
+        },
+      },
+    },
+  },
+  // DX-565-ter: la copia del documento firmado a distancia (DX-243).
+  'signed-consent-copy': {
+    key: 'signed-consent-copy',
+    title: 'Copia del documento firmado',
+    description:
+      'El email con el enlace a la copia en PDF de un documento firmado a distancia. Nunca lleva el título del documento. La caducidad y el botón se añaden solos.',
+    noun: 'la copia del documento firmado',
+    guardianUsesDefault: false,
+    audience: 'PATIENT',
+    group: 'DOCUMENTS',
+    guardianVariant: 'signed-consent-copy-guardian',
+    channels: {
+      EMAIL: {
+        variables: ['paciente', 'clinica', 'caduca'],
+        required: [],
+        defaults: {
+          es: {
+            subject: 'Tu copia del documento firmado en {clinica}',
+            body: '{clinica} te envía la copia en PDF del documento que firmaste a distancia. Ábrela y descárgala desde el enlace.',
+          },
+          en: {
+            subject: 'Your copy of the document you signed at {clinica}',
+            body: '{clinica} is sending you the PDF copy of the document you signed remotely. Open it and download it from the link.',
+          },
+        },
+      },
+    },
+  },
+  'signed-consent-copy-guardian': {
+    key: 'signed-consent-copy-guardian',
+    title: 'Copia del documento firmado (responsable de un menor)',
+    description:
+      'El email con la copia en PDF de un documento que el responsable firmó en nombre de un menor.' +
+      GUARDIAN_DESCRIPTION_SUFFIX,
+    noun: 'la copia del documento firmado al responsable',
+    guardianUsesDefault: false,
+    audience: 'GUARDIAN',
+    group: 'DOCUMENTS',
+    variantOf: 'signed-consent-copy',
+    channels: {
+      EMAIL: {
+        variables: ['paciente', 'responsable', 'clinica', 'caduca'],
+        required: [],
+        variableDescriptions: GUARDIAN_DESCRIPTIONS,
+        defaults: {
+          es: {
+            subject: 'Tu copia del documento firmado en {clinica}',
+            body: '{clinica} te envía la copia en PDF del documento que firmaste en nombre de {paciente} a distancia. Ábrela y descárgala desde el enlace.',
+          },
+          en: {
+            subject: 'Your copy of the document you signed at {clinica}',
+            body: '{clinica} is sending you the PDF copy of the document you signed remotely on behalf of {paciente}. Open it and download it from the link.',
+          },
+        },
+      },
+    },
+  },
+  // DX-565-ter: la copia de una orden externa (DX-572). `{documento}` es solo
+  // el tipo («la orden de laboratorio clínico»).
+  'external-order-copy': {
+    key: 'external-order-copy',
+    title: 'Copia de una orden o referencia',
+    description:
+      'El mensaje con el enlace a la copia de una orden de estudios o una referencia, por email o WhatsApp. Solo dice qué documento es: nunca los estudios, el centro ni la nota. La caducidad y el botón se añaden solos en el email.',
+    noun: 'la copia de la orden',
+    guardianUsesDefault: false,
+    audience: 'PATIENT',
+    group: 'DOCUMENTS',
+    guardianVariant: 'external-order-copy-guardian',
+    channels: {
+      EMAIL: {
+        variables: ['paciente', 'clinica', 'documento', 'caduca'],
+        required: [],
+        defaults: {
+          es: {
+            subject: 'Tu copia de la orden de {clinica}',
+            body: '{clinica} te envía una copia de {documento}. Descárgala desde el enlace para llevarla al centro o al especialista.',
+          },
+          en: {
+            subject: 'Your copy of the order from {clinica}',
+            body: '{clinica} is sending you a copy of {documento}. Download it from the link to take it to the center or the specialist.',
+          },
+        },
+      },
+      WHATSAPP: {
+        variables: ['paciente', 'clinica', 'documento', 'caduca', 'enlace'],
+        required: ['enlace'],
+        defaults: {
+          es: {
+            subject: null,
+            body: 'Hola[ {paciente}], le saludamos de {clinica}. Aquí tiene {documento} (enlace personal de una sola descarga, caduca el {caduca}): {enlace}',
+          },
+          en: {
+            subject: null,
+            body: 'Hello[ {paciente}], this is {clinica}. Here is {documento} (personal link, single download, expires on {caduca}): {enlace}',
+          },
+        },
+      },
+    },
+  },
+  'external-order-copy-guardian': {
+    key: 'external-order-copy-guardian',
+    title: 'Copia de una orden o referencia (responsable de un menor)',
+    description:
+      'El mensaje con el enlace a la copia de una orden o referencia de un menor.' +
+      GUARDIAN_DESCRIPTION_SUFFIX,
+    noun: 'la copia de la orden al responsable',
+    guardianUsesDefault: false,
+    audience: 'GUARDIAN',
+    group: 'DOCUMENTS',
+    variantOf: 'external-order-copy',
+    channels: {
+      EMAIL: {
+        variables: [
+          'paciente',
+          'responsable',
+          'clinica',
+          'documento',
+          'caduca',
+        ],
+        required: [],
+        variableDescriptions: GUARDIAN_DESCRIPTIONS,
+        defaults: {
+          es: {
+            subject: 'Tu copia de la orden de {clinica}',
+            body: '{clinica} te envía una copia de {documento} de {paciente}. Descárgala desde el enlace para llevarla al centro o al especialista.',
+          },
+          en: {
+            subject: 'Your copy of the order from {clinica}',
+            body: '{clinica} is sending you a copy of {documento} for {paciente}. Download it from the link to take it to the center or the specialist.',
+          },
+        },
+      },
+      WHATSAPP: {
+        variables: [
+          'paciente',
+          'responsable',
+          'clinica',
+          'documento',
+          'caduca',
+          'enlace',
+        ],
+        required: ['enlace'],
+        variableDescriptions: GUARDIAN_DESCRIPTIONS,
+        defaults: {
+          es: {
+            subject: null,
+            body: 'Hola[ {responsable}], le saludamos de {clinica}. Aquí tiene {documento} de {paciente} (enlace personal de una sola descarga, caduca el {caduca}): {enlace}',
+          },
+          en: {
+            subject: null,
+            body: 'Hello[ {responsable}], this is {clinica}. Here is {documento} for {paciente} (personal link, single download, expires on {caduca}): {enlace}',
+          },
+        },
+      },
+    },
+  },
+  // DX-565-ter: el acuse de la reserva online (DX-016), una clave por estado.
+  'online-booking-received-booked': {
+    key: 'online-booking-received-booked',
+    title: 'Reserva online: cita reservada',
+    description:
+      'El email cuando el paciente reserva una cita desde la página de reservas. El botón para ver la cita y el aviso de que el enlace es personal se añaden solos.',
+    noun: 'el aviso de la cita reservada',
+    guardianUsesDefault: false,
+    audience: 'PATIENT',
+    group: 'ONLINE_BOOKING',
+    emailTemplate: 'online-booking-received',
+    channels: { EMAIL: onlineBookingBooked() },
+  },
+  'online-booking-received-accepted': {
+    key: 'online-booking-received-accepted',
+    title: 'Reserva online: solicitud aceptada',
+    description:
+      'El email cuando la clínica acepta una solicitud de cita de la página de reservas. El botón para ver la cita y el aviso de que el enlace es personal se añaden solos.',
+    noun: 'el aviso de la solicitud aceptada',
+    guardianUsesDefault: false,
+    audience: 'PATIENT',
+    group: 'ONLINE_BOOKING',
+    emailTemplate: 'online-booking-received',
+    channels: { EMAIL: onlineBookingBooked() },
+  },
+  'online-booking-received-requested': {
+    key: 'online-booking-received-requested',
+    title: 'Reserva online: solicitud recibida',
+    description:
+      'El email cuando el paciente pide una cita que la clínica tiene que aceptar. No lleva enlace; el aviso por si no la pidió se añade solo.',
+    noun: 'el aviso de la solicitud recibida',
+    guardianUsesDefault: false,
+    audience: 'PATIENT',
+    group: 'ONLINE_BOOKING',
+    emailTemplate: 'online-booking-received',
+    channels: {
+      EMAIL: {
+        variables: ONLINE_BOOKING_VARS,
+        required: [],
+        defaults: {
+          es: {
+            subject: '{clinica} recibió tu solicitud de cita',
+            body:
+              'Recibimos tu solicitud de cita para el {fecha}[ a las {hora}] en {sede}[ con {profesional}].\n\n' +
+              'La clínica la revisará y te escribirá para confirmarla. Hasta entonces la hora no queda reservada.',
+          },
+          en: {
+            subject: '{clinica} received your appointment request',
+            body:
+              'We received your appointment request for {fecha}[ a las {hora}] at {sede}[ with {profesional}].\n\n' +
+              'The clinic will review it and write to you to confirm it. Until then, the time is not reserved.',
           },
         },
       },
@@ -542,6 +986,16 @@ export function defaultMessageText(
   language: MessageLanguage,
 ): MessageText | null {
   return messageChannelSpec(key, channel)?.defaults[language] ?? null;
+}
+
+/**
+ * DX-565-ter: el idioma de un mensaje al paciente: su etiqueta exacta o su
+ * idioma base si hay texto (`en-US` → `en`); si no, el de la clínica.
+ */
+export function patientMessageLanguage(
+  preferred: string | null | undefined,
+): MessageLanguage {
+  return resolveCatalogLanguage(preferred, MESSAGE_LANGUAGES, 'es').language;
 }
 
 /**

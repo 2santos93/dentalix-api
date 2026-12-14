@@ -18,6 +18,8 @@ export const MESSAGE_VARIABLES = [
   'caduca',
   'cantidad',
   'responsable',
+  'documento',
+  'fechas',
 ] as const;
 export type MessageVariable = (typeof MESSAGE_VARIABLES)[number];
 
@@ -38,7 +40,26 @@ export interface MessageVariableInfo {
    * al guardar el peor caso del texto renderizado (asunto y WhatsApp).
    */
   maxLength: number;
+  /**
+   * DX-565-ter: una lista de varias líneas (las fechas de una serie). Va sola
+   * en su línea, fuera de un tramo opcional y nunca en el asunto.
+   */
+  block?: boolean;
 }
+
+/** DX-565-ter: el ejemplo de `{fechas}`: cuatro fechas, numeradas. */
+const SAMPLE_DATES_LIST = [
+  '1. martes 20 de octubre de 2026 a las 9:30 a. m.',
+  '2. martes 27 de octubre de 2026 a las 9:30 a. m.',
+  '3. martes 3 de noviembre de 2026 a las 9:30 a. m.',
+  '4. martes 10 de noviembre de 2026 a las 9:30 a. m.',
+].join('\n');
+
+/**
+ * DX-565-ter: el largo máximo de `{fechas}`: 26 líneas («26. » y una fecha
+ * larga con su hora) y sus saltos.
+ */
+const MAX_SERIES_DATES_LENGTH = 26 * (4 + 60) + 25;
 
 export const MESSAGE_VARIABLE_INFO: Readonly<
   Record<MessageVariable, MessageVariableInfo>
@@ -102,6 +123,22 @@ export const MESSAGE_VARIABLE_INFO: Readonly<
     sample: 'Carlos',
     maxLength: 60,
   },
+  // DX-565-ter: solo el TIPO de documento de la orden externa (la etiqueta que
+  // ya ve el paciente), nunca los estudios, el centro ni la nota.
+  documento: {
+    description:
+      'Qué documento es, como «la orden de laboratorio clínico» o «la referencia al especialista». Solo el tipo: nunca los estudios ni el centro.',
+    sample: 'la orden de laboratorio clínico',
+    maxLength: 40,
+  },
+  // DX-565-ter: la lista de fechas y horas de una serie (de 2 a 26 líneas).
+  fechas: {
+    description:
+      'La lista de fechas y horas de la serie, numerada y una por línea. Va sola en su línea; la línea de encima sale como rótulo, en negrita.',
+    sample: SAMPLE_DATES_LIST,
+    maxLength: MAX_SERIES_DATES_LENGTH,
+    block: true,
+  },
 };
 
 /**
@@ -127,6 +164,11 @@ export const FORBIDDEN_MESSAGE_VARIABLES: readonly string[] = [
   'medicamento',
   'receta',
 ];
+
+/** DX-565-ter: ¿es una lista de varias líneas (va sola en su línea)? */
+export function isBlockMessageVariable(name: string): boolean {
+  return isMessageVariable(name) && MESSAGE_VARIABLE_INFO[name].block === true;
+}
 
 export function isMessageVariable(name: string): name is MessageVariable {
   return (MESSAGE_VARIABLES as readonly string[]).includes(name);

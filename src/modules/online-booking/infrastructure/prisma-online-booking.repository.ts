@@ -794,13 +794,15 @@ export class PrismaOnlineBookingRepository implements OnlineBookingRepository {
     );
   }
 
-  async patientContact(
-    patientId: string,
-  ): Promise<{ firstName: string; email: string | null } | null> {
+  async patientContact(patientId: string): Promise<{
+    firstName: string;
+    email: string | null;
+    preferredLanguage: string | null;
+  } | null> {
     return this.prisma.runWithTenant((tx) =>
       tx.patient.findFirst({
         where: { id: patientId, deletedAt: null },
-        select: { firstName: true, email: true },
+        select: { firstName: true, email: true, preferredLanguage: true },
       }),
     );
   }

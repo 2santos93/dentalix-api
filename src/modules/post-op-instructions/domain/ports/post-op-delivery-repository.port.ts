@@ -33,6 +33,8 @@ export interface PostOpAppointmentContext {
     /** DX-128: baja de los envíos y canal de los avisos. */
     reminderOptOutAt: Date | null;
     contactChannel: ContactChannel;
+    /** DX-565-ter: el idioma del email y del WhatsApp (null = el de la clínica). */
+    preferredLanguage: string | null;
   };
   /** Responsables VIVOS del paciente (DX-203), en orden de alta. */
   responsibles: NoticeResponsible[];

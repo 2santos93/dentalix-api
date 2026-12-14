@@ -6,6 +6,7 @@ import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.in
 import { CollectionsModule } from '../collections/collections.module';
 import { ExchangeModule } from '../exchange/exchange.module';
 import { EmailModule } from '../notifications/email/email.module';
+import { MessageTemplatesModule } from '../message-templates/message-templates.module';
 import { PaymentMethodsModule } from '../payment-methods/payment-methods.module';
 import { PaymentAllocationsModule } from '../payments/payment-allocations.module';
 import { PaymentsModule } from '../payments/payments.module';
@@ -49,6 +50,8 @@ import { PublicPaymentLinksController } from './presentation/public-payment-link
     JwtAuthModule,
     StorageModule,
     EmailModule,
+    // DX-565-ter: el texto de WhatsApp del enlace de pago (Ajustes › Mensajes).
+    MessageTemplatesModule,
     ExchangeModule,
     PaymentsModule,
     PaymentMethodsModule,

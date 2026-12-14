@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { patientMessageLanguage } from '../../message-templates/domain/message-catalog';
 import { EmailOutbox } from '../../notifications/email/application/email-outbox.service';
 import type { OnlineBookingReceivedEmailVars } from '../../notifications/email/domain/email-message';
 import {
@@ -115,6 +116,8 @@ export class OnlineBookingEmail {
         to,
         template: 'online-booking-received',
         referenceId: input.referenceId,
+        // DX-565-ter: en el idioma del paciente.
+        locale: patientMessageLanguage(contact.preferredLanguage),
         vars: {
           recipientFirstName: firstNameOnly(contact.firstName),
           clinicName: input.clinicName || location.name,

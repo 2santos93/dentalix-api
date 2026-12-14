@@ -9,16 +9,14 @@ import type { AuditRequestContext } from '../../audit/domain/audit-request-conte
 import { EmailOutbox } from '../../notifications/email/application/email-outbox.service';
 import { withEmailQuotaAs429 } from '../../notifications/email/application/email-quota-http';
 import { EmailQuotaExceededError } from '../../notifications/email/domain/email-quota-exceeded.error';
-import {
-  emailTemplateOf,
-  type EditableEmailTemplate,
-} from '../../notifications/email/application/templates/editable-text';
+import type { EditableEmailTemplate } from '../../notifications/email/application/templates/editable-text';
 import { maskEmail } from '../../../shared/privacy/mask-email';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import {
   MESSAGE_CATALOG,
   LISTED_MESSAGE_KEYS,
   MESSAGE_CHANNELS,
+  MESSAGE_GROUPS,
   MESSAGE_LANGUAGES,
   MESSAGE_SUBJECT_MAX,
   MESSAGE_SYNTAX_HELP,
@@ -30,6 +28,7 @@ import {
   messageChannelSpec,
   offeredMessageLanguages,
   type MessageChannel,
+  type MessageGroup,
   type MessageKey,
   type MessageLanguage,
   type MessageText,
@@ -56,8 +55,9 @@ import {
 } from '../domain/ports/message-template-repository.port';
 import {
   sampleConfirmationInput,
-  sampleEmailVars,
+  sampleEmailFor,
   sampleLinkOfferInput,
+  sampleLinkWhatsAppText,
   sampleReplyOfferInput,
 } from './message-samples';
 
@@ -141,6 +141,8 @@ export interface MessageVariantView {
 export interface MessageView {
   key: MessageKey;
   title: string;
+  /** DX-565-ter: el grupo de la lista. */
+  group: MessageGroup;
   description: string;
   /**
    * Al responsable de un menor le llega siempre el texto por defecto (el
@@ -231,14 +233,17 @@ function validated(
   return result.text;
 }
 
-/** La plantilla de email de una clave con canal EMAIL (el catálogo lo garantiza). */
-function requireEmailTemplate(key: MessageKey): {
-  template: EditableEmailTemplate;
-  guardian: boolean;
-} {
-  const email = emailTemplateOf(key);
-  if (!email) throw new Error(`${key} no tiene plantilla de email`);
-  return email;
+/**
+ * La plantilla de email de una clave con canal EMAIL (el catálogo lo
+ * garantiza) y sus datos de ejemplo.
+ */
+function requireSampleEmail(
+  id: MessageTemplateId,
+  clinicName: string,
+): { template: EditableEmailTemplate; vars: never } {
+  const email = sampleEmailFor(id.key, clinicName, id.language);
+  if (!email) throw new Error(`${id.key} no tiene plantilla de email`);
+  return email as { template: EditableEmailTemplate; vars: never };
 }
 
 /** El WhatsApp de ejemplo de la vista previa, con el borrador. */
@@ -263,6 +268,12 @@ function sampleWhatsAppText(
         sampleConfirmationInput(clinicName, id.language),
         text,
       );
+    // DX-565-ter: los WhatsApp con enlace que ya componía la API.
+    case 'payment-link':
+    case 'post-op-instructions':
+    case 'external-order-copy':
+    case 'external-order-copy-guardian':
+      return sampleLinkWhatsAppText(id.key, clinicName, id.language, text);
     default:
       throw new Error(`${id.key} no tiene WhatsApp`);
   }
@@ -291,27 +302,35 @@ export class ListMessageTemplatesUseCase {
     return {
       languages: offered,
       syntaxHelp: MESSAGE_SYNTAX_HELP,
-      messages: LISTED_MESSAGE_KEYS.map((key) => {
-        const spec = MESSAGE_CATALOG[key];
-        const variant = spec.guardianVariant
-          ? MESSAGE_CATALOG[spec.guardianVariant]
-          : null;
-        return {
-          key,
-          title: spec.title,
-          description: spec.description,
-          guardianUsesDefault: spec.guardianUsesDefault,
-          channels: channelsOf(key),
-          guardian: variant
-            ? {
-                key: variant.key,
-                title: variant.title,
-                description: variant.description,
-                channels: channelsOf(variant.key),
-              }
-            : null,
-        };
-      }),
+      // DX-565-ter: ordenados por grupo (el orden del catálogo dentro de cada uno).
+      messages: [...LISTED_MESSAGE_KEYS]
+        .sort(
+          (a, b) =>
+            MESSAGE_GROUPS.indexOf(MESSAGE_CATALOG[a].group) -
+            MESSAGE_GROUPS.indexOf(MESSAGE_CATALOG[b].group),
+        )
+        .map((key) => {
+          const spec = MESSAGE_CATALOG[key];
+          const variant = spec.guardianVariant
+            ? MESSAGE_CATALOG[spec.guardianVariant]
+            : null;
+          return {
+            key,
+            title: spec.title,
+            group: spec.group,
+            description: spec.description,
+            guardianUsesDefault: spec.guardianUsesDefault,
+            channels: channelsOf(key),
+            guardian: variant
+              ? {
+                  key: variant.key,
+                  title: variant.title,
+                  description: variant.description,
+                  channels: channelsOf(variant.key),
+                }
+              : null,
+          };
+        }),
     };
   }
 }
@@ -443,13 +462,11 @@ export class PreviewMessageTemplateUseCase {
     }
     const tenantId = this.tenantContext.getTenantId();
     if (!tenantId) throw new Error('No tenant in context');
-    const { template, guardian } = requireEmailTemplate(id.key);
-    const email = await this.email.preview(
-      tenantId,
-      template,
-      sampleEmailVars(template, clinicName, guardian),
-      { locale: id.language, messageText: text },
-    );
+    const { template, vars } = requireSampleEmail(id, clinicName);
+    const email = await this.email.preview(tenantId, template, vars, {
+      locale: id.language,
+      messageText: text,
+    });
     return { channel: id.channel, ...email };
   }
 }
@@ -510,17 +527,16 @@ export class SendMessageTemplateTestUseCase {
     if (wait > 0)
       throw new EmailQuotaExceededError(testWaitMessage(wait), wait);
 
-    const { template, guardian } = requireEmailTemplate(id.key);
+    const { template, vars } = requireSampleEmail(
+      id,
+      (await this.repo.clinicName()) ?? '',
+    );
     const prepared = await this.email.prepareInTx({
       tenantId: ctx.tenantId,
       to: me.email,
       template,
       locale: id.language,
-      vars: sampleEmailVars(
-        template,
-        (await this.repo.clinicName()) ?? '',
-        guardian,
-      ),
+      vars,
       ...(draft ? { messageText: draft } : {}),
       subjectPrefix: MESSAGE_TEMPLATE_TEST_PREFIX,
       // Lo pide una persona: aplica los topes de la clínica y del destinatario.

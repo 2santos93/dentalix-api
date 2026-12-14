@@ -218,10 +218,12 @@ export interface OnlineBookingRepository {
     input: RequestRowInput,
     meta: AuditRequestMeta,
   ): Promise<string>;
-  /** Nombre de pila y email del paciente (para el acuse). */
-  patientContact(
-    patientId: string,
-  ): Promise<{ firstName: string; email: string | null } | null>;
+  /** Nombre de pila, email e idioma (DX-565-ter) del paciente (para el acuse). */
+  patientContact(patientId: string): Promise<{
+    firstName: string;
+    email: string | null;
+    preferredLanguage: string | null;
+  } | null>;
 
   // --- Bandeja de recepción -----------------------------------------------
   listRequests(

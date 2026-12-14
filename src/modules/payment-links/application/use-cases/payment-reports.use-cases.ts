@@ -65,6 +65,7 @@ import {
   PAYMENT_LINKS_CLOCK,
   type PaymentLinksClock,
 } from '../payment-links-clock';
+import { patientMessageLanguage } from '../../../message-templates/domain/message-catalog';
 
 export const RATE_OVERRIDE_REASON_MAX = 280;
 
@@ -509,6 +510,8 @@ export class RejectPaymentReportUseCase {
       await this.emails.sendRejected({
         to: email,
         reportId: report.id,
+        // DX-565-ter: en el idioma del paciente.
+        locale: patientMessageLanguage(contact.preferredLanguage),
         vars: {
           patientFirstName: firstNameOnly(contact.firstName),
           clinicName: await this.clinicName(),

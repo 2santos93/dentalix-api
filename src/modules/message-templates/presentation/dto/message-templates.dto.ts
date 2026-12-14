@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsOptional, IsString, MaxLength } from 'class-validator';
 import {
   MESSAGE_CHANNELS,
+  MESSAGE_GROUPS,
   MESSAGE_KEYS,
   MESSAGE_LANGUAGES,
 } from '../../domain/message-catalog';
@@ -191,6 +192,14 @@ export class MessageDto {
 
   @ApiProperty({ example: 'Recordatorio de cita' })
   title!: string;
+
+  @ApiProperty({
+    enum: MESSAGE_GROUPS,
+    example: 'APPOINTMENTS',
+    description:
+      'DX-565-ter: el grupo de la lista de Ajustes › Mensajes (citas, reserva online, huecos libres, presupuestos y pagos, documentos). Los mensajes llegan ordenados por grupo, en este orden.',
+  })
+  group!: string;
 
   @ApiProperty()
   description!: string;

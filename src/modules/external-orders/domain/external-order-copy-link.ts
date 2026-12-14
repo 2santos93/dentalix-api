@@ -150,7 +150,7 @@ export function externalOrderWhatsAppText(input: {
   url: string;
 }): string {
   const lang: Language = input.language === 'en' ? 'en' : 'es';
-  const what = WHAT[lang][input.kind];
+  const what = externalOrderDocumentLabel(input.kind, lang);
   if (lang === 'en') {
     const greeting = input.name ? `Hello ${input.name}` : 'Hello';
     const whose = input.patient ? ` for ${input.patient}` : '';
@@ -161,6 +161,14 @@ export function externalOrderWhatsAppText(input: {
   return `${greeting}, le saludamos de ${input.clinic}. Aquí tiene ${what}${whose} (enlace personal de una sola descarga, caduca el ${input.expiresAtLabel}): ${input.url}`;
 }
 
-/** Qué documento es, para el email (sin nada clínico). */
-export const EXTERNAL_ORDER_EMAIL_WHAT: Record<ExternalOrderKind, string> =
-  WHAT.es;
+/**
+ * Qué documento es, con su artículo («la orden de laboratorio clínico»), en
+ * el idioma del mensaje: la variable `{documento}` (DX-565-ter). Sin nada
+ * clínico.
+ */
+export function externalOrderDocumentLabel(
+  kind: ExternalOrderKind,
+  language: string,
+): string {
+  return WHAT[language === 'en' ? 'en' : 'es'][kind];
+}

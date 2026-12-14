@@ -20,6 +20,8 @@ export interface SignedPdfCopyTarget {
   signerType: 'PATIENT' | 'GUARDIAN';
   signerName: string;
   patientFirstName: string;
+  /** DX-565-ter: el idioma del paciente (el del email), o null. */
+  patientLanguage: string | null;
   clinicName: string;
   location: {
     id: string;

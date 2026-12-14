@@ -5,6 +5,7 @@ import {
 } from '../../notifications/email/application/email-outbox.service';
 import { withEmailQuotaAs429 } from '../../notifications/email/application/email-quota-http';
 import type {
+  EmailLocale,
   PaymentLinkEmailVars,
   PaymentReportRejectedEmailVars,
 } from '../../notifications/email/domain/email-message';
@@ -25,12 +26,15 @@ export interface PaymentLinkEmails {
     to: string;
     linkId: string;
     vars: PaymentLinkEmailVars;
+    /** DX-565-ter: el idioma del paciente. */
+    locale: EmailLocale;
   }): Promise<PreparedEmail>;
   /** El aviso del rechazo (sin el motivo interno). */
   sendRejected(input: {
     to: string;
     reportId: string;
     vars: PaymentReportRejectedEmailVars;
+    locale: EmailLocale;
   }): Promise<void>;
 }
 
@@ -61,12 +65,14 @@ export class OutboxPaymentLinkEmails implements PaymentLinkEmails {
     to: string;
     linkId: string;
     vars: PaymentLinkEmailVars;
+    locale: EmailLocale;
   }): Promise<PreparedEmail> {
     const mail = await this.outbox.prepareInTx({
       tenantId: tenantIdOf(this.tenantContext),
       to: input.to,
       template: 'payment-link',
       vars: input.vars,
+      locale: input.locale,
       referenceId: input.linkId,
       enforceQuota: true,
     });
@@ -80,6 +86,7 @@ export class OutboxPaymentLinkEmails implements PaymentLinkEmails {
     to: string;
     reportId: string;
     vars: PaymentReportRejectedEmailVars;
+    locale: EmailLocale;
   }): Promise<void> {
     await withEmailQuotaAs429(() =>
       this.outbox.enqueue({
@@ -87,6 +94,7 @@ export class OutboxPaymentLinkEmails implements PaymentLinkEmails {
         to: input.to,
         template: 'payment-report-rejected',
         vars: input.vars,
+        locale: input.locale,
         referenceId: input.reportId,
         enforceQuota: true,
       }),

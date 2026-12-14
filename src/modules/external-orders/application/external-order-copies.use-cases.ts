@@ -6,8 +6,11 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { MessageTemplateReader } from '../../message-templates/application/message-templates.use-cases';
+import { clinicWhatsAppText } from '../../message-templates/domain/clinic-text';
 import { resolveCatalogLanguage } from '../../../shared/i18n/patient-language';
 import { requireLocationFormat } from '../../../shared/locations/location-regional';
 import { requireLocationTimeZone } from '../../../shared/locations/location-time-zone';
@@ -33,6 +36,7 @@ import { withEmailQuotaAs429 } from '../../notifications/email/application/email
 import {
   DEFAULT_EMAIL_LOCALE,
   EMAIL_LOCALES,
+  type EmailLocale,
   type ExternalOrderCopyEmailVars,
 } from '../../notifications/email/domain/email-message';
 import { resolvePrescriptionCopyRecipient } from '../../prescriptions/domain/prescription-copy-recipient';
@@ -43,7 +47,7 @@ import {
 } from '../domain/external-order';
 import {
   EXTERNAL_ORDER_COPY_CONFIG,
-  EXTERNAL_ORDER_EMAIL_WHAT,
+  externalOrderDocumentLabel,
   EXTERNAL_ORDER_COPY_NOT_FOUND_MESSAGE,
   EXTERNAL_ORDER_COPY_NO_LINK_HOST_MESSAGE,
   EXTERNAL_ORDER_COPY_USED_CODE,
@@ -91,6 +95,8 @@ export interface ExternalOrderCopyEmailSender {
     to: string;
     referenceId: string;
     vars: ExternalOrderCopyEmailVars;
+    /** DX-565-ter: el idioma del paciente (sin él, español). */
+    locale?: EmailLocale;
   }): Promise<PreparedEmail>;
 }
 
@@ -121,12 +127,14 @@ export class OutboxExternalOrderCopyEmailSender implements ExternalOrderCopyEmai
     to: string;
     referenceId: string;
     vars: ExternalOrderCopyEmailVars;
+    locale?: EmailLocale;
   }): Promise<PreparedEmail> {
     const mail = await this.outbox.prepareInTx({
       tenantId: tenantIdOf(this.tenantContext),
       to: input.to,
       template: 'external-order-copy',
       vars: input.vars,
+      ...(input.locale ? { locale: input.locale } : {}),
       referenceId: input.referenceId,
       enforceQuota: true,
     });
@@ -186,6 +194,8 @@ export class SendExternalOrderCopyUseCase {
     @Inject(EXTERNAL_ORDER_COPY_CONFIG)
     private readonly config: ExternalOrderCopyConfig,
     @Inject(EXTERNAL_ORDER_CLOCK) private readonly clock: ExternalOrderClock,
+    /** DX-565-ter: el texto de WhatsApp de la clínica (Ajustes › Mensajes). */
+    @Optional() private readonly templates?: MessageTemplateReader,
   ) {}
 
   async execute(
@@ -235,16 +245,35 @@ export class SendExternalOrderCopyUseCase {
     const url = buildExternalOrderCopyUrl(base, token);
     const expiresAtLabel = format.dateTime(expiresAt, timeZone);
     const linkId = randomUUID();
+    // DX-497: el idioma del paciente si hay texto; si no, español. DX-565-ter:
+    // también el email (y `{documento}`, en ese idioma).
+    const { language } = resolveCatalogLanguage(
+      target.patient.preferredLanguage,
+      EMAIL_LOCALES,
+      DEFAULT_EMAIL_LOCALE,
+    );
+    const documentLabel = externalOrderDocumentLabel(order.kind, language);
+    // DX-565 (H6): el texto de la clínica se lee ANTES de emitir el enlace;
+    // al responsable de un menor, el de su variante.
+    const whatsappKey = recipient.patientFirstName
+      ? 'external-order-copy-guardian'
+      : 'external-order-copy';
+    const whatsappTexts =
+      channel === 'WHATSAPP'
+        ? ((await this.templates?.findByLanguage(whatsappKey, 'WHATSAPP')) ??
+          {})
+        : {};
     const mail =
       channel === 'EMAIL'
         ? await this.email.prepare({
             to: recipient.destination,
             referenceId: linkId,
+            locale: language,
             vars: {
               recipientFirstName: recipient.greetingName,
               patientFirstName: recipient.patientFirstName,
               clinicName: target.clinicName,
-              documentLabel: EXTERNAL_ORDER_EMAIL_WHAT[order.kind],
+              documentLabel,
               url,
               expiresAtLabel,
             },
@@ -273,12 +302,6 @@ export class SendExternalOrderCopyUseCase {
       throw new ConflictException(EXTERNAL_ORDER_COPY_VOIDED_MESSAGE);
     }
     mail?.kick();
-    // DX-497: el idioma del paciente si hay texto; si no, español.
-    const { language } = resolveCatalogLanguage(
-      target.patient.preferredLanguage,
-      EMAIL_LOCALES,
-      DEFAULT_EMAIL_LOCALE,
-    );
     return {
       channel,
       sentAt: now,
@@ -290,15 +313,33 @@ export class SendExternalOrderCopyUseCase {
           ? {
               phone: recipient.destination,
               url,
-              text: externalOrderWhatsAppText({
+              text: clinicWhatsAppText(
+                whatsappKey,
                 language,
-                kind: order.kind,
-                name: recipient.greetingName,
-                clinic: target.clinicName,
-                patient: recipient.patientFirstName,
-                expiresAtLabel,
-                url,
-              }),
+                whatsappTexts,
+                {
+                  ...(recipient.patientFirstName
+                    ? {
+                        paciente: recipient.patientFirstName,
+                        responsable: recipient.greetingName,
+                      }
+                    : { paciente: recipient.greetingName }),
+                  clinica: target.clinicName,
+                  documento: documentLabel,
+                  caduca: expiresAtLabel,
+                  enlace: url,
+                },
+                () =>
+                  externalOrderWhatsAppText({
+                    language,
+                    kind: order.kind,
+                    name: recipient.greetingName,
+                    clinic: target.clinicName,
+                    patient: recipient.patientFirstName,
+                    expiresAtLabel,
+                    url,
+                  }),
+              ),
             }
           : null,
     };

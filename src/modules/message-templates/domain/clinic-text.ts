@@ -41,3 +41,21 @@ export function renderClinicText(
   });
   return null;
 }
+
+/**
+ * DX-565-ter: el WhatsApp de un enlace (pago, indicaciones, orden externa) en
+ * el idioma del mensaje: el texto de la clínica para ese idioma
+ * (`overrides`) o, si no hay o no sale, el de siempre (`byDefault`).
+ */
+export function clinicWhatsAppText(
+  key: MessageKey,
+  language: MessageLanguage,
+  overrides: Readonly<Partial<Record<MessageLanguage, MessageText | null>>>,
+  values: MessageValues,
+  byDefault: () => string,
+): string {
+  return (
+    renderClinicText(key, 'WHATSAPP', language, overrides[language], values)
+      ?.body ?? byDefault()
+  );
+}

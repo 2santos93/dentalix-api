@@ -56,7 +56,7 @@ export class PrismaSignedPdfCopyRepository
         select: {
           id: true,
           patientId: true,
-          patient: { select: { firstName: true } },
+          patient: { select: { firstName: true, preferredLanguage: true } },
           signedPdf: { select: { status: true, notifyPatient: true } },
           signatureRequest: {
             select: {
@@ -92,6 +92,7 @@ export class PrismaSignedPdfCopyRepository
         signerType: request.signerType,
         signerName: request.signerName,
         patientFirstName: row.patient.firstName,
+        patientLanguage: row.patient.preferredLanguage,
         clinicName: tenant?.name ?? '',
         location: request.location,
       };

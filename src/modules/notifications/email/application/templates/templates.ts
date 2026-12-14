@@ -47,6 +47,11 @@ import {
   splitDateTimeLabel,
 } from './editable-text';
 import { SLOT_OFFER_CATALOG } from './catalog/slot-offer.catalog';
+import { PAYMENT_LINK_CATALOG } from './catalog/payment-link.catalog';
+import { POST_OP_INSTRUCTIONS_CATALOG } from './catalog/post-op-instructions.catalog';
+import { SIGNED_CONSENT_COPY_CATALOG } from './catalog/signed-consent-copy.catalog';
+import { EXTERNAL_ORDER_COPY_CATALOG } from './catalog/external-order-copy.catalog';
+import { ONLINE_BOOKING_RECEIVED_CATALOG } from './catalog/online-booking-received.catalog';
 
 // DX-497: re-exportado para quien ya lo importaba de aquí (vista previa).
 export { cancellationPolicyText } from './appointment-reminder.template';
@@ -303,35 +308,62 @@ function paymentReceiptSummary(
   });
 }
 
+/**
+ * DX-565-ter: valores del texto de la clínica; al responsable de un menor,
+ * los de su variante (`{paciente}` es el menor).
+ */
+export function postOpInstructionsValues(
+  vars: PostOpInstructionsEmailVars,
+): MessageValues {
+  const responsible = vars.responsibleName?.trim();
+  return responsible
+    ? {
+        paciente: vars.patientFirstName,
+        responsable: responsible,
+        clinica: vars.clinicName,
+      }
+    : { paciente: vars.patientFirstName, clinica: vars.clinicName };
+}
+
+/**
+ * DX-222: las indicaciones de cuidado. DX-565-ter: en el idioma del paciente
+ * y con el asunto y la introducción de la clínica si los guardó; el teléfono
+ * de la sede y el botón son fijos.
+ */
 function postOpInstructions(
   vars: PostOpInstructionsEmailVars,
   brand: EmailBrand | null,
+  locale: EmailLocale,
+  override?: MessageText | null,
 ): RenderedEmail {
+  const t = POST_OP_INSTRUCTIONS_CATALOG[locale];
   // La clínica sale de las variables (la del contexto), no de `brand`, que
   // puede faltar.
   const clinic = vars.clinicName;
   const responsible = vars.responsibleName?.trim() || null;
+  const custom = customEmailText(
+    emailMessageKey('post-op-instructions', vars),
+    locale,
+    override,
+    postOpInstructionsValues(vars),
+  );
   const blocks: EmailBlock[] = [
-    {
-      kind: 'paragraph',
-      text: responsible
-        ? `Te enviamos las indicaciones de cuidado de ${vars.patientFirstName} tras su visita a ${clinic}.`
-        : `Te enviamos tus indicaciones de cuidado tras tu visita a ${clinic}.`,
-    },
+    ...(custom?.blocks ?? [
+      {
+        kind: 'paragraph' as const,
+        text: t.intro(clinic, responsible ? vars.patientFirstName : null),
+      },
+    ]),
   ];
   const phone = vars.locationPhone?.trim() || null;
-  if (phone) {
-    blocks.push({
-      kind: 'note',
-      text: `Si tienes dudas, llama a la sede al ${phone}.`,
-    });
-  }
+  if (phone) blocks.push({ kind: 'note', text: t.phone(phone) });
   return renderLayout({
     brand,
-    subject: `Indicaciones de ${clinic}`,
-    heading: `Hola, ${responsible ?? vars.patientFirstName}`,
+    chrome: t,
+    subject: custom?.subject ?? t.subject(clinic),
+    heading: t.heading(responsible ?? vars.patientFirstName),
     blocks,
-    action: { label: 'Ver indicaciones', url: vars.url },
+    action: { label: t.action, url: vars.url },
   });
 }
 
@@ -605,53 +637,71 @@ function onlineBookingCode(
   });
 }
 
-/** DX-016: acuse de la reserva o de la solicitud online. */
+/** DX-565-ter: valores del texto de la clínica del acuse de la reserva online. */
+export function onlineBookingReceivedValues(
+  vars: OnlineBookingReceivedEmailVars,
+): MessageValues {
+  return {
+    paciente: vars.recipientFirstName,
+    clinica: vars.clinicName,
+    sede: vars.locationName,
+    ...splitDateTimeLabel(vars.slotLabel),
+    profesional: vars.providerName,
+  };
+}
+
+/**
+ * DX-016: acuse de la reserva o de la solicitud online. DX-565-ter: en el
+ * idioma del paciente y con el texto de la clínica para su estado.
+ */
 function onlineBookingReceived(
   vars: OnlineBookingReceivedEmailVars,
   brand: EmailBrand | null,
+  locale: EmailLocale,
+  override?: MessageText | null,
 ): RenderedEmail {
-  const withProvider = vars.providerName ? ` con ${vars.providerName}` : '';
-  const when = `el ${vars.slotLabel} en ${vars.locationName}${withProvider}`;
-  if (vars.state === 'REQUESTED') {
-    return renderLayout({
-      brand,
-      subject: `${vars.clinicName} recibió tu solicitud de cita`,
-      heading: `Hola, ${vars.recipientFirstName}`,
-      blocks: [
-        {
-          kind: 'paragraph',
-          text: `Recibimos tu solicitud de cita para ${when}.`,
-        },
-        {
-          kind: 'paragraph',
-          text: 'La clínica la revisará y te escribirá para confirmarla. Hasta entonces la hora no queda reservada.',
-        },
-        {
-          kind: 'note',
-          text: 'Si no pediste esta cita, ignora este correo.',
-        },
-      ],
-      action: null,
-    });
-  }
+  const t = ONLINE_BOOKING_RECEIVED_CATALOG[locale];
+  const when = t.when({
+    slotLabel: vars.slotLabel,
+    location: vars.locationName,
+    provider: vars.providerName,
+  });
+  const custom = customEmailText(
+    emailMessageKey('online-booking-received', vars),
+    locale,
+    override,
+    onlineBookingReceivedValues(vars),
+  );
+  const requested = vars.state === 'REQUESTED';
   return renderLayout({
     brand,
-    subject: `Tu cita en ${vars.clinicName} está reservada`,
-    heading: `Hola, ${vars.recipientFirstName}`,
+    chrome: t,
+    subject:
+      custom?.subject ??
+      (requested
+        ? t.requestedSubject(vars.clinicName)
+        : t.bookedSubject(vars.clinicName)),
+    heading: t.heading(vars.recipientFirstName),
     blocks: [
-      { kind: 'paragraph', text: `Tu cita quedó reservada para ${when}.` },
-      {
-        kind: 'paragraph',
-        text: 'Desde el enlace puedes confirmarla o, si no puedes ir, cancelarla para que otra persona aproveche la hora.',
-      },
+      ...(custom?.blocks ??
+        (requested
+          ? [
+              { kind: 'paragraph' as const, text: t.requested(when) },
+              { kind: 'paragraph' as const, text: t.requestedHowTo },
+            ]
+          : [
+              { kind: 'paragraph' as const, text: t.booked(when) },
+              { kind: 'paragraph' as const, text: t.bookedHowTo },
+            ])),
       {
         kind: 'note',
-        text: 'El enlace es personal: no lo compartas. Si no pediste esta cita, avisa a la clínica.',
+        text: requested ? t.requestedNote : t.bookedNote,
       },
     ],
-    action: vars.manageUrl
-      ? { label: 'Ver mi cita', url: vars.manageUrl }
-      : null,
+    action:
+      !requested && vars.manageUrl
+        ? { label: t.action, url: vars.manageUrl }
+        : null,
   });
 }
 
@@ -706,28 +756,52 @@ function slotOffer(
   });
 }
 
+/**
+ * DX-565-ter: valores del texto de la clínica; si firmó el responsable de un
+ * menor, los de su variante (`{paciente}` es el menor).
+ */
+export function signedConsentCopyValues(
+  vars: SignedConsentCopyEmailVars,
+): MessageValues {
+  const minor = vars.patientFirstName?.trim();
+  const common = { clinica: vars.clinicName, caduca: vars.expiresAtLabel };
+  return minor
+    ? { ...common, paciente: minor, responsable: vars.recipientFirstName }
+    : { ...common, paciente: vars.recipientFirstName };
+}
+
+/**
+ * DX-243: la copia del documento firmado a distancia. DX-565-ter: en el
+ * idioma del paciente y con el texto de la clínica; la caducidad es fija.
+ */
 function signedConsentCopy(
   vars: SignedConsentCopyEmailVars,
   brand: EmailBrand | null,
+  locale: EmailLocale,
+  override?: MessageText | null,
 ): RenderedEmail {
-  const onBehalf = vars.patientFirstName
-    ? ` que firmaste en nombre de ${vars.patientFirstName}`
-    : ' que firmaste';
+  const t = SIGNED_CONSENT_COPY_CATALOG[locale];
+  const custom = customEmailText(
+    emailMessageKey('signed-consent-copy', vars),
+    locale,
+    override,
+    signedConsentCopyValues(vars),
+  );
   return renderLayout({
     brand,
-    subject: `Tu copia del documento firmado en ${vars.clinicName}`,
-    heading: `Hola, ${vars.recipientFirstName}`,
+    chrome: t,
+    subject: custom?.subject ?? t.subject(vars.clinicName),
+    heading: t.heading(vars.recipientFirstName),
     blocks: [
-      {
-        kind: 'paragraph',
-        text: `${vars.clinicName} te envía la copia en PDF del documento${onBehalf} a distancia. Ábrela y descárgala desde el enlace.`,
-      },
-      {
-        kind: 'note',
-        text: `El enlace caduca el ${vars.expiresAtLabel} y solo sirve una vez: guarda el PDF al descargarlo. Si necesitas otra copia, pídesela a la clínica. Si no esperabas este correo, no lo abras y avisa a la clínica.`,
-      },
+      ...(custom?.blocks ?? [
+        {
+          kind: 'paragraph' as const,
+          text: t.intro(vars.clinicName, vars.patientFirstName),
+        },
+      ]),
+      { kind: 'note', text: t.note(vars.expiresAtLabel) },
     ],
-    action: { label: 'Descargar mi copia', url: vars.url },
+    action: { label: t.action, url: vars.url },
   });
 }
 
@@ -758,76 +832,128 @@ function prescriptionCopy(
   });
 }
 
+/** DX-565-ter: valores del texto de la clínica del enlace de pago. */
+export function paymentLinkValues(vars: PaymentLinkEmailVars): MessageValues {
+  return {
+    paciente: vars.patientFirstName,
+    clinica: vars.clinicName,
+    caduca: vars.expiresAtLabel,
+  };
+}
+
+/** DX-569: el enlace de pago. DX-565-ter: en el idioma del paciente. */
 function paymentLink(
   vars: PaymentLinkEmailVars,
   brand: EmailBrand | null,
+  locale: EmailLocale,
+  override?: MessageText | null,
 ): RenderedEmail {
+  const t = PAYMENT_LINK_CATALOG[locale];
+  const custom = customEmailText(
+    'payment-link',
+    locale,
+    override,
+    paymentLinkValues(vars),
+  );
   return renderLayout({
     brand,
-    subject: `${vars.clinicName} te envía los datos para tu pago`,
-    heading: vars.patientFirstName ? `Hola, ${vars.patientFirstName}` : 'Hola',
+    chrome: t,
+    subject: custom?.subject ?? t.subject(vars.clinicName),
+    heading: t.heading(vars.patientFirstName),
     blocks: [
-      {
-        kind: 'paragraph',
-        text: `En el enlace tienes los datos de ${vars.clinicName} para hacer tu pago. Cuando lo hagas, avísanos desde la misma página con la referencia y, si puedes, el comprobante.`,
-      },
-      {
-        kind: 'note',
-        text: `El enlace es personal, caduca el ${vars.expiresAtLabel} y solo sirve para un reporte. Si no esperabas este correo, no lo abras y avisa a la clínica.`,
-      },
+      ...(custom?.blocks ?? [
+        { kind: 'paragraph' as const, text: t.intro(vars.clinicName) },
+      ]),
+      { kind: 'note', text: t.note(vars.expiresAtLabel) },
     ],
-    action: { label: 'Ver los datos para pagar', url: vars.url },
+    action: { label: t.action, url: vars.url },
   });
 }
 
+/** DX-569: el pago reportado que la clínica no pudo confirmar. */
 function paymentReportRejected(
   vars: PaymentReportRejectedEmailVars,
   brand: EmailBrand | null,
+  locale: EmailLocale,
+  override?: MessageText | null,
 ): RenderedEmail {
+  const t = PAYMENT_LINK_CATALOG[locale];
+  const custom = customEmailText('payment-report-rejected', locale, override, {
+    paciente: vars.patientFirstName,
+    clinica: vars.clinicName,
+  });
   return renderLayout({
     brand,
-    subject: `${vars.clinicName} no pudo confirmar tu pago`,
-    heading: vars.patientFirstName ? `Hola, ${vars.patientFirstName}` : 'Hola',
+    chrome: t,
+    subject: custom?.subject ?? t.rejectedSubject(vars.clinicName),
+    heading: t.heading(vars.patientFirstName),
     blocks: [
-      {
-        kind: 'paragraph',
-        text: `${vars.clinicName} no pudo confirmar el pago que nos reportaste. La clínica te contactará para revisarlo.`,
-      },
-      {
-        kind: 'note',
-        text: 'Si tienes dudas, escribe o llama a la clínica.',
-      },
+      ...(custom?.blocks ?? [
+        { kind: 'paragraph' as const, text: t.rejectedIntro(vars.clinicName) },
+      ]),
+      { kind: 'note', text: t.rejectedNote },
     ],
     action: null,
   });
 }
 
 /**
+ * DX-565-ter: valores del texto de la clínica; al responsable de un menor,
+ * los de su variante (`{paciente}` es el menor). `{documento}` es solo el
+ * tipo de documento.
+ */
+export function externalOrderCopyValues(
+  vars: ExternalOrderCopyEmailVars,
+): MessageValues {
+  const minor = vars.patientFirstName?.trim();
+  const common = {
+    clinica: vars.clinicName,
+    documento: vars.documentLabel,
+    caduca: vars.expiresAtLabel,
+  };
+  return minor
+    ? { ...common, paciente: minor, responsable: vars.recipientFirstName }
+    : { ...common, paciente: vars.recipientFirstName };
+}
+
+/**
  * DX-572: la copia de una orden de estudios o referencia, por un enlace de un
  * solo uso. Nada clínico en el email: ni los estudios, ni el centro, ni la
- * nota (van en el PDF tras abrir el enlace).
+ * nota (van en el PDF tras abrir el enlace). DX-565-ter: en el idioma del
+ * paciente y con el texto de la clínica.
  */
 function externalOrderCopy(
   vars: ExternalOrderCopyEmailVars,
   brand: EmailBrand | null,
+  locale: EmailLocale,
+  override?: MessageText | null,
 ): RenderedEmail {
-  const intro = vars.patientFirstName
-    ? `${vars.clinicName} te envía una copia de ${vars.documentLabel} de ${vars.patientFirstName}. Descárgala desde el enlace para llevarla al centro o al especialista.`
-    : `${vars.clinicName} te envía una copia de ${vars.documentLabel}. Descárgala desde el enlace para llevarla al centro o al especialista.`;
+  const t = EXTERNAL_ORDER_COPY_CATALOG[locale];
+  const custom = customEmailText(
+    emailMessageKey('external-order-copy', vars),
+    locale,
+    override,
+    externalOrderCopyValues(vars),
+  );
   return renderLayout({
     brand,
-    subject: `Tu copia de la orden de ${vars.clinicName}`,
-    heading: vars.recipientFirstName
-      ? `Hola, ${vars.recipientFirstName}`
-      : 'Hola',
+    chrome: t,
+    subject: custom?.subject ?? t.subject(vars.clinicName),
+    heading: t.heading(vars.recipientFirstName),
     blocks: [
-      { kind: 'paragraph', text: intro },
-      {
-        kind: 'note',
-        text: `El enlace es personal, sirve para una sola descarga y caduca el ${vars.expiresAtLabel}. Si no esperabas este correo, no lo abras y avisa a la clínica.`,
-      },
+      ...(custom?.blocks ?? [
+        {
+          kind: 'paragraph' as const,
+          text: t.intro(
+            vars.clinicName,
+            vars.documentLabel,
+            vars.patientFirstName,
+          ),
+        },
+      ]),
+      { kind: 'note', text: t.note(vars.expiresAtLabel) },
     ],
-    action: { label: 'Descargar mi copia', url: vars.url },
+    action: { label: t.action, url: vars.url },
   });
 }
 
@@ -1011,13 +1137,15 @@ function appointmentSeries(
     throw new Error('El aviso de una serie lleva de 2 a 26 fechas');
   }
   const t = APPOINTMENT_SERIES_CATALOG[locale];
-  // DX-565: el asunto y la introducción de la clínica, si los guardó; la
-  // lista de fechas es fija (no se puede quitar).
+  const dates = vars.dateLabels.map((label, i) => `${i + 1}. ${label}`);
+  // DX-565: el asunto y la introducción de la clínica, si los guardó.
+  // DX-565-ter: la lista de fechas va en su texto como {fechas} (obligatoria).
   const custom = customEmailText(
     emailMessageKey('appointment-series', vars),
     locale,
     override,
     appointmentSeriesValues(vars),
+    { variable: 'fechas', lines: dates },
   );
   return renderLayout({
     brand,
@@ -1036,15 +1164,13 @@ function appointmentSeries(
             patient: vars.patientFirstName,
           }),
         },
+        {
+          kind: 'paragraph' as const,
+          lead: t.datesLead,
+          multiline: true,
+          text: dates.join('\n'),
+        },
       ]),
-      {
-        kind: 'paragraph',
-        lead: t.datesLead,
-        multiline: true,
-        text: vars.dateLabels
-          .map((label, i) => `${i + 1}. ${label}`)
-          .join('\n'),
-      },
       { kind: 'note', text: t.note },
     ],
     action: null,

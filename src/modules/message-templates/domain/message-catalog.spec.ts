@@ -5,8 +5,10 @@ import {
   MESSAGE_CHANNELS,
   MESSAGE_KEYS,
   MESSAGE_LANGUAGES,
+  MESSAGE_GROUPS,
   defaultMessageText,
   offeredMessageLanguages,
+  patientMessageLanguage,
 } from './message-catalog';
 import { validateMessageTemplate } from './message-template-engine';
 import {
@@ -31,10 +33,14 @@ const ALLOWED_DATA = new Set([
   'cantidad',
   // DX-565-bis: el nombre de pila de quien responde por un menor.
   'responsable',
+  // DX-565-ter: el TIPO de documento de la orden (nunca su contenido) y la
+  // lista de fechas de la serie.
+  'documento',
+  'fechas',
 ]);
 
 describe('DX-565: catálogo de mensajes editables', () => {
-  it('es un catálogo cerrado: 11 claves con sus canales (DX-565-bis: variantes del responsable y oferta sin enlace)', () => {
+  it('es un catálogo cerrado: 22 claves con sus canales (DX-565-bis: variantes del responsable y oferta sin enlace; DX-565-ter: seis mensajes más)', () => {
     expect(
       Object.fromEntries(
         MESSAGE_KEYS.map((k) => [k, Object.keys(MESSAGE_CATALOG[k].channels)]),
@@ -51,6 +57,17 @@ describe('DX-565: catálogo de mensajes editables', () => {
       'appointment-series-guardian': ['EMAIL'],
       'signature-request': ['EMAIL'],
       'signature-request-guardian': ['EMAIL'],
+      'payment-link': ['EMAIL', 'WHATSAPP'],
+      'payment-report-rejected': ['EMAIL'],
+      'post-op-instructions': ['EMAIL', 'WHATSAPP'],
+      'post-op-instructions-guardian': ['EMAIL'],
+      'signed-consent-copy': ['EMAIL'],
+      'signed-consent-copy-guardian': ['EMAIL'],
+      'external-order-copy': ['EMAIL', 'WHATSAPP'],
+      'external-order-copy-guardian': ['EMAIL', 'WHATSAPP'],
+      'online-booking-received-booked': ['EMAIL'],
+      'online-booking-received-accepted': ['EMAIL'],
+      'online-booking-received-requested': ['EMAIL'],
     });
     for (const key of MESSAGE_KEYS) expect(MESSAGE_CATALOG[key].key).toBe(key);
   });
@@ -64,7 +81,13 @@ describe('DX-565: catálogo de mensajes editables', () => {
       'quote-follow-up-guardian',
       'appointment-series-guardian',
       'signature-request-guardian',
+      'post-op-instructions-guardian',
+      'signed-consent-copy-guardian',
+      'external-order-copy-guardian',
     ]);
+    // DX-565-ter: las indicaciones por WhatsApp van siempre al móvil del
+    // paciente (nunca al responsable): esa variante solo tiene email.
+    const onlyEmail = new Set(['post-op-instructions-guardian']);
     for (const key of variants) {
       const variant = MESSAGE_CATALOG[key];
       const base = MESSAGE_CATALOG[variant.variantOf!];
@@ -74,6 +97,10 @@ describe('DX-565: catálogo de mensajes editables', () => {
       for (const channel of MESSAGE_CHANNELS) {
         const b = base.channels[channel];
         const v = variant.channels[channel];
+        if (onlyEmail.has(key) && channel === 'WHATSAPP') {
+          expect([key, !!v]).toEqual([key, false]);
+          continue;
+        }
         expect(!!v).toBe(!!b);
         if (!b || !v) continue;
         expect(Object.keys(v.defaults)).toEqual(Object.keys(b.defaults));
@@ -164,6 +191,9 @@ describe('DX-565: catálogo de mensajes editables', () => {
       'quote-follow-up',
       'appointment-series',
       'signature-request',
+      'post-op-instructions',
+      'signed-consent-copy',
+      'external-order-copy',
     ]);
   });
 
@@ -199,5 +229,69 @@ describe('DX-565: catálogo de mensajes editables', () => {
       'en',
     ]);
     expect(offeredMessageLanguages(['ca'])).toEqual(['es']);
+  });
+
+  it('DX-565-ter: cada mensaje tiene su grupo (la variante, el de su mensaje); la reserva online, una clave por estado', () => {
+    for (const key of MESSAGE_KEYS) {
+      const spec = MESSAGE_CATALOG[key];
+      expect(MESSAGE_GROUPS).toContain(spec.group);
+      if (spec.variantOf) {
+        expect([key, spec.group]).toEqual([
+          key,
+          MESSAGE_CATALOG[spec.variantOf].group,
+        ]);
+      }
+    }
+    expect(
+      MESSAGE_KEYS.filter((k) => MESSAGE_CATALOG[k].group === 'ONLINE_BOOKING'),
+    ).toEqual([
+      'online-booking-received-booked',
+      'online-booking-received-accepted',
+      'online-booking-received-requested',
+    ]);
+    for (const key of MESSAGE_KEYS) {
+      expect([key, MESSAGE_CATALOG[key].emailTemplate ?? null]).toEqual([
+        key,
+        MESSAGE_CATALOG[key].group === 'ONLINE_BOOKING'
+          ? 'online-booking-received'
+          : null,
+      ]);
+      expect(key.length).toBeLessThanOrEqual(64);
+      expect(key).toMatch(/^[a-z]+(-[a-z]+)*$/);
+    }
+  });
+
+  it('DX-565-ter: {fechas} es obligatoria en la serie y en su variante, y solo allí', () => {
+    for (const key of MESSAGE_KEYS) {
+      for (const channel of MESSAGE_CHANNELS) {
+        const spec = MESSAGE_CATALOG[key].channels[channel];
+        if (!spec) continue;
+        const series =
+          key === 'appointment-series' || key === 'appointment-series-guardian';
+        expect([key, spec.variables.includes('fechas')]).toEqual([key, series]);
+        expect([key, spec.required.includes('fechas')]).toEqual([key, series]);
+      }
+    }
+    expect(MESSAGE_VARIABLE_INFO.fechas.block).toBe(true);
+  });
+
+  it('DX-565-ter: {documento} solo en la copia de la orden', () => {
+    for (const key of MESSAGE_KEYS) {
+      for (const channel of MESSAGE_CHANNELS) {
+        const spec = MESSAGE_CATALOG[key].channels[channel];
+        if (!spec) continue;
+        expect([key, spec.variables.includes('documento')]).toEqual([
+          key,
+          key.startsWith('external-order-copy'),
+        ]);
+      }
+    }
+  });
+
+  it('DX-565-ter: patientMessageLanguage elige el idioma del paciente si hay texto; si no, español', () => {
+    expect(patientMessageLanguage('en-GB')).toBe('en');
+    expect(patientMessageLanguage('en')).toBe('en');
+    expect(patientMessageLanguage('pt-BR')).toBe('es');
+    expect(patientMessageLanguage(null)).toBe('es');
   });
 });

@@ -6,8 +6,12 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { MessageTemplateReader } from '../../../message-templates/application/message-templates.use-cases';
+import { clinicWhatsAppText } from '../../../message-templates/domain/clinic-text';
+import { patientMessageLanguage } from '../../../message-templates/domain/message-catalog';
 import { describeDeliveryError } from '../../../notifications/email/application/retry-policy';
 import { RecordAuditEventUseCase } from '../../../audit/application/record-audit-event.use-case';
 import type { AuditRequestContext } from '../../../audit/domain/audit-request-context';
@@ -422,6 +426,8 @@ export class DeliverPostOpInstructionsUseCase {
     private readonly tenantContext: TenantContextService,
     @Inject(POSTOP_EMAIL_EVIDENCE_CUTOFF)
     private readonly evidenceCutoff: PostOpEmailEvidenceCutoff,
+    /** DX-565-ter: el texto de WhatsApp de la clínica (Ajustes › Mensajes). */
+    @Optional() private readonly messageTemplates?: MessageTemplateReader,
   ) {}
 
   /**
@@ -471,6 +477,15 @@ export class DeliverPostOpInstructionsUseCase {
       throw new BadRequestException(POSTOP_INVALID_HOST_MESSAGE);
     }
     const plan = await this.planChannel(input.channel, ctx);
+    // DX-565 (H6): el texto de WhatsApp de la clínica se lee ANTES de
+    // registrar la entrega. DX-565-ter: todo en el idioma del paciente.
+    const language = patientMessageLanguage(ctx.patient.preferredLanguage);
+    const whatsappTexts = plan.whatsappPhone
+      ? ((await this.messageTemplates?.findByLanguage(
+          'post-op-instructions',
+          'WHATSAPP',
+        )) ?? {})
+      : {};
 
     const token = plan.withLink ? generatePostOpToken() : null;
     const publicUrl =
@@ -547,6 +562,7 @@ export class DeliverPostOpInstructionsUseCase {
         await this.email.send({
           to: plan.email.to,
           referenceId: delivery.id,
+          locale: language,
           vars: {
             patientFirstName: firstName,
             clinicName: ctx.clinicName,
@@ -575,11 +591,23 @@ export class DeliverPostOpInstructionsUseCase {
         plan.whatsappPhone && publicUrl
           ? {
               phone: plan.whatsappPhone,
-              text: postOpWhatsAppMessage({
-                firstName,
-                clinicName: ctx.clinicName,
-                url: publicUrl,
-              }),
+              text: clinicWhatsAppText(
+                'post-op-instructions',
+                language,
+                whatsappTexts,
+                {
+                  paciente: firstName,
+                  clinica: ctx.clinicName,
+                  enlace: publicUrl,
+                },
+                () =>
+                  postOpWhatsAppMessage({
+                    firstName,
+                    clinicName: ctx.clinicName,
+                    url: publicUrl,
+                    language,
+                  }),
+              ),
             }
           : null,
       sentTo: plan.email && emailQueued ? maskEmail(plan.email.to) : null,

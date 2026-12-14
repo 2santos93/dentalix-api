@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { MessageTemplatesModule } from '../message-templates/message-templates.module';
 import { ConfigService } from '@nestjs/config';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
@@ -53,7 +54,14 @@ import { PublicExternalOrderCopiesController } from './presentation/public-exter
  * solo uso (email o WhatsApp) con su página pública.
  */
 @Module({
-  imports: [JwtAuthModule, DocumentTypeNamesModule, StorageModule, EmailModule],
+  imports: [
+    JwtAuthModule,
+    DocumentTypeNamesModule,
+    StorageModule,
+    EmailModule,
+    // DX-565-ter: el texto de WhatsApp de la copia (Ajustes › Mensajes).
+    MessageTemplatesModule,
+  ],
   controllers: [
     PatientExternalOrdersController,
     ExternalOrdersController,
