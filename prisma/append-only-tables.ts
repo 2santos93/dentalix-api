@@ -196,6 +196,11 @@ export const NO_APP_DELETE = [
   // DX-201: la tarea interna se cierra (y se reabre), nunca se borra
   // (dx_staff_tasks_guard).
   'staff_tasks',
+  // DX-171: ajustes por sede (se apagan), envíos (UNIQUE por cita: borrar uno
+  // permitiría otra encuesta) y respuestas (solo se suprime el comentario).
+  'location_satisfaction_survey_settings',
+  'satisfaction_survey_dispatches',
+  'satisfaction_survey_responses',
   // DX-192: el autoclave se desactiva (y numera sus cargas) y la carga se
   // libera, se rechaza o anota su biológico; nunca se borran
   // (dx_sterilizers_guard, dx_sterilization_loads_guard).

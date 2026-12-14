@@ -320,8 +320,22 @@ export class StaffTaskDto {
   appointmentStart!: string | null;
   @ApiProperty({ enum: STAFF_TASK_STATUSES, enumName: 'StaffTaskStatus' })
   status!: StaffTaskStatusCode;
-  @ApiProperty({ format: 'uuid' }) createdById!: string;
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'null = la abrió la encuesta de satisfacción (detractor, DX-171), sin autor.',
+  })
+  createdById!: string | null;
   @ApiProperty({ type: String, nullable: true }) createdByName!: string | null;
+  @ApiProperty({
+    enum: ['STAFF', 'SATISFACTION_SURVEY'],
+    enumName: 'StaffTaskOrigin',
+    description:
+      'STAFF = la creó alguien de la clínica; SATISFACTION_SURVEY = un paciente puntuó de 0 a 6 (DX-171).',
+  })
+  origin!: 'STAFF' | 'SATISFACTION_SURVEY';
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   doneAt!: string | null;

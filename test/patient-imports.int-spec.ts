@@ -567,6 +567,10 @@ describe('patient_import_batches/rows: RLS, FK, CHECKs, único por documento y d
       'reminder_opt_out_links.patientId',
       // DX-214: el aviso auditable es actividad durable y debe bloquear undo.
       'reminder_opt_out_match_warnings.patientId',
+      // DX-171: la encuesta sale de una cita completada (que ya bloquea el
+      // deshacer): bloquea igual.
+      'satisfaction_survey_dispatches.patientId',
+      'satisfaction_survey_responses.patientId',
       // DX-407: la hoja de sedación cuelga de una evolución, como la anestesia.
       'sedation_records.patientId',
       // DX-243: un consentimiento enviado a firmar a distancia bloquea el deshacer.

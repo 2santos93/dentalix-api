@@ -16,6 +16,7 @@ import type {
   PaymentLinkEmailVars,
   PostOpInstructionsEmailVars,
   QuoteFollowUpEmailVars,
+  SatisfactionSurveyEmailVars,
   SignatureRequestEmailVars,
   SignedConsentCopyEmailVars,
   SlotOfferEmailVars,
@@ -69,6 +70,20 @@ const quote = (
   clinicName: 'Clínica Dental Altamira',
   urls: ['https://demo.dentalix.app/firmar/a'],
   expiresInHours: 72,
+  unsubscribeUrl: 'https://demo.dentalix.app/baja/tok',
+  ...over,
+});
+
+/** DX-171: la encuesta de satisfacción. */
+const survey = (
+  over: Partial<SatisfactionSurveyEmailVars> = {},
+): SatisfactionSurveyEmailVars => ({
+  recipientFirstName: 'Ana',
+  patientFirstName: null,
+  clinicName: 'Clínica Dental Altamira',
+  visitDateLabel: 'martes 20 de octubre de 2026',
+  url: 'https://demo.dentalix.app/s/tok',
+  expiresInDays: 7,
   unsubscribeUrl: 'https://demo.dentalix.app/baja/tok',
   ...over,
 });
@@ -229,6 +244,12 @@ const CASES: {
     ...bookings('ACCEPTED'),
     ...bookings('REQUESTED'),
   ],
+  // DX-171
+  'satisfaction-survey': [
+    survey(),
+    survey({ recipientFirstName: null }),
+    survey({ unsubscribeUrl: null, visitDateLabel: 'mañana' }),
+  ],
 };
 
 /** DX-565-bis: las variantes del responsable, con sus casos (al menor). */
@@ -268,6 +289,11 @@ const GUARDIAN_CASES: {
     order({ recipientFirstName: 'Carlos', patientFirstName: 'Luis' }),
     order({ recipientFirstName: null, patientFirstName: 'Luis' }),
   ],
+  // DX-171
+  'satisfaction-survey': [
+    survey({ recipientFirstName: 'Carlos', patientFirstName: 'Luis' }),
+    survey({ recipientFirstName: null, patientFirstName: 'Luis' }),
+  ],
 };
 
 /** Cada clave de email del catálogo con su plantilla y sus casos. */
@@ -301,7 +327,8 @@ describe('DX-565: texto de la clínica en los emails editables', () => {
     );
     // DX-565-ter: 9 + 6 mensajes nuevos (la reserva online, tres claves) y
     // las variantes de las indicaciones, la copia firmada y la orden.
-    expect(EMAIL_KEYS).toHaveLength(20);
+    // DX-171: la encuesta de satisfacción y su variante del responsable.
+    expect(EMAIL_KEYS).toHaveLength(22);
   });
 
   describe('el texto por defecto del catálogo sale IGUAL que el de siempre', () => {

@@ -147,7 +147,7 @@ describe('Ajustes › Mensajes (e2e, DX-565)', () => {
     expect(await events()).toHaveLength(0);
   });
 
-  it('el catálogo: 15 mensajes (DX-565-bis: + la oferta sin enlace; DX-565-ter: seis más, la reserva online en tres) ordenados por grupo, con sus canales, variables y textos por defecto; solo español mientras la clínica no ofrezca inglés', async () => {
+  it('el catálogo: 16 mensajes (DX-565-bis: + la oferta sin enlace; DX-565-ter: seis más, la reserva online en tres; DX-171: la encuesta de satisfacción) ordenados por grupo, con sus canales, variables y textos por defecto; solo español mientras la clínica no ofrezca inglés', async () => {
     const res = await as(api().get('/api/v1/message-templates')).expect(200);
     const body = res.body as CatalogBody;
     const extra = res.body as {
@@ -160,12 +160,13 @@ describe('Ajustes › Mensajes (e2e, DX-565)', () => {
     expect(extra.syntaxHelp).toContain('duplícalo');
     // DX-565-bis: ninguno deja al responsable con el texto por defecto.
     expect(extra.messages.map((m) => m.guardianUsesDefault)).toEqual(
-      Array(15).fill(false),
+      Array(16).fill(false),
     );
     expect(body.messages.map((m) => m.key)).toEqual([
       'appointment-reminder',
       'appointment-confirmation',
       'appointment-series',
+      'satisfaction-survey',
       'online-booking-received-booked',
       'online-booking-received-accepted',
       'online-booking-received-requested',
@@ -185,7 +186,7 @@ describe('Ajustes › Mensajes (e2e, DX-565)', () => {
         (m) => m.group,
       ),
     ).toEqual([
-      ...Array<string>(3).fill('APPOINTMENTS'),
+      ...Array<string>(4).fill('APPOINTMENTS'),
       ...Array<string>(3).fill('ONLINE_BOOKING'),
       ...Array<string>(2).fill('SLOT_OFFERS'),
       ...Array<string>(3).fill('PAYMENTS'),
@@ -720,6 +721,7 @@ describe('Ajustes › Mensajes (e2e, DX-565)', () => {
         ['appointment-reminder', 'appointment-reminder-guardian'],
         ['appointment-confirmation', 'appointment-confirmation-guardian'],
         ['appointment-series', 'appointment-series-guardian'],
+        ['satisfaction-survey', 'satisfaction-survey-guardian'],
         ['online-booking-received-booked', null],
         ['online-booking-received-accepted', null],
         ['online-booking-received-requested', null],

@@ -32,6 +32,7 @@ import {
   WeeklyDigestEmailVars,
   QuoteFollowUpEmailVars,
   AppointmentSeriesEmailVars,
+  SatisfactionSurveyEmailVars,
 } from '../../domain/email-message';
 import { PRESCRIPTION_COPY_CATALOG } from './catalog/prescription-copy.catalog';
 import { QUOTE_FOLLOW_UP_CATALOG } from './catalog/quote-follow-up.catalog';
@@ -52,6 +53,7 @@ import { POST_OP_INSTRUCTIONS_CATALOG } from './catalog/post-op-instructions.cat
 import { SIGNED_CONSENT_COPY_CATALOG } from './catalog/signed-consent-copy.catalog';
 import { EXTERNAL_ORDER_COPY_CATALOG } from './catalog/external-order-copy.catalog';
 import { ONLINE_BOOKING_RECEIVED_CATALOG } from './catalog/online-booking-received.catalog';
+import { SATISFACTION_SURVEY_CATALOG } from './catalog/satisfaction-survey.catalog';
 
 // DX-497: re-exportado para quien ya lo importaba de aquí (vista previa).
 export { cancellationPolicyText } from './appointment-reminder.template';
@@ -1185,6 +1187,69 @@ function appointmentSeries(
   });
 }
 
+/**
+ * DX-171: valores del texto de la clínica. Al responsable de un menor, los de
+ * su variante (`{paciente}` es el menor).
+ */
+export function satisfactionSurveyValues(
+  vars: SatisfactionSurveyEmailVars,
+): MessageValues {
+  const minor = vars.patientFirstName?.trim();
+  const common = { clinica: vars.clinicName, fecha: vars.visitDateLabel };
+  return minor
+    ? { ...common, paciente: minor, responsable: vars.recipientFirstName }
+    : { ...common, paciente: vars.recipientFirstName };
+}
+
+/**
+ * DX-171: la encuesta de satisfacción tras la visita, en el idioma del
+ * paciente y con el asunto y la introducción de la clínica si los guardó. El
+ * botón, la vigencia y la baja son fijos.
+ */
+function satisfactionSurvey(
+  vars: SatisfactionSurveyEmailVars,
+  brand: EmailBrand | null,
+  locale: EmailLocale,
+  override?: MessageText | null,
+): RenderedEmail {
+  const t = SATISFACTION_SURVEY_CATALOG[locale];
+  const custom = customEmailText(
+    emailMessageKey('satisfaction-survey', vars),
+    locale,
+    override,
+    satisfactionSurveyValues(vars),
+  );
+  return renderLayout({
+    brand,
+    chrome: t,
+    subject:
+      custom?.subject ?? t.subject(vars.clinicName, vars.patientFirstName),
+    heading: t.heading(vars.recipientFirstName),
+    blocks: [
+      ...(custom?.blocks ?? [
+        {
+          kind: 'paragraph' as const,
+          text: t.intro(
+            vars.clinicName,
+            vars.visitDateLabel,
+            vars.patientFirstName,
+          ),
+        },
+      ]),
+      { kind: 'note', text: t.expires(vars.expiresInDays) },
+      { kind: 'note', text: t.note },
+    ],
+    action: { label: t.action, url: vars.url },
+    footerLink: vars.unsubscribeUrl
+      ? {
+          lead: t.unsubscribeLead,
+          label: t.unsubscribeLabel,
+          url: vars.unsubscribeUrl,
+        }
+      : null,
+  });
+}
+
 type Renderer<T extends EmailTemplateName> = (
   vars: EmailVarsByTemplate[T],
   brand: EmailBrand | null,
@@ -1220,6 +1285,7 @@ const RENDERERS: { [T in EmailTemplateName]: Renderer<T> } = {
   'online-booking-received': onlineBookingReceived,
   'appointment-series': appointmentSeries,
   'clinic-export-ready': clinicExportReady,
+  'satisfaction-survey': satisfactionSurvey,
 };
 
 /**

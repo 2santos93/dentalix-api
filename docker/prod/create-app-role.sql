@@ -216,7 +216,9 @@ BEGIN
     'bank_accounts', 'bank_reconciliation_matches',
     'waiting_room_screens', 'location_turn_counters',
     'location_check_in_settings', 'location_check_in_attempts', 'clinic_exports',
-    'staff_tasks', 'sterilizers', 'sterilization_loads'
+    'staff_tasks', 'location_satisfaction_survey_settings',
+    'satisfaction_survey_dispatches', 'satisfaction_survey_responses',
+    'sterilizers', 'sterilization_loads'
   ] LOOP
     IF pg_catalog.to_regclass('public.' || t) IS NOT NULL THEN
       EXECUTE pg_catalog.format('REVOKE DELETE, TRUNCATE ON TABLE public.%I FROM dentalix_app', t);

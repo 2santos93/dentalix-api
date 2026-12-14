@@ -64,6 +64,7 @@ import {
   recordLegacyConsentInTx,
 } from '../../../data-consents/infrastructure/record-consents-in-tx';
 import { suppressPatientStaffTasksInTx } from '../../../staff-tasks/infrastructure/prisma-staff-task.repository';
+import { suppressPatientSurveyCommentsInTx } from '../../../satisfaction-surveys/infrastructure/prisma-survey.repository';
 import { STAFF_TASK_SUPPRESSED_TITLE } from '../../../staff-tasks/domain/staff-task-rules';
 
 export type PrismaPatient = Prisma.PatientGetPayload<Record<string, never>>;
@@ -916,6 +917,9 @@ export class PrismaPatientRepository implements PatientRepository {
         id,
         STAFF_TASK_SUPPRESSED_TITLE,
       );
+      // DX-171: el comentario de sus encuestas (lo escribió el paciente); la
+      // nota queda, sin él, para el NPS.
+      await suppressPatientSurveyCommentsInTx(tx, tenantId, id);
       const patient = await tx.patient.update({
         where: { id },
         data: {

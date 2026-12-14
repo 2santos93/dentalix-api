@@ -468,8 +468,8 @@ ALTER TABLE "sterilization_package_uses" FORCE ROW LEVEL SECURITY;
 REVOKE UPDATE, DELETE, TRUNCATE ON "sterilization_package_uses" FROM dentalix_app;
 
 -- ---------------------------------------------------------------------------
--- Fusión de pacientes (DX-266): la lista de 20270218090200 (DX-201) +
--- sterilization_package_uses
+-- Fusión de pacientes (DX-266): la lista de 20270219090100 (DX-171, con los
+-- envíos y respuestas de la encuesta) + sterilization_package_uses
 -- ---------------------------------------------------------------------------
 
 CREATE OR REPLACE FUNCTION public.dx_patient_merge_tables()
@@ -537,6 +537,8 @@ AS $$
     'recall_contacts.patientId',
     'reminder_opt_out_links.patientId',
     'reminder_opt_out_match_warnings.patientId',
+    'satisfaction_survey_dispatches.patientId',
+    'satisfaction_survey_responses.patientId',
     'sedation_records.patientId',
     'signature_requests.patientId',
     'signed_consent_pdf_links.patientId',

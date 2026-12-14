@@ -14,6 +14,7 @@ import type {
 import { clinicWhatsAppText } from '../domain/clinic-text';
 import { paymentLinkWhatsAppMessage } from '../../payment-links/domain/payment-link';
 import { postOpWhatsAppMessage } from '../../post-op-instructions/domain/postop-whatsapp-message';
+import { surveyWhatsAppText } from '../../satisfaction-surveys/domain/survey-whatsapp-message';
 import {
   externalOrderDocumentLabel,
   externalOrderWhatsAppText,
@@ -179,6 +180,16 @@ export function sampleEmailVars<T extends EditableEmailTemplate>(
       providerName: S.profesional.sample,
       manageUrl: onlineBookingState === 'REQUESTED' ? null : S.enlace.sample,
     },
+    // DX-171
+    'satisfaction-survey': {
+      recipientFirstName: recipient,
+      patientFirstName: minor,
+      clinicName,
+      visitDateLabel: S.fecha.sample,
+      url: S.enlace.sample,
+      expiresInDays: 7,
+      unsubscribeUrl: null,
+    },
   };
   return vars[template] as EmailVarsByTemplate[T];
 }
@@ -248,7 +259,8 @@ export function sampleLinkWhatsAppText(
     | 'payment-link'
     | 'post-op-instructions'
     | 'external-order-copy'
-    | 'external-order-copy-guardian',
+    | 'external-order-copy-guardian'
+    | 'satisfaction-survey',
   clinicName: string,
   language: MessageLanguage,
   text: MessageText,
@@ -283,6 +295,18 @@ export function sampleLinkWhatsAppText(
             url,
             language,
           }),
+      );
+    // DX-171
+    case 'satisfaction-survey':
+      return surveyWhatsAppText(
+        {
+          firstName: S.paciente.sample,
+          clinicName,
+          dateLabel: S.fecha.sample,
+          url,
+          language,
+        },
+        overrides,
       );
     default: {
       const guardian = key === 'external-order-copy-guardian';

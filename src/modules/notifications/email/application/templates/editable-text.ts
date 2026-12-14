@@ -30,6 +30,8 @@ export const EDITABLE_EMAIL_TEMPLATES = [
   'signed-consent-copy',
   'external-order-copy',
   'online-booking-received',
+  // DX-171
+  'satisfaction-survey',
 ] as const satisfies readonly EmailTemplateName[];
 export type EditableEmailTemplate = (typeof EDITABLE_EMAIL_TEMPLATES)[number];
 
@@ -65,6 +67,7 @@ function toGuardian(
     case 'signature-request':
     case 'signed-consent-copy':
     case 'external-order-copy':
+    case 'satisfaction-survey':
       return !!(
         vars as EmailVarsByTemplate[typeof template]
       ).patientFirstName?.trim();
