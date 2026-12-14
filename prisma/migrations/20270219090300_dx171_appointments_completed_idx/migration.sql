@@ -1,0 +1,14 @@
+-- DX-171: el barrido de la encuesta de satisfacción busca, por clínica y
+-- sede, las citas COMPLETED cuya salida ("completedAt", DX-306) cae en una
+-- ventana de pocos días. Sin índice leería todas las citas de la sede.
+--
+-- Parcial con el mismo predicado que la consulta (completadas y vivas).
+-- CONCURRENTLY para no bloquear las escrituras de appointments; única
+-- sentencia (no puede ir en transacción) y sin lock_timeout (DB-078).
+-- Aditivo: el código anterior no cambia. Si se corta, deja un índice INVALID
+-- que el IF NOT EXISTS no repara: `DROP INDEX CONCURRENTLY IF EXISTS
+-- "appointments_tenant_location_completed_idx"`, `npx prisma migrate resolve
+-- --rolled-back 20270219090300_dx171_appointments_completed_idx` y repetir
+-- `migrate deploy`.
+-- Vuelta atrás: DROP INDEX CONCURRENTLY "appointments_tenant_location_completed_idx".
+CREATE INDEX CONCURRENTLY IF NOT EXISTS "appointments_tenant_location_completed_idx" ON "appointments" ("tenantId", "locationId", "completedAt") INCLUDE ("patientId", "providerId") WHERE "status" = 'COMPLETED' AND "deletedAt" IS NULL AND "completedAt" IS NOT NULL;

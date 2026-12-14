@@ -48,6 +48,7 @@ function rowColumns(tenantId: string, now: Date): Prisma.Sql {
          ELSE btrim(p."firstName" || ' ' || coalesce(p."lastName", '')) END AS "patientName",
     t."appointmentId", a."start" AS "appointmentStart",
     t."status"::text AS "status", t."createdById",
+    (t."surveyResponseId" IS NOT NULL) AS "fromSurvey",
     ${staffDisplayNameSql(Prisma.sql`cu."id"`, Prisma.sql`cu."fullName"`, tenantId)} AS "createdByName",
     t."createdAt", t."doneAt", t."doneById",
     CASE WHEN t."doneById" IS NULL THEN NULL

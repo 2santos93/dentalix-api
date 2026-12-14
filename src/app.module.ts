@@ -61,6 +61,7 @@ import { SelfCheckInModule } from './modules/self-check-in/self-check-in.module'
 import { SelfCheckInPublicModule } from './modules/self-check-in/self-check-in-public.module';
 import { ClinicExportsModule } from './modules/clinic-exports/clinic-exports.module';
 import { QuoteFollowUpModule } from './modules/quote-follow-up/quote-follow-up.module';
+import { SatisfactionSurveysModule } from './modules/satisfaction-surveys/satisfaction-surveys.module';
 import { CollectionsModule } from './modules/collections/collections.module';
 import { CashSessionsModule } from './modules/cash-sessions/cash-sessions.module';
 import { DataConsentsModule } from './modules/data-consents/data-consents.module';
@@ -189,6 +190,7 @@ import { TenantHostMiddleware } from './shared/tenancy/tenant-host.middleware';
     ClinicExportsModule,
     // DX-561: seguimiento automático de presupuestos presentados.
     QuoteFollowUpModule,
+    SatisfactionSurveysModule,
     // DX-150: cobranza (notas, compromisos de pago y marca «Saldo vencido»).
     CollectionsModule,
     // DX-027: caja por turno (apertura, cierre con arqueo, reapertura).

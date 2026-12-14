@@ -40,7 +40,7 @@ const ALLOWED_DATA = new Set([
 ]);
 
 describe('DX-565: catálogo de mensajes editables', () => {
-  it('es un catálogo cerrado: 23 claves con sus canales (DX-565-bis: variantes del responsable y oferta sin enlace; DX-565-ter: seis mensajes más; DX-565-quater: la confirmación al responsable)', () => {
+  it('es un catálogo cerrado: 25 claves con sus canales (DX-565-bis: variantes del responsable y oferta sin enlace; DX-565-ter: seis mensajes más; DX-565-quater: la confirmación al responsable)', () => {
     expect(
       Object.fromEntries(
         MESSAGE_KEYS.map((k) => [k, Object.keys(MESSAGE_CATALOG[k].channels)]),
@@ -69,6 +69,9 @@ describe('DX-565: catálogo de mensajes editables', () => {
       'online-booking-received-booked': ['EMAIL'],
       'online-booking-received-accepted': ['EMAIL'],
       'online-booking-received-requested': ['EMAIL'],
+      // DX-171
+      'satisfaction-survey': ['EMAIL', 'WHATSAPP'],
+      'satisfaction-survey-guardian': ['EMAIL'],
     });
     for (const key of MESSAGE_KEYS) expect(MESSAGE_CATALOG[key].key).toBe(key);
   });
@@ -86,10 +89,15 @@ describe('DX-565: catálogo de mensajes editables', () => {
       'post-op-instructions-guardian',
       'signed-consent-copy-guardian',
       'external-order-copy-guardian',
+      'satisfaction-survey-guardian',
     ]);
     // DX-565-ter: las indicaciones por WhatsApp van siempre al móvil del
-    // paciente (nunca al responsable): esa variante solo tiene email.
-    const onlyEmail = new Set(['post-op-instructions-guardian']);
+    // paciente (nunca al responsable): esa variante solo tiene email. DX-171:
+    // la encuesta, igual.
+    const onlyEmail = new Set([
+      'post-op-instructions-guardian',
+      'satisfaction-survey-guardian',
+    ]);
     for (const key of variants) {
       const variant = MESSAGE_CATALOG[key];
       const base = MESSAGE_CATALOG[variant.variantOf!];
@@ -197,6 +205,7 @@ describe('DX-565: catálogo de mensajes editables', () => {
       'post-op-instructions',
       'signed-consent-copy',
       'external-order-copy',
+      'satisfaction-survey',
     ]);
   });
 

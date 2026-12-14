@@ -125,4 +125,7 @@ export const MERGE_TABLE_CATEGORY: Record<string, MergeCategory> = {
   leads: 'other',
   // DX-201: tareas internas ligadas al paciente (o a una de sus citas).
   staff_tasks: 'other',
+  // DX-171: envíos y respuestas de la encuesta de satisfacción.
+  satisfaction_survey_dispatches: 'other',
+  satisfaction_survey_responses: 'other',
 };

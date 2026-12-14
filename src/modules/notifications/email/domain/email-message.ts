@@ -37,6 +37,7 @@ export const EMAIL_TEMPLATES = [
   'online-booking-received',
   'appointment-series',
   'clinic-export-ready',
+  'satisfaction-survey',
 ] as const;
 export type EmailTemplateName = (typeof EMAIL_TEMPLATES)[number];
 
@@ -100,6 +101,9 @@ export const TENANT_DAILY_BUDGET: Readonly<
   // DX-053: lo dispara la clínica (un ADMIN pide la exportación): cuenta en
   // el tope diario; se encola sin tope (aviso de seguridad: no se calla).
   'clinic-export-ready': 'clinic',
+  // DX-171: lo dispara la clínica (su barrido de la encuesta): cuenta en el
+  // tope diario y, al encolarse con tope, se frena al pasarlo.
+  'satisfaction-survey': 'clinic',
 };
 
 /** Las plantillas que no gastan el tope diario de la clínica (ver arriba). */
@@ -137,6 +141,8 @@ export const LOCALIZED_EMAIL_TEMPLATES: readonly EmailTemplateName[] = [
   'signed-consent-copy',
   'external-order-copy',
   'online-booking-received',
+  // DX-171: la encuesta de satisfacción tras la visita.
+  'satisfaction-survey',
 ];
 
 /** Marca de la clínica que firma el email; `null` = email de plataforma. */
@@ -652,6 +658,27 @@ export interface ClinicExportReadyEmailVars {
   settingsUrl: string | null;
 }
 
+/**
+ * DX-171: la encuesta de satisfacción tras la visita. SOLO el nombre de la
+ * clínica, la fecha de la cita, el saludo, el enlace a la encuesta y la baja:
+ * ni el profesional, ni el procedimiento, ni nada clínico.
+ */
+export interface SatisfactionSurveyEmailVars {
+  /** Nombre de pila de quien lo recibe (el paciente o su responsable). */
+  recipientFirstName: string | null;
+  /** Va al responsable de un menor: el nombre de pila del paciente. */
+  patientFirstName: string | null;
+  clinicName: string;
+  /** Día de la cita, con el formato y la zona de la sede. */
+  visitDateLabel: string;
+  /** Enlace público (`/s/<token>`). */
+  url: string;
+  /** Días que vale el enlace. */
+  expiresInDays: number;
+  /** Enlace de baja de los envíos (DX-128), si se emitió uno. */
+  unsubscribeUrl: string | null;
+}
+
 export interface EmailVarsByTemplate {
   invitation: InvitationEmailVars;
   'password-reset': PasswordResetEmailVars;
@@ -679,6 +706,7 @@ export interface EmailVarsByTemplate {
   'online-booking-received': OnlineBookingReceivedEmailVars;
   'appointment-series': AppointmentSeriesEmailVars;
   'clinic-export-ready': ClinicExportReadyEmailVars;
+  'satisfaction-survey': SatisfactionSurveyEmailVars;
 }
 
 /** Lo que el remitente produce para una plantilla: asunto, HTML y texto. */

@@ -279,6 +279,7 @@ function sampleWhatsAppText(
     case 'post-op-instructions':
     case 'external-order-copy':
     case 'external-order-copy-guardian':
+    case 'satisfaction-survey': // DX-171
       return sampleLinkWhatsAppText(id.key, clinicName, id.language, text);
     default:
       throw new Error(`${id.key} no tiene WhatsApp`);

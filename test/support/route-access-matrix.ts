@@ -172,6 +172,9 @@ export const PUBLIC_RATE_LIMITS: Record<string, PublicRateLimit> = {
   ),
   'GET /public/post-op-instructions/:token': limit('confirmation'),
   'POST /public/post-op-instructions/:token/opened': limit('confirmation'),
+  // DX-171: la encuesta de satisfacción (leer y responder).
+  'GET /public/satisfaction-surveys/:token': limit('confirmation'),
+  'POST /public/satisfaction-surveys/:token': limit('confirmation'),
   'GET /public/prescriptions/:code': limit('prescription-verify'),
   'GET /public/prescription-copies/:token': limit('copy-link', 'copy-token'),
   'GET /public/certificate-copies/:token': limit('copy-link', 'copy-token'),
@@ -350,6 +353,8 @@ export const ROUTE_ACCESS: Record<string, RouteAccess> = {
   // DX-222: indicaciones postoperatorias desde el enlace del email/WhatsApp.
   'GET /public/post-op-instructions/:token': PUBLIC_TENANT,
   'POST /public/post-op-instructions/:token/opened': PUBLIC_TENANT,
+  'GET /public/satisfaction-surveys/:token': PUBLIC_TENANT,
+  'POST /public/satisfaction-surveys/:token': PUBLIC_TENANT,
   // DX-099: cuestionario de anamnesis por enlace (el paciente, sin sesión).
   'GET /public/medical-history/:token': PUBLIC_TENANT,
   'POST /public/medical-history/:token': PUBLIC_TENANT,
@@ -1613,6 +1618,15 @@ export const ROUTE_ACCESS: Record<string, RouteAccess> = {
   // DX-561: seguimiento automático de presupuestos por sede.
   'GET /quote-follow-up-settings': ADMIN_ONLY,
   'PUT /quote-follow-up-settings/:locationId': ADMIN_ONLY,
+  // DX-171: encuesta de satisfacción. Ajustes por sede e informe (NPS y
+  // comentarios), solo ADMIN; el estado de la encuesta de una cita (sin la
+  // nota) y mandarla por wa.me, quien gestiona la cita.
+  'GET /satisfaction-survey-settings': ADMIN_ONLY,
+  'PUT /satisfaction-survey-settings/:locationId': ADMIN_ONLY,
+  'GET /reports/satisfaction': ADMIN_ONLY,
+  'GET /reports/satisfaction.csv': ADMIN_ONLY,
+  'GET /appointments/:id/satisfaction-survey': EVERY_ROLE,
+  'POST /appointments/:id/satisfaction-survey/whatsapp': EVERY_ROLE,
   // Ajustes → Sedes → Política de cancelación (DX-279): solo ADMIN, también
   // para leer; guardar crea la versión siguiente.
   'GET /locations/:id/cancellation-policy': ADMIN_ONLY,

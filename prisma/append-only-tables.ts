@@ -193,6 +193,11 @@ export const NO_APP_DELETE = [
   // DX-201: la tarea interna se cierra (y se reabre), nunca se borra
   // (dx_staff_tasks_guard).
   'staff_tasks',
+  // DX-171: ajustes por sede (se apagan), envíos (UNIQUE por cita: borrar uno
+  // permitiría otra encuesta) y respuestas (solo se suprime el comentario).
+  'location_satisfaction_survey_settings',
+  'satisfaction_survey_dispatches',
+  'satisfaction_survey_responses',
 ] as const;
 
 /**

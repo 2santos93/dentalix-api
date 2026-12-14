@@ -43,6 +43,7 @@ const ROW: StaffTaskRow = {
   status: 'OPEN',
   createdById: 'recep',
   createdByName: 'Ana',
+  fromSurvey: false,
   createdAt: NOW,
   doneAt: null,
   doneById: null,

@@ -1627,6 +1627,24 @@ describe('Tenant isolation matrix (e2e, DX-068)', () => {
       status: 404,
       message: 'Sede no encontrada',
     },
+    // DX-171: encuesta de satisfacción por sede.
+    {
+      name: 'PUT /satisfaction-survey-settings/:locationId',
+      verb: 'put',
+      path: () => `/satisfaction-survey-settings/${a.locationId}`,
+      body: () => ({
+        enabled: false,
+        emailEnabled: true,
+        whatsappEnabled: true,
+        delayHours: 2,
+        minIntervalDays: 30,
+        sendFromHour: 9,
+        sendUntilHour: 19,
+        reviewUrl: null,
+      }),
+      status: 404,
+      message: 'Sede no encontrada',
+    },
     // DX-561: seguimiento automático de presupuestos por sede.
     {
       name: 'PUT /quote-follow-up-settings/:locationId',
@@ -5089,6 +5107,17 @@ describe('Tenant isolation matrix (e2e, DX-068)', () => {
         'POST /lab-orders/:id/check',
         'POST /lab-orders/:id/cancel',
         'GET /lab-orders/:id/print',
+      ],
+    },
+    {
+      spec: 'satisfaction-surveys.e2e-spec.ts',
+      checks:
+        'B → 404 al leer el estado de la encuesta de una cita de A o al mandarla por WhatsApp; el token de A en el host de B → 404 al leer y al responder (DX-171)',
+      routes: [
+        'GET /appointments/:id/satisfaction-survey',
+        'POST /appointments/:id/satisfaction-survey/whatsapp',
+        'GET /public/satisfaction-surveys/:token',
+        'POST /public/satisfaction-surveys/:token',
       ],
     },
     {
