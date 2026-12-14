@@ -718,7 +718,7 @@ describe('Ajustes › Mensajes (e2e, DX-565)', () => {
         body.messages.map((m) => [m.key, m.guardian?.key ?? null]),
       ).toEqual([
         ['appointment-reminder', 'appointment-reminder-guardian'],
-        ['appointment-confirmation', null],
+        ['appointment-confirmation', 'appointment-confirmation-guardian'],
         ['appointment-series', 'appointment-series-guardian'],
         ['online-booking-received-booked', null],
         ['online-booking-received-accepted', null],
@@ -927,6 +927,13 @@ describe('Ajustes › Mensajes (e2e, DX-565)', () => {
           { body: 'Hola {paciente}, aquí {documento}: {enlace}' },
           'Hola Ana, aquí la orden de laboratorio clínico: https://example.com/dentalix/vista-previa',
         ],
+        // DX-565-quater: la confirmación por WhatsApp al responsable.
+        [
+          'appointment-confirmation-guardian',
+          'WHATSAPP',
+          { body: 'Hola {responsable}, la cita de {paciente}: {enlace}' },
+          'Hola Carlos, la cita de Ana: https://example.com/dentalix/vista-previa',
+        ],
         [
           'external-order-copy-guardian',
           'WHATSAPP',
@@ -1054,6 +1061,143 @@ describe('Ajustes › Mensajes (e2e, DX-565)', () => {
           data: { patientLanguages: ['es'] },
         });
       }
+    });
+  });
+
+  describe('DX-565-quater', () => {
+    const GUARDIAN_WA =
+      '/api/v1/message-templates/appointment-confirmation-guardian/WHATSAPP/es';
+
+    afterEach(async () => {
+      await raw.messageTemplate.deleteMany({
+        where: { tenantId: clinic.tenantId },
+      });
+    });
+
+    it('la confirmación por WhatsApp trae su variante del responsable: solo WhatsApp, {responsable}, {enlace} obligatoria y el texto de siempre por defecto', async () => {
+      const body = (
+        await as(api().get('/api/v1/message-templates')).expect(200)
+      ).body as {
+        messages: {
+          key: string;
+          guardian: {
+            key: string;
+            channels: {
+              channel: string;
+              required: string[];
+              variables: { name: string; description: string }[];
+              languages: LanguageView[];
+            }[];
+          } | null;
+        }[];
+      };
+      const variant = body.messages.find(
+        (m) => m.key === 'appointment-confirmation',
+      )!.guardian!;
+      expect(variant.key).toBe('appointment-confirmation-guardian');
+      expect(variant.channels.map((c) => c.channel)).toEqual(['WHATSAPP']);
+      const [wa] = variant.channels;
+      expect(wa.required).toEqual(['enlace']);
+      expect(wa.variables.map((v) => v.name)).toEqual([
+        'paciente',
+        'clinica',
+        'sede',
+        'direccion',
+        'fecha',
+        'hora',
+        'profesional',
+        'enlace',
+        'responsable',
+      ]);
+      expect(
+        wa.variables.find((v) => v.name === 'paciente')!.description,
+      ).toMatch(/menor/);
+      expect(wa.languages[0]).toMatchObject({
+        language: 'es',
+        default: defaultMessageText(
+          'appointment-confirmation',
+          'WHATSAPP',
+          'es',
+        ),
+        custom: null,
+      });
+    });
+
+    it('guardar, previsualizar y restablecer la variante por su clave, con auditoría que la nombra; sin {enlace} o con {responsable} en la del paciente, 400', async () => {
+      const before = (await events()).length;
+      const text = {
+        body: 'Hola {responsable}, te recordamos la cita de {paciente} el {fecha}: {enlace}',
+      };
+      const preview = await as(api().post(`${GUARDIAN_WA}/preview`))
+        .send(text)
+        .expect(200);
+      expect((preview.body as { text: string }).text).toMatch(
+        /^Hola Carlos, te recordamos la cita de Ana el .+: https:\/\/example\.com\/dentalix\/vista-previa$/,
+      );
+      await as(api().put(GUARDIAN_WA)).send(text).expect(200);
+      const [created] = (await events()).slice(before);
+      expect(created.metadata).toMatchObject({
+        messageTemplate: {
+          key: 'appointment-confirmation-guardian',
+          channel: 'WHATSAPP',
+          language: 'es',
+        },
+      });
+      // La del paciente sigue sin texto guardado.
+      const catalog = (
+        await as(api().get('/api/v1/message-templates')).expect(200)
+      ).body as CatalogBody;
+      expect(
+        channelOf(catalog, 'appointment-confirmation', 'WHATSAPP').languages[0]
+          .custom,
+      ).toBeNull();
+
+      await as(api().put(GUARDIAN_WA))
+        .send({ body: 'Hola {responsable}, cita de {paciente}.' })
+        .expect(400);
+      await as(api().put(CONFIRMATION_WA))
+        .send({ body: 'Hola {responsable}: {enlace}' })
+        .expect(400);
+      // No hay variante por email: esa combinación no existe (404).
+      await as(
+        api().put(
+          '/api/v1/message-templates/appointment-confirmation-guardian/EMAIL/es',
+        ),
+      )
+        .send({ subject: 'x', body: 'y' })
+        .expect(404);
+
+      await as(api().delete(GUARDIAN_WA)).expect(200);
+      expect(
+        await raw.messageTemplate.count({
+          where: { tenantId: clinic.tenantId },
+        }),
+      ).toBe(0);
+    });
+
+    it('roles: solo quien edita Mensajes guarda la variante', async () => {
+      for (const [role, token] of [
+        ['RECEPTION', reception],
+        ['DENTIST', dentist],
+        ['ASSISTANT', assistant],
+      ]) {
+        for (const res of [
+          await as(api().put(GUARDIAN_WA), token).send({
+            body: 'Hola {responsable}: {enlace}',
+          }),
+          await as(api().delete(GUARDIAN_WA), token),
+          await as(api().post(`${GUARDIAN_WA}/preview`), token).send({
+            body: 'Hola {responsable}: {enlace}',
+          }),
+        ]) {
+          expect([role, res.status]).toEqual([role, 403]);
+        }
+      }
+      expect(
+        await raw.messageTemplate.count({
+          where: { tenantId: clinic.tenantId },
+        }),
+      ).toBe(0);
     });
   });
 });
