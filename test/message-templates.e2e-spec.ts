@@ -185,11 +185,11 @@ describe('Ajustes › Mensajes (e2e, DX-565)', () => {
         (m) => m.group,
       ),
     ).toEqual([
-      ...Array(3).fill('APPOINTMENTS'),
-      ...Array(3).fill('ONLINE_BOOKING'),
-      ...Array(2).fill('SLOT_OFFERS'),
-      ...Array(3).fill('PAYMENTS'),
-      ...Array(4).fill('DOCUMENTS'),
+      ...Array<string>(3).fill('APPOINTMENTS'),
+      ...Array<string>(3).fill('ONLINE_BOOKING'),
+      ...Array<string>(2).fill('SLOT_OFFERS'),
+      ...Array<string>(3).fill('PAYMENTS'),
+      ...Array<string>(4).fill('DOCUMENTS'),
     ]);
     const reminder = channelOf(body, 'appointment-reminder', 'EMAIL');
     expect(reminder.variables.map((v) => v.name)).toEqual([
