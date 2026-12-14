@@ -59,7 +59,7 @@ describe('CreateConfirmationLinkUseCase', () => {
       end: appointment.end,
       providerName: 'Dra. Pérez',
       locationName: 'Sede Principal',
-      locationAddress: 'Calle 1 # 2-3',
+      locationAddress: 'Av. Francisco de Miranda, Torre Europa, piso 3',
       timeZone: 'America/Caracas',
       locale: 'es-VE',
       hourCycle: 'h12',

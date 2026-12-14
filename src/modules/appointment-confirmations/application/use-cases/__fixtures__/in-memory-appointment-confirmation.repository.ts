@@ -80,7 +80,7 @@ export class InMemoryAppointmentConfirmationRepository implements AppointmentCon
       providerName: 'Dra. Pérez',
       locationId: 'loc-principal',
       locationName: 'Sede Principal',
-      locationAddress: 'Calle 1 # 2-3',
+      locationAddress: 'Av. Francisco de Miranda, Torre Europa, piso 3',
       // Sin región por defecto: cada test fija la suya (DX-329, m13).
       locationPhoneRegion: null,
       locationTimeZone: 'America/Caracas',

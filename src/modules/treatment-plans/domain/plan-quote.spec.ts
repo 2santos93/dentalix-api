@@ -26,7 +26,11 @@ function source(
     patientId: 'patient-1',
     currency: 'VES',
     clinicName: 'Clínica Sonrisa',
-    location: { id: 'loc-1', name: 'Sede principal', address: 'Calle 1 # 2-3' },
+    location: {
+      id: 'loc-1',
+      name: 'Sede principal',
+      address: 'Av. Francisco de Miranda, Torre Europa, piso 3',
+    },
     patient: { name: 'Ana Pérez', document: 'Documento nacional 123' },
     professionalName: 'Dra. Gómez',
     items: [
@@ -238,7 +242,11 @@ const V1_STORED = {
   patientId: 'patient-1',
   currency: 'VES',
   clinicName: 'Clínica Sonrisa',
-  location: { id: 'loc-1', name: 'Sede principal', address: 'Calle 1 # 2-3' },
+  location: {
+    id: 'loc-1',
+    name: 'Sede principal',
+    address: 'Av. Francisco de Miranda, Torre Europa, piso 3',
+  },
   patient: { name: 'Ana Pérez', document: 'CC 123' },
   professionalName: 'Dra. Gómez',
   issuedOn: '2026-10-16',
@@ -272,9 +280,11 @@ const V1_STORED = {
 };
 // Foto del algoritmo v1 sobre este contenido. Se recalculó al cambiar la moneda del
 // fixture, tras comprobar que el código actual reproduce el hash literal anterior
-// (el de antes de DX-105) sobre el contenido previo.
+// (el de antes de DX-105) sobre el contenido previo. Se volvió a recalcular al
+// cambiar la dirección de ejemplo por una venezolana, con el mismo procedimiento:
+// el código de main reproducía el hash anterior sobre la dirección anterior.
 const V1_HASH =
-  'f73f79d6877ff561bdb8f0325581a06dd33dd411ef6badab883f60446f88af9a';
+  'e46438fbfe4d5ac01edb630a49cbd09b4d4571cfa566d1e3d58eb506fe8f3dc1';
 
 describe('presupuesto v1 firmado (DX-105, R3)', () => {
   it('su hash no cambia: el algoritmo v1 se conserva byte a byte', () => {
@@ -651,9 +661,10 @@ describe('presupuesto v4 con la moneda del catálogo (DX-502)', () => {
       'legacy',
     );
     expect(content.items[0].listPriceCurrency).toBeNull();
-    // Calculado con el código de main anterior a DX-502 sobre los mismos datos.
+    // Calculado con el código de main anterior a DX-502 sobre los mismos datos
+    // (recalculado al cambiar solo la dirección de ejemplo, con el mismo algoritmo).
     expect(computeQuoteHash(content)).toBe(
-      '84ed27138352b0d8544141caf0e98e5d5901c2e69b16cdf91a3277c3472fc0d5',
+      '4e6e25e559c0659ccfb8172a35ecc5a89e8a2ab2dd63a9db9ae91f1d868de9da',
     );
   });
 
@@ -686,9 +697,10 @@ describe('presupuesto v4 con la moneda del catálogo (DX-502)', () => {
     );
     expect(content.version).toBe(3);
     expect(content.items[0].listPriceCurrency).toBeNull();
-    // Calculado con el código de main anterior a DX-502 sobre los mismos datos.
+    // Calculado con el código de main anterior a DX-502 sobre los mismos datos
+    // (recalculado al cambiar solo la dirección de ejemplo, con el mismo algoritmo).
     expect(computeQuoteHash(content)).toBe(
-      'f8720e03c153cc9144d9f22d6ed8f70b6c64a112873966c19f806b467a5edd55',
+      '438a66008c83157ea6901d85ac42428f8e6e1c270306780f307032f647230f40',
     );
   });
 

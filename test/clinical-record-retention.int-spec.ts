@@ -44,7 +44,7 @@ async function newPatient(tenantId: string, name: string): Promise<string> {
         lastName: 'DX039',
         phone: '4121112233',
         email: `${name.toLowerCase()}@example.com`,
-        address: 'Calle 1 # 2-3',
+        address: 'Av. Francisco de Miranda, Torre Europa, piso 3',
         notes: 'Prefiere citas en la tarde',
         emergencyContactName: 'Luis',
         emergencyContactRelationship: 'Hermano',
