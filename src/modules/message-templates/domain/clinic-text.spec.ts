@@ -4,6 +4,7 @@ import {
   externalOrderDocumentLabel,
   externalOrderWhatsAppText,
 } from '../../external-orders/domain/external-order-copy-link';
+import { surveyWhatsAppMessage } from '../../satisfaction-surveys/domain/survey-whatsapp-message';
 import { clinicWhatsAppText } from './clinic-text';
 import {
   MESSAGE_LANGUAGES,
@@ -95,10 +96,34 @@ function orderCases(clinic: string): Case[] {
   return out;
 }
 
+/** DX-171: la encuesta de satisfacción (sin variante: va al móvil del paciente). */
+function surveyCases(clinic: string): Case[] {
+  return (['Ana', null] as const).flatMap((firstName) =>
+    ['martes 20 de octubre de 2026', 'mañana'].map((date) => ({
+      key: 'satisfaction-survey' as const,
+      values: {
+        paciente: firstName,
+        clinica: clinic,
+        fecha: date,
+        enlace: URL,
+      },
+      byDefault: (language: MessageLanguage) =>
+        surveyWhatsAppMessage({
+          firstName,
+          clinicName: clinic,
+          dateLabel: date,
+          url: URL,
+          language,
+        }),
+    })),
+  );
+}
+
 const CASES: Case[] = CLINICS.flatMap((clinic) => [
   ...paymentCases(clinic),
   ...postOpCases(clinic),
   ...orderCases(clinic),
+  ...surveyCases(clinic),
 ]);
 
 function valuesIn(c: Case, language: MessageLanguage): MessageValues {

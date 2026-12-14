@@ -72,6 +72,8 @@ import { DiscountReportController } from '../discounts/presentation/discount-rep
 import { ProductionByProcedureController } from '../reports/presentation/production-by-procedure.controller';
 import { QuoteFunnelController } from '../reports/presentation/quote-funnel.controller';
 import { AcquisitionController } from '../reports/presentation/acquisition.controller';
+import { AppointmentSurveyController } from '../satisfaction-surveys/presentation/appointment-survey.controller';
+import { SatisfactionReportController } from '../satisfaction-surveys/presentation/satisfaction-report.controller';
 import { RetentionController } from '../reports/presentation/retention.controller';
 import { TimingController } from '../reports/presentation/timing.controller';
 import {
@@ -1729,6 +1731,26 @@ const EXPECTED: Record<string, AuditOptions> = {
     resource: 'PATIENT',
     reason: 'ACQUISITION_REPORT',
   },
+  // DX-171: «Satisfacción» lleva lo que escribieron los pacientes (sin su
+  // nombre); su CSV sale de la clínica. Mandar la encuesta por WhatsApp
+  // desde la cita: UPDATE de la cita, sin el enlace ni el texto.
+  'GET /reports/satisfaction': {
+    action: 'VIEW',
+    resource: 'PATIENT',
+    reason: 'SATISFACTION_REPORT',
+  },
+  'GET /reports/satisfaction.csv': {
+    action: 'EXPORT',
+    resource: 'PATIENT',
+    reason: 'SATISFACTION_REPORT',
+  },
+  'POST /appointments/:id/satisfaction-survey/whatsapp': {
+    action: 'UPDATE',
+    resource: 'APPOINTMENT',
+    resourceId: { param: 'id' },
+    patient: { response: 'patientId' },
+    reason: 'SATISFACTION_SURVEY_WHATSAPP_SENT',
+  },
   // DX-260: las listas de «Retención» llevan nombre y teléfono de cada
   // paciente; los dos CSV salen de la clínica. El informe (solo cifras), no.
   'GET /reports/retention.csv': {
@@ -2357,6 +2379,10 @@ const AUDITED_IN_USE_CASE: Record<string, string> = {
   // CLINIC_SETTINGS, QUOTE_FOLLOW_UP_SETTINGS_UPDATED, antes y después; sin
   // evento si nada cambia), en la transacción del guardado.
   'PUT /quote-follow-up-settings/:locationId': 'quote-follow-up.e2e-spec.ts',
+  // DX-171: UPDATE CLINIC_SETTINGS (SATISFACTION_SURVEY_SETTINGS_UPDATED) con
+  // el antes y el después, en la transacción.
+  'PUT /satisfaction-survey-settings/:locationId':
+    'satisfaction-surveys.e2e-spec.ts',
   // DX-566: el intento de llamada del control postoperatorio (UPDATE
   // POST_OP_CHECK con el resultado como motivo, el cambio de estado y dónde
   // quedó en la historia; nunca la nota), en la transacción del cierre.
@@ -2879,6 +2905,10 @@ const AUDITED_IN_USE_CASE: Record<string, string> = {
  * no escriben datos de la clínica o no escriben nada.
  */
 const KNOWN_UNAUDITED: Record<string, string> = {
+  // DX-171: la respuesta del paciente queda en satisfaction_survey_responses
+  // (inalterable, hora de la BD); no es un dato clínico ni toca otro recurso.
+  'POST /public/satisfaction-surveys/:token':
+    'DX-171: la respuesta a la encuesta es su propio registro inalterable (satisfaction_survey_responses); sin evento',
   // --- No escriben nada o solo preparan una escritura auditada ------------
   'POST /auth/reset-password/check':
     'solo comprueba el token (POST por el cuerpo)',
@@ -3079,6 +3109,8 @@ const CONTROLLERS: Type[] = [
   ScheduleRosterController,
   ExchangeSettingsController,
   PaymentMethodsController,
+  AppointmentSurveyController,
+  SatisfactionReportController,
 ];
 
 function joinPath(...parts: string[]): string {

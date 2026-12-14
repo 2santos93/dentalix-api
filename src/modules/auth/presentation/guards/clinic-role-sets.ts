@@ -744,3 +744,12 @@ export const TIMING_REPORT_ROLES: ClinicRole[] = [
   ClinicRole.DENTIST,
   ClinicRole.ADMIN,
 ];
+
+// Encuesta de satisfacción (DX-171): los ajustes por sede y el informe
+// «Satisfacción» (NPS y comentarios), solo ADMIN. El estado de la encuesta de
+// una cita y mandarla por WhatsApp: APPOINTMENT_ROLES (recepción la manda
+// desde la cita; la nota y el comentario nunca salen ahí).
+export const SATISFACTION_SURVEY_SETTINGS_ROLES: ClinicRole[] = [
+  ClinicRole.ADMIN,
+];
+export const SATISFACTION_REPORT_ROLES: ClinicRole[] = [ClinicRole.ADMIN];

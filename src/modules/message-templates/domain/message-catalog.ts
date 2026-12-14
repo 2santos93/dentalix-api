@@ -49,6 +49,9 @@ export const MESSAGE_KEYS = [
   'online-booking-received-booked',
   'online-booking-received-accepted',
   'online-booking-received-requested',
+  // DX-171: la encuesta de satisfacción tras la visita.
+  'satisfaction-survey',
+  'satisfaction-survey-guardian',
 ] as const;
 export type MessageKey = (typeof MESSAGE_KEYS)[number];
 
@@ -979,6 +982,79 @@ export const MESSAGE_CATALOG: Readonly<Record<MessageKey, MessageSpec>> = {
             body:
               'We received your appointment request for {fecha}[ a las {hora}] at {sede}[ with {profesional}].\n\n' +
               'The clinic will review it and write to you to confirm it. Until then, the time is not reserved.',
+          },
+        },
+      },
+    },
+  },
+  // DX-171: la encuesta de satisfacción tras la visita. Solo la clínica, el
+  // día de la cita y el enlace: ni el profesional ni nada clínico.
+  'satisfaction-survey': {
+    key: 'satisfaction-survey',
+    title: 'Encuesta de satisfacción',
+    description:
+      'El mensaje con el enlace a la encuesta de una pregunta tras la visita, por email o WhatsApp. El botón, la vigencia del enlace y la baja se añaden solos en el email.',
+    noun: 'la encuesta de satisfacción',
+    guardianUsesDefault: false,
+    audience: 'PATIENT',
+    group: 'APPOINTMENTS',
+    guardianVariant: 'satisfaction-survey-guardian',
+    channels: {
+      EMAIL: {
+        variables: ['paciente', 'clinica', 'fecha'],
+        required: [],
+        defaults: {
+          es: {
+            subject: '¿Cómo fue tu visita a {clinica}?',
+            body: 'Gracias por tu visita del {fecha} a {clinica}. ¿Nos cuentas cómo te fue? Es una sola pregunta y te lleva menos de un minuto.',
+          },
+          en: {
+            subject: 'How was your visit to {clinica}?',
+            body: 'Thank you for your visit on {fecha} to {clinica}. Would you tell us how it went? It is a single question and takes less than a minute.',
+          },
+        },
+      },
+      // Por WhatsApp va siempre al móvil del paciente: sin variante.
+      WHATSAPP: {
+        variables: ['paciente', 'clinica', 'fecha', 'enlace'],
+        required: ['enlace'],
+        defaults: {
+          es: {
+            subject: null,
+            body: 'Hola[ {paciente}], te saludamos de {clinica}. ¿Cómo fue tu visita del {fecha}? Cuéntanos en un minuto aquí: {enlace}',
+          },
+          en: {
+            subject: null,
+            body: 'Hello[ {paciente}], this is {clinica}. How was your visit on {fecha}? Tell us in a minute here: {enlace}',
+          },
+        },
+      },
+    },
+  },
+  'satisfaction-survey-guardian': {
+    key: 'satisfaction-survey-guardian',
+    title: 'Encuesta de satisfacción (responsable de un menor)',
+    description:
+      'El email con el enlace a la encuesta tras la visita de un menor.' +
+      GUARDIAN_DESCRIPTION_SUFFIX,
+    noun: 'la encuesta de satisfacción al responsable',
+    guardianUsesDefault: false,
+    audience: 'GUARDIAN',
+    group: 'APPOINTMENTS',
+    variantOf: 'satisfaction-survey',
+    channels: {
+      EMAIL: {
+        variables: ['paciente', 'responsable', 'clinica', 'fecha'],
+        required: [],
+        variableDescriptions: GUARDIAN_DESCRIPTIONS,
+        defaults: {
+          es: {
+            subject: '¿Cómo fue la visita de {paciente} a {clinica}?',
+            body: 'Gracias por acompañar a {paciente} a su visita del {fecha} en {clinica}. ¿Nos cuentas cómo le fue? Es una sola pregunta y te lleva menos de un minuto.',
+          },
+          en: {
+            subject: 'How was {paciente}’s visit to {clinica}?',
+            body: 'Thank you for coming with {paciente} to their visit on {fecha} at {clinica}. Would you tell us how it went? It is a single question and takes less than a minute.',
           },
         },
       },

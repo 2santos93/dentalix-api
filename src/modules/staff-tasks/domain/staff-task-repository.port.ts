@@ -28,8 +28,10 @@ export interface StaffTaskRow {
   appointmentId: string | null;
   appointmentStart: Date | null;
   status: StaffTaskStatusCode;
-  createdById: string;
+  /** DX-171: null en la tarea «Detractor» que abre la encuesta (sin autor). */
+  createdById: string | null;
   createdByName: string | null;
+  fromSurvey: boolean;
   createdAt: Date;
   doneAt: Date | null;
   doneById: string | null;

@@ -1627,6 +1627,24 @@ describe('Tenant isolation matrix (e2e, DX-068)', () => {
       status: 404,
       message: 'Sede no encontrada',
     },
+    // DX-171: encuesta de satisfacción por sede.
+    {
+      name: 'PUT /satisfaction-survey-settings/:locationId',
+      verb: 'put',
+      path: () => `/satisfaction-survey-settings/${a.locationId}`,
+      body: () => ({
+        enabled: false,
+        emailEnabled: true,
+        whatsappEnabled: true,
+        delayHours: 2,
+        minIntervalDays: 30,
+        sendFromHour: 9,
+        sendUntilHour: 19,
+        reviewUrl: null,
+      }),
+      status: 404,
+      message: 'Sede no encontrada',
+    },
     // DX-561: seguimiento automático de presupuestos por sede.
     {
       name: 'PUT /quote-follow-up-settings/:locationId',
@@ -5092,6 +5110,15 @@ describe('Tenant isolation matrix (e2e, DX-068)', () => {
       ],
     },
     {
+      spec: 'satisfaction-surveys.e2e-spec.ts',
+      checks:
+        'B → 404 al leer el estado de la encuesta de una cita de A o al mandarla por WhatsApp (DX-171)',
+      routes: [
+        'GET /appointments/:id/satisfaction-survey',
+        'POST /appointments/:id/satisfaction-survey/whatsapp',
+      ],
+    },
+    {
       spec: 'staff-tasks.e2e-spec.ts',
       checks:
         'B → 404 al leer, editar, anotar, cerrar o reabrir una tarea de A; 403 con la sede de A en la bandeja, el contador, los iconos de la agenda y los responsables; 404 con el paciente o la cita de A y 400 con un miembro de A como responsable (DX-201)',
@@ -5379,6 +5406,15 @@ describe('Tenant isolation matrix (e2e, DX-068)', () => {
    * `COVERED_ELSEWHERE`).
    */
   const PUBLIC_TOKEN_COVERED_ELSEWHERE: readonly IsolationExemption[] = [
+    {
+      spec: 'satisfaction-surveys.e2e-spec.ts',
+      checks:
+        'B → el mismo 404 con el enlace de la encuesta de A en su host, al leer y al responder, igual que uno alterado o mal formado (DX-171)',
+      routes: [
+        'GET /public/satisfaction-surveys/:token',
+        'POST /public/satisfaction-surveys/:token',
+      ],
+    },
     {
       spec: 'self-check-in.e2e-spec.ts',
       checks:
