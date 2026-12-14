@@ -105,6 +105,10 @@ async function assertRegistrableSubdomain(
 export const REGISTRATION_LINK_INVALID =
   'No pudimos confirmar el registro: el enlace no es válido o ya se usó, o la contraseña no es la que elegiste al registrarte. Revísala o vuelve a registrarte.';
 export const REGISTRATION_LINK_EXPIRED = `El enlace para confirmar el registro caducó (vale ${REGISTRATION_TTL_HOURS} horas). Vuelve a registrarte para recibir uno nuevo.`;
+export const REGISTRATION_SUBDOMAIN_TAKEN =
+  'Mientras confirmabas, otra clínica tomó ese subdominio. Vuelve a registrarte con otro.';
+export const REGISTRATION_IN_USE =
+  'Ese subdominio o ese correo ya están en uso. Vuelve a registrarte.';
 export const REGISTRATION_EMAIL_TAKEN =
   'Este correo ya tiene una cuenta en Dentalix. Inicia sesión en tu clínica o recupera tu contraseña.';
 
@@ -279,13 +283,11 @@ export class RegisterClinicUseCase {
     }
     const tokenHash = hashRegistrationToken(token);
     if (await this.repo.findTenantBySubdomain(record.subdomain)) {
-      await this.assertStillPending(tokenHash);
-      throw new ConflictException(
-        'Mientras confirmabas, otra clínica tomó ese subdominio. Vuelve a registrarte con otro.',
-      );
+      await this.discardPending(record.id, tokenHash);
+      throw new ConflictException(REGISTRATION_SUBDOMAIN_TAKEN);
     }
     if (await this.repo.findUserByEmail(record.email)) {
-      await this.assertStillPending(tokenHash);
+      await this.discardPending(record.id, tokenHash);
       throw new ConflictException(REGISTRATION_EMAIL_TAKEN);
     }
 
@@ -322,22 +324,29 @@ export class RegisterClinicUseCase {
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'
       ) {
-        throw new ConflictException(
-          'Ese subdominio o ese correo ya están en uso. Vuelve a registrarte.',
-        );
+        // La transacción se deshizo con su DELETE: el pendiente sigue ahí y
+        // ya no puede servir (DX-195-bis).
+        await this.discardPending(record.id, tokenHash);
+        throw new ConflictException(REGISTRATION_IN_USE);
       }
       throw error;
     }
   }
 
   /**
+   * DX-195-bis: un conflicto definitivo (el subdominio o el email ya están dados
+   * de alta) consume el pendiente: el enlace no puede servir nunca, y
+   * conservarlo guardaba el email y el hash de la contraseña hasta la purga y
+   * bloqueaba volver a registrarse durante el enfriamiento (DX-144). Solo se
+   * llega aquí con la contraseña ya comprobada, así que lo borra quien pidió
+   * el alta.
+   *
    * DX-149-bis: la clínica y el borrado de su pendiente llegan en el mismo
-   * COMMIT. Si el subdominio o el email ya están dados de alta y el pendiente
-   * ya no existe, quien llega es el segundo uso del MISMO enlace: 404 de
-   * enlace usado, no un conflicto con «otra clínica».
+   * COMMIT. Si el pendiente ya no existe, quien llega es el segundo uso del
+   * MISMO enlace: 404 de enlace usado, no un conflicto con «otra clínica».
    */
-  private async assertStillPending(tokenHash: string): Promise<void> {
-    if (!(await this.pending.findPendingByTokenHash(tokenHash))) {
+  private async discardPending(id: string, tokenHash: string): Promise<void> {
+    if (!(await this.pending.consumePending(id, tokenHash))) {
       throw new NotFoundException(REGISTRATION_LINK_INVALID);
     }
   }
