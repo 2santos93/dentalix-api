@@ -48,6 +48,7 @@ export function appointmentContext(
       emergencyContactName: null,
       reminderOptOutAt: null,
       contactChannel: 'EMAIL',
+      preferredLanguage: null,
       ...overrides.patient,
     },
     responsibles: overrides.responsibles ?? [],

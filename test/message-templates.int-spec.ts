@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { PrismaService } from '../src/shared/prisma/prisma.service';
 import { TenantContextService } from '../src/shared/tenancy/tenant-context.service';
@@ -16,8 +16,14 @@ import {
   MessageTemplateReader,
   SendMessageTemplateTestUseCase,
 } from '../src/modules/message-templates/application/message-templates.use-cases';
-import { sampleEmailVars } from '../src/modules/message-templates/application/message-samples';
-import { EDITABLE_EMAIL_TEMPLATES } from '../src/modules/notifications/email/application/templates/editable-text';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  sampleEmailFor,
+  sampleEmailVars,
+} from '../src/modules/message-templates/application/message-samples';
+import { MESSAGE_KEYS } from '../src/modules/message-templates/domain/message-catalog';
+import { emailTemplateOf } from '../src/modules/notifications/email/application/templates/editable-text';
 
 // DX-565, capa de BD: message_templates contra Postgres. RLS FORCE por
 // clínica (ni se ve ni se escribe la fila de otra), el texto se lee AL
@@ -351,29 +357,128 @@ describe('DX-565 · message_templates en la BD (int)', () => {
     ).toBeGreaterThan(0);
   });
 
-  it('render al encolar en cada email del catálogo: el siguiente sale con el texto de la clínica', async () => {
-    for (const template of EDITABLE_EMAIL_TEMPLATES) {
-      const id = { key: template, channel: 'EMAIL', language: 'es' } as const;
+  it('render al encolar en cada email del catálogo (DX-565-ter: también las variantes y los tres estados de la reserva online): el siguiente sale con el texto de la clínica', async () => {
+    const keys = MESSAGE_KEYS.filter((key) => emailTemplateOf(key));
+    expect(keys).toHaveLength(20);
+    for (const key of keys) {
+      const id = { key, channel: 'EMAIL', language: 'es' } as const;
+      // La serie lleva su lista de fechas (obligatoria, DX-565-ter).
+      const body = key.startsWith('appointment-series')
+        ? 'Texto propio.\n\nTus fechas:\n{fechas}'
+        : 'Texto propio.';
       await inTenant(tenantA, () =>
-        templates.save(
-          id,
-          { subject: `Propio de ${template}`, body: 'Texto propio.' },
-          ctx(tenantA),
-        ),
+        templates.save(id, { subject: `Propio de ${key}`, body }, ctx(tenantA)),
       );
+      const sample = sampleEmailFor(key, 'Clínica dx565-int-a')!;
       const queued = await outbox.enqueue({
         tenantId: tenantA,
         to: 'ana@ejemplo.com',
-        template,
-        vars: sampleEmailVars(template, 'Clínica dx565-int-a'),
+        template: sample.template,
+        vars: sample.vars as never,
       });
       const email = await payloadOf(queued.id);
-      expect([template, email.subject]).toEqual([
-        template,
-        `Propio de ${template}`,
-      ]);
+      expect([key, email.subject]).toEqual([key, `Propio de ${key}`]);
       expect(email.text).toContain('Texto propio.');
+      if (key.startsWith('appointment-series')) {
+        expect(email.html).toContain(
+          '<strong>Tus fechas:</strong><br />1. martes 20 de octubre de 2026 a las 9:30 a. m.',
+        );
+      }
     }
+  });
+
+  it('DX-565-ter: la reserva online lee la fila de SU estado (las otras dos no se tocan)', async () => {
+    await inTenant(tenantA, async () => {
+      for (const key of [
+        'online-booking-received-booked',
+        'online-booking-received-accepted',
+        'online-booking-received-requested',
+      ] as const) {
+        await templates.save(
+          { key, channel: 'EMAIL', language: 'es' },
+          { subject: `Estado ${key}`, body: 'Hola {paciente}.' },
+          ctx(tenantA),
+        );
+      }
+    });
+    for (const state of ['BOOKED', 'ACCEPTED', 'REQUESTED'] as const) {
+      const queued = await outbox.enqueue({
+        tenantId: tenantA,
+        to: 'ana@ejemplo.com',
+        template: 'online-booking-received',
+        vars: sampleEmailVars(
+          'online-booking-received',
+          'Clínica dx565-int-a',
+          false,
+          state,
+        ),
+      });
+      const email = await payloadOf(queued.id);
+      expect([state, email.subject]).toEqual([
+        state,
+        `Estado online-booking-received-${state.toLowerCase()}`,
+      ]);
+    }
+  });
+
+  it('DX-565-ter: la migración de {fechas} añade la lista a la serie guardada sin ella (y solo a esa)', async () => {
+    const sql = readFileSync(
+      join(
+        __dirname,
+        '../prisma/migrations/20270217090000_dx565ter_series_dates/migration.sql',
+      ),
+      'utf8',
+    )
+      // Sin el SET LOCAL (fuera de una transacción no aplica).
+      .replace(/^SET LOCAL.*$/m, '');
+    const row = (key: string, language: string, body: string) => ({
+      id: randomUUID(),
+      tenantId: tenantB,
+      key,
+      channel: 'EMAIL',
+      language,
+      subject: 'Tus citas',
+      body,
+      updatedById: userId,
+    });
+    await owner.messageTemplate.createMany({
+      data: [
+        row('appointment-series', 'es', 'Te agendamos {cantidad} citas.'),
+        row('appointment-series-guardian', 'en', 'We booked {cantidad}.'),
+        row('quote-follow-up', 'es', 'Sin tocar.'),
+        row('appointment-reminder', 'en', 'Untouched.'),
+        row('signature-request', 'es', 'x'.repeat(1990)),
+      ],
+    });
+    // Una que ya la lleva y otra que no cabe: no cambian.
+    await owner.messageTemplate.createMany({
+      data: [
+        {
+          ...row('appointment-series', 'en', 'Already:\n{fechas}'),
+        },
+        {
+          ...row('appointment-series-guardian', 'es', 'y'.repeat(1980)),
+        },
+      ],
+    });
+    await owner.$executeRawUnsafe(sql);
+    const after = await owner.messageTemplate.findMany({
+      where: { tenantId: tenantB },
+      select: { key: true, language: true, body: true },
+    });
+    const bodyOf = (key: string, language: string) =>
+      after.find((r) => r.key === key && r.language === language)!.body;
+    expect(bodyOf('appointment-series', 'es')).toBe(
+      'Te agendamos {cantidad} citas.\n\nFechas y horas:\n{fechas}',
+    );
+    expect(bodyOf('appointment-series-guardian', 'en')).toBe(
+      'We booked {cantidad}.\n\nDates and times:\n{fechas}',
+    );
+    expect(bodyOf('appointment-series', 'en')).toBe('Already:\n{fechas}');
+    expect(bodyOf('appointment-series-guardian', 'es')).toBe('y'.repeat(1980));
+    expect(bodyOf('quote-follow-up', 'es')).toBe('Sin tocar.');
+    expect(bodyOf('appointment-reminder', 'en')).toBe('Untouched.');
+    await owner.messageTemplate.deleteMany({ where: { tenantId: tenantB } });
   });
 
   it('DX-565-bis: al responsable de un menor, el texto de la variante; al paciente, el suyo (cada fila por su clave)', async () => {
@@ -382,19 +487,27 @@ describe('DX-565 · message_templates en la BD (int)', () => {
       'quote-follow-up',
       'appointment-series',
       'signature-request',
+      // DX-565-ter
+      'post-op-instructions',
+      'signed-consent-copy',
+      'external-order-copy',
     ] as const) {
       const variant = `${template}-guardian` as const;
+      const dates = template === 'appointment-series' ? '\n\n{fechas}' : '';
       await inTenant(tenantA, async () => {
         await templates.save(
           { key: template, channel: 'EMAIL', language: 'es' },
-          { subject: `Paciente ${template}`, body: 'Para {paciente}.' },
+          {
+            subject: `Paciente ${template}`,
+            body: `Para {paciente}.${dates}`,
+          },
           ctx(tenantA),
         );
         await templates.save(
           { key: variant, channel: 'EMAIL', language: 'es' },
           {
             subject: `Responsable ${template}`,
-            body: 'Hola {responsable}, sobre {paciente}.',
+            body: `Hola {responsable}, sobre {paciente}.${dates}`,
           },
           ctx(tenantA),
         );

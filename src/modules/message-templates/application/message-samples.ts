@@ -1,5 +1,23 @@
-import type { EmailVarsByTemplate } from '../../notifications/email/domain/email-message';
-import type { EditableEmailTemplate } from '../../notifications/email/application/templates/editable-text';
+import type {
+  EmailVarsByTemplate,
+  OnlineBookingReceivedEmailVars,
+} from '../../notifications/email/domain/email-message';
+import {
+  emailTemplateOf,
+  type EditableEmailTemplate,
+} from '../../notifications/email/application/templates/editable-text';
+import type {
+  MessageKey,
+  MessageLanguage,
+  MessageText,
+} from '../domain/message-catalog';
+import { clinicWhatsAppText } from '../domain/clinic-text';
+import { paymentLinkWhatsAppMessage } from '../../payment-links/domain/payment-link';
+import { postOpWhatsAppMessage } from '../../post-op-instructions/domain/postop-whatsapp-message';
+import {
+  externalOrderDocumentLabel,
+  externalOrderWhatsAppText,
+} from '../../external-orders/domain/external-order-copy-link';
 import { MESSAGE_VARIABLE_INFO as S } from '../domain/message-variables';
 import {
   longAppointmentDay,
@@ -19,6 +37,41 @@ const SAMPLE_DAY = longAppointmentDay(
   'UTC',
 );
 
+/** DX-565-ter: teléfono ficticio de la sede (Venezuela). */
+const SAMPLE_PHONE = '+58 212 555 0134';
+
+/** DX-565-ter: el estado de la reserva online de cada clave. */
+const ONLINE_BOOKING_STATES: Partial<
+  Record<MessageKey, OnlineBookingReceivedEmailVars['state']>
+> = {
+  'online-booking-received-booked': 'BOOKED',
+  'online-booking-received-accepted': 'ACCEPTED',
+  'online-booking-received-requested': 'REQUESTED',
+};
+
+/**
+ * DX-565-ter: la plantilla de email de una clave del catálogo y sus datos de
+ * ejemplo (la variante del responsable y el estado de la reserva incluidos).
+ */
+export function sampleEmailFor(
+  key: MessageKey,
+  clinicName: string,
+  language: MessageLanguage = 'es',
+): { template: EditableEmailTemplate; vars: unknown } | null {
+  const email = emailTemplateOf(key);
+  if (!email) return null;
+  return {
+    template: email.template,
+    vars: sampleEmailVars(
+      email.template,
+      clinicName,
+      email.guardian,
+      ONLINE_BOOKING_STATES[key] ?? 'BOOKED',
+      language,
+    ),
+  };
+}
+
 const SAMPLE_DATES = [
   `${S.fecha.sample} a las ${S.hora.sample}`,
   `martes 27 de octubre de 2026 a las ${S.hora.sample}`,
@@ -31,6 +84,10 @@ export function sampleEmailVars<T extends EditableEmailTemplate>(
   clinicName: string,
   /** DX-565-bis: la variante del responsable: el ejemplo escribe a «Carlos» por «Ana». */
   guardian = false,
+  /** DX-565-ter: el estado del acuse de la reserva online (una clave por estado). */
+  onlineBookingState: OnlineBookingReceivedEmailVars['state'] = 'BOOKED',
+  /** DX-565-ter: el idioma del ejemplo (`{documento}` va en ese idioma). */
+  language: MessageLanguage = 'es',
 ): EmailVarsByTemplate[T] {
   const recipient = guardian ? S.responsable.sample : S.paciente.sample;
   const minor = guardian ? S.paciente.sample : null;
@@ -79,6 +136,48 @@ export function sampleEmailVars<T extends EditableEmailTemplate>(
       clinicName,
       url: S.enlace.sample,
       expiresAtLabel: S.caduca.sample,
+    },
+    // DX-565-ter
+    'payment-link': {
+      patientFirstName: S.paciente.sample,
+      clinicName,
+      url: S.enlace.sample,
+      expiresAtLabel: S.caduca.sample,
+    },
+    'payment-report-rejected': {
+      patientFirstName: S.paciente.sample,
+      clinicName,
+    },
+    'post-op-instructions': {
+      patientFirstName: S.paciente.sample,
+      clinicName,
+      locationPhone: SAMPLE_PHONE,
+      url: S.enlace.sample,
+      responsibleName: guardian ? S.responsable.sample : null,
+    },
+    'signed-consent-copy': {
+      recipientFirstName: recipient,
+      patientFirstName: minor,
+      clinicName,
+      url: S.enlace.sample,
+      expiresAtLabel: S.caduca.sample,
+    },
+    'external-order-copy': {
+      recipientFirstName: recipient,
+      patientFirstName: minor,
+      clinicName,
+      documentLabel: externalOrderDocumentLabel('LAB', language),
+      url: S.enlace.sample,
+      expiresAtLabel: S.caduca.sample,
+    },
+    'online-booking-received': {
+      recipientFirstName: S.paciente.sample,
+      clinicName,
+      state: onlineBookingState,
+      slotLabel: `${S.fecha.sample} a las ${S.hora.sample}`,
+      locationName: S.sede.sample,
+      providerName: S.profesional.sample,
+      manageUrl: onlineBookingState === 'REQUESTED' ? null : S.enlace.sample,
     },
   };
   return vars[template] as EmailVarsByTemplate[T];
@@ -135,4 +234,81 @@ export function sampleReplyOfferInput(
     clinicName,
     patientLanguage: language,
   };
+}
+
+/**
+ * DX-565-ter: el WhatsApp de ejemplo del enlace de pago, las indicaciones y
+ * la copia de la orden (y su variante del responsable), con el borrador.
+ */
+export function sampleLinkWhatsAppText(
+  key:
+    | 'payment-link'
+    | 'post-op-instructions'
+    | 'external-order-copy'
+    | 'external-order-copy-guardian',
+  clinicName: string,
+  language: MessageLanguage,
+  text: MessageText,
+): string {
+  const overrides = { [language]: text };
+  const url = S.enlace.sample;
+  switch (key) {
+    case 'payment-link':
+      return clinicWhatsAppText(
+        key,
+        language,
+        overrides,
+        { paciente: S.paciente.sample, clinica: clinicName, enlace: url },
+        () =>
+          paymentLinkWhatsAppMessage({
+            firstName: S.paciente.sample,
+            clinicName,
+            url,
+            language,
+          }),
+      );
+    case 'post-op-instructions':
+      return clinicWhatsAppText(
+        key,
+        language,
+        overrides,
+        { paciente: S.paciente.sample, clinica: clinicName, enlace: url },
+        () =>
+          postOpWhatsAppMessage({
+            firstName: S.paciente.sample,
+            clinicName,
+            url,
+            language,
+          }),
+      );
+    default: {
+      const guardian = key === 'external-order-copy-guardian';
+      const name = guardian ? S.responsable.sample : S.paciente.sample;
+      const patient = guardian ? S.paciente.sample : null;
+      return clinicWhatsAppText(
+        key,
+        language,
+        overrides,
+        {
+          ...(guardian
+            ? { paciente: patient, responsable: name }
+            : { paciente: name }),
+          clinica: clinicName,
+          documento: externalOrderDocumentLabel('LAB', language),
+          caduca: S.caduca.sample,
+          enlace: url,
+        },
+        () =>
+          externalOrderWhatsAppText({
+            language,
+            kind: 'LAB',
+            name,
+            clinic: clinicName,
+            patient,
+            expiresAtLabel: S.caduca.sample,
+            url,
+          }),
+      );
+    }
+  }
 }

@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { EmailOutbox } from '../../notifications/email/application/email-outbox.service';
-import type { PostOpInstructionsEmailVars } from '../../notifications/email/domain/email-message';
+import type {
+  EmailLocale,
+  PostOpInstructionsEmailVars,
+} from '../../notifications/email/domain/email-message';
 import { withEmailQuotaAs429 } from '../../notifications/email/application/email-quota-http';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 
@@ -9,6 +12,8 @@ export interface PostOpEmailSendInput {
   vars: PostOpInstructionsEmailVars;
   /** La entrega que lo origina (estado de envío en el outbox). */
   referenceId: string;
+  /** DX-565-ter: el idioma del paciente (sin él, español). */
+  locale?: EmailLocale;
 }
 
 export const POSTOP_EMAIL_SENDER = Symbol('POSTOP_EMAIL_SENDER');
@@ -74,6 +79,7 @@ export class OutboxPostOpEmailSender implements PostOpEmailSender {
         to: input.to,
         template: 'post-op-instructions',
         vars: input.vars,
+        ...(input.locale ? { locale: input.locale } : {}),
         referenceId: input.referenceId,
         enforceQuota: true,
       }),

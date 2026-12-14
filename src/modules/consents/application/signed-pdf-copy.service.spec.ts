@@ -53,6 +53,7 @@ function target(over: Partial<SignedPdfCopyTarget> = {}): SignedPdfCopyTarget {
     signerType: 'GUARDIAN',
     signerName: 'Marta Ruiz',
     patientFirstName: 'Lucía',
+    patientLanguage: null,
     clinicName: 'Sonrisas del Norte',
     location: {
       id: 'loc-1',

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { MessageTemplatesModule } from '../message-templates/message-templates.module';
 import { ConfigService } from '@nestjs/config';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
@@ -47,7 +48,8 @@ import { PublicPostOpInstructionsController } from './presentation/public-post-o
  * paciente abre sin sesión en `public/post-op-instructions/:token`.
  */
 @Module({
-  imports: [JwtAuthModule, PatientsModule, EmailModule],
+  // DX-565-ter: MessageTemplatesModule, el texto de WhatsApp de la clínica.
+  imports: [JwtAuthModule, PatientsModule, EmailModule, MessageTemplatesModule],
   controllers: [
     PostOpTemplatesController,
     AppointmentPostOpController,

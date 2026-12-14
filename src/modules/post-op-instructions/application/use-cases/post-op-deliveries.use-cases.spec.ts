@@ -286,6 +286,8 @@ describe('DeliverPostOpInstructionsUseCase (DX-222)', () => {
       {
         to: 'carolina.duque@example.com',
         referenceId: row.id,
+        // DX-565-ter: en el idioma del paciente (sin preferencia, español).
+        locale: 'es',
         vars: {
           patientFirstName: 'Carolina',
           clinicName: 'Sonrisas del Norte',

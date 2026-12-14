@@ -22,6 +22,8 @@ export interface PaymentLinkPatient {
   phone: string | null;
   contactChannel: ContactChannel;
   reminderOptOutAt: Date | null;
+  /** DX-565-ter: el idioma del paciente (BCP 47) o null = el de la clínica. */
+  preferredLanguage: string | null;
 }
 
 export interface PaymentLinkPlanTarget {
@@ -282,7 +284,10 @@ export interface PaymentLinkRepository {
     audit: AuditRequestContext;
   }): Promise<RejectReportOutcome>;
   /** El email del paciente del reporte, si lo tiene (aviso del rechazo). */
-  patientContact(
-    patientId: string,
-  ): Promise<{ firstName: string; email: string | null } | null>;
+  patientContact(patientId: string): Promise<{
+    firstName: string;
+    email: string | null;
+    /** DX-565-ter: el idioma del aviso. */
+    preferredLanguage: string | null;
+  } | null>;
 }

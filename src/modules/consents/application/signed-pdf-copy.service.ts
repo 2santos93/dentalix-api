@@ -25,7 +25,11 @@ import {
   EmailOutbox,
   type PreparedEmail,
 } from '../../notifications/email/application/email-outbox.service';
-import type { SignedConsentCopyEmailVars } from '../../notifications/email/domain/email-message';
+import type {
+  EmailLocale,
+  SignedConsentCopyEmailVars,
+} from '../../notifications/email/domain/email-message';
+import { patientMessageLanguage } from '../../message-templates/domain/message-catalog';
 import { withEmailQuotaAs429 } from '../../notifications/email/application/email-quota-http';
 import {
   SIGNED_CONSENT_PDF_BACKFILL_REPOSITORY,
@@ -102,6 +106,7 @@ export interface SignedPdfCopyEmailSender {
       to: string;
       referenceId: string;
       vars: SignedConsentCopyEmailVars;
+      locale?: EmailLocale;
     },
     options?: {
       /**
@@ -144,6 +149,7 @@ export class OutboxSignedPdfCopyEmailSender implements SignedPdfCopyEmailSender 
       to: string;
       referenceId: string;
       vars: SignedConsentCopyEmailVars;
+      locale?: EmailLocale;
     },
     options: { enforceQuota?: boolean } = {},
   ): Promise<PreparedEmail> {
@@ -152,6 +158,7 @@ export class OutboxSignedPdfCopyEmailSender implements SignedPdfCopyEmailSender 
       to: input.to,
       template: 'signed-consent-copy',
       vars: input.vars,
+      ...(input.locale ? { locale: input.locale } : {}),
       referenceId: input.referenceId,
       enforceQuota: options.enforceQuota === true,
     });
@@ -213,6 +220,8 @@ export class SignedPdfCopySender {
       {
         to: target.destination,
         referenceId: linkId,
+        // DX-565-ter: en el idioma del paciente.
+        locale: patientMessageLanguage(target.patientLanguage),
         vars: {
           recipientFirstName: firstName(target.signerName),
           patientFirstName:

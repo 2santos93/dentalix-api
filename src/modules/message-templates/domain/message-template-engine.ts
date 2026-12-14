@@ -19,6 +19,7 @@ import {
 import {
   FORBIDDEN_MESSAGE_VARIABLES,
   MESSAGE_VARIABLE_INFO,
+  isBlockMessageVariable,
   isMessageVariable,
   type MessageValues,
   type MessageVariable,
@@ -282,6 +283,36 @@ function checkVariables(
   return null;
 }
 
+/**
+ * DX-565-ter: una lista de varias líneas (`{fechas}`) va sola en su línea y
+ * fuera de un tramo opcional: así el email la pinta como lista y la línea de
+ * encima, como su rótulo.
+ */
+function blockPlacementProblem(tokens: readonly Token[]): string | null {
+  for (let i = 0; i < tokens.length; i += 1) {
+    const t = tokens[i];
+    if (t.kind === 'optional') {
+      const inside = t.pieces.find(
+        (p) => p.kind === 'var' && isBlockMessageVariable(p.name),
+      );
+      if (inside && inside.kind === 'var') return blockLineMessage(inside.name);
+      continue;
+    }
+    if (t.kind !== 'var' || !isBlockMessageVariable(t.name)) continue;
+    const before = tokens[i - 1];
+    const after = tokens[i + 1];
+    const alone =
+      (!before || (before.kind === 'text' && before.text.endsWith('\n'))) &&
+      (!after || (after.kind === 'text' && after.text.startsWith('\n')));
+    if (!alone) return blockLineMessage(t.name);
+  }
+  return null;
+}
+
+function blockLineMessage(name: string): string {
+  return `{${name}} va sola en su línea, sin texto delante ni detrás y fuera de los corchetes.`;
+}
+
 function chars(text: string): number {
   return [...text].length;
 }
@@ -341,7 +372,10 @@ export function validateMessageTemplate(
     if (!parsed.ok) return fail(parsed.message);
     const wrong = checkVariables(
       parsed.tokens,
-      spec.variables.filter((v) => v !== 'enlace'),
+      // DX-565-ter: ni el enlace ni una lista de varias líneas en el asunto.
+      spec.variables.filter(
+        (v) => v !== 'enlace' && !isBlockMessageVariable(v),
+      ),
       'el asunto',
     );
     if (wrong) return fail(wrong);
@@ -368,6 +402,8 @@ export function validateMessageTemplate(
   if (!parsed.ok) return fail(parsed.message);
   const wrong = checkVariables(parsed.tokens, spec.variables, noun);
   if (wrong) return fail(wrong);
+  const misplaced = blockPlacementProblem(parsed.tokens);
+  if (misplaced) return fail(misplaced);
   const used = new Set(variablesOf(parsed.tokens));
   // Obligatoria FUERA de un tramo opcional: un «[aquí: {enlace}]» podría no salir.
   const always = new Set(

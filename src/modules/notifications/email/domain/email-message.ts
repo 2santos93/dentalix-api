@@ -130,6 +130,13 @@ export const LOCALIZED_EMAIL_TEMPLATES: readonly EmailTemplateName[] = [
   'signature-request',
   // DX-565-bis: la oferta de hueco con enlace.
   'slot-offer',
+  // DX-565-ter: los seis mensajes nuevos de Ajustes › Mensajes.
+  'payment-link',
+  'payment-report-rejected',
+  'post-op-instructions',
+  'signed-consent-copy',
+  'external-order-copy',
+  'online-booking-received',
 ];
 
 /** Marca de la clínica que firma el email; `null` = email de plataforma. */

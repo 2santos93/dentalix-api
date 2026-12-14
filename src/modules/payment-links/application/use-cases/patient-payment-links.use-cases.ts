@@ -4,8 +4,12 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { MessageTemplateReader } from '../../../message-templates/application/message-templates.use-cases';
+import { clinicWhatsAppText } from '../../../message-templates/domain/clinic-text';
+import { patientMessageLanguage } from '../../../message-templates/domain/message-catalog';
 import { randomUUID } from 'node:crypto';
 import { requireLocationFormat } from '../../../../shared/locations/location-regional';
 import { whatsAppDigits } from '../../../../shared/phone/phone-number';
@@ -90,6 +94,8 @@ export class CreatePaymentLinkUseCase {
     @Inject(PAYMENT_LINK_EMAILS) private readonly emails: PaymentLinkEmails,
     private readonly tenantContext: TenantContextService,
     @Inject(PAYMENT_LINKS_CLOCK) private readonly clock: PaymentLinksClock,
+    /** DX-565-ter: el texto de WhatsApp de la clínica (Ajustes › Mensajes). */
+    @Optional() private readonly templates?: MessageTemplateReader,
   ) {}
 
   async execute(
@@ -123,6 +129,8 @@ export class CreatePaymentLinkUseCase {
     const id = randomUUID();
     const clinicName = await this.repo.clinicName();
     const firstName = firstNameOnly(patient.firstName);
+    // DX-565-ter: en el idioma del paciente (email y WhatsApp).
+    const language = patientMessageLanguage(patient.preferredLanguage);
 
     let whatsapp: { phone: string; text: string } | null = null;
     if (channel === 'WHATSAPP') {
@@ -132,9 +140,25 @@ export class CreatePaymentLinkUseCase {
           PAYMENT_LINK_NO_WHATSAPP_MESSAGE,
         );
       }
+      // DX-565 (H6): el texto de la clínica se lee ANTES de emitir el enlace.
+      const overrides =
+        (await this.templates?.findByLanguage('payment-link', 'WHATSAPP')) ??
+        {};
       whatsapp = {
         phone,
-        text: paymentLinkWhatsAppMessage({ firstName, clinicName, url }),
+        text: clinicWhatsAppText(
+          'payment-link',
+          language,
+          overrides,
+          { paciente: firstName, clinica: clinicName, enlace: url },
+          () =>
+            paymentLinkWhatsAppMessage({
+              firstName,
+              clinicName,
+              url,
+              language,
+            }),
+        ),
       };
     }
 
@@ -151,6 +175,7 @@ export class CreatePaymentLinkUseCase {
       mail = await this.emails.prepareLink({
         to: email,
         linkId: id,
+        locale: language,
         vars: {
           patientFirstName: firstName,
           clinicName,

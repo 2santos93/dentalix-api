@@ -108,7 +108,13 @@ export function paymentLinkWhatsAppMessage(input: {
   firstName: string | null;
   clinicName: string;
   url: string;
+  /** DX-565-ter: el idioma del mensaje (sin él, español). */
+  language?: 'es' | 'en';
 }): string {
+  if (input.language === 'en') {
+    const greeting = input.firstName ? `Hello ${input.firstName}` : 'Hello';
+    return `${greeting}, this is ${input.clinicName}. Here are the details to make your payment and let us know once you have paid (the link is personal): ${input.url}`;
+  }
   const greeting = input.firstName ? `Hola ${input.firstName}` : 'Hola';
   return `${greeting}, te saludamos de ${input.clinicName}. Aquí tienes los datos para hacer tu pago y avisarnos cuando lo hagas (el enlace es personal): ${input.url}`;
 }

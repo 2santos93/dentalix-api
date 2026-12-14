@@ -585,4 +585,95 @@ describe('DX-565: motor de textos de los mensajes al paciente', () => {
       });
     });
   });
+
+  describe('DX-565-ter: {fechas} en la serie', () => {
+    const series = (body: string, subject = 'Tus citas') =>
+      validateMessageTemplate('appointment-series', 'EMAIL', { subject, body });
+
+    it('es obligatoria: quitarla es un 400 con el motivo (también en la variante)', () => {
+      const missing = {
+        ok: false,
+        field: 'body',
+        message: 'El aviso de la serie de citas tiene que llevar {fechas}.',
+      };
+      expect(series('Te agendamos {cantidad} citas.')).toEqual(missing);
+      expect(
+        validateMessageTemplate('appointment-series-guardian', 'EMAIL', {
+          subject: 'Citas de {paciente}',
+          body: 'Agendamos {cantidad} citas de {paciente}.',
+        }),
+      ).toEqual({
+        ok: false,
+        field: 'body',
+        message:
+          'El aviso de la serie de citas al responsable tiene que llevar {fechas}.',
+      });
+      // {{fechas}} es texto, no la variable.
+      expect(series('Tus citas:\n{{fechas}}')).toEqual(missing);
+    });
+
+    it('va sola en su línea y fuera de los corchetes', () => {
+      const alone = {
+        ok: false,
+        field: 'body',
+        message:
+          '{fechas} va sola en su línea, sin texto delante ni detrás y fuera de los corchetes.',
+      };
+      expect(series('Tus citas: {fechas}')).toEqual(alone);
+      expect(series('Tus citas:\n{fechas}.')).toEqual(alone);
+      expect(series('Tus citas:\n[{fechas}]')).toEqual(alone);
+      expect(series('Tus citas:\n{fechas}{cantidad}')).toEqual(alone);
+      expect(series('{fechas}')).toMatchObject({ ok: true });
+      expect(series('Tus citas:\n{fechas}\nGracias.')).toMatchObject({
+        ok: true,
+      });
+    });
+
+    it('no va en el asunto ni en otro mensaje', () => {
+      expect(series('{fechas}', 'Citas: {fechas}')).toEqual({
+        ok: false,
+        field: 'subject',
+        message: '{fechas} no se puede usar en el asunto.',
+      });
+      expect(email('Tus citas:\n{fechas}')).toEqual({
+        ok: false,
+        field: 'body',
+        message: '{fechas} no se puede usar en el recordatorio.',
+      });
+    });
+
+    it('el peor caso cuenta la lista de 26 fechas', () => {
+      // 1890 caracteres escritos + 4 sedes (480) + la lista más larga (1689)
+      // pasan de 4000; sin las sedes, cabe.
+      const text = 'Texto. '.repeat(270);
+      expect(series(`${text}\n{fechas}`)).toMatchObject({ ok: true });
+      expect(series(`${text}{sede}{sede}{sede}{sede}\n{fechas}`)).toEqual({
+        ok: false,
+        field: 'body',
+        message: expect.stringMatching(
+          /^El texto puede pasar de 4000/,
+        ) as string,
+      });
+    });
+  });
+
+  describe('DX-565-ter: {documento} en la copia de la orden', () => {
+    it('solo en la orden (email y WhatsApp); en otro mensaje no existe para él', () => {
+      expect(
+        validateMessageTemplate('external-order-copy', 'WHATSAPP', {
+          body: 'Hola {paciente}, aquí tienes {documento}: {enlace}',
+        }),
+      ).toMatchObject({ ok: true });
+      expect(
+        validateMessageTemplate('payment-link', 'EMAIL', {
+          subject: 'Pago',
+          body: 'Tu {documento}',
+        }),
+      ).toEqual({
+        ok: false,
+        field: 'body',
+        message: '{documento} no se puede usar en el enlace de pago.',
+      });
+    });
+  });
 });

@@ -11,8 +11,13 @@ import type {
   AppointmentSeriesEmailVars,
   EmailBrand,
   EmailVarsByTemplate,
+  ExternalOrderCopyEmailVars,
+  OnlineBookingReceivedEmailVars,
+  PaymentLinkEmailVars,
+  PostOpInstructionsEmailVars,
   QuoteFollowUpEmailVars,
   SignatureRequestEmailVars,
+  SignedConsentCopyEmailVars,
   SlotOfferEmailVars,
 } from '../../domain/email-message';
 import {
@@ -95,6 +100,76 @@ const signature = (
   ...over,
 });
 
+// DX-565-ter
+const payment = (
+  over: Partial<PaymentLinkEmailVars> = {},
+): PaymentLinkEmailVars => ({
+  patientFirstName: 'Ana',
+  clinicName: 'Clínica Dental Altamira',
+  url: 'https://demo.dentalix.app/pago/tok',
+  expiresAtLabel: 'jueves 22 de octubre de 2026 a las 6:00 p. m.',
+  ...over,
+});
+
+const postOp = (
+  over: Partial<PostOpInstructionsEmailVars> = {},
+): PostOpInstructionsEmailVars => ({
+  patientFirstName: 'Ana',
+  clinicName: 'Clínica Dental Altamira',
+  locationPhone: '+58 212 555 0134',
+  url: 'https://demo.dentalix.app/indicaciones/tok',
+  responsibleName: null,
+  ...over,
+});
+
+const signedCopy = (
+  over: Partial<SignedConsentCopyEmailVars> = {},
+): SignedConsentCopyEmailVars => ({
+  recipientFirstName: 'Ana',
+  patientFirstName: null,
+  clinicName: 'Clínica Dental Altamira',
+  url: 'https://demo.dentalix.app/copia/tok',
+  expiresAtLabel: 'jueves 22 de octubre de 2026 a las 6:00 p. m.',
+  ...over,
+});
+
+const order = (
+  over: Partial<ExternalOrderCopyEmailVars> = {},
+): ExternalOrderCopyEmailVars => ({
+  recipientFirstName: 'Ana',
+  patientFirstName: null,
+  clinicName: 'Clínica Dental Altamira',
+  documentLabel: 'la orden de laboratorio clínico',
+  url: 'https://demo.dentalix.app/orden/copia/tok',
+  expiresAtLabel: '22/10/2026 6:00 p. m.',
+  ...over,
+});
+
+const booking = (
+  over: Partial<OnlineBookingReceivedEmailVars> = {},
+): OnlineBookingReceivedEmailVars => ({
+  recipientFirstName: 'Ana',
+  clinicName: 'Clínica Dental Altamira',
+  state: 'BOOKED',
+  slotLabel: 'martes 20 de octubre de 2026 a las 9:30 a. m.',
+  locationName: 'Sede Altamira',
+  providerName: 'Dra. Laura Gómez',
+  manageUrl: 'https://demo.dentalix.app/confirmar/tok',
+  ...over,
+});
+
+/** DX-565-ter: los tres estados de la reserva online, con sus variantes de datos. */
+const bookings = (
+  state: OnlineBookingReceivedEmailVars['state'],
+): OnlineBookingReceivedEmailVars[] => [
+  booking({ state }),
+  booking({ state, providerName: null }),
+  booking({ state, providerName: 'Dr. J. P.' }),
+  booking({ state, slotLabel: 'mañana' }),
+  booking({ state, locationName: 'Sede C.A.', providerName: null }),
+  booking({ state, manageUrl: null }),
+];
+
 /** Las combinaciones de datos que el texto por defecto debe cubrir. */
 const CASES: {
   [T in EditableEmailTemplate]: EmailVarsByTemplate[T][];
@@ -136,6 +211,24 @@ const CASES: {
     }),
   ],
   'signature-request': [signature()],
+  'payment-link': [payment(), payment({ patientFirstName: null })],
+  'payment-report-rejected': [
+    { patientFirstName: 'Ana', clinicName: 'Clínica Dental Altamira' },
+    { patientFirstName: null, clinicName: 'Clínica Dental Altamira' },
+  ],
+  'post-op-instructions': [postOp(), postOp({ locationPhone: null })],
+  'signed-consent-copy': [signedCopy()],
+  'external-order-copy': [
+    order(),
+    order({ recipientFirstName: null }),
+    order({ documentLabel: 'la referencia al especialista' }),
+  ],
+  // El estado decide la clave: cada clave filtra los suyos (abajo).
+  'online-booking-received': [
+    ...bookings('BOOKED'),
+    ...bookings('ACCEPTED'),
+    ...bookings('REQUESTED'),
+  ],
 };
 
 /** DX-565-bis: las variantes del responsable, con sus casos (al menor). */
@@ -163,6 +256,18 @@ const GUARDIAN_CASES: {
   'signature-request': [
     signature({ recipientFirstName: 'Carlos', patientFirstName: 'Luis' }),
   ],
+  // DX-565-ter
+  'post-op-instructions': [
+    postOp({ responsibleName: 'Carlos' }),
+    postOp({ responsibleName: 'Carlos', locationPhone: null }),
+  ],
+  'signed-consent-copy': [
+    signedCopy({ recipientFirstName: 'Carlos', patientFirstName: 'Luis' }),
+  ],
+  'external-order-copy': [
+    order({ recipientFirstName: 'Carlos', patientFirstName: 'Luis' }),
+    order({ recipientFirstName: null, patientFirstName: 'Luis' }),
+  ],
 };
 
 /** Cada clave de email del catálogo con su plantilla y sus casos. */
@@ -173,10 +278,14 @@ const EMAIL_KEYS: {
 }[] = MESSAGE_KEYS.flatMap((key) => {
   const email = emailTemplateOf(key);
   if (!email) return [];
-  const cases = email.guardian
-    ? GUARDIAN_CASES[email.template]
-    : CASES[email.template];
-  return [{ key, template: email.template, cases: cases ?? [] }];
+  const cases = (
+    (email.guardian ? GUARDIAN_CASES[email.template] : CASES[email.template]) ??
+    []
+  ).filter(
+    // DX-565-ter: la reserva online tiene una clave por estado.
+    (vars) => emailMessageKey(email.template, vars as never) === key,
+  );
+  return [{ key, template: email.template, cases }];
 });
 
 function languagesOf(key: MessageKey): MessageLanguage[] {
@@ -190,7 +299,9 @@ describe('DX-565: texto de la clínica en los emails editables', () => {
     expect(EMAIL_KEYS.map((k) => [k.key, k.cases.length > 0])).toEqual(
       EMAIL_KEYS.map((k) => [k.key, true]),
     );
-    expect(EMAIL_KEYS).toHaveLength(9);
+    // DX-565-ter: 9 + 6 mensajes nuevos (la reserva online, tres claves) y
+    // las variantes de las indicaciones, la copia firmada y la orden.
+    expect(EMAIL_KEYS).toHaveLength(20);
   });
 
   describe('el texto por defecto del catálogo sale IGUAL que el de siempre', () => {
@@ -301,7 +412,11 @@ describe('DX-565: texto de la clínica en los emails editables', () => {
     ] as const) {
       const out = renderEmail(template, vars as never, BRAND, 'en', {
         subject: 'For {paciente}',
-        body: 'Hi {responsable}, about {paciente}.',
+        // DX-565-ter: la serie lleva su lista de fechas (obligatoria).
+        body:
+          template === 'appointment-series'
+            ? 'Hi {responsable}, about {paciente}.\n\n{fechas}'
+            : 'Hi {responsable}, about {paciente}.',
       });
       expect([template, out.subject]).toEqual([template, 'For Luis']);
       expect(out.text).toContain('Hi Carlos, about Luis.');
@@ -371,13 +486,87 @@ describe('DX-565: texto de la clínica en los emails editables', () => {
     ).toEqual(renderEmail('appointment-reminder', reminder(), BRAND, 'es'));
   });
 
-  it('la serie conserva su lista de fechas fija', () => {
-    const email = renderEmail('appointment-series', series(), BRAND, 'es', {
-      subject: 'Tus citas',
-      body: 'Te esperamos {cantidad} veces.',
+  describe('DX-565-ter: {fechas} en la serie', () => {
+    const dates = (n: number) =>
+      Array.from(
+        { length: n },
+        (_, i) => `martes ${i + 1} de octubre a las 9:30`,
+      );
+
+    it('un texto sin {fechas} no sale: sale el de siempre, con su lista', () => {
+      const email = renderEmail('appointment-series', series(), BRAND, 'es', {
+        subject: 'Tus citas',
+        body: 'Te esperamos {cantidad} veces.',
+      });
+      expect(email).toEqual(
+        renderEmail('appointment-series', series(), BRAND, 'es'),
+      );
+      expect(email.text).toContain('1. martes 20 de octubre a las 9:30');
     });
-    expect(email.text).toContain('Te esperamos 2 veces.');
-    expect(email.text).toContain('1. martes 20 de octubre a las 9:30');
+
+    it.each([2, 26])(
+      'con %i fechas: la lista va donde la pone la clínica, con su rótulo en negrita y una por línea',
+      (n) => {
+        const vars = series({ dateLabels: dates(n) });
+        const email = renderEmail('appointment-series', vars, BRAND, 'es', {
+          subject: 'Tus {cantidad} citas',
+          body: 'Te esperamos {cantidad} veces.\nTrae tu carnet.\nTus citas:\n{fechas}\nGracias.\n\nHasta pronto.',
+        });
+        const list = vars.dateLabels.map((d, i) => `${i + 1}. ${d}`);
+        expect(email.subject).toBe(`Tus ${n} citas`);
+        // Lo de encima del rótulo, su propio párrafo; el rótulo, en negrita;
+        // la lista y lo de debajo, línea a línea.
+        expect(email.html).toContain(
+          'Te esperamos ' + n + ' veces.<br />Trae tu carnet.</p>',
+        );
+        expect(email.html).toContain(
+          `<strong>Tus citas:</strong><br />${list.join('<br />')}<br />Gracias.`,
+        );
+        expect(email.text).toContain(
+          ['Tus citas:', ...list, 'Gracias.'].join('\n'),
+        );
+        expect(email.text).toContain('Hasta pronto.');
+        expect(email.text.match(/^\d+\. martes/gm)).toHaveLength(n);
+      },
+    );
+
+    it('sin línea encima, la lista va sin rótulo; la de 26 fechas cabe en los topes', () => {
+      const vars = series({ dateLabels: dates(26) });
+      const email = renderEmail('appointment-series', vars, BRAND, 'en', {
+        subject: 'Your dates',
+        body: '{fechas}',
+      });
+      expect(email.html).not.toContain('<strong>');
+      expect(email.text).toContain('26. martes 26 de octubre a las 9:30');
+      expect(email.subject).toBe('Your dates');
+    });
+
+    it('el texto por defecto reproduce el rótulo «Fechas y horas:» byte a byte (2 y 26 fechas, es y en)', () => {
+      for (const language of ['es', 'en'] as const) {
+        for (const n of [2, 26]) {
+          for (const key of [
+            'appointment-series',
+            'appointment-series-guardian',
+          ] as const) {
+            const vars = series({
+              dateLabels: dates(n),
+              ...(key === 'appointment-series-guardian'
+                ? { recipientFirstName: 'Carlos', patientFirstName: 'Luis' }
+                : {}),
+            });
+            const text = defaultMessageText(key, 'EMAIL', language)!;
+            expect(text.body).toContain(
+              language === 'es'
+                ? 'Fechas y horas:\n{fechas}'
+                : 'Dates and times:\n{fechas}',
+            );
+            expect(
+              renderEmail('appointment-series', vars, BRAND, language, text),
+            ).toEqual(renderEmail('appointment-series', vars, BRAND, language));
+          }
+        }
+      }
+    });
   });
 
   it('la solicitud de firma conserva el aviso del código y sale en inglés', () => {
