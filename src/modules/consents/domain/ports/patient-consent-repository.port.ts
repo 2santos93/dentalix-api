@@ -1,4 +1,9 @@
-import type { ConsentSignerType, DocumentType, Prisma } from '@prisma/client';
+import type {
+  ClinicRole,
+  ConsentSignerType,
+  DocumentType,
+  Prisma,
+} from '@prisma/client';
 import {
   PatientConsent,
   PatientConsentSummary,
@@ -17,6 +22,11 @@ export interface ConsentSigningContext {
   };
   clinicName: string;
   professionalName: string;
+  /**
+   * DX-421: rol del profesional en su membresía VIVA de esta clínica; `null`
+   * si no la tiene (baja, o no es miembro). Lo juzga `isConsentProfessional`.
+   */
+  professionalRole: ClinicRole | null;
   /** Zona de la sede activa o, sin ella, de la principal (R6): da la fecha. */
   timeZone: string;
   /**

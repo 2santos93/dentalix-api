@@ -1,3 +1,4 @@
+import type { PlanOptionSummary } from '../plan-option-summary';
 import { PLAN_STATUS_LABELS } from '../../../treatment-plans/domain/plan-status-machine';
 import type { QuoteValidity } from '../../../treatment-plans/domain/quote-validity';
 import type {
@@ -61,12 +62,18 @@ export interface SignatureProfessional {
   role: ClinicRole;
 }
 
-/** Un plan del paciente para rellenar {{tratamiento}} (sin datos clínicos). */
-export interface SignaturePlanOption {
+/**
+ * Un plan del paciente para rellenar {{tratamiento}}. DX-421: con su etiqueta
+ * (los primeros procedimientos, cuántos son y el total en la moneda del plan,
+ * que es la de la sede donde se creó), para elegir el plan que encaja.
+ */
+export interface SignaturePlanOption extends PlanOptionSummary {
   id: string;
   status: TreatmentPlanStatus;
   optionLabel: string | null;
   createdAt: Date;
+  /** ISO 4217 del plan (la de `total`). */
+  currency: string;
 }
 
 /** Lo que se hace además en la transacción de `create`. */
@@ -250,7 +257,8 @@ export interface SignatureRequestRepository {
 
   /**
    * Un miembro VIVO de la clínica que puede firmar un consentimiento como
-   * profesional (la regla de la firma en la clínica: CLINICAL_ROLES); `null`
+   * profesional (DX-421: la regla de la firma en la clínica,
+   * CONSENT_PROFESSIONAL_ROLES: odontólogo y ADMIN); `null`
    * si no lo es.
    */
   findProfessional(userId: string): Promise<SignatureProfessional | null>;

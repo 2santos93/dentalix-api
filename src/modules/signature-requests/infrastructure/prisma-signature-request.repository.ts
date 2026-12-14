@@ -15,7 +15,8 @@ import {
   staffDisplayName,
   staffNameSelect,
 } from '../../../shared/staff/staff-display-name';
-import { CLINICAL_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
+import { CONSENT_PROFESSIONAL_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
+import { summarizePlanOption } from '../domain/plan-option-summary';
 import { lockLivePatientOrConflict } from '../../../shared/patients/lock-live-patient';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
@@ -53,10 +54,10 @@ import {
 
 /**
  * Quien puede firmar un consentimiento como profesional: la MISMA regla que
- * la firma en la clínica (`patient-consents.controller`, CLINICAL_ROLES), con
- * la membresía y el usuario vivos.
+ * la firma en la clínica (DX-421: CONSENT_PROFESSIONAL_ROLES, odontólogo y
+ * ADMIN; `isConsentProfessional`), con la membresía y el usuario vivos.
  */
-const PROFESSIONAL_ROLES: ClinicRole[] = CLINICAL_ROLES;
+const PROFESSIONAL_ROLES: ClinicRole[] = CONSENT_PROFESSIONAL_ROLES;
 const PROFESSIONAL_SELECT = {
   role: true,
   displayName: true,
@@ -470,17 +471,51 @@ export class PrismaSignatureRequestRepository implements SignatureRequestReposit
   }
 
   listPlans(patientId: string): Promise<SignaturePlanOption[]> {
-    return this.prisma.runWithTenant((tx) =>
-      tx.treatmentPlan.findMany({
+    return this.prisma.runWithTenant(async (tx) => {
+      const plans = await tx.treatmentPlan.findMany({
         where: {
           patientId,
           deletedAt: null,
           status: { not: TreatmentPlanStatus.CANCELLED },
         },
         orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-        select: { id: true, status: true, optionLabel: true, createdAt: true },
-      }),
-    );
+        select: {
+          id: true,
+          status: true,
+          optionLabel: true,
+          createdAt: true,
+          currency: true,
+          // DX-421: la etiqueta del selector (procedimientos y total). Los
+          // ítems vivos, en el orden del plan (como {{tratamiento}}).
+          items: {
+            where: { deletedAt: null },
+            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+            select: { catalogItemId: true, price: true, discount: true },
+          },
+        },
+      });
+      const catalogIds = [
+        ...new Set(plans.flatMap((p) => p.items.map((i) => i.catalogItemId))),
+      ];
+      const catalog =
+        catalogIds.length === 0
+          ? []
+          : await tx.dentalCatalogItem.findMany({
+              where: { id: { in: catalogIds } },
+              select: { id: true, labelEs: true },
+            });
+      const labels = new Map(catalog.map((c) => [c.id, c.labelEs]));
+      return plans.map(({ items, ...plan }) => ({
+        ...plan,
+        ...summarizePlanOption(
+          items.map((item) => ({
+            label: labels.get(item.catalogItemId) ?? 'Procedimiento',
+            price: Number(item.price),
+            discount: Number(item.discount),
+          })),
+        ),
+      }));
+    });
   }
 
   listCompletedConsents(

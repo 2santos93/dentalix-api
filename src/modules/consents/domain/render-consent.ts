@@ -38,6 +38,40 @@ export function renderConsent(body: string, values: ConsentVariables): string {
 }
 
 /**
+ * DX-421: «Yo, {{paciente}}» (o «Yo {{paciente}}», en cualquier mayúscula)
+ * al hablar en primera persona. Con un responsable que firma por el paciente,
+ * esa apertura pasa a ser suya.
+ */
+const FIRST_PERSON_PATIENT =
+  /\b(yo)(?:[ \t]*,[ \t]*|[ \t]+)\{\{\s*paciente\s*\}\}/gi;
+
+/**
+ * DX-421: como `renderConsent`, pero el documento lo otorga un responsable
+ * (tutor o representante) en nombre del paciente: cada «Yo, {{paciente}}» se
+ * escribe «Yo, <responsable>, en representación de <paciente>». El resto del
+ * texto (y cualquier otro `{{paciente}}`) se pinta igual. El nombre del
+ * responsable no se interpreta como variable: los tramos entre aperturas se
+ * renderizan por separado y la apertura se escribe tal cual. Una plantilla
+ * sin esa apertura sale idéntica a `renderConsent` (la cláusula de
+ * representación del principio sigue diciendo quién firma).
+ */
+export function renderConsentAsRepresentative(
+  body: string,
+  values: ConsentVariables,
+  representativeName: string,
+): string {
+  let out = '';
+  let last = 0;
+  for (const match of body.matchAll(FIRST_PERSON_PATIENT)) {
+    const at = match.index;
+    out += renderConsent(body.slice(last, at), values);
+    out += `${match[1]}, ${representativeName}, en representación de ${values.paciente}`;
+    last = at + match[0].length;
+  }
+  return out + renderConsent(body.slice(last), values);
+}
+
+/**
  * El texto usa la variable `name` (en cualquier forma: `{{ Fecha }}`). Quien
  * renderiza la calcula solo si aparece: una plantilla sin `{{fecha}}` no exige
  * el formato de la sede (G1-B, pre-flight I4).

@@ -1,4 +1,4 @@
-import type { Prisma } from '@prisma/client';
+import type { ClinicRole, Prisma } from '@prisma/client';
 import {
   PatientConsent,
   StoredCountersignature,
@@ -43,6 +43,11 @@ export class InMemoryPatientConsentRepository implements PatientConsentRepositor
    * definir, la misma que trae la firma (nadie la editó entretanto).
    */
   templateVersionAtInsert?: (templateId: string) => number;
+  /**
+   * DX-421: rol de la membresía viva de cada usuario. Sin entrada, un usuario
+   * de `users` es odontólogo y cualquier otro no es miembro (`null`).
+   */
+  readonly roles = new Map<string, ClinicRole | null>();
   private nextId = 1;
 
   constructor(
@@ -83,6 +88,11 @@ export class InMemoryPatientConsentRepository implements PatientConsentRepositor
       patient,
       clinicName: 'Clínica Demo',
       professionalName: this.users[params.professionalUserId] ?? 'Sin nombre',
+      professionalRole: this.roles.has(params.professionalUserId)
+        ? (this.roles.get(params.professionalUserId) ?? null)
+        : this.users[params.professionalUserId]
+          ? 'DENTIST'
+          : null,
       timeZone: this.timeZone,
       location: this.location,
       plan,

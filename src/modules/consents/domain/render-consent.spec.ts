@@ -3,6 +3,7 @@ import {
   findUnknownVariables,
   formatConsentDate,
   renderConsent,
+  renderConsentAsRepresentative,
   withoutTreatmentLabelLines,
   type ConsentVariables,
 } from './render-consent';
@@ -132,5 +133,61 @@ describe('withoutTreatmentLabelLines (DX-060, m-2)', () => {
       'Fecha: {{fecha}}.',
     ].join('\n');
     expect(withoutTreatmentLabelLines(body)).toBe(body);
+  });
+});
+
+describe('renderConsentAsRepresentative (DX-421)', () => {
+  const values = {
+    paciente: 'Sofía Ortiz',
+    documento: 'Cédula V-30111222',
+    profesional: 'Dra. Laura Gómez',
+    clinica: 'Clínica Caracas',
+    fecha: '16 de octubre de 2026',
+    tratamiento: 'Exodoncia (diente 48)',
+  };
+
+  it('«Yo, {{paciente}}» pasa a ir en nombre del responsable y en representación del menor', () => {
+    expect(
+      renderConsentAsRepresentative(
+        'Yo, {{paciente}}, identificado(a) con {{documento}}, autorizo a {{profesional}}, de {{clinica}}, a realizar: {{tratamiento}}.',
+        values,
+        'Claudia Navarro',
+      ),
+    ).toBe(
+      'Yo, Claudia Navarro, en representación de Sofía Ortiz, identificado(a) con Cédula V-30111222, autorizo a Dra. Laura Gómez, de Clínica Caracas, a realizar: Exodoncia (diente 48).',
+    );
+  });
+
+  it('tolera espacios, mayúsculas, sin coma y varias aperturas; el resto de {{paciente}} sigue igual', () => {
+    expect(
+      renderConsentAsRepresentative(
+        'YO {{ Paciente }} ({{documento}}) autorizo. Más adelante, yo,{{paciente}}, declaro. Paciente: {{paciente}}.',
+        values,
+        'Claudia Navarro',
+      ),
+    ).toBe(
+      'YO, Claudia Navarro, en representación de Sofía Ortiz (Cédula V-30111222) autorizo. ' +
+        'Más adelante, yo, Claudia Navarro, en representación de Sofía Ortiz, declaro. Paciente: Sofía Ortiz.',
+    );
+  });
+
+  it('sin apertura en primera persona, el texto sale igual que renderConsent', () => {
+    const body =
+      'El paciente {{paciente}} autoriza a {{profesional}}. Hoyo, {{paciente}}.';
+    expect(renderConsentAsRepresentative(body, values, 'Claudia Navarro')).toBe(
+      renderConsent(body, values),
+    );
+  });
+
+  it('el nombre del responsable nunca se interpreta como variable', () => {
+    expect(
+      renderConsentAsRepresentative(
+        'Yo, {{paciente}}, en {{clinica}}.',
+        values,
+        '{{clinica}}',
+      ),
+    ).toBe(
+      'Yo, {{clinica}}, en representación de Sofía Ortiz, en Clínica Caracas.',
+    );
   });
 });

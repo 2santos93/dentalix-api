@@ -212,7 +212,7 @@ describe('PreviewPatientConsentUseCase', () => {
     expect(result.body).toContain('el tratamiento indicado por el profesional');
   });
 
-  it('DX-060: con un tutor, la vista previa abre con la cláusula de representación', async () => {
+  it('DX-060 + DX-421: con un tutor, la vista previa abre con la cláusula de representación y el «Yo» va en su nombre', async () => {
     const { preview, template } = setup();
     const result = await preview.execute(
       'p1',
@@ -229,7 +229,8 @@ describe('PreviewPatientConsentUseCase', () => {
       'Firma en representación del paciente: Marta Pérez, identificado(a) con V-12.345.678, ' +
         'otorga este consentimiento en nombre de Ana Pérez, como su madre. Lo que este documento ' +
         'dice en primera persona lo declara Marta Pérez en representación de Ana Pérez.\n\n' +
-        'Yo, Ana Pérez (Documento nacional 1020304050), autorizo a Dra. Laura Gómez de ' +
+        'Yo, Marta Pérez, en representación de Ana Pérez (Documento nacional 1020304050), ' +
+        'autorizo a Dra. Laura Gómez de ' +
         'Clínica Demo a realizar: el tratamiento indicado por el profesional en la consulta. ' +
         'Fecha: 16 de octubre de 2026.',
     );
@@ -273,6 +274,65 @@ describe('PreviewPatientConsentUseCase', () => {
     await expect(
       preview.execute('p1', { templateId: inactive.id }, 'dentist-1'),
     ).rejects.toThrow(BadRequestException);
+  });
+});
+
+describe('DX-421 · quién figura como profesional (firma en la clínica)', () => {
+  const notEligible = {
+    response: expect.objectContaining({
+      statusCode: 400,
+      code: 'CONSENT_PROFESSIONAL_NOT_ELIGIBLE',
+      message:
+        'Solo un odontólogo o un administrador activo de la clínica puede figurar como profesional del consentimiento.',
+    }) as unknown,
+  };
+
+  it('odontólogo y ADMIN: vista previa y firma', async () => {
+    const { preview, sign, template, consents } = setup();
+    consents.users['admin-1'] = 'Dr. Pedro Rojas';
+    consents.roles.set('admin-1', 'ADMIN');
+    for (const who of ['dentist-1', 'admin-1']) {
+      await expect(
+        preview.execute('p1', { templateId: template.id }, who),
+      ).resolves.toMatchObject({ templateId: template.id });
+      await expect(
+        sign.execute('p1', signInput(template.id), {
+          ...META,
+          recordedById: who,
+        }),
+      ).resolves.toMatchObject({ recordedById: who });
+    }
+    expect(consents.rows).toHaveLength(2);
+  });
+
+  it('asistente, recepción o sin membresía viva: 400 con código, en la vista previa y en la firma; nada se guarda', async () => {
+    const { preview, sign, template, consents } = setup();
+    consents.users['assistant-1'] = 'Ana Ruiz';
+    consents.roles.set('assistant-1', 'ASSISTANT');
+    consents.users['reception-1'] = 'Rosa Díaz';
+    consents.roles.set('reception-1', 'RECEPTION');
+    consents.users['gone-1'] = 'Dr. Ido';
+    consents.roles.set('gone-1', null);
+    for (const who of ['assistant-1', 'reception-1', 'gone-1']) {
+      const previewed = preview.execute('p1', { templateId: template.id }, who);
+      await expect(previewed).rejects.toBeInstanceOf(BadRequestException);
+      await expect(previewed).rejects.toMatchObject(notEligible);
+      await expect(
+        sign.execute('p1', signInput(template.id), {
+          ...META,
+          recordedById: who,
+        }),
+      ).rejects.toMatchObject(notEligible);
+    }
+    expect(consents.rows).toHaveLength(0);
+  });
+
+  it('el paciente ajeno sigue siendo 404 antes que el rol', async () => {
+    const { preview, template, consents } = setup();
+    consents.roles.set('assistant-1', 'ASSISTANT');
+    await expect(
+      preview.execute('p2', { templateId: template.id }, 'assistant-1'),
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 });
 
