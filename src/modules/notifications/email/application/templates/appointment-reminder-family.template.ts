@@ -17,7 +17,8 @@ import { type EmailBlock, renderLayout } from './layout';
 /**
  * DX-563: UN recordatorio al responsable con las citas del bloque familiar.
  * De cada persona, solo su nombre, la hora y el profesional (y sus enlaces
- * propios): nunca las indicaciones del tipo de cita, que dirían qué se hace.
+ * propios): nunca las indicaciones del tipo de cita, que dirían qué se hace;
+ * la cita que las tiene no llega aquí, sale en su recordatorio individual.
  * Los textos salen del catálogo del recordatorio (DX-497).
  */
 export function appointmentReminderFamily(

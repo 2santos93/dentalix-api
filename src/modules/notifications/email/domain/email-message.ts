@@ -241,8 +241,9 @@ export interface AppointmentReminderEmailVars {
   preVisitInstructions?: string | null;
   /**
    * DX-563: las citas del bloque familiar que van al mismo responsable (dos o
-   * más, del mismo día y sede, por hora). Con ellas el email es el del grupo:
-   * los datos de una sola cita (hora, profesional y enlaces) no se usan.
+   * más, del mismo día y sede, por hora; ninguna con indicaciones previas,
+   * que salen aparte). Con ellas el email es el del grupo: los datos de una
+   * sola cita (hora, profesional y enlaces) no se usan.
    */
   family?: FamilyReminderMember[];
 }

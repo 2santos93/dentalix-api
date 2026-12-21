@@ -114,6 +114,11 @@ function decide(
   });
 }
 
+/** DX-564: las indicaciones previas que le llegarían a este paciente. */
+function instructionsOf(ctx: ReminderSendContext) {
+  return resolveLocalizedText(ctx.preVisitInstructions, ctx.preferredLanguage);
+}
+
 /** DX-563: una cita del bloque familiar con quién recibe su recordatorio. */
 interface FamilyAppointment extends FamilyNotice {
   ctx: ReminderSendContext;
@@ -249,7 +254,8 @@ export class SendAppointmentReminder {
     // nunca su dominio personalizado (SEC-033). null = sale sin enlace.
     const linkBase = await this.links.forTenant(tenantId);
     // DX-563: las citas del bloque familiar que van al mismo responsable
-    // salen en un solo email, con el primero que le toca a cualquiera.
+    // salen en un solo email, con el primero que le toca a cualquiera (las que
+    // llevan indicaciones previas, no: salen solas, por el camino de abajo).
     const family = await this.familyGroup(
       ctx,
       recipient,
@@ -286,10 +292,7 @@ export class SendAppointmentReminder {
     // clínica, y el registro de envíos lo dice («sin traducción: ca → es»).
     // La fecha y la hora siguen el locale y la zona de la sede (DX-315).
     const { language, fallbackFrom } = this.languageOf(ctx);
-    const instructions = resolveLocalizedText(
-      ctx.preVisitInstructions,
-      ctx.preferredLanguage,
-    );
+    const instructions = instructionsOf(ctx);
     const outboundId =
       claim.outboundMessageId ??
       (
@@ -374,6 +377,10 @@ export class SendAppointmentReminder {
    * DX-563: las citas del bloque familiar que salen en el mismo email que la
    * de `ctx` (que va primera), o ninguna si sale sola: solo las del mismo día
    * que, por su cuenta, también se enviarían ahora al mismo responsable.
+   *
+   * Una cita con indicaciones previas (DX-564, p. ej. ayuno) nunca se agrupa,
+   * sea la propia o una hermana: el email del grupo no las lleva (dirían qué
+   * se hace) y el paciente las perdería.
    */
   private async familyGroup(
     ctx: ReminderSendContext,
@@ -391,20 +398,28 @@ export class SendAppointmentReminder {
     );
     const day = (c: ReminderSendContext) =>
       civilDateIn(c.appointment.start, ctx.locationTimeZone);
-    const group = familyNoticeGroup(
-      familyAppointment(ctx, recipient),
-      siblings
-        .map((s) => familyAppointment(s, recipientOf(s, now)))
-        .filter(
-          (s) =>
-            day(s.ctx) === day(ctx) &&
-            decide(s.ctx, s.recipient, s.ctx.appointment.start, leadHours, now)
-              .action === 'SEND',
-        ),
-    );
+    const group = instructionsOf(ctx)
+      ? []
+      : familyNoticeGroup(
+          familyAppointment(ctx, recipient),
+          siblings
+            .filter((s) => !instructionsOf(s))
+            .map((s) => familyAppointment(s, recipientOf(s, now)))
+            .filter(
+              (s) =>
+                day(s.ctx) === day(ctx) &&
+                decide(
+                  s.ctx,
+                  s.recipient,
+                  s.ctx.appointment.start,
+                  leadHours,
+                  now,
+                ).action === 'SEND',
+            ),
+        );
     // Un intento caído a mitad pudo asociar a este mensaje una cita que ya no
-    // va en él (se canceló, cambió de email): la suelta para que su propio
-    // trabajo decida, en vez de darla por enviada.
+    // va en él (se canceló, cambió de email, ahora lleva indicaciones): la
+    // suelta para que su propio trabajo decida, en vez de darla por enviada.
     if (claim.outboundMessageId) {
       await this.repo.releaseFamilyOutbound(claim.outboundMessageId, [
         ctx.appointment.id,

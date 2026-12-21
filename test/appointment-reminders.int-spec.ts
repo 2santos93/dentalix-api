@@ -2070,6 +2070,100 @@ describe('DX-026 · recordatorios automáticos por email (int)', () => {
       expect((await records(child))[0]?.status ?? 'SKIPPED').toBe('SKIPPED');
     });
 
+    /** DX-564: la cita pasa a un tipo con esas indicaciones previas. */
+    async function requireFasting(id: string): Promise<void> {
+      const type = await owner.appointmentType.create({
+        data: {
+          tenantId: sede.tenantId,
+          name: `Tipo ${randomUUID()}`,
+          durationMinutes: 30,
+          color: '#0E7490',
+          preVisitInstructions: { es: 'Ven en ayunas.' },
+        },
+      });
+      await owner.appointment.update({
+        where: { id },
+        data: { appointmentTypeId: type.id },
+      });
+    }
+
+    /** Leo solo y con su texto; Ana y Marta juntas y sin él. */
+    function expectLeoApart(): void {
+      expect(mailer.sent.map((m) => m.to)).toEqual([
+        'ana@example.com',
+        'ana@example.com',
+      ]);
+      const alone = mailer.sent.find((m) => m.text.includes('Leo'));
+      const joint = mailer.sent.find((m) => m !== alone);
+      expect(alone?.text).toContain('Antes de tu cita:\nVen en ayunas.');
+      expect(alone?.text).not.toContain('Marta');
+      expect(joint?.text).toMatch(/Ana.*Gómez/);
+      expect(joint?.text).toMatch(/Marta.*Gómez/);
+      expect(joint?.text).not.toContain('ayunas');
+    }
+
+    it('la cita con indicaciones previas sale sola con su texto; las otras dos, juntas', async () => {
+      const ids = await family([MINOR, MINOR]);
+      await requireFasting(ids[1]);
+      await sweep();
+      // Si dos trabajos chocan, el que perdió se reintenta.
+      for (let i = 0; i < 3; i++) await releaseDue(sede.tenantId);
+      await delivered(() => mailer.sent.length === 2, 'salen 2 emails');
+
+      expect(await reminderEmails(sede.tenantId)).toBe(2);
+      expectLeoApart();
+      const [[ana], [leo], [marta]] = await Promise.all(ids.map(records));
+      expect([ana, leo, marta].map((r) => r.status)).toEqual([
+        'SENT',
+        'SENT',
+        'SENT',
+      ]);
+      expect(marta.outboundMessageId).toBe(ana.outboundMessageId);
+      expect(leo.outboundMessageId).not.toBe(ana.outboundMessageId);
+    });
+
+    it('al retomar un intento caído, la que ahora tiene indicaciones suelta el mensaje y se envía aparte', async () => {
+      const ids = await family([MINOR, MINOR]);
+      const send = async (id: string) => {
+        const { start } = await owner.appointment.findUniqueOrThrow({
+          where: { id },
+        });
+        await a.get(TenantContextService).run(sede.tenantId, () =>
+          a.get(SendAppointmentReminder).handle({
+            appointmentId: id,
+            leadHours: 2,
+            start: start.toISOString(),
+          }),
+        );
+      };
+      const spy = jest
+        .spyOn(a.get(EmailOutbox), 'enqueue')
+        .mockRejectedValueOnce(new Error('caído'));
+      try {
+        await expect(send(ids[0])).rejects.toThrow('caído');
+      } finally {
+        spy.mockRestore();
+      }
+      expect(await statuses(ids)).toEqual([
+        [['SENDING', true]],
+        [['SENDING', true]],
+        [['SENDING', true]],
+      ]);
+      await requireFasting(ids[1]);
+      await send(ids[0]);
+      expect(await statuses(ids)).toEqual([
+        [['SENT', true]],
+        [['SENDING', false]],
+        [['SENT', true]],
+      ]);
+      await send(ids[1]);
+      await send(ids[2]);
+      await delivered(() => mailer.sent.length === 2, 'salen 2 emails');
+      expect(await reminderEmails(sede.tenantId)).toBe(2);
+      expectLeoApart();
+      expect((await records(ids[1]))[0].status).toBe('SENT');
+    });
+
     it('un hijo mayor de edad con email recibe el suyo, aparte', async () => {
       await family([
         { birthDate: new Date('2000-01-10'), email: 'leo@example.com' },
