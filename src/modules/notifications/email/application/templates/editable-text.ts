@@ -102,6 +102,13 @@ export function emailMessageKey<T extends EditableEmailTemplate>(
       (vars as EmailVarsByTemplate['online-booking-received']).state
     ];
   }
+  // DX-563: el recordatorio único de las citas del grupo familiar.
+  if (
+    name === 'appointment-reminder' &&
+    (vars as EmailVarsByTemplate[typeof name]).family?.length
+  ) {
+    return 'appointment-reminder-family';
+  }
   const key = name as MessageKey;
   if (!toGuardian(template, vars)) return key;
   return MESSAGE_CATALOG[key].guardianVariant ?? key;
@@ -131,11 +138,11 @@ export interface CustomEmailText {
 }
 
 /**
- * DX-565-ter: una lista de varias líneas del envío (las fechas de una serie):
- * la variable y sus líneas ya escritas.
+ * DX-565-ter: una lista de varias líneas del envío (las fechas de una serie
+ * o, en DX-563, las citas del grupo familiar): la variable y sus líneas ya escritas.
  */
 export interface EmailTextList {
-  variable: 'fechas';
+  variable: 'fechas' | 'citas';
   lines: readonly string[];
 }
 

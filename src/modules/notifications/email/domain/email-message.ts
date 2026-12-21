@@ -239,6 +239,23 @@ export interface AppointmentReminderEmailVars {
    * clínica con saltos de línea. null/ausente = no hay: el bloque no sale.
    */
   preVisitInstructions?: string | null;
+  /**
+   * DX-563: las citas del bloque familiar que van al mismo responsable (dos o
+   * más, del mismo día y sede, por hora). Con ellas el email es el del grupo:
+   * los datos de una sola cita (hora, profesional y enlaces) no se usan.
+   */
+  family?: FamilyReminderMember[];
+}
+
+/** DX-563: una persona del recordatorio del grupo: nada clínico. */
+export interface FamilyReminderMember {
+  /** Nombre de pila. */
+  firstName: string;
+  startsAtLabel: string;
+  providerName: string | null;
+  confirmUrl: string | null;
+  unsubscribeUrl: string | null;
+  anamnesisUrl?: string | null;
 }
 
 /** DX-291: el bloque de la política de cancelación del recordatorio. */

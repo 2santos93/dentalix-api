@@ -294,6 +294,7 @@ export class PrismaReminderRepository implements ReminderRepository {
           status: true,
           deletedAt: true,
           locationId: true,
+          familyBlockId: true,
           patient: {
             select: {
               ...CONTACT_SELECT,
@@ -378,8 +379,93 @@ export class PrismaReminderRepository implements ReminderRepository {
         preVisitInstructions: localizedTextMapFromJson(
           appointment.appointmentType?.preVisitInstructions,
         ),
+        familyBlockId: appointment.familyBlockId,
       };
     });
+  }
+
+  async loadFamilySiblings(
+    appointmentId: string,
+    familyBlockId: string,
+    leadHours: number,
+    outboundMessageId: string | null,
+  ): Promise<ReminderSendContext[]> {
+    const ids = await this.prisma.runWithTenant(
+      (tx) => tx.$queryRaw<{ id: string }[]>`
+        SELECT a."id"
+          FROM "appointments" a
+          JOIN "appointments" own
+            ON own."tenantId" = a."tenantId"
+           AND own."id" = ${appointmentId}::uuid
+           AND own."locationId" = a."locationId"
+          LEFT JOIN "appointment_reminders" r
+            ON r."tenantId" = a."tenantId"
+           AND r."appointmentId" = a."id"
+           AND r."leadHours" = ${leadHours}
+           AND r."appointmentStart" = a."start"
+         WHERE a."tenantId" = current_setting('app.current_tenant', true)::uuid
+           AND a."familyBlockId" = ${familyBlockId}::uuid
+           AND a."id" <> own."id"
+           AND a."deletedAt" IS NULL
+           AND ${
+             outboundMessageId
+               ? Prisma.sql`r."status" = 'SENDING'
+                 AND r."outboundMessageId" = ${outboundMessageId}::uuid`
+               : Prisma.sql`(r."id" IS NULL OR (r."status" = 'SENDING'
+                 AND r."outboundMessageId" IS NULL))`
+           }
+         ORDER BY a."start", a."id"`,
+    );
+    const contexts: ReminderSendContext[] = [];
+    for (const { id } of ids) {
+      const context = await this.loadSendContext(id);
+      if (context) contexts.push(context);
+    }
+    return contexts;
+  }
+
+  async releaseFamilyOutbound(
+    outboundMessageId: string,
+    keepAppointmentIds: readonly string[],
+  ): Promise<void> {
+    await this.prisma.runWithTenant((tx) =>
+      tx.appointmentReminder.updateMany({
+        where: {
+          outboundMessageId,
+          status: 'SENDING',
+          appointmentId: { notIn: [...keepAppointmentIds] },
+        },
+        data: { outboundMessageId: null },
+      }),
+    );
+  }
+
+  async attachFamilyOutbound(
+    appointments: readonly { id: string; start: Date }[],
+    leadHours: number,
+    outboundMessageId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<void> {
+    // Siempre en el mismo orden: dos trabajos del bloque a la vez se esperan
+    // en la primera fila en vez de bloquearse entre sí, y el segundo falla
+    // aquí (su mensaje se deshace) y al reintentar lo encuentra enviado.
+    const ordered = [...appointments].sort((a, b) => (a.id < b.id ? -1 : 1));
+    for (const { id, start } of ordered) {
+      const n = await tx.$executeRaw`
+        INSERT INTO "appointment_reminders"
+          ("id", "tenantId", "appointmentId", "leadHours", "appointmentStart",
+           "status", "outboundMessageId", "updatedAt")
+        VALUES
+          (gen_random_uuid(), current_setting('app.current_tenant', true)::uuid,
+           ${id}::uuid, ${leadHours}, ${utc(start)},
+           'SENDING', ${outboundMessageId}::uuid, CURRENT_TIMESTAMP)
+        ON CONFLICT ("tenantId", "appointmentId", "leadHours", "appointmentStart")
+        DO UPDATE SET "outboundMessageId" = EXCLUDED."outboundMessageId",
+                      "updatedAt" = CURRENT_TIMESTAMP
+         WHERE "appointment_reminders"."status" = 'SENDING'
+           AND "appointment_reminders"."outboundMessageId" IS NULL`;
+      if (n !== 1) throw new Error('ReminderOutboundNotAttachable');
+    }
   }
 
   async recordPolicyVersion(
@@ -525,6 +611,14 @@ export class PrismaReminderRepository implements ReminderRepository {
             : { status: 'FAILED', failureReason: errorCode }),
         },
       });
+      // DX-563: los demás del bloque familiar sueltan el mensaje fallido y su
+      // propio trabajo los manda (juntos otra vez si aún son varios).
+      if (outboundId && !queued) {
+        await tx.appointmentReminder.updateMany({
+          where: { outboundMessageId: outboundId, status: 'SENDING' },
+          data: { outboundMessageId: null },
+        });
+      }
       if (outboundId) {
         await tx.outboundMessage.updateMany({
           where: {

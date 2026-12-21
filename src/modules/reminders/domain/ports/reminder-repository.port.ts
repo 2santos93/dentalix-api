@@ -78,6 +78,8 @@ export interface ReminderSendContext {
    * (`{}` = sin tipo o sin indicaciones). Las vigentes al enviarse.
    */
   preVisitInstructions: Readonly<Record<string, string>>;
+  /** DX-563: bloque familiar de la cita (null o ausente = ninguno). */
+  familyBlockId?: string | null;
 }
 
 export interface ReminderClaim {
@@ -139,6 +141,37 @@ export interface ReminderRepository {
     leadHours: number,
     start: Date,
   ): Promise<ReminderClaim>;
+  /**
+   * DX-563: las OTRAS citas del bloque familiar de `appointmentId` (misma
+   * sede) cuyo recordatorio de esa antelación está por salir: sin registro o
+   * reclamado sin mensaje. Con `outboundMessageId` (un intento caído a
+   * mitad), solo las ya asociadas a ese mensaje y sin terminar.
+   */
+  loadFamilySiblings(
+    appointmentId: string,
+    familyBlockId: string,
+    leadHours: number,
+    outboundMessageId: string | null,
+  ): Promise<ReminderSendContext[]>;
+  /**
+   * DX-563: reclama los recordatorios de `appointments` y los asocia al mismo
+   * mensaje. Si alguno ya terminó o tiene otro mensaje, falla y no asocia
+   * ninguno.
+   */
+  attachFamilyOutbound(
+    appointments: readonly { id: string; start: Date }[],
+    leadHours: number,
+    outboundMessageId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<void>;
+  /**
+   * DX-563: suelta de un mensaje sin encolar los recordatorios sin terminar
+   * de las citas que no están en `keep`.
+   */
+  releaseFamilyOutbound(
+    outboundMessageId: string,
+    keepAppointmentIds: readonly string[],
+  ): Promise<void>;
   /** tx explícita permite crear y asociar el outbound en un único commit. */
   attachOutbound(
     reminderId: string,

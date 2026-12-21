@@ -1,3 +1,4 @@
+import { endSentence } from '../../../../../../shared/format/end-sentence';
 import type { EmailLocale } from '../../../domain/email-message';
 
 /**
@@ -54,6 +55,22 @@ export interface AppointmentReminderTexts {
   buttonFallback: string;
   footerClinic: (clinic: string, product: string) => string;
   footerPlatform: (product: string) => string;
+  /** DX-563: el recordatorio único de las citas del grupo familiar. */
+  familySubject: (clinic: string) => string;
+  familyIntro: (clinic: string) => string;
+  familyDate: (day: string) => string;
+  familyListLead: string;
+  familyLine: (
+    name: string,
+    time: string,
+    providerName: string | null,
+  ) => string;
+  familyNoteWithLinks: string;
+  familyConfirmLead: string;
+  familyConfirmLabel: (name: string) => string;
+  familyAnamnesisLead: string;
+  familyAnamnesisLabel: (name: string) => string;
+  familyUnsubscribeLabel: (name: string) => string;
 }
 
 export const APPOINTMENT_REMINDER_CATALOG: Readonly<
@@ -98,6 +115,22 @@ export const APPOINTMENT_REMINDER_CATALOG: Readonly<
     footerClinic: (clinic, product) =>
       `Enviado por ${clinic} a través de ${product}.`,
     footerPlatform: (product) => `Enviado por ${product}.`,
+    familySubject: (clinic) =>
+      `Recordatorio de las citas de tu grupo familiar en ${clinic}`,
+    familyIntro: (clinic) =>
+      endSentence(`Te recordamos las citas de tu grupo familiar en ${clinic}`),
+    familyDate: (day) => `Fecha: ${day}`,
+    familyListLead: 'Citas (hora de la sede):',
+    familyLine: (name, time, provider) =>
+      `${name}: ${time}${provider ? ` con ${provider}` : ''}`,
+    familyNoteWithLinks:
+      'Usa el enlace de cada cita para confirmarla o avisarnos si esa persona no puede asistir.',
+    familyConfirmLead: 'Confirmar o cancelar:',
+    familyConfirmLabel: (name) => `Cita de ${name}`,
+    familyAnamnesisLead: 'Cuestionario de salud, antes de la cita:',
+    familyAnamnesisLabel: (name) => `Cuestionario de ${name}`,
+    familyUnsubscribeLabel: (name) =>
+      `Dejar de recibir los recordatorios de ${name}`,
   },
   en: {
     htmlLang: 'en',
@@ -139,5 +172,22 @@ export const APPOINTMENT_REMINDER_CATALOG: Readonly<
       'If the button does not work, copy this link into your browser:',
     footerClinic: (clinic, product) => `Sent by ${clinic} via ${product}.`,
     footerPlatform: (product) => `Sent by ${product}.`,
+    familySubject: (clinic) =>
+      `Reminder: your family group’s appointments at ${clinic}`,
+    familyIntro: (clinic) =>
+      endSentence(
+        `This is a reminder of your family group’s appointments at ${clinic}`,
+      ),
+    familyDate: (day) => `Date: ${day}`,
+    familyListLead: 'Appointments (local time at the clinic):',
+    familyLine: (name, time, provider) =>
+      `${name}: ${time}${provider ? ` with ${provider}` : ''}`,
+    familyNoteWithLinks:
+      'Use the link for each appointment to confirm it or to let us know if that person cannot make it.',
+    familyConfirmLead: 'Confirm or cancel:',
+    familyConfirmLabel: (name) => `${name}’s appointment`,
+    familyAnamnesisLead: 'Health questionnaire, before the appointment:',
+    familyAnamnesisLabel: (name) => `${name}’s questionnaire`,
+    familyUnsubscribeLabel: (name) => `Stop receiving ${name}’s reminders`,
   },
 };

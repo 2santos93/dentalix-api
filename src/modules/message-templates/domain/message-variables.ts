@@ -20,6 +20,7 @@ export const MESSAGE_VARIABLES = [
   'responsable',
   'documento',
   'fechas',
+  'citas',
 ] as const;
 export type MessageVariable = (typeof MESSAGE_VARIABLES)[number];
 
@@ -60,6 +61,15 @@ const SAMPLE_DATES_LIST = [
  * larga con su hora) y sus saltos.
  */
 const MAX_SERIES_DATES_LENGTH = 26 * (4 + 60) + 25;
+
+/** DX-563: el ejemplo de `{citas}`: una línea por persona. */
+const SAMPLE_FAMILY_LIST = [
+  'Ana: 9:30 a. m. con Dra. Laura Gómez',
+  'Luis: 10:00 a. m. con Dra. Laura Gómez',
+].join('\n');
+
+/** DX-563: seis líneas (nombre, hora y profesional) y sus saltos. */
+const MAX_FAMILY_LIST_LENGTH = 6 * (60 + 2 + 12 + 6 + 120) + 5;
 
 export const MESSAGE_VARIABLE_INFO: Readonly<
   Record<MessageVariable, MessageVariableInfo>
@@ -137,6 +147,14 @@ export const MESSAGE_VARIABLE_INFO: Readonly<
       'La lista de fechas y horas de la serie, numerada y una por línea. Va sola en su línea; la línea de encima sale como rótulo, en negrita.',
     sample: SAMPLE_DATES_LIST,
     maxLength: MAX_SERIES_DATES_LENGTH,
+    block: true,
+  },
+  // DX-563: solo nombre, hora y profesional de cada persona (de 2 a 6).
+  citas: {
+    description:
+      'La lista de citas del grupo familiar: nombre, hora y profesional, una por línea. Va sola en su línea; la línea de encima sale como rótulo, en negrita.',
+    sample: SAMPLE_FAMILY_LIST,
+    maxLength: MAX_FAMILY_LIST_LENGTH,
     block: true,
   },
 };

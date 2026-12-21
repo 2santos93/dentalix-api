@@ -11,6 +11,7 @@ import {
   APPOINTMENT_REMINDER_CATALOG,
   type AppointmentReminderTexts,
 } from './catalog/appointment-reminder.catalog';
+import { appointmentReminderFamily } from './appointment-reminder-family.template';
 import { type EmailBlock, renderLayout } from './layout';
 import type { MessageText } from '../../../../message-templates/domain/message-catalog';
 import type { MessageValues } from '../../../../message-templates/domain/message-variables';
@@ -77,6 +78,19 @@ export function appointmentReminder(
   override?: MessageText | null,
 ): RenderedEmail {
   const t = APPOINTMENT_REMINDER_CATALOG[locale];
+  // DX-563: las citas del grupo familiar, en un solo mensaje.
+  if (vars.family?.length) {
+    return appointmentReminderFamily(
+      vars,
+      vars.family,
+      vars.cancellationPolicy
+        ? cancellationPolicyText(vars.cancellationPolicy, t)
+        : null,
+      brand,
+      locale,
+      override,
+    );
+  }
   const clinic = brand?.clinicName ?? PRODUCT_NAME;
   const where = vars.locationAddress
     ? `${vars.locationName} (${vars.locationAddress})`

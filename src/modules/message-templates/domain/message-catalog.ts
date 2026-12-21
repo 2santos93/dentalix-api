@@ -26,6 +26,8 @@ import type { MessageVariable } from './message-variables';
 export const MESSAGE_KEYS = [
   'appointment-reminder',
   'appointment-reminder-guardian',
+  // DX-563: las citas del grupo familiar en un solo recordatorio.
+  'appointment-reminder-family',
   'appointment-confirmation',
   // DX-565-quater: la confirmación por WhatsApp que va al responsable.
   'appointment-confirmation-guardian',
@@ -158,7 +160,8 @@ export interface MessageSpec {
   group: MessageGroup;
   /**
    * DX-565-ter: la plantilla de email con la que sale cuando no se llama
-   * como la clave (los tres estados de la reserva online). Sin el campo, la
+   * como la clave (los tres estados de la reserva online y, en DX-563, el
+   * recordatorio del grupo familiar). Sin el campo, la
    * de la clave o, en una variante, la de su mensaje.
    */
   emailTemplate?: string;
@@ -314,6 +317,51 @@ export const MESSAGE_CATALOG: Readonly<Record<MessageKey, MessageSpec>> = {
               'Date and time: {fecha}[ a las {hora}] (local time at the clinic)\n\n' +
               'Location: {sede}[ ({direccion})]\n\n' +
               '[Provider: {profesional}]',
+          },
+        },
+      },
+    },
+  },
+  'appointment-reminder-family': {
+    key: 'appointment-reminder-family',
+    title: 'Recordatorio de citas del grupo familiar',
+    description:
+      'El email único antes de las citas agendadas juntas, que recibe quien es responsable del grupo, con la lista de citas ({citas}). Los enlaces para confirmar cada una, la política de cancelación, el cuestionario de salud y la baja se añaden solos.',
+    noun: 'el recordatorio del grupo familiar',
+    guardianUsesDefault: false,
+    audience: 'PATIENT',
+    group: 'APPOINTMENTS',
+    emailTemplate: 'appointment-reminder',
+    channels: {
+      EMAIL: {
+        variables: [
+          'clinica',
+          'sede',
+          'direccion',
+          'fecha',
+          'cantidad',
+          'citas',
+        ],
+        required: ['citas'],
+        variableDescriptions: { cantidad: 'Cuántas citas lleva el mensaje.' },
+        endSentence: true,
+        defaults: {
+          es: {
+            subject:
+              'Recordatorio de las citas de tu grupo familiar en {clinica}',
+            body:
+              'Te recordamos las citas de tu grupo familiar en {clinica}.\n\n' +
+              'Fecha: {fecha}\n\n' +
+              'Sede: {sede}[ ({direccion})]\n\n' +
+              'Citas (hora de la sede):\n{citas}',
+          },
+          en: {
+            subject: 'Reminder: your family group’s appointments at {clinica}',
+            body:
+              'This is a reminder of your family group’s appointments at {clinica}.\n\n' +
+              'Date: {fecha}\n\n' +
+              'Location: {sede}[ ({direccion})]\n\n' +
+              'Appointments (local time at the clinic):\n{citas}',
           },
         },
       },

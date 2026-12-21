@@ -34,6 +34,8 @@ export interface NoticeResponsible {
    * edad del paciente hace que, al cumplirla, sus envíos se revisen.
    */
   createdAt: Date;
+  /** DX-563: la ficha del responsable cuando es otro paciente (null = contacto). */
+  patientId?: string | null;
 }
 
 /**

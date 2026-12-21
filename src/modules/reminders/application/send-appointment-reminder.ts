@@ -9,10 +9,18 @@ import { describeJobError } from '../../jobs/domain/backoff';
 import type { JobContext, JobPayload } from '../../jobs/domain/job';
 import {
   REMINDER_REPOSITORY,
+  type ReminderClaim,
   type ReminderRepository,
   type ReminderSendContext,
 } from '../domain/ports/reminder-repository.port';
-import { decideReminder } from '../domain/reminder-window';
+import {
+  decideReminder,
+  type ReminderDecision,
+} from '../domain/reminder-window';
+import {
+  familyNoticeGroup,
+  type FamilyNotice,
+} from '../domain/family-notice-group';
 import { startsAtLabel } from '../domain/starts-at-label';
 import { MAX_LEAD_HOURS, MIN_LEAD_HOURS } from '../domain/reminder-lead-hours';
 import {
@@ -26,13 +34,17 @@ import {
 } from '../../medical-history-submissions/application/anamnesis-reminder-links';
 import { ReminderClock } from './reminder-clock';
 import { OPT_OUT_PATH, ReminderOptOutLinks } from './reminder-opt-out-links';
-import { noticeRecipient } from '../../patients/domain/communication/notice-recipient';
+import {
+  noticeRecipient,
+  type NoticeRecipient,
+} from '../../patients/domain/communication/notice-recipient';
 import { civilDateIn } from '../../../shared/time/civil-day';
 import { reminderPolicyVars } from '../../cancellation-policies/domain/reminder-policy-vars';
 import { resolveCatalogLanguage } from '../../../shared/i18n/patient-language';
 import {
   DEFAULT_EMAIL_LOCALE,
   EMAIL_LOCALES,
+  type FamilyReminderMember,
 } from '../../notifications/email/domain/email-message';
 
 const TEMPLATE = 'appointment-reminder';
@@ -65,6 +77,60 @@ function parsePayload(payload: JobPayload): ParsedPayload {
 /** DX-272: el worker perdió la reserva del trabajo (o se apaga). */
 function assertLeaseHeld(signal?: AbortSignal): void {
   if (signal?.aborted) throw new Error('Intento abortado');
+}
+
+/**
+ * DX-203: un menor (por la mayoría de edad de la clínica y el día civil de la
+ * sede de la cita) o un paciente sin email lo recibe en el email de su
+ * responsable que recibe avisos. El canal y la baja siguen siendo los del
+ * PACIENTE.
+ */
+function recipientOf(ctx: ReminderSendContext, now: Date): NoticeRecipient {
+  return noticeRecipient({
+    patient: { ...ctx.recipient, email: ctx.contact.email },
+    responsibles: ctx.responsibles,
+    majorityAge: ctx.majorityAge,
+    today: civilDateIn(now, ctx.locationTimeZone),
+    timeZone: ctx.locationTimeZone,
+    majorityReview: ctx.majorityReview,
+    automatic: true,
+  });
+}
+
+function decide(
+  ctx: ReminderSendContext,
+  recipient: NoticeRecipient,
+  expectedStart: Date,
+  leadHours: number,
+  now: Date,
+): ReminderDecision {
+  return decideReminder({
+    appointment: ctx.appointment,
+    expectedStart,
+    leadHours,
+    settings: ctx.settings,
+    contact: { ...ctx.contact, email: recipient.email },
+    now,
+  });
+}
+
+/** DX-563: una cita del bloque familiar con quién recibe su recordatorio. */
+interface FamilyAppointment extends FamilyNotice {
+  ctx: ReminderSendContext;
+}
+
+function familyAppointment(
+  ctx: ReminderSendContext,
+  recipient: NoticeRecipient,
+): FamilyAppointment {
+  return {
+    ctx,
+    patientId: ctx.patientId,
+    recipient,
+    responsiblePatientId:
+      ctx.responsibles.find((r) => r.id === recipient.responsiblePartyId)
+        ?.patientId ?? null,
+  };
 }
 
 /**
@@ -136,27 +202,8 @@ export class SendAppointmentReminder {
       return;
     }
     const now = this.clock.now();
-    // DX-203: un menor (por la mayoría de edad de la clínica y el día civil de
-    // la sede de la cita) o un paciente sin email lo recibe en el email de su
-    // responsable que recibe avisos. El canal y la baja siguen siendo los del
-    // PACIENTE.
-    const recipient = noticeRecipient({
-      patient: { ...ctx.recipient, email: ctx.contact.email },
-      responsibles: ctx.responsibles,
-      majorityAge: ctx.majorityAge,
-      today: civilDateIn(now, ctx.locationTimeZone),
-      timeZone: ctx.locationTimeZone,
-      majorityReview: ctx.majorityReview,
-      automatic: true,
-    });
-    const decision = decideReminder({
-      appointment: ctx.appointment,
-      expectedStart: start,
-      leadHours,
-      settings: ctx.settings,
-      contact: { ...ctx.contact, email: recipient.email },
-      now,
-    });
+    const recipient = recipientOf(ctx, now);
+    const decision = decide(ctx, recipient, start, leadHours, now);
     if (decision.action === 'SKIP') {
       const recorded = await this.repo.recordSkipped(
         appointmentId,
@@ -201,6 +248,25 @@ export class SendAppointmentReminder {
     // Sin petición: el host de PLATAFORMA de la clínica (`<sub>.<base>`),
     // nunca su dominio personalizado (SEC-033). null = sale sin enlace.
     const linkBase = await this.links.forTenant(tenantId);
+    // DX-563: las citas del bloque familiar que van al mismo responsable
+    // salen en un solo email, con el primero que le toca a cualquiera.
+    const family = await this.familyGroup(
+      ctx,
+      recipient,
+      claim,
+      leadHours,
+      now,
+    );
+    if (family.length > 0) {
+      await this.sendFamily(family, claim, {
+        tenantId,
+        linkBase,
+        leadHours,
+        now,
+        signal,
+      });
+      return;
+    }
     assertLeaseHeld(signal);
     const link = await this.createLink.execute({
       appointmentId,
@@ -219,19 +285,7 @@ export class SendAppointmentReminder {
     // DX-497: el idioma del paciente si hay catálogo para él; si no, el de la
     // clínica, y el registro de envíos lo dice («sin traducción: ca → es»).
     // La fecha y la hora siguen el locale y la zona de la sede (DX-315).
-    const { language, fallbackFrom } = resolveCatalogLanguage(
-      ctx.preferredLanguage,
-      EMAIL_LOCALES,
-      DEFAULT_EMAIL_LOCALE,
-    );
-    if (fallbackFrom) {
-      this.logger.log({
-        event: 'reminders.language_fallback',
-        appointmentId,
-        requested: fallbackFrom,
-        language,
-      });
-    }
+    const { language, fallbackFrom } = this.languageOf(ctx);
     const instructions = resolveLocalizedText(
       ctx.preVisitInstructions,
       ctx.preferredLanguage,
@@ -310,16 +364,207 @@ export class SendAppointmentReminder {
         // DX-290: solo cuando lo lleva (el resto de emails, sin la clave).
         ...(anamnesis.url ? { anamnesisUrl: anamnesis.url } : {}),
         ...(anamnesis.pending ? { anamnesisPending: true } : {}),
-        cancellationPolicy: reminderPolicyVars(
-          ctx.cancellationPolicy,
-          ctx.locationFormat,
-          ctx.cancellationPolicy?.suggestedFee
-            ? await this.currencyTexts?.forTenant(tenantId)
-            : null,
-        ),
+        cancellationPolicy: await this.policyVars(ctx, tenantId),
       },
     });
     await this.finish(claim.id, outboundId, appointmentId, leadHours);
+  }
+
+  /**
+   * DX-563: las citas del bloque familiar que salen en el mismo email que la
+   * de `ctx` (que va primera), o ninguna si sale sola: solo las del mismo día
+   * que, por su cuenta, también se enviarían ahora al mismo responsable.
+   */
+  private async familyGroup(
+    ctx: ReminderSendContext,
+    recipient: NoticeRecipient,
+    claim: ReminderClaim,
+    leadHours: number,
+    now: Date,
+  ): Promise<FamilyAppointment[]> {
+    if (!ctx.familyBlockId) return [];
+    const siblings = await this.repo.loadFamilySiblings(
+      ctx.appointment.id,
+      ctx.familyBlockId,
+      leadHours,
+      claim.outboundMessageId,
+    );
+    const day = (c: ReminderSendContext) =>
+      civilDateIn(c.appointment.start, ctx.locationTimeZone);
+    const group = familyNoticeGroup(
+      familyAppointment(ctx, recipient),
+      siblings
+        .map((s) => familyAppointment(s, recipientOf(s, now)))
+        .filter(
+          (s) =>
+            day(s.ctx) === day(ctx) &&
+            decide(s.ctx, s.recipient, s.ctx.appointment.start, leadHours, now)
+              .action === 'SEND',
+        ),
+    );
+    // Un intento caído a mitad pudo asociar a este mensaje una cita que ya no
+    // va en él (se canceló, cambió de email): la suelta para que su propio
+    // trabajo decida, en vez de darla por enviada.
+    if (claim.outboundMessageId) {
+      await this.repo.releaseFamilyOutbound(claim.outboundMessageId, [
+        ctx.appointment.id,
+        ...group.map((m) => m.ctx.appointment.id),
+      ]);
+    }
+    return group;
+  }
+
+  /** DX-563: un solo mensaje y un solo email para todas las citas de `group`. */
+  private async sendFamily(
+    group: readonly FamilyAppointment[],
+    claim: ReminderClaim,
+    run: {
+      tenantId: string;
+      linkBase: string | null;
+      leadHours: number;
+      now: Date;
+      signal?: AbortSignal;
+    },
+  ): Promise<void> {
+    const { tenantId, linkBase, leadHours, now, signal } = run;
+    const [own] = group;
+    const { ctx } = own;
+    const to = own.recipient.email ?? '';
+    const members = [...group].sort(
+      (a, b) =>
+        a.ctx.appointment.start.getTime() - b.ctx.appointment.start.getTime(),
+    );
+    const family: FamilyReminderMember[] = [];
+    let place = { locationName: '', locationAddress: null as string | null };
+    let anamnesisPending = false;
+    for (const member of members) {
+      assertLeaseHeld(signal);
+      const link = await this.createLink.execute({
+        appointmentId: member.ctx.appointment.id,
+        automatic: true,
+      });
+      const optOutToken = linkBase
+        ? await this.optOutLinks.issue(member.ctx.patientId)
+        : null;
+      const anamnesis = await this.anamnesisLink(
+        member.ctx,
+        linkBase,
+        now,
+        signal,
+      );
+      anamnesisPending ||= anamnesis.pending;
+      place = link.appointment;
+      family.push({
+        firstName: link.appointment.patientFirstName ?? '',
+        startsAtLabel: startsAtLabel(
+          member.ctx.appointment.start,
+          ctx.locationTimeZone,
+          ctx.locationFormat,
+        ),
+        providerName: link.appointment.providerName,
+        confirmUrl: linkBase
+          ? `${linkBase}${CONFIRMATION_PATH}/${link.token}`
+          : null,
+        unsubscribeUrl:
+          linkBase && optOutToken
+            ? `${linkBase}${OPT_OUT_PATH}/${optOutToken}`
+            : null,
+        anamnesisUrl: anamnesis.url,
+      });
+    }
+    const { language, fallbackFrom } = this.languageOf(ctx);
+    const outboundId =
+      claim.outboundMessageId ??
+      (
+        await this.outbound.record(
+          {
+            channel: 'EMAIL',
+            template: TEMPLATE,
+            recipient: to,
+            recipientKind: 'RESPONSIBLE',
+            appointmentId: ctx.appointment.id,
+            language,
+            languageFallbackFrom: fallbackFrom,
+          },
+          (id, tx) =>
+            this.repo.attachFamilyOutbound(
+              members.map((m) => m.ctx.appointment),
+              leadHours,
+              id,
+              tx,
+            ),
+        )
+      ).id;
+    const reminders: { id: string; appointmentId: string }[] = [];
+    for (const { ctx: c } of members) {
+      const { id } = await this.repo.claim(
+        c.appointment.id,
+        leadHours,
+        c.appointment.start,
+      );
+      reminders.push({ id, appointmentId: c.appointment.id });
+      if (c.cancellationPolicy) {
+        await this.repo.recordPolicyVersion(
+          id,
+          c.appointment.id,
+          c.cancellationPolicy.id,
+        );
+      }
+    }
+    assertLeaseHeld(signal);
+    // Se saluda a quien lo recibe: el responsable de los demás.
+    const responsible = group.find((m) => m.recipient.kind !== 'PATIENT');
+    await this.email.enqueue({
+      tenantId,
+      to,
+      template: TEMPLATE,
+      referenceId: outboundId,
+      locale: language,
+      vars: {
+        patientName: family[0].firstName,
+        guardianName: responsible?.recipient.name ?? null,
+        startsAtLabel: family[0].startsAtLabel,
+        locationName: place.locationName,
+        locationAddress: place.locationAddress,
+        providerName: family[0].providerName,
+        confirmUrl: null,
+        unsubscribeUrl: null,
+        calendar: null,
+        ...(anamnesisPending ? { anamnesisPending: true } : {}),
+        cancellationPolicy: await this.policyVars(ctx, tenantId),
+        family,
+      },
+    });
+    for (const { id, appointmentId } of reminders) {
+      await this.finish(id, outboundId, appointmentId, leadHours);
+    }
+  }
+
+  private languageOf(ctx: ReminderSendContext) {
+    const resolved = resolveCatalogLanguage(
+      ctx.preferredLanguage,
+      EMAIL_LOCALES,
+      DEFAULT_EMAIL_LOCALE,
+    );
+    if (resolved.fallbackFrom) {
+      this.logger.log({
+        event: 'reminders.language_fallback',
+        appointmentId: ctx.appointment.id,
+        requested: resolved.fallbackFrom,
+        language: resolved.language,
+      });
+    }
+    return resolved;
+  }
+
+  private async policyVars(ctx: ReminderSendContext, tenantId: string) {
+    return reminderPolicyVars(
+      ctx.cancellationPolicy,
+      ctx.locationFormat,
+      ctx.cancellationPolicy?.suggestedFee
+        ? await this.currencyTexts?.forTenant(tenantId)
+        : null,
+    );
   }
 
   /**
