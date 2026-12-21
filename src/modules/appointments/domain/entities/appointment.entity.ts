@@ -128,6 +128,8 @@ export interface Appointment {
    * suelta no la saca de la serie.
    */
   series?: AppointmentSeriesRef;
+  /** DX-563: bloque familiar con el que se agendó (ausente = ninguno). */
+  familyBlockId?: string;
   createdAt: Date;
   updatedAt: Date;
 }
