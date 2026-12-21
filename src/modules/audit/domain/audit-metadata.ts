@@ -224,6 +224,8 @@ export interface AuditMetadata {
    * además, el intervalo en semanas. Ni paciente, ni motivo, ni notas.
    */
   appointmentSeries?: AuditAppointmentSeries;
+  /** DX-563: el bloque familiar de la cita. Ni los demás pacientes ni horas. */
+  familyBlock?: AuditFamilyBlock;
   /**
    * DX-461: enlaces públicos vivos que se anularon al archivar al paciente,
    * cuántos de cada tipo. Solo números: ni tokens, ni destinatarios, ni ids.
@@ -407,6 +409,13 @@ export interface AuditAppointmentSeries {
   dates?: string[];
   /** Al crear: cada cuántas semanas (1–12). */
   intervalWeeks?: number;
+}
+
+/** DX-563: el bloque familiar con el que se agendó la cita. */
+export interface AuditFamilyBlock {
+  familyBlockId: string;
+  /** Citas del bloque que tocó la operación (2–6). */
+  appointments: number;
 }
 
 /** Hueco reservado saltado con permiso (DX-446). */
@@ -1768,6 +1777,24 @@ function reservedSlotOverride(
   };
 }
 
+/** DX-563: el bloque y cuántas citas (2–6); o nada. */
+function familyBlock(value: unknown): AuditFamilyBlock | null {
+  if (!isRecord(value)) return null;
+  const { familyBlockId, appointments, ...rest } = value;
+  if (
+    Object.keys(rest).length > 0 ||
+    typeof familyBlockId !== 'string' ||
+    !UUID.test(familyBlockId) ||
+    typeof appointments !== 'number' ||
+    !Number.isInteger(appointments) ||
+    appointments < 2 ||
+    appointments > 6
+  ) {
+    return null;
+  }
+  return { familyBlockId: familyBlockId.toLowerCase(), appointments };
+}
+
 /**
  * DX-562: la serie, sus citas (uuids, 1–26) y, si vienen, sus inicios
  * (instantes ISO, tantos como citas) y el intervalo (1–12); o nada.
@@ -1936,6 +1963,8 @@ export function sanitizeAuditMetadata(input: unknown): AuditMetadata {
   if (overridden) out.reservedSlotOverride = overridden;
   const series = appointmentSeries(input.appointmentSeries);
   if (series) out.appointmentSeries = series;
+  const block = familyBlock(input.familyBlock);
+  if (block) out.familyBlock = block;
   const revoked = revokedLinks(input.revokedLinks);
   if (revoked) out.revokedLinks = revoked;
   const config = configChange(input.configChange);

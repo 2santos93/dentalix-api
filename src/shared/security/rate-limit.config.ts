@@ -131,6 +131,7 @@
  *                  usuario y con UN balde para todas las rutas: cada petición
  *                  revisa hasta 26 fechas (unas 10 consultas cada una). 30/min
  *                  sobra para quien arma una serie y ajusta la vista previa.
+ *                  También buscar y crear el bloque familiar (DX-563).
  * - recall-batch:  «Registrar intento» de varios pacientes de la lista de
  *                  recall a la vez (DX-465: hasta 50 por petición, todos en
  *                  una transacción), por clínica + usuario. 30/min son 1.500

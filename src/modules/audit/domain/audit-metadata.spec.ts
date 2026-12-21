@@ -1728,6 +1728,26 @@ describe('sanitizeAuditMetadata — fallos de un enlace de acceso (DX-101)', () 
   });
 });
 
+describe('sanitizeAuditMetadata · bloque familiar (DX-563)', () => {
+  const familyBlockId = '3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b';
+
+  it('guarda el bloque y cuántas citas', () => {
+    const familyBlock = { familyBlockId, appointments: 2 };
+    expect(sanitizeAuditMetadata({ familyBlock })).toEqual({ familyBlock });
+  });
+
+  it('descarta lo que no es solo eso', () => {
+    for (const familyBlock of [
+      { familyBlockId, appointments: 2, patient: 'Ana' },
+      { familyBlockId, appointments: 1 },
+      { familyBlockId, appointments: 7 },
+      { familyBlockId: 'no-uuid', appointments: 2 },
+    ]) {
+      expect(sanitizeAuditMetadata({ familyBlock })).toEqual({});
+    }
+  });
+});
+
 describe('sanitizeAuditMetadata — serie de citas (DX-562)', () => {
   const seriesId = '0190f2a4-7b1c-7d2e-8f3a-123456789abc';
   const a = '0190f2a4-7b1c-7d2e-8f3a-cba987654321';

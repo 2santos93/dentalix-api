@@ -2365,6 +2365,11 @@ const AUDITED_IN_USE_CASE: Record<string, string> = {
     'appointment-series.int-spec.ts y appointment-series.e2e-spec.ts',
   'POST /appointments/series/:id/move':
     'appointment-series.int-spec.ts y appointment-series.e2e-spec.ts',
+  // DX-563: bloque familiar. Un evento por cita, en su transacción: CREATE
+  // APPOINTMENT_FAMILY_BLOCK_CREATED y, para la cita de partida, UPDATE
+  // APPOINTMENT_FAMILY_BLOCK_JOINED. Nunca el motivo.
+  'POST /appointments/family-block/confirm':
+    'appointment-family-block.int-spec.ts y appointment-family-block.e2e-spec.ts',
   // DX-556: prospectos. Alta (CREATE LEAD), edición (UPDATE con los nombres
   // de campo), etapa (UPDATE con la etapa antes y después), nota (UPDATE sin
   // el texto) y conversión (CREATE PATIENT + UPDATE LEAD, LEAD_CONVERTED o
@@ -2944,6 +2949,8 @@ const KNOWN_UNAUDITED: Record<string, string> = {
   // DX-562: las vistas previas de la serie (crear y mover) solo calculan.
   'POST /message-templates/:key/:channel/:language/preview':
     'DX-565: solo renderiza el borrador con datos de ejemplo (POST por el cuerpo); no guarda ni envía nada',
+  'POST /appointments/family-block':
+    'DX-563: busca huecos para la familia (POST por el cuerpo); no escribe',
   'POST /appointments/series/preview':
     'vista previa de la serie de citas; no escribe',
   'POST /appointments/series/:id/move/preview':
