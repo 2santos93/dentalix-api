@@ -7,7 +7,7 @@ export CLAUDE_CHECK_ESTADO="$T/estado" CLAUDE_PROJECT_DIR="$T/a"
 mal=0; ok() { if [ "$2" = "$3" ]; then echo "✓ $1"; else echo "✗ $1: esperaba «$3», salió «$2»"; mal=1; fi; }
 repo() {
   mkdir -p "$T/$1/scripts" "$T/$1/src"; git -C "$T/$1" init -q
-  git -C "$T/$1" remote add origin "${2:-https://github.com/2santos93/dentalix-api.git}"
+  git -C "$T/$1" remote add origin "${2:-https://github.com/2santos93/dentalix-api.git}" 2>/dev/null
   cat > "$T/$1/scripts/check.sh" <<'C'
 #!/bin/bash
 cd "$(dirname "$0")/.." || exit 3
