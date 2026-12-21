@@ -267,6 +267,15 @@ export class AuditAppointmentSeriesDto {
   intervalWeeks?: number;
 }
 
+/** DX-563: el bloque familiar con el que se agendó una cita. */
+export class AuditFamilyBlockDto {
+  @ApiProperty({ format: 'uuid' })
+  familyBlockId!: string;
+
+  @ApiProperty({ minimum: 2, maximum: 6 })
+  appointments!: number;
+}
+
 /** Un lado del cambio del nº de registro sanitario de una sede (DX-319). */
 export class AuditHealthRegistrationSideDto {
   @ApiProperty({ type: String, nullable: true, maxLength: 64 })
@@ -560,6 +569,13 @@ export class AuditMetadataDto {
       'DX-562: serie de citas en UN evento (`reason` APPOINTMENT_SERIES_CREATED, APPOINTMENT_SERIES_CANCELLED o APPOINTMENT_SERIES_MOVED; `resourceId` = la primera cita tocada): la serie, sus citas y, al crear o mover, sus inicios. Al cancelar, `cancellation` es la de la primera cita cancelada (la de menos aviso).',
   })
   appointmentSeries?: AuditAppointmentSeriesDto;
+
+  @ApiPropertyOptional({
+    type: AuditFamilyBlockDto,
+    description:
+      'DX-563: cita agendada con las de su familia (`reason` APPOINTMENT_FAMILY_BLOCK_CREATED, o APPOINTMENT_FAMILY_BLOCK_JOINED en la cita que ya existía): el bloque y cuántas citas. Un evento por cita y paciente; sin datos de los demás.',
+  })
+  familyBlock?: AuditFamilyBlockDto;
 
   @ApiPropertyOptional({
     type: AuditHealthRegistrationChangeDto,

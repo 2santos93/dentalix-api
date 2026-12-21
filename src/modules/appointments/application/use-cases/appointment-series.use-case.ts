@@ -9,10 +9,6 @@ import {
 } from '@nestjs/common';
 import type { ClinicRole } from '@prisma/client';
 import type { AuditRequestContext } from '../../../audit/domain/audit-request-context';
-import {
-  SCHEDULE_BLOCKED_RACE_MESSAGE,
-  ScheduleBlockedRaceError,
-} from '../../../schedule-blocks/domain/schedule-block-rules';
 import { LOCATION_REPOSITORY } from '../../../locations/domain/ports/location-repository.port';
 import type { LocationRepository } from '../../../locations/domain/ports/location-repository.port';
 import { requireLocationTimeZone } from '../../../../shared/locations/location-time-zone';
@@ -72,10 +68,7 @@ import {
 } from '../series-conflicts';
 import type { SlotRuleFailure } from '../slot-rule-failure';
 import type { Warnings } from '../appointment-warnings';
-import {
-  OVERLAP_MESSAGES,
-  overlapExclusionScope,
-} from '../appointment-overlap-error';
+import { slotRaceReason } from '../slot-race-reason';
 import { ChairAssignmentService } from '../chair-assignment';
 import {
   CreateAppointmentUseCase,
@@ -984,27 +977,7 @@ export class AppointmentSeriesUseCase {
     // decide quien llama: replanificar o 409 sin fechas): tal cual.
     if (cause instanceof HttpException || isDeadlockError(cause)) return cause;
     const slot = locate(error.at);
-    let reason: SeriesConflictReason | null = null;
-    if (cause instanceof ScheduleBlockedRaceError) {
-      reason = {
-        code: 'SCHEDULE_BLOCKED',
-        message: SCHEDULE_BLOCKED_RACE_MESSAGE,
-      };
-    } else {
-      const scope = overlapExclusionScope(cause);
-      if (scope === 'provider' || scope === 'patient') {
-        reason = {
-          code: scope === 'provider' ? 'PROVIDER_OVERLAP' : 'PATIENT_OVERLAP',
-          message: OVERLAP_MESSAGES[scope],
-        };
-      } else if (scope === 'chair' && slot?.chairId) {
-        const chairError = await this.chairs.raceConflict(slot.chairId, slot);
-        reason = {
-          code: 'CHAIR_OVERLAP',
-          message: chairError.message,
-        };
-      }
-    }
+    const reason = await slotRaceReason(cause, slot, this.chairs);
     // Sin razón conocida, la causa SIN el envoltorio: así el filtro de Prisma
     // la mapea como en la cita suelta (P2028/40001 → 503 con Retry-After,
     // P2002 → 409, 23503 → 409/404…) y nunca sale un 500 por el envoltorio.

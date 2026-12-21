@@ -2001,6 +2001,10 @@ model Appointment {
   // (appointments_series_fkey). Mover o cancelar la cita suelta no la saca.
   seriesId               String?                   @db.Uuid
   seriesIndex            Int?                      @db.SmallInt
+  // DX-563: el bloque familiar con el que se agendó (el mismo id en las citas
+  // de cada miembro). Solo una marca: sin tabla ni FK. Mover o cancelar una
+  // cita no toca las demás ni la saca del bloque.
+  familyBlockId          String?                   @db.Uuid
   createdAt              DateTime                  @default(now())
   updatedAt              DateTime                  @updatedAt
   deletedAt              DateTime?
@@ -2131,6 +2135,9 @@ model Appointment {
   //     "seriesIndex") WHERE "seriesId" IS NOT NULL
   //     -> DX-562: citas de una serie en orden, una por posición, y lado hijo
   //        de la FK compuesta a la serie.
+  //   appointments_tenant_family_block_idx ("tenantId", "familyBlockId")
+  //     WHERE "familyBlockId" IS NOT NULL
+  //     -> DX-563: las demás citas del bloque familiar (recordatorio único).
   @@map("appointments")
 }
 

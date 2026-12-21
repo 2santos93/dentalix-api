@@ -67,6 +67,7 @@ describe('escritores de citas y el cierre del recall (DX-465, D6)', () => {
       [
         'modules/appointments/infrastructure/repositories/prisma-appointment-series.repository.ts',
         'modules/appointments/infrastructure/repositories/prisma-appointment.repository.ts',
+        'modules/appointments/infrastructure/repositories/prisma-family-block.repository.ts',
         'modules/appointments/infrastructure/repositories/prisma-walk-in.repository.ts',
         'modules/waitlist/infrastructure/repositories/prisma-slot-offer.repository.ts',
         ...Object.keys(EXEMPT),

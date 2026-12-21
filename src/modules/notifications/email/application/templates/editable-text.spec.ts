@@ -62,6 +62,16 @@ const slot = (over: Partial<SlotOfferEmailVars> = {}): SlotOfferEmailVars => ({
   ...over,
 });
 
+const FAMILY = [
+  { firstName: 'Ana', hora: '9:30 a. m.', providerName: 'Dr. J. P.' },
+  { firstName: 'Luis', hora: '10:00 a. m.', providerName: null },
+].map(({ hora, ...member }) => ({
+  ...member,
+  startsAtLabel: `martes 20 de octubre de 2026 a las ${hora}`,
+  confirmUrl: `https://demo.dentalix.app/confirmar/${member.firstName}`,
+  unsubscribeUrl: null,
+}));
+
 const quote = (
   over: Partial<QuoteFollowUpEmailVars> = {},
 ): QuoteFollowUpEmailVars => ({
@@ -198,6 +208,14 @@ const CASES: {
     // Revisión: sin «a las» en la etiqueta, y un profesional que acaba en «.».
     reminder({ startsAtLabel: 'mañana' }),
     reminder({ providerName: 'Dr. J. P.' }),
+    // DX-563: el del grupo familiar.
+    reminder({ guardianName: 'Ana', family: FAMILY }),
+    reminder({
+      guardianName: 'Ana',
+      family: FAMILY,
+      locationAddress: null,
+      cancellationPolicy: null,
+    }),
   ],
   'slot-offer': [
     slot(),
@@ -328,7 +346,8 @@ describe('DX-565: texto de la clínica en los emails editables', () => {
     // DX-565-ter: 9 + 6 mensajes nuevos (la reserva online, tres claves) y
     // las variantes de las indicaciones, la copia firmada y la orden.
     // DX-171: la encuesta de satisfacción y su variante del responsable.
-    expect(EMAIL_KEYS).toHaveLength(22);
+    // DX-563: el recordatorio del grupo familiar.
+    expect(EMAIL_KEYS).toHaveLength(23);
   });
 
   describe('el texto por defecto del catálogo sale IGUAL que el de siempre', () => {

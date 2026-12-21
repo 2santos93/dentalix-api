@@ -37,10 +37,12 @@ const ALLOWED_DATA = new Set([
   // lista de fechas de la serie.
   'documento',
   'fechas',
+  // DX-563: nombre, hora y profesional de cada cita del grupo familiar.
+  'citas',
 ]);
 
 describe('DX-565: catálogo de mensajes editables', () => {
-  it('es un catálogo cerrado: 25 claves con sus canales (DX-565-bis: variantes del responsable y oferta sin enlace; DX-565-ter: seis mensajes más; DX-565-quater: la confirmación al responsable)', () => {
+  it('es un catálogo cerrado: 26 claves con sus canales (DX-565-bis: variantes del responsable y oferta sin enlace; DX-565-ter: seis mensajes más; DX-565-quater: la confirmación al responsable; DX-563: el recordatorio del grupo familiar)', () => {
     expect(
       Object.fromEntries(
         MESSAGE_KEYS.map((k) => [k, Object.keys(MESSAGE_CATALOG[k].channels)]),
@@ -48,6 +50,7 @@ describe('DX-565: catálogo de mensajes editables', () => {
     ).toEqual({
       'appointment-reminder': ['EMAIL'],
       'appointment-reminder-guardian': ['EMAIL'],
+      'appointment-reminder-family': ['EMAIL'],
       'appointment-confirmation': ['WHATSAPP'],
       'appointment-confirmation-guardian': ['WHATSAPP'],
       'slot-offer': ['EMAIL', 'WHATSAPP'],
@@ -266,7 +269,9 @@ describe('DX-565: catálogo de mensajes editables', () => {
         key,
         MESSAGE_CATALOG[key].group === 'ONLINE_BOOKING'
           ? 'online-booking-received'
-          : null,
+          : key === 'appointment-reminder-family'
+            ? 'appointment-reminder'
+            : null,
       ]);
       expect(key.length).toBeLessThanOrEqual(64);
       expect(key).toMatch(/^[a-z]+(-[a-z]+)*$/);
@@ -285,6 +290,19 @@ describe('DX-565: catálogo de mensajes editables', () => {
       }
     }
     expect(MESSAGE_VARIABLE_INFO.fechas.block).toBe(true);
+  });
+
+  it('DX-563: {citas} es obligatoria en el recordatorio del grupo familiar, y solo allí', () => {
+    for (const key of MESSAGE_KEYS) {
+      for (const channel of MESSAGE_CHANNELS) {
+        const spec = MESSAGE_CATALOG[key].channels[channel];
+        if (!spec) continue;
+        const family = key === 'appointment-reminder-family';
+        expect([key, spec.variables.includes('citas')]).toEqual([key, family]);
+        expect([key, spec.required.includes('citas')]).toEqual([key, family]);
+      }
+    }
+    expect(MESSAGE_VARIABLE_INFO.citas.block).toBe(true);
   });
 
   it('DX-565-ter: {documento} solo en la copia de la orden', () => {

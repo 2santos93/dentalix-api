@@ -1061,6 +1061,10 @@ export const ROUTE_ACCESS: Record<string, RouteAccess> = {
   'PATCH /appointments/:id': EVERY_ROLE,
   // DX-562: citas en serie, los roles de agendar; cancelar y mover aplican
   // por cita las reglas de cancelarla o moverla suelta (403 del caso de uso).
+  // DX-563: citas del grupo familiar, los roles de agendar.
+  'GET /appointments/family-block/members': EVERY_ROLE,
+  'POST /appointments/family-block': EVERY_ROLE,
+  'POST /appointments/family-block/confirm': EVERY_ROLE,
   'POST /appointments/series/preview': EVERY_ROLE,
   'POST /appointments/series': EVERY_ROLE,
   'POST /appointments/series/:id/cancel': EVERY_ROLE,

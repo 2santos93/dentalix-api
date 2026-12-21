@@ -869,6 +869,7 @@ export const EXPORT_CATALOG: readonly ExportTable[] = [
       instant('Respondió por WhatsApp el', 't."whatsappReplyAt"'),
       text('Respuesta por WhatsApp', 't."whatsappReplyText"'),
       text('Serie (id)', 't."seriesId"'),
+      text('Bloque familiar (id)', 't."familyBlockId"'),
       instant('Creada el', 't."createdAt"'),
       instant('Retirada el', 't."deletedAt"'),
     ],

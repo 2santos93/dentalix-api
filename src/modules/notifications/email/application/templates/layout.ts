@@ -83,6 +83,18 @@ export interface EmailTable {
   rows: EmailTableRow[];
 }
 
+/** Un enlace con su texto. */
+export interface EmailLink {
+  label: string;
+  url: string;
+}
+
+/** Una frase y sus enlaces. */
+export interface EmailLinks {
+  lead: string;
+  items: EmailLink[];
+}
+
 export interface EmailLayoutInput {
   brand: EmailBrand | null;
   subject: string;
@@ -92,14 +104,16 @@ export interface EmailLayoutInput {
   action: { label: string; url: string } | null;
   /**
    * Enlace secundario al pie (p. ej. la baja de los recordatorios, DX-128):
-   * una frase y el enlace, discretos, debajo de la tarjeta.
+   * una frase y el enlace, discretos, debajo de la tarjeta. DX-563: `more`,
+   * los demás enlaces de la misma frase (la baja de cada persona).
    */
-  footerLink?: { lead: string; label: string; url: string } | null;
+  footerLink?: (EmailLink & { lead: string; more?: EmailLink[] }) | null;
   /**
    * DX-469: enlaces secundarios bajo el botón (p. ej. «Añadir a mi
-   * calendario»): una frase y varios enlaces en una línea.
+   * calendario»): una frase y varios enlaces en una línea. DX-563: o varios
+   * grupos así; el que no tiene enlaces no sale.
    */
-  links?: { lead: string; items: { label: string; url: string }[] } | null;
+  links?: EmailLinks | EmailLinks[] | null;
   /**
    * DX-290: un segundo llamado, bajo el botón y antes de `links` (p. ej. el
    * cuestionario de salud del recordatorio): una frase y su enlace.
@@ -130,6 +144,15 @@ const DEFAULT_CHROME: EmailLayoutChrome = {
     `Enviado por ${clinic} a través de ${product}.`,
   footerPlatform: (product) => `Enviado por ${product}.`,
 };
+
+/** Un enlace con su URL validada: una que no sea http(s) es un error de quien llama. */
+function checkedLink({ label, url }: EmailLink): EmailLink {
+  const safe = safeUrl(url);
+  if (!safe) {
+    throw new Error('El enlace del email no es una URL http(s) válida');
+  }
+  return { label, url: safe };
+}
 
 /** La URL de una celda, validada: una que no sea http(s) es un error de quien llama. */
 function cellUrl(cell: EmailTableCell): string | null {
@@ -274,10 +297,9 @@ export function renderLayout(input: EmailLayoutInput): RenderedEmail {
   if (input.action && !actionUrl) {
     throw new Error('El enlace del email no es una URL http(s) válida');
   }
-  const footerUrl = input.footerLink ? safeUrl(input.footerLink.url) : null;
-  if (input.footerLink && !footerUrl) {
-    throw new Error('El enlace del email no es una URL http(s) válida');
-  }
+  const footerLinks = input.footerLink
+    ? [input.footerLink, ...(input.footerLink.more ?? [])].map(checkedLink)
+    : [];
 
   const header = logoUrl
     ? `<img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(senderName)}" height="44" style="display:block;max-height:44px;max-width:200px;height:auto;border:0;outline:none" />`
@@ -299,21 +321,21 @@ export function renderLayout(input: EmailLayoutInput): RenderedEmail {
 <p style="margin:16px 0 0;font-size:12px;line-height:1.5;color:${FAINT}">${escapeHtml(chrome.buttonFallback)}<br /><span style="word-break:break-all;color:${MUTED}">${escapeHtml(actionUrl)}</span></p>`
       : '';
 
-  const links = (input.links?.items ?? []).map((item) => {
-    const url = safeUrl(item.url);
-    if (!url)
-      throw new Error('El enlace del email no es una URL http(s) válida');
-    return { label: item.label, url };
-  });
-  const linksHtml =
-    input.links && links.length > 0
-      ? `<p style="margin:20px 0 0;font-size:14px;line-height:1.6;color:${BODY}">${escapeHtml(input.links.lead)} ${links
+  const linkGroups = [input.links ?? []]
+    .flat()
+    .filter((group) => group.items.length > 0)
+    .map(({ lead, items }) => ({ lead, items: items.map(checkedLink) }));
+  const linksHtml = linkGroups
+    .map(
+      (group) =>
+        `<p style="margin:20px 0 0;font-size:14px;line-height:1.6;color:${BODY}">${escapeHtml(group.lead)} ${group.items
           .map(
             (l) =>
               `<a href="${escapeHtml(l.url)}" style="color:${linkColor};font-weight:600;text-decoration:underline">${escapeHtml(l.label)}</a>`,
           )
-          .join(' · ')}</p>`
-      : '';
+          .join(' · ')}</p>`,
+    )
+    .join('\n');
 
   const calloutUrl = input.callout ? safeUrl(input.callout.url) : null;
   if (input.callout && !calloutUrl) {
@@ -336,10 +358,14 @@ export function renderLayout(input: EmailLayoutInput): RenderedEmail {
     ? chrome.footerClinic(senderName, PRODUCT_NAME)
     : chrome.footerPlatform(PRODUCT_NAME);
   const footer = escapeHtml(footerText);
-  const footerLink =
-    input.footerLink && footerUrl
-      ? `<p style="margin:8px 0 0;font-size:12px;line-height:1.5;color:${FAINT}">${escapeHtml(input.footerLink.lead)} <a href="${escapeHtml(footerUrl)}" style="color:${MUTED};text-decoration:underline">${escapeHtml(input.footerLink.label)}</a></p>`
-      : '';
+  const footerLink = input.footerLink
+    ? `<p style="margin:8px 0 0;font-size:12px;line-height:1.5;color:${FAINT}">${escapeHtml(input.footerLink.lead)} ${footerLinks
+        .map(
+          (l) =>
+            `<a href="${escapeHtml(l.url)}" style="color:${MUTED};text-decoration:underline">${escapeHtml(l.label)}</a>`,
+        )
+        .join(' · ')}</p>`
+    : '';
 
   const preheader = escapeHtml(preheaderText(input.blocks));
 
@@ -393,15 +419,16 @@ ${footerLink}
       `${singleLine(input.callout.label)}: ${calloutUrl}`,
     );
   }
-  if (input.links && links.length > 0) {
-    textParts.push('', singleLine(input.links.lead));
-    for (const l of links) textParts.push(`${singleLine(l.label)}: ${l.url}`);
+  for (const { lead, items } of linkGroups) {
+    textParts.push('', singleLine(lead));
+    for (const l of items) textParts.push(`${singleLine(l.label)}: ${l.url}`);
   }
   textParts.push('', '—', footerText);
-  if (input.footerLink && footerUrl) {
-    textParts.push(
-      `${singleLine(input.footerLink.lead)} ${singleLine(input.footerLink.label)}: ${footerUrl}`,
+  if (input.footerLink) {
+    const [first, ...more] = footerLinks.map(
+      (l) => `${singleLine(l.label)}: ${l.url}`,
     );
+    textParts.push(`${singleLine(input.footerLink.lead)} ${first}`, ...more);
   }
 
   return {

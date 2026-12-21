@@ -314,6 +314,14 @@ export class AppointmentDto {
   })
   series?: AppointmentSeriesRefDto;
 
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    description:
+      'DX-563: bloque familiar con el que se agendó, compartido por las citas de los demás miembros. Ausente si no es de un bloque. Mover o cancelar esta cita no toca las otras.',
+  })
+  familyBlockId?: string;
+
   @ApiProperty({ format: 'date-time' })
   createdAt!: Date;
 

@@ -801,6 +801,386 @@ describe('SendAppointmentReminder (DX-026)', () => {
       expect(vars()).not.toHaveProperty('preVisitInstructions');
     });
   });
+
+  describe('DX-563: el recordatorio único del grupo familiar', () => {
+    const CHILD = '5a1c7d2e-0000-4000-8000-000000000002';
+    const CHILD_PATIENT = '5a1c7d2e-0000-4000-8000-000000000102';
+    const CHILD_START = new Date(START.getTime() + HOUR / 2);
+    const BLOCK = '5a1c7d2e-0000-4000-8000-0000000000bb';
+
+    const mother = (over: Partial<ReminderSendContext> = {}) =>
+      context({ familyBlockId: BLOCK, ...over });
+    const child = (over: Partial<ReminderSendContext> = {}) =>
+      context({
+        familyBlockId: BLOCK,
+        appointment: {
+          id: CHILD,
+          start: CHILD_START,
+          status: 'SCHEDULED',
+          deleted: false,
+        },
+        patientId: CHILD_PATIENT,
+        contact: {
+          contactChannel: 'EMAIL',
+          reminderOptOutAt: null,
+          email: null,
+        },
+        recipient: {
+          firstName: 'Luis',
+          birthDate: new Date('2018-05-01'),
+          email: null,
+          emergencyContactName: null,
+        },
+        responsibles: [
+          {
+            id: 'resp-1',
+            name: 'Ana Pérez',
+            email: 'ana@example.com',
+            isPayer: true,
+            receivesNotices: true,
+            optedOut: false,
+            createdAt: new Date('2024-01-01'),
+            patientId: PATIENT,
+          },
+        ],
+        ...over,
+      });
+    const childPayload = {
+      appointmentId: CHILD,
+      leadHours: 2,
+      start: CHILD_START.toISOString(),
+    };
+
+    beforeEach(() => {
+      createLink.execute.mockImplementation(
+        ({ appointmentId }: { appointmentId: string }) => {
+          const ctx = repo.contexts.get(appointmentId)!;
+          return Promise.resolve({
+            token: `tok_${ctx.recipient.firstName}`,
+            appointment: {
+              patientFirstName: ctx.recipient.firstName,
+              start: ctx.appointment.start,
+              end: new Date(ctx.appointment.start.getTime() + HOUR / 2),
+              providerName: 'Dra. Gómez',
+              locationName: 'Sede Norte',
+              locationAddress: null,
+            },
+          });
+        },
+      );
+    });
+
+    it('la responsable recibe uno solo con los horarios de todos; el trabajo del otro ya no envía', async () => {
+      repo.contexts.set(APPT, mother());
+      repo.contexts.set(CHILD, child());
+      await handler.handle(childPayload);
+      await handler.handle(payload);
+
+      expect(email.enqueue).toHaveBeenCalledTimes(1);
+      const [sent] = email.enqueue.mock.calls[0] as [
+        {
+          to: string;
+          vars: { guardianName: string | null; family: unknown };
+        },
+      ];
+      expect(sent.to).toBe('ana@example.com');
+      expect(sent.vars.guardianName).toBe('Ana');
+      expect(sent.vars.family).toEqual([
+        {
+          firstName: 'Ana',
+          startsAtLabel: 'martes 20 de octubre de 2026 a las 9:00 a. m.',
+          providerName: 'Dra. Gómez',
+          confirmUrl: 'https://demo.dentalix.app/confirmar/tok_Ana',
+          unsubscribeUrl: 'https://demo.dentalix.app/baja/opt_tok',
+          anamnesisUrl: null,
+        },
+        {
+          firstName: 'Luis',
+          startsAtLabel: 'martes 20 de octubre de 2026 a las 9:30 a. m.',
+          providerName: 'Dra. Gómez',
+          confirmUrl: 'https://demo.dentalix.app/confirmar/tok_Luis',
+          unsubscribeUrl: 'https://demo.dentalix.app/baja/opt_tok',
+          anamnesisUrl: null,
+        },
+      ]);
+      expect(outbound.record).toHaveBeenCalledTimes(1);
+      expect(
+        repo.reminders.map((r) => [
+          r.appointmentId,
+          r.status,
+          r.outboundMessageId,
+        ]),
+      ).toEqual(
+        expect.arrayContaining([
+          [APPT, 'SENT', 'out-1'],
+          [CHILD, 'SENT', 'out-1'],
+        ]),
+      );
+    });
+
+    describe('una cita con indicaciones previas (DX-564) sale sola, con su texto', () => {
+      const SISTER = '5a1c7d2e-0000-4000-8000-000000000003';
+      const SISTER_START = new Date(START.getTime() + HOUR);
+      const FASTING = { preVisitInstructions: { es: 'Ven en ayunas.' } };
+      const sister = () =>
+        child({
+          appointment: {
+            id: SISTER,
+            start: SISTER_START,
+            status: 'SCHEDULED',
+            deleted: false,
+          },
+          patientId: '5a1c7d2e-0000-4000-8000-000000000103',
+          recipient: {
+            firstName: 'Marta',
+            birthDate: new Date('2016-05-01'),
+            email: null,
+            emergencyContactName: null,
+          },
+        });
+      const sisterPayload = {
+        appointmentId: SISTER,
+        leadHours: 2,
+        start: SISTER_START.toISOString(),
+      };
+      /** Cada email: los nombres del grupo (o el de la cita sola) y su texto. */
+      const sent = () =>
+        email.enqueue.mock.calls.map((c) => {
+          const [{ referenceId, vars }] = c as [
+            {
+              referenceId: string;
+              vars: {
+                patientName: string;
+                family?: { firstName: string }[];
+                preVisitInstructions?: string;
+              };
+            },
+          ];
+          return {
+            referenceId,
+            names: vars.family?.map((m) => m.firstName) ?? vars.patientName,
+            instructions: vars.preVisitInstructions ?? null,
+          };
+        });
+
+      beforeEach(() => {
+        let n = 0;
+        outbound.record.mockImplementation(
+          async (_input: unknown, attach?: AttachOutboundMessage) => {
+            const id = `out-${++n}`;
+            await attach?.(id, {} as Prisma.TransactionClient);
+            return { id };
+          },
+        );
+      });
+
+      it('la propia: no se agrupa y las otras dos van juntas', async () => {
+        repo.contexts.set(APPT, mother(FASTING));
+        repo.contexts.set(CHILD, child());
+        repo.contexts.set(SISTER, sister());
+        await handler.handle(payload);
+        await handler.handle(childPayload);
+        await handler.handle(sisterPayload);
+        expect(sent()).toEqual([
+          {
+            referenceId: 'out-1',
+            names: 'Ana',
+            instructions: 'Ven en ayunas.',
+          },
+          {
+            referenceId: 'out-2',
+            names: ['Luis', 'Marta'],
+            instructions: null,
+          },
+        ]);
+      });
+
+      it('una hermana entre tres: las otras dos se agrupan y ella sale sola', async () => {
+        repo.contexts.set(APPT, mother());
+        repo.contexts.set(CHILD, child(FASTING));
+        repo.contexts.set(SISTER, sister());
+        await handler.handle(payload);
+        await handler.handle(childPayload);
+        await handler.handle(sisterPayload);
+        expect(sent()).toEqual([
+          { referenceId: 'out-1', names: ['Ana', 'Marta'], instructions: null },
+          {
+            referenceId: 'out-2',
+            names: 'Luis',
+            instructions: 'Ven en ayunas.',
+          },
+        ]);
+      });
+
+      it('si solo queda una cita, cada una sale con su recordatorio de siempre', async () => {
+        repo.contexts.set(APPT, mother());
+        repo.contexts.set(CHILD, child(FASTING));
+        await handler.handle(payload);
+        await handler.handle(childPayload);
+        expect(sent()).toEqual([
+          { referenceId: 'out-1', names: 'Ana', instructions: null },
+          {
+            referenceId: 'out-2',
+            names: 'Luis',
+            instructions: 'Ven en ayunas.',
+          },
+        ]);
+      });
+
+      it('indicaciones que no llegarían a ese paciente (otro idioma) no la sacan del grupo', async () => {
+        repo.contexts.set(APPT, mother());
+        repo.contexts.set(
+          CHILD,
+          child({ preVisitInstructions: { en: 'Come fasting.' } }),
+        );
+        await handler.handle(payload);
+        expect(sent()).toEqual([
+          { referenceId: 'out-1', names: ['Ana', 'Luis'], instructions: null },
+        ]);
+      });
+
+      it('al retomar un intento caído, la que ahora las tiene suelta el mensaje y se envía aparte', async () => {
+        repo.contexts.set(APPT, mother());
+        repo.contexts.set(CHILD, child());
+        repo.contexts.set(SISTER, sister());
+        email.enqueue.mockRejectedValueOnce(new Error('caída'));
+        await expect(handler.handle(payload)).rejects.toThrow('caída');
+        email.enqueue.mockClear();
+        repo.contexts.set(CHILD, child(FASTING));
+        await handler.handle(payload);
+        await handler.handle(childPayload);
+        await handler.handle(sisterPayload);
+        expect(sent()).toEqual([
+          { referenceId: 'out-1', names: ['Ana', 'Marta'], instructions: null },
+          {
+            referenceId: 'out-2',
+            names: 'Luis',
+            instructions: 'Ven en ayunas.',
+          },
+        ]);
+        expect(
+          Object.fromEntries(
+            repo.reminders.map((r) => [
+              r.appointmentId,
+              [r.status, r.outboundMessageId],
+            ]),
+          ),
+        ).toEqual({
+          [APPT]: ['SENT', 'out-1'],
+          [CHILD]: ['SENT', 'out-2'],
+          [SISTER]: ['SENT', 'out-1'],
+        });
+      });
+
+      it('al retomar, si la propia es la que ahora las tiene, suelta a las demás', async () => {
+        repo.contexts.set(APPT, mother());
+        repo.contexts.set(CHILD, child());
+        repo.contexts.set(SISTER, sister());
+        email.enqueue.mockRejectedValueOnce(new Error('caída'));
+        await expect(handler.handle(payload)).rejects.toThrow('caída');
+        email.enqueue.mockClear();
+        repo.contexts.set(APPT, mother(FASTING));
+        await handler.handle(payload);
+        await handler.handle(childPayload);
+        await handler.handle(sisterPayload);
+        expect(sent()).toEqual([
+          {
+            referenceId: 'out-1',
+            names: 'Ana',
+            instructions: 'Ven en ayunas.',
+          },
+          {
+            referenceId: 'out-2',
+            names: ['Luis', 'Marta'],
+            instructions: null,
+          },
+        ]);
+      });
+    });
+
+    it('una cita cancelada del bloque no sale y el otro recibe su recordatorio de siempre', async () => {
+      repo.contexts.set(APPT, mother());
+      repo.contexts.set(
+        CHILD,
+        child({
+          appointment: {
+            id: CHILD,
+            start: CHILD_START,
+            status: 'CANCELLED',
+            deleted: false,
+          },
+        }),
+      );
+      await handler.handle(payload);
+      const sent = (email.enqueue.mock.calls[0] as [{ vars: object }])[0];
+      expect(sent.vars).not.toHaveProperty('family');
+      expect(repo.reminders).toHaveLength(1);
+    });
+
+    it('un adulto con email propio recibe el suyo', async () => {
+      repo.contexts.set(APPT, mother());
+      repo.contexts.set(
+        CHILD,
+        child({
+          contact: {
+            contactChannel: 'EMAIL',
+            reminderOptOutAt: null,
+            email: 'luis@example.com',
+          },
+          recipient: {
+            firstName: 'Luis',
+            birthDate: new Date('2000-05-01'),
+            email: 'luis@example.com',
+            emergencyContactName: null,
+          },
+        }),
+      );
+      await handler.handle(payload);
+      await handler.handle(childPayload);
+      expect(
+        email.enqueue.mock.calls.map((c) => (c as [{ to: string }])[0].to),
+      ).toEqual(['ana@example.com', 'luis@example.com']);
+    });
+
+    it('un intento caído tras asociar el mensaje lo retoma cualquiera de los dos, sin otro mensaje', async () => {
+      repo.contexts.set(APPT, mother());
+      repo.contexts.set(CHILD, child());
+      email.enqueue.mockRejectedValueOnce(new Error('caída'));
+      await expect(handler.handle(payload)).rejects.toThrow('caída');
+      await handler.handle(childPayload);
+      await handler.handle(payload);
+      expect(outbound.record).toHaveBeenCalledTimes(1);
+      expect(email.enqueue).toHaveBeenCalledTimes(2);
+      expect(repo.reminders.map((r) => r.status)).toEqual(['SENT', 'SENT']);
+    });
+
+    it('al retomar, una cita que ya no va en el mensaje lo suelta y no queda como enviada', async () => {
+      repo.contexts.set(APPT, mother());
+      repo.contexts.set(CHILD, child());
+      email.enqueue.mockRejectedValueOnce(new Error('caída'));
+      await expect(handler.handle(payload)).rejects.toThrow('caída');
+      repo.contexts.set(
+        CHILD,
+        child({
+          appointment: {
+            id: CHILD,
+            start: CHILD_START,
+            status: 'CANCELLED',
+            deleted: false,
+          },
+        }),
+      );
+      await handler.handle(payload);
+      await handler.handle(childPayload);
+      const sent = (email.enqueue.mock.calls[1] as [{ vars: object }])[0];
+      expect(sent.vars).not.toHaveProperty('family');
+      expect(
+        Object.fromEntries(
+          repo.reminders.map((r) => [r.appointmentId, r.status]),
+        ),
+      ).toEqual({ [APPT]: 'SENT', [CHILD]: 'SKIPPED' });
+    });
+  });
 });
 
 describe('SendAppointmentReminder · anamnesis con el recordatorio (DX-290)', () => {

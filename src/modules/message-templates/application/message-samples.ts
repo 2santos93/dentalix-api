@@ -61,6 +61,34 @@ export function sampleEmailFor(
 ): { template: EditableEmailTemplate; vars: unknown } | null {
   const email = emailTemplateOf(key);
   if (!email) return null;
+  // DX-563: el del grupo familiar: Ana responde por Luis.
+  if (key === 'appointment-reminder-family') {
+    const vars = sampleEmailVars('appointment-reminder', clinicName);
+    const member = {
+      providerName: vars.providerName,
+      confirmUrl: S.enlace.sample,
+      unsubscribeUrl: null,
+    };
+    return {
+      template: email.template,
+      vars: {
+        ...vars,
+        guardianName: S.paciente.sample,
+        family: [
+          {
+            ...member,
+            firstName: S.paciente.sample,
+            startsAtLabel: `${S.fecha.sample} a las ${S.hora.sample}`,
+          },
+          {
+            ...member,
+            firstName: 'Luis',
+            startsAtLabel: `${S.fecha.sample} a las 10:00 a. m.`,
+          },
+        ],
+      },
+    };
+  }
   return {
     template: email.template,
     vars: sampleEmailVars(

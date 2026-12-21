@@ -46,6 +46,10 @@ import { AppointmentSeriesController } from './presentation/appointment-series.c
 import { AppointmentSeriesUseCase } from './application/use-cases/appointment-series.use-case';
 import { APPOINTMENT_SERIES_REPOSITORY } from './domain/ports/appointment-series-repository.port';
 import { PrismaAppointmentSeriesRepository } from './infrastructure/repositories/prisma-appointment-series.repository';
+import { FamilyBlockController } from './presentation/family-block.controller';
+import { FamilyBlockUseCase } from './application/use-cases/family-block.use-case';
+import { FAMILY_BLOCK_REPOSITORY } from './domain/ports/family-block-repository.port';
+import { PrismaFamilyBlockRepository } from './infrastructure/repositories/prisma-family-block.repository';
 
 @Module({
   // JwtAuthModule mirrors PatientsModule/OdontogramModule:
@@ -82,8 +86,10 @@ import { PrismaAppointmentSeriesRepository } from './infrastructure/repositories
     // DX-265: marca «Llegó por su cuenta» y pendientes en «En clínica».
     SelfCheckInModule,
   ],
-  // DX-562: el de las series antes que el de citas (rutas más concretas).
+  // DX-562, DX-563: series y bloque familiar antes que el de citas (rutas más
+  // concretas).
   controllers: [
+    FamilyBlockController,
     AppointmentSeriesController,
     AppointmentsController,
     PatientAttendanceController,
@@ -115,6 +121,12 @@ import { PrismaAppointmentSeriesRepository } from './infrastructure/repositories
     {
       provide: APPOINTMENT_SERIES_REPOSITORY,
       useClass: PrismaAppointmentSeriesRepository,
+    },
+    // DX-563: citas del grupo familiar en un paso.
+    FamilyBlockUseCase,
+    {
+      provide: FAMILY_BLOCK_REPOSITORY,
+      useClass: PrismaFamilyBlockRepository,
     },
     // DX-446: motivo de «Agendar igualmente» en un hueco reservado.
     {

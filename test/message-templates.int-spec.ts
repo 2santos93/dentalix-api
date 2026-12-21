@@ -359,13 +359,15 @@ describe('DX-565 · message_templates en la BD (int)', () => {
 
   it('render al encolar en cada email del catálogo (DX-565-ter: también las variantes y los tres estados de la reserva online): el siguiente sale con el texto de la clínica', async () => {
     const keys = MESSAGE_KEYS.filter((key) => emailTemplateOf(key));
-    expect(keys).toHaveLength(22); // DX-171: + la encuesta y su variante
+    expect(keys).toHaveLength(23); // DX-171: + la encuesta y su variante; DX-563: + el grupo familiar
     for (const key of keys) {
       const id = { key, channel: 'EMAIL', language: 'es' } as const;
       // La serie lleva su lista de fechas (obligatoria, DX-565-ter).
       const body = key.startsWith('appointment-series')
         ? 'Texto propio.\n\nTus fechas:\n{fechas}'
-        : 'Texto propio.';
+        : key === 'appointment-reminder-family'
+          ? 'Texto propio.\n\nHorarios:\n{citas}'
+          : 'Texto propio.';
       await inTenant(tenantA, () =>
         templates.save(id, { subject: `Propio de ${key}`, body }, ctx(tenantA)),
       );

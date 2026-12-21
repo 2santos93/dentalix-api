@@ -41,6 +41,7 @@ export async function loadNoticeResponsibles(
       isPayer: true,
       receivesNotices: true,
       createdAt: true,
+      responsiblePatientId: true,
       responsiblePatient: {
         select: {
           firstName: true,
@@ -69,6 +70,7 @@ export async function loadNoticeResponsibles(
         ? p.reminderOptOutAt !== null || p.contactChannel !== channel
         : false,
       createdAt: row.createdAt,
+      patientId: row.responsiblePatientId,
     });
   }
   return out;

@@ -135,6 +135,55 @@ export class FakeReminderRepository implements ReminderRepository {
     return Promise.resolve();
   }
 
+  loadFamilySiblings(
+    appointmentId: string,
+    familyBlockId: string,
+    leadHours: number,
+    outboundMessageId: string | null,
+  ): Promise<ReminderSendContext[]> {
+    return Promise.resolve(
+      [...this.contexts.values()].filter((c) => {
+        const { id, start, deleted } = c.appointment;
+        if (c.familyBlockId !== familyBlockId || id === appointmentId) {
+          return false;
+        }
+        const row = this.find(id, leadHours, start);
+        if (deleted || (row && row.status !== 'SENDING')) return false;
+        return (row?.outboundMessageId ?? null) === outboundMessageId;
+      }),
+    );
+  }
+
+  releaseFamilyOutbound(
+    outboundMessageId: string,
+    keepAppointmentIds: readonly string[],
+  ): Promise<void> {
+    for (const row of this.reminders) {
+      if (
+        row.outboundMessageId === outboundMessageId &&
+        row.status === 'SENDING' &&
+        !keepAppointmentIds.includes(row.appointmentId)
+      ) {
+        row.outboundMessageId = null;
+      }
+    }
+    return Promise.resolve();
+  }
+
+  async attachFamilyOutbound(
+    appointments: readonly { id: string; start: Date }[],
+    leadHours: number,
+    outboundMessageId: string,
+  ): Promise<void> {
+    for (const { id, start } of appointments) {
+      const claim = await this.claim(id, leadHours, start);
+      if (claim.status !== 'SENDING' || claim.outboundMessageId) {
+        throw new Error('ReminderOutboundNotAttachable');
+      }
+      await this.attachOutbound(claim.id, outboundMessageId);
+    }
+  }
+
   emailQueuedFor(outboundMessageId: string): Promise<boolean> {
     return Promise.resolve(this.queuedEmails.has(outboundMessageId));
   }

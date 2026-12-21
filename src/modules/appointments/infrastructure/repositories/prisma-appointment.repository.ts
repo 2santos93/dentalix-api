@@ -184,6 +184,10 @@ export function mapToEntity(
           },
         }
       : {}),
+    // DX-563: solo en las citas de un bloque familiar.
+    ...(appointment.familyBlockId !== null
+      ? { familyBlockId: appointment.familyBlockId }
+      : {}),
     createdAt: appointment.createdAt,
     updatedAt: appointment.updatedAt,
   };
