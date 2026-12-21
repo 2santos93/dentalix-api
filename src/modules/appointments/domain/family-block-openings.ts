@@ -135,9 +135,7 @@ export function findFamilyBlockOpenings(
   };
 
   /** Un sillón distinto por cita a la misma hora, o null si no alcanzan. */
-  const chairsAt = (
-    slots: readonly Interval[],
-  ): (string | null)[] | null => {
+  const chairsAt = (slots: readonly Interval[]): (string | null)[] | null => {
     const chosen: (string | null)[] = slots.map(() => null);
     if (chairs === null) return chosen;
     // Empiezan a la vez: el sillón que sirve a la cita más larga sirve a las

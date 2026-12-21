@@ -28,7 +28,10 @@ import {
   type FamilyMember,
 } from '../../domain/ports/family-block-repository.port';
 import { isDeadlock } from './prisma-appointment-series.repository';
-import { INCLUDE_PATIENT_NAME, mapToEntity } from './prisma-appointment.repository';
+import {
+  INCLUDE_PATIENT_NAME,
+  mapToEntity,
+} from './prisma-appointment.repository';
 
 /** Hasta 6 citas en una transacción, con esperas de candado (como las series). */
 const FAMILY_BLOCK_TX_TIMEOUT_MS = 20_000;

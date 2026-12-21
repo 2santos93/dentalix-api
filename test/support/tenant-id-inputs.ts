@@ -78,6 +78,18 @@ export const ID_INPUTS_IN_MATRIX: readonly string[] = [
   'POST /appointments body.patientId',
   'POST /appointments body.planItemIds[]',
   'POST /appointments body.providerId',
+  // DX-563: citas del grupo familiar.
+  'GET /appointments/family-block/members ?patientId',
+  'POST /appointments/family-block body.anchorAppointmentId',
+  'POST /appointments/family-block body.chairIds[]',
+  'POST /appointments/family-block body.members[].appointmentTypeId',
+  'POST /appointments/family-block body.members[].patientId',
+  'POST /appointments/family-block body.providerIds[]',
+  'POST /appointments/family-block/confirm body.anchorAppointmentId',
+  'POST /appointments/family-block/confirm body.members[].appointmentTypeId',
+  'POST /appointments/family-block/confirm body.members[].chairId',
+  'POST /appointments/family-block/confirm body.members[].patientId',
+  'POST /appointments/family-block/confirm body.members[].providerId',
   // DX-562: citas en serie.
   'POST /appointments/series body.appointmentTypeId',
   'POST /appointments/series body.chairId',

@@ -1054,6 +1054,11 @@ async function seedBExtras(
     where: { tenantId: b.tenantId, systemKey: 'HYGIENE' },
     select: { id: true },
   });
+  // DX-563: los dos pacientes de B son familia (el bloque lo exige).
+  await create(app, b, `/patients/${secondPatient.id}/responsible-parties`, {
+    responsiblePatientId: patientId,
+    relationship: 'MOTHER',
+  });
   return {
     recallTypeId: recallType.id,
     scheduleBlockId: scheduleBlock.id,
@@ -4122,6 +4127,102 @@ describe('Tenant isolation matrix (e2e, DX-068)', () => {
         message,
       })),
     ),
+    // DX-563: el grupo familiar de un paciente de A.
+    {
+      name: 'GET /appointments/family-block/members ?patientId de A',
+      verb: 'get',
+      path: () => `/appointments/family-block/members?patientId=${a.patientId}`,
+      queryIds: ['patientId'],
+      status: 404,
+      message: 'Paciente no encontrado',
+    },
+    // DX-563: el bloque familiar de B (buscar y confirmar) con UN id de A.
+    ...(
+      [
+        '/appointments/family-block',
+        '/appointments/family-block/confirm',
+      ] as const
+    ).flatMap((route) => {
+      const confirming = route.endsWith('/confirm');
+      const family = (over: object = {}) =>
+        [b.patientId, b.secondPatientId].map((patientId, i) => ({
+          patientId,
+          appointmentTypeId: b.onlineTypeId,
+          ...(confirming
+            ? {
+                providerId: clinicB.adminUserId,
+                start: futureAt(90, 13 + i),
+              }
+            : {}),
+          ...(i === 0 ? over : {}),
+        }));
+      const body = (over: object = {}) => ({
+        members: family(),
+        ...(confirming
+          ? {}
+          : {
+              providerIds: [clinicB.adminUserId],
+              from: day(90),
+              to: day(90),
+            }),
+        ...over,
+      });
+      return (
+        [
+          [
+            'anchorAppointmentId',
+            () =>
+              body({
+                anchorAppointmentId: a.appointmentId,
+                members: family().slice(1),
+              }),
+            404,
+            'Cita no encontrada',
+          ],
+          [
+            'members[].patientId',
+            () => body({ members: family({ patientId: a.patientId }) }),
+            404,
+            'Paciente no encontrado',
+          ],
+          [
+            'members[].appointmentTypeId',
+            () =>
+              body({
+                members: family({ appointmentTypeId: a.appointmentTypeId }),
+              }),
+            400,
+            'El tipo de cita no existe o está desactivado',
+          ],
+          [
+            confirming ? 'members[].providerId' : 'providerIds[]',
+            () =>
+              confirming
+                ? body({ members: family({ providerId: a.dentistUserId }) })
+                : body({ providerIds: [a.dentistUserId] }),
+            404,
+            'Profesional no encontrado',
+          ],
+          [
+            confirming ? 'members[].chairId' : 'chairIds[]',
+            () =>
+              confirming
+                ? body({ members: family({ chairId: a.chairId }) })
+                : body({ chairIds: [a.chairId] }),
+            404,
+            'Sillón no encontrado',
+          ],
+        ] as const
+      ).map(([field, build, status, message]): IsolationCase => ({
+        name: `POST ${route} body.${field} de A`,
+        verb: 'post',
+        path: () => route,
+        body: build,
+        bodyIds: [field],
+        status,
+        message,
+      }));
+    }),
     // DX-562: la serie de B con una cita de A como pivote.
     ...(
       [

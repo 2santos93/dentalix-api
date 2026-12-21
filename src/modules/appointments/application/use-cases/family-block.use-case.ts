@@ -55,7 +55,10 @@ import {
   APPOINTMENT_TYPE_UNAVAILABLE_MESSAGE,
   CreateAppointmentUseCase,
 } from './create-appointment.use-case';
-import { FindOpeningsUseCase, type OpeningsView } from './find-openings.use-case';
+import {
+  FindOpeningsUseCase,
+  type OpeningsView,
+} from './find-openings.use-case';
 import { isDeadlockError } from './appointment-series.use-case';
 
 export interface FamilyBlockMemberInput {
@@ -428,9 +431,7 @@ export class FamilyBlockUseCase {
         patientId: slot.patientId,
         start: slot.start,
         end: slot.end,
-        reasons: [
-          { ...reason, code: reason.code as FamilyBlockConflictCode },
-        ],
+        reasons: [{ ...reason, code: reason.code as FamilyBlockConflictCode }],
       },
     ]);
   }
