@@ -720,6 +720,7 @@ describe('Ajustes › Mensajes (e2e, DX-565)', () => {
         body.messages.map((m) => [m.key, m.guardian?.key ?? null]),
       ).toEqual([
         ['appointment-reminder', 'appointment-reminder-guardian'],
+        ['appointment-reminder-family', null],
         ['appointment-confirmation', 'appointment-confirmation-guardian'],
         ['appointment-series', 'appointment-series-guardian'],
         ['satisfaction-survey', 'satisfaction-survey-guardian'],
