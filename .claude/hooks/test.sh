@@ -7,6 +7,7 @@ export CLAUDE_CHECK_ESTADO="$T/estado" CLAUDE_PROJECT_DIR="$T/a"
 mal=0; ok() { if [ "$2" = "$3" ]; then echo "✓ $1"; else echo "✗ $1: esperaba «$3», salió «$2»"; mal=1; fi; }
 repo() {
   mkdir -p "$T/$1/scripts" "$T/$1/src"; git -C "$T/$1" init -q
+  git -C "$T/$1" remote add origin "${2:-https://github.com/2santos93/dentalix-api.git}"
   cat > "$T/$1/scripts/check.sh" <<'C'
 #!/bin/bash
 cd "$(dirname "$0")/.." || exit 3
@@ -42,6 +43,8 @@ editar "$T/ajeno/src/a.ts" ag1; ok "subagente en rojo: bloquea al subagente" "$(
 ok "y no a la sesión principal" "$(parar)" "0"
 touch "$T/sin-deps"; echo otro > "$T/a/src/a.ts"
 ok "sin dependencias: avisa, no bloquea" "$(parar)/$(jq -r .systemMessage "$T/out" | grep -c 'sin comprobar')" "0/1"; rm "$T/sin-deps"
+repo extrano https://github.com/otro/dentalix-api.git; antes=$(veces); editar "$T/extrano/src/a.ts" ag2
+ok "repo de terceros: no ejecuta su check.sh" "$(parar false ag2)/$(veces)" "0/$antes"
 rm -rf "$T/a/scripts"; ok "worktree sin check: no bloquea" "$(parar)" "0"
 repo a; echo lento > "$T/a/src/a.ts"; echo 61 > "$T/dormir"
 jq -n '{session_id:"s1"}' | "$H/on-stop.sh" >/dev/null 2>&1 & p=$!

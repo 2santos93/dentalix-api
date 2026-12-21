@@ -10,6 +10,8 @@ case "$fichero" in *.md | */.planning/* | */.claude/*) exit 0 ;; esac
 dir=$(dirname "$fichero"); [ -d "$dir" ] || exit 0
 top=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null) || exit 0
 [ -x "$top/scripts/check.sh" ] || exit 0
+# on-stop.sh ejecutará ese check.sh sin pedir permiso: solo vale el de los repos de Dentalix.
+[[ "$(git -C "$top" remote get-url origin 2>/dev/null)" =~ ^(https://github\.com/|git@github[^:/]*:)2santos93/dentalix-(api|web)(\.git)?$ ]] || exit 0
 estado=${CLAUDE_CHECK_ESTADO:-$(cd "$CLAUDE_PROJECT_DIR" && cd "$(git rev-parse --git-common-dir)" && pwd)/claude-check}
 mkdir -p "$estado" || exit 1
 lista="$estado/$sesion.$agente.lista"
