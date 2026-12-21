@@ -89,6 +89,7 @@ import { ClosingQueueController } from '../closing-queue/presentation/closing-qu
 import { PostOpChecksController } from '../post-op-checks/presentation/post-op-checks.controller';
 import { LeadsController } from '../leads/presentation/leads.controller';
 import { StaffTasksController } from '../staff-tasks/presentation/staff-tasks.controller';
+import { SterilizationController } from '../sterilization/presentation/sterilization.controller';
 import { LeadReasonsController } from '../leads/presentation/lead-reasons.controller';
 import { ContingencyAgendaController } from '../contingency-agenda/presentation/contingency-agenda.controller';
 import { CollectionsController } from '../collections/presentation/collections.controller';
@@ -1887,6 +1888,14 @@ const EXPECTED: Record<string, AuditOptions> = {
     patient: { response: 'patientId' },
     reason: 'STAFF_TASK_VIEWED',
   },
+  // DX-192: exportar el libro de esterilización para una inspección (sin
+  // datos de pacientes, pero sale de Dentalix). El libro, una carga y el
+  // código no llevan pacientes: sin evento de lectura.
+  'GET /sterilization/loads/export': {
+    action: 'EXPORT',
+    resource: 'STERILIZATION_LOAD',
+    reason: 'STERILIZATION_LOG_EXPORTED',
+  },
   // DX-566: la lista de llamadas de control postoperatorio lleva el nombre y
   // el teléfono de cada paciente; el contador, no.
   'GET /post-op-checks': {
@@ -2366,6 +2375,24 @@ const AUDITED_IN_USE_CASE: Record<string, string> = {
   // (UPDATE con el estado antes y después), en la transacción de cada
   // escritura; nunca el título ni las notas.
   'POST /tasks': 'staff-tasks.int-spec.ts y staff-tasks.e2e-spec.ts',
+  // DX-192: libro de esterilización. Ajuste (UPDATE CLINIC_SETTINGS), alta y
+  // cambios del autoclave (STERILIZER, antes y después), registro, liberación,
+  // rechazo y biológico de la carga (STERILIZATION_LOAD, con el antes y el
+  // después; la corrección con su motivo), el paquete usado (CREATE con el
+  // paciente) y las lecturas con pacientes (afectados: un VIEW por paciente;
+  // paquetes de la cita o de la ficha: VIEW con el paciente), en la
+  // transacción de cada una.
+  'PUT /sterilization/settings': 'sterilization.e2e-spec.ts',
+  'POST /sterilization/sterilizers': 'sterilization.e2e-spec.ts',
+  'PATCH /sterilization/sterilizers/:id': 'sterilization.e2e-spec.ts',
+  'POST /sterilization/loads': 'sterilization.e2e-spec.ts',
+  'POST /sterilization/loads/:id/release': 'sterilization.e2e-spec.ts',
+  'POST /sterilization/loads/:id/reject': 'sterilization.e2e-spec.ts',
+  'POST /sterilization/loads/:id/biological-result':
+    'sterilization.e2e-spec.ts',
+  'GET /sterilization/loads/:id/affected': 'sterilization.e2e-spec.ts',
+  'POST /sterilization/uses': 'sterilization.e2e-spec.ts',
+  'GET /sterilization/uses': 'sterilization.e2e-spec.ts',
   'PATCH /tasks/:id': 'staff-tasks.e2e-spec.ts',
   'POST /tasks/:id/notes': 'staff-tasks.int-spec.ts y staff-tasks.e2e-spec.ts',
   'POST /tasks/:id/done': 'staff-tasks.int-spec.ts y staff-tasks.e2e-spec.ts',
@@ -2995,6 +3022,7 @@ const KNOWN_UNAUDITED: Record<string, string> = {
 
 const CONTROLLERS: Type[] = [
   StaffTasksController,
+  SterilizationController,
   AcquisitionController,
   RetentionController,
   TimingController,

@@ -263,6 +263,10 @@ interface SeedA {
   /** DX-562: una serie de citas de A y su primera cita. */
   seriesId: string;
   seriesAppointmentId: string;
+  /** DX-192: un autoclave de A, una carga suya y su código de etiqueta. */
+  sterilizerId: string;
+  sterilizationLoadId: string;
+  sterilizationCode: string;
 }
 
 interface SeedB {
@@ -843,7 +847,27 @@ async function seedA(app: INestApplication<App>, a: Clinic): Promise<SeedA> {
       planIds: [plan.id],
     },
   });
+  // DX-192: un autoclave de A y una carga suya (en cuarentena).
+  const sterilizer = await create(app, a, '/sterilization/sterilizers', {
+    name: 'Autoclave de A',
+  });
+  const sterilizationLoad = (
+    await api(app, a, 'post', '/sterilization/loads', {
+      sterilizerId: sterilizer.id,
+      startedAt: new Date(Date.now() - 3_600_000).toISOString(),
+      program: '134 °C · 4 min',
+      durationMinutes: 4,
+      temperatureC: 134,
+      physicalResult: 'OK',
+      chemicalResult: 'OK',
+      packageCount: 2,
+      contents: 'Kits de exodoncia',
+    }).expect(201)
+  ).body as { id: string; code: string };
   return {
+    sterilizerId: sterilizer.id,
+    sterilizationLoadId: sterilizationLoad.id,
+    sterilizationCode: sterilizationLoad.code,
     recallTypeId: recallType.id,
     patientId,
     appointmentId: appointment.id,
@@ -1578,6 +1602,63 @@ describe('Tenant isolation matrix (e2e, DX-068)', () => {
       body: () => ({ date: '2027-05-04', name: 'Intruso' }),
       status: 404,
       message: 'No encontramos esa sede.',
+    },
+    // --- DX-192: libro de esterilización ---------------------------------
+    // El autoclave, la carga y el código de A no existen para B (404, nunca
+    // 403: no se dice que existan).
+    {
+      name: 'PATCH /sterilization/sterilizers/:id',
+      verb: 'patch',
+      path: () => `/sterilization/sterilizers/${a.sterilizerId}`,
+      body: () => ({ name: 'Intruso' }),
+      status: 404,
+      message: 'El autoclave no existe en esta clínica.',
+    },
+    {
+      name: 'GET /sterilization/loads/:id',
+      verb: 'get',
+      path: () => `/sterilization/loads/${a.sterilizationLoadId}`,
+      status: 404,
+      message: 'La carga no existe en esta clínica.',
+    },
+    {
+      name: 'GET /sterilization/loads/by-code/:code',
+      verb: 'get',
+      path: () => `/sterilization/loads/by-code/${a.sterilizationCode}`,
+      status: 404,
+      message:
+        'No hay ninguna carga con ese código en esta sede. Revisa la etiqueta.',
+    },
+    {
+      name: 'POST /sterilization/loads/:id/release',
+      verb: 'post',
+      path: () => `/sterilization/loads/${a.sterilizationLoadId}/release`,
+      status: 404,
+      message: 'La carga no existe en esta clínica.',
+    },
+    {
+      name: 'POST /sterilization/loads/:id/reject',
+      verb: 'post',
+      path: () => `/sterilization/loads/${a.sterilizationLoadId}/reject`,
+      body: () => ({ reason: 'Intruso' }),
+      status: 404,
+      message: 'La carga no existe en esta clínica.',
+    },
+    {
+      name: 'POST /sterilization/loads/:id/biological-result',
+      verb: 'post',
+      path: () =>
+        `/sterilization/loads/${a.sterilizationLoadId}/biological-result`,
+      body: () => ({ result: 'POSITIVE' }),
+      status: 404,
+      message: 'La carga no existe en esta clínica.',
+    },
+    {
+      name: 'GET /sterilization/loads/:id/affected',
+      verb: 'get',
+      path: () => `/sterilization/loads/${a.sterilizationLoadId}/affected`,
+      status: 404,
+      message: 'La carga no existe en esta clínica.',
     },
     {
       name: 'PATCH /locations/:id/holidays/:holidayId',
