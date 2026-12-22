@@ -5472,6 +5472,17 @@ describe('Tenant isolation matrix (e2e, DX-068)', () => {
       ],
     },
     {
+      spec: 'patient-photo-series.e2e-spec.ts',
+      checks:
+        'B → 404 en lista, alta, foto y anulación de la serie de A, y con una foto de A en una serie de B; A sin cambios (DX-444)',
+      routes: [
+        'GET /patients/:patientId/photo-series',
+        'POST /patients/:patientId/photo-series',
+        'PUT /patients/:patientId/photo-series/:id/slots/:position',
+        'POST /patients/:patientId/photo-series/:id/void',
+      ],
+    },
+    {
       spec: 'patient-documents-direct-disk.e2e-spec.ts',
       checks:
         'B → 404 en upload-url y complete del paciente o del documento de A, y el de A sigue pendiente',

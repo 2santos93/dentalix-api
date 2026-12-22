@@ -92,6 +92,7 @@ import { StaffTasksModule } from './modules/staff-tasks/staff-tasks.module';
 import { SterilizationModule } from './modules/sterilization/sterilization.module';
 import { PatientSourcesModule } from './modules/patient-sources/patient-sources.module';
 import { CommissionsModule } from './modules/commissions/commissions.module';
+import { PatientPhotoSeriesModule } from './modules/patient-photo-series/patient-photo-series.module';
 import { PatientDocumentsModule } from './modules/patient-documents/patient-documents.module';
 import { ExpensesModule } from './modules/expenses/expenses.module';
 import { PatientImportsModule } from './modules/patient-imports/patient-imports.module';
@@ -240,6 +241,8 @@ import { TenantHostMiddleware } from './shared/tenancy/tenant-host.middleware';
     PatientSourcesModule,
     CommissionsModule,
     PatientDocumentsModule,
+    // DX-444: series fotográficas (qué foto ocupa cada toma).
+    PatientPhotoSeriesModule,
     // DX-107: importación de pacientes desde CSV/XLSX (trabajo en la cola).
     PatientImportsModule,
     // Trabajos en segundo plano (DX-085): cola, tareas programadas y worker

@@ -126,6 +126,7 @@ import {
   LabOrdersController,
   PatientLabOrdersController,
 } from '../lab-orders/presentation/lab-orders.controller';
+import { PhotoSeriesController } from '../patient-photo-series/presentation/photo-series.controller';
 import { PatientDocumentsController } from '../patient-documents/presentation/patient-documents.controller';
 import { ExpenseCategoriesController } from '../expenses/presentation/expense-categories.controller';
 import { ExpenseReportsController } from '../expenses/presentation/expense-reports.controller';
@@ -1258,6 +1259,33 @@ const EXPECTED: Record<string, AuditOptions> = {
   'POST /patients/:patientId/documents/:id/void': {
     action: 'VOID',
     resource: 'PATIENT_DOCUMENT',
+    resourceId: { param: 'id' },
+    patient: P,
+  },
+
+  // DX-444: series fotográficas. Ver una foto se audita en `documents`.
+  'GET /patients/:patientId/photo-series': {
+    action: 'VIEW',
+    resource: 'PATIENT_PHOTO_SERIES',
+    patient: P,
+    reason: 'PHOTO_SERIES_LIST',
+  },
+  'POST /patients/:patientId/photo-series': {
+    action: 'CREATE',
+    resource: 'PATIENT_PHOTO_SERIES',
+    resourceId: RES,
+    patient: P,
+  },
+  'PUT /patients/:patientId/photo-series/:id/slots/:position': {
+    action: 'UPDATE',
+    resource: 'PATIENT_PHOTO_SERIES',
+    resourceId: { param: 'id' },
+    patient: P,
+    reason: 'PHOTO_SLOT_SET',
+  },
+  'POST /patients/:patientId/photo-series/:id/void': {
+    action: 'VOID',
+    resource: 'PATIENT_PHOTO_SERIES',
     resourceId: { param: 'id' },
     patient: P,
   },
@@ -3030,6 +3058,7 @@ const KNOWN_UNAUDITED: Record<string, string> = {
 const CONTROLLERS: Type[] = [
   StaffTasksController,
   SterilizationController,
+  PhotoSeriesController,
   AcquisitionController,
   RetentionController,
   TimingController,

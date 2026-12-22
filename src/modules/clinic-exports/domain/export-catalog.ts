@@ -828,6 +828,29 @@ export const EXPORT_CATALOG: readonly ExportTable[] = [
       text('Motivo de anulación', 't."voidReason"'),
     ],
   },
+  {
+    file: 'series-fotograficas.csv',
+    description:
+      'Series fotográficas del paciente. «Fotos» lleva, por cada toma con foto vigente, su número dentro de la plantilla y el id del documento.',
+    from: `"patient_photo_series" t ${PATIENT_JOIN} ${LOCATION_JOIN}`,
+    zone: LOCATION_ZONE,
+    columns: [
+      text('Id', 't."id"'),
+      ...PATIENT_COLUMNS,
+      LOCATION_COLUMN,
+      text('Plantilla', 't."template"::text'),
+      date('Fecha', 't."takenOn"'),
+      text('Etiqueta', 't."label"'),
+      list(
+        'Fotos',
+        `ARRAY(SELECT it."position" || ': ' || it."documentId" FROM "patient_photo_series_items" it WHERE it."seriesId" = t."id" AND it."tenantId" = t."tenantId" AND it."replacedAt" IS NULL ORDER BY it."position")`,
+      ),
+      text('Creada por', userName('t."createdById"')),
+      instant('Creada el', 't."createdAt"'),
+      instant('Anulada el', 't."voidedAt"'),
+      text('Motivo de anulación', 't."voidReason"'),
+    ],
+  },
   // -------------------------------------------------------------------------
   // Agenda
   // -------------------------------------------------------------------------

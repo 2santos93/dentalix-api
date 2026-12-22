@@ -41,6 +41,7 @@ const NON_ID_PARAMS = new Set([
   'key', // DX-565: clave del catálogo de mensajes (la valida su caso de uso)
   'channel', // DX-565: canal de un mensaje (EMAIL | WHATSAPP)
   'language', // DX-565: idioma de un mensaje (es | en)
+  'position', // DX-444: número de toma de una serie fotográfica (ParseIntPipe)
 ]);
 
 interface ParamArg {
