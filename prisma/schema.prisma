@@ -450,6 +450,8 @@ model Tenant {
   patients          Patient[]
   locations         Location[]
   locationSchedules LocationSchedule[]
+  photoSeries       PatientPhotoSeries[]
+  photoSeriesItems  PatientPhotoSeriesItem[]
 
   @@map("tenants")
 }
@@ -630,6 +632,10 @@ model User {
   appointmentTypeOnlineUpdated      AppointmentTypeOnlineSettings[]      @relation("AppointmentTypeOnlineUpdatedBy")
   onlineBookingRequestsProvider     OnlineBookingRequest[]               @relation("OnlineBookingRequestProvider")
   onlineBookingRequestsDecided      OnlineBookingRequest[]               @relation("OnlineBookingRequestDecidedBy")
+  photoSeriesCreated                PatientPhotoSeries[]                 @relation("PhotoSeriesCreatedBy")
+  photoSeriesVoided                 PatientPhotoSeries[]                 @relation("PhotoSeriesVoidedBy")
+  photoSeriesItemsLinked            PatientPhotoSeriesItem[]             @relation("PhotoSeriesItemLinkedBy")
+  photoSeriesItemsReplaced          PatientPhotoSeriesItem[]             @relation("PhotoSeriesItemReplacedBy")
 
   @@map("users")
 }
@@ -860,6 +866,7 @@ model Location {
   financialLockOverrides    FinancialLockOverride[]
   // DX-016: solicitudes de la reserva online.
   onlineBookingRequests     OnlineBookingRequest[]
+  photoSeries               PatientPhotoSeries[]
 
   @@unique([tenantId, id], map: "locations_tenant_id_key")
   @@unique([tenantId, receiptPrefix], map: "locations_tenant_receipt_prefix_key")
@@ -1233,6 +1240,7 @@ model Patient {
 
   // DX-569: enlace de pago y reporte del paciente.
   paymentLinks PaymentLink[]
+  photoSeries  PatientPhotoSeries[]
 
   @@unique([tenantId, docNumber], map: "patients_tenant_doc_key")
   // Requisito de las FK COMPUESTAS de Appointment, TreatmentPlan,
@@ -5373,6 +5381,8 @@ enum AuditResourceType {
   // DX-192: cargas de esterilización (registro, liberación, rechazo,
   // indicador biológico, paquetes usados y la lista de afectados).
   STERILIZATION_LOAD
+  // DX-444: series fotográficas (alta, foto de una toma, anulación y lectura).
+  PATIENT_PHOTO_SERIES
 }
 
 /// Registro de auditoría (DX-009): quién vio o cambió qué dato clínico o
@@ -6150,22 +6160,24 @@ model PatientDocument {
   voidReason   String?
   createdAt    DateTime                @default(now())
 
-  tenant                  Tenant               @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant                  Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   // FK COMPUESTAS (SEC-004): paciente y sede del MISMO tenant.
-  patient                 Patient              @relation(fields: [tenantId, patientId], references: [tenantId, id], onDelete: Restrict)
-  location                Location             @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict)
-  uploadedBy              User                 @relation("PatientDocumentUploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
-  voidedBy                User?                @relation("PatientDocumentVoidedBy", fields: [voidedById], references: [id], onDelete: Restrict)
+  patient                 Patient                  @relation(fields: [tenantId, patientId], references: [tenantId, id], onDelete: Restrict)
+  location                Location                 @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict)
+  uploadedBy              User                     @relation("PatientDocumentUploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
+  voidedBy                User?                    @relation("PatientDocumentVoidedBy", fields: [voidedById], references: [id], onDelete: Restrict)
   // DX-422: el PDF firmado que archiva (si lo generó el servidor).
   signedConsentPdf        SignedConsentPdf?
   // DX-306: el certificado cuyo PDF archiva (emitido o anulado).
-  certificatesIssuedPdf   PatientCertificate[] @relation("PatientCertificateDocument")
-  certificatesVoidedPdf   PatientCertificate[] @relation("PatientCertificateVoidedDocument")
+  certificatesIssuedPdf   PatientCertificate[]     @relation("PatientCertificateDocument")
+  certificatesVoidedPdf   PatientCertificate[]     @relation("PatientCertificateVoidedDocument")
   // DX-572: la orden externa cuyo PDF archiva (emitida o anulada) y las
   // órdenes de las que es el resultado (una panorámica puede servir a varias).
-  externalOrdersIssuedPdf ExternalOrder[]      @relation("ExternalOrderDocument")
-  externalOrdersVoidedPdf ExternalOrder[]      @relation("ExternalOrderVoidedDocument")
-  externalOrdersResult    ExternalOrder[]      @relation("ExternalOrderResultDocument")
+  externalOrdersIssuedPdf ExternalOrder[]          @relation("ExternalOrderDocument")
+  externalOrdersVoidedPdf ExternalOrder[]          @relation("ExternalOrderVoidedDocument")
+  externalOrdersResult    ExternalOrder[]          @relation("ExternalOrderResultDocument")
+  // DX-444: tomas de series fotográficas que ocupa o ocupó.
+  photoSeriesItems        PatientPhotoSeriesItem[]
 
   @@unique([tenantId, id], map: "patient_documents_tenant_id_key")
   @@index([tenantId, patientId, uploadedAt(sort: Desc)], map: "patient_documents_patient_uploaded_idx")
@@ -11281,4 +11293,69 @@ model SterilizationPackageUse {
   @@index([tenantId, patientId, createdAt(sort: Desc)], map: "sterilization_package_uses_patient_idx")
   @@index([tenantId, patientId, appointmentId], map: "sterilization_package_uses_appointment_idx")
   @@map("sterilization_package_uses")
+}
+
+/// DX-444: plantillas de plataforma; sus tomas viven en el código
+/// (`photo-series-templates.ts`).
+enum PhotoSeriesTemplate {
+  ORTHODONTICS
+  AESTHETIC_BEFORE_AFTER
+}
+
+/// DX-444: una serie fotográfica del paciente. Solo se anula, con motivo
+/// (trigger dx_patient_photo_series_guard).
+model PatientPhotoSeries {
+  id          String              @id @default(uuid()) @db.Uuid
+  tenantId    String              @db.Uuid
+  patientId   String              @db.Uuid
+  locationId  String              @db.Uuid
+  template    PhotoSeriesTemplate
+  takenOn     DateTime            @db.Date
+  label       String?             @db.VarChar(80)
+  createdById String              @db.Uuid
+  createdAt   DateTime            @default(now())
+  voidedAt    DateTime?
+  voidedById  String?             @db.Uuid
+  voidReason  String?             @db.VarChar(500)
+
+  tenant    Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  patient   Patient                  @relation(fields: [tenantId, patientId], references: [tenantId, id], onDelete: Restrict, map: "patient_photo_series_patient_fkey")
+  location  Location                 @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict, map: "patient_photo_series_location_fkey")
+  createdBy User                     @relation("PhotoSeriesCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, map: "patient_photo_series_created_by_fkey")
+  voidedBy  User?                    @relation("PhotoSeriesVoidedBy", fields: [voidedById], references: [id], onDelete: Restrict, map: "patient_photo_series_voided_by_fkey")
+  items     PatientPhotoSeriesItem[]
+
+  @@unique([tenantId, id], map: "patient_photo_series_tenant_id_key")
+  @@index([tenantId, patientId, takenOn(sort: Desc)], map: "patient_photo_series_patient_idx")
+  @@index([tenantId, locationId], map: "patient_photo_series_location_idx")
+  @@index([createdById], map: "patient_photo_series_created_by_idx")
+  @@index([voidedById], map: "patient_photo_series_voided_by_idx")
+  @@map("patient_photo_series")
+}
+
+/// DX-444: la foto (un PatientDocument PHOTO) que ocupa una toma. Reemplazar
+/// cierra esta fila y añade otra. Una viva por toma y por documento: únicos
+/// parciales en SQL.
+model PatientPhotoSeriesItem {
+  id           String    @id @default(uuid()) @db.Uuid
+  tenantId     String    @db.Uuid
+  seriesId     String    @db.Uuid
+  position     Int
+  documentId   String    @db.Uuid
+  linkedById   String    @db.Uuid
+  linkedAt     DateTime  @default(now())
+  replacedAt   DateTime?
+  replacedById String?   @db.Uuid
+
+  tenant     Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  series     PatientPhotoSeries @relation(fields: [tenantId, seriesId], references: [tenantId, id], onDelete: Restrict, map: "patient_photo_series_items_series_fkey")
+  document   PatientDocument    @relation(fields: [tenantId, documentId], references: [tenantId, id], onDelete: Restrict, map: "patient_photo_series_items_document_fkey")
+  linkedBy   User               @relation("PhotoSeriesItemLinkedBy", fields: [linkedById], references: [id], onDelete: Restrict, map: "patient_photo_series_items_linked_by_fkey")
+  replacedBy User?              @relation("PhotoSeriesItemReplacedBy", fields: [replacedById], references: [id], onDelete: Restrict, map: "patient_photo_series_items_replaced_by_fkey")
+
+  @@index([tenantId, seriesId, position], map: "patient_photo_series_items_series_idx")
+  @@index([tenantId, documentId], map: "patient_photo_series_items_document_idx")
+  @@index([linkedById], map: "patient_photo_series_items_linked_by_idx")
+  @@index([replacedById], map: "patient_photo_series_items_replaced_by_idx")
+  @@map("patient_photo_series_items")
 }

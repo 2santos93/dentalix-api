@@ -146,7 +146,7 @@ const FORBIDDEN_CONTROL_CHARS =
   // eslint-disable-next-line no-control-regex -- detectar controles es justo lo que se quiere
   /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/;
 
-function assertNoControlChars(value: string): void {
+export function assertNoControlChars(value: string): void {
   if (FORBIDDEN_CONTROL_CHARS.test(value)) {
     throw new PatientDocumentRuleError(CONTROL_CHARS_MESSAGE);
   }

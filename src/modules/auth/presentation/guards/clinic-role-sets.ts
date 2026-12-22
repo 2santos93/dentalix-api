@@ -363,6 +363,14 @@ export const PATIENT_DOCUMENT_ROLES: ClinicRole[] = [
   ClinicRole.RECEPTION,
   ClinicRole.ADMIN,
 ];
+// Series fotográficas (DX-444) — crear, poner fotos y anular: el personal
+// clínico (anular, solo quien la creó o un ADMIN: 403 del caso de uso). Leer,
+// quien lee los documentos (PATIENT_DOCUMENT_ROLES).
+export const PHOTO_SERIES_WRITE_ROLES: ClinicRole[] = [
+  ClinicRole.DENTIST,
+  ClinicRole.ASSISTANT,
+  ClinicRole.ADMIN,
+];
 // Horario de cada profesional por sede (DX-233) — LEERLO (editor, cuadrante,
 // sombreado de la agenda): los cuatro roles de agenda (APPOINTMENT_ROLES).
 // Escribir el semanal, las excepciones por fecha y el modo estricto de la

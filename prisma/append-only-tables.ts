@@ -206,6 +206,10 @@ export const NO_APP_DELETE = [
   // (dx_sterilizers_guard, dx_sterilization_loads_guard).
   'sterilizers',
   'sterilization_loads',
+  // DX-444: la serie fotográfica se anula y el enlace de una toma se
+  // reemplaza; nunca se borran (dx_patient_photo_series_guard y _items_guard).
+  'patient_photo_series',
+  'patient_photo_series_items',
 ] as const;
 
 /**

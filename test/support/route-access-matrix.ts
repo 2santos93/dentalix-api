@@ -904,6 +904,14 @@ export const ROUTE_ACCESS: Record<string, RouteAccess> = {
   'GET /patients/:patientId/documents/:id/url/download': EVERY_ROLE,
   'POST /patients/:patientId/documents/:id/void': EVERY_ROLE,
 
+  // --- Series fotográficas (DX-444) -----------------------------------------
+  // Leer, como los documentos; crear, poner fotos y anular, el personal clínico
+  // (anular: solo quien la creó o un ADMIN, 403 del caso de uso).
+  'GET /patients/:patientId/photo-series': EVERY_ROLE,
+  'POST /patients/:patientId/photo-series': CLINICAL,
+  'PUT /patients/:patientId/photo-series/:id/slots/:position': CLINICAL,
+  'POST /patients/:patientId/photo-series/:id/void': CLINICAL,
+
   // --- Importación de pacientes (DX-107) ------------------------------------
   // loop/informes/DX-107.md: solo gestión (escribe miles de fichas y el
   // informe lleva datos de pacientes).

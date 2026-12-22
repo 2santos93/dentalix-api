@@ -131,4 +131,6 @@ export const MERGE_TABLE_CATEGORY: Record<string, MergeCategory> = {
   // DX-192: paquetes esterilizados usados en sus citas (historia clínica de
   // la visita).
   sterilization_package_uses: 'clinicalEntries',
+  // DX-444: series fotográficas (sus fotos son patient_documents).
+  patient_photo_series: 'documents',
 };

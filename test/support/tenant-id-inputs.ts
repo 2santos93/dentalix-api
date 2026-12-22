@@ -454,6 +454,9 @@ export const ID_INPUTS_COVERED_ELSEWHERE: Record<string, string> = {
   'POST /sterilization/uses body.appointmentId': 'sterilization.e2e-spec.ts',
   'GET /sterilization/uses ?appointmentId': 'sterilization.e2e-spec.ts',
   'GET /sterilization/uses ?patientId': 'sterilization.e2e-spec.ts',
+  // DX-444: B pone una foto de A en una serie suya (404).
+  'PUT /patients/:patientId/photo-series/:id/slots/:position body.documentId':
+    'patient-photo-series.e2e-spec.ts',
   // DX-556: prospectos. B manda la sede de A (403 sin datos de A), el
   // usuario de A como responsable (400 «responsable no válido», o la lista
   // sin filas de A) o el paciente de A al convertir (400: no es candidato).
