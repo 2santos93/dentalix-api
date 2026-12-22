@@ -5772,7 +5772,7 @@ La web reduce en el navegador las fotos de más de 900 KB (el proxy copia 1 MB).
   [
     {
       "AllowedOrigins": ["https://*.dentalix.app"],
-      "AllowedMethods": ["POST"],
+      "AllowedMethods": ["GET", "POST"],
       "AllowedHeaders": ["*"],
       "ExposeHeaders": ["ETag"],
       "MaxAgeSeconds": 3000
@@ -5781,8 +5781,9 @@ La web reduce en el navegador las fotos de más de 900 KB (el proxy copia 1 MB).
   ```
 
   (`aws s3api put-bucket-cors --bucket <bucket> --cors-configuration
-file://cors.json` con `{"CORSRules": [...]}`; GET no hace falta: el visor
-  carga la URL firmada en `<iframe>`/`<img>`, sin CORS). Un dominio propio de
+file://cors.json` con `{"CORSRules": [...]}`; `GET` es para «Descargar PNG»
+  del visor (DX-008-bis), que lee los píxeles con `fetch`; ver la imagen no lo
+  necesita). Un dominio propio de
   clínica (SEC-009) se añade a `AllowedOrigins`. MinIO no tiene CORS por
   bucket (`PutBucketCors` da NotImplemented): es de todo el servidor,
   `MINIO_API_CORS_ALLOW_ORIGIN` (en docker-compose, `*`).
