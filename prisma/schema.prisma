@@ -290,6 +290,8 @@ model Tenant {
   patientAccessLinks                      PatientAccessLink[]
   // DX-561: seguimiento automático de presupuestos (ajustes y avisos).
   quoteFollowUpSettings                   LocationQuoteFollowUpSettings[]
+  recallNoticeSettings                    LocationRecallNoticeSettings[]
+  recallNotices                           RecallNotice[]
   quoteFollowUpMessages                   QuoteFollowUpMessage[]
   // DX-171: encuesta de satisfacción (ajustes, envíos y respuestas).
   satisfactionSurveySettings              LocationSatisfactionSurveySettings[]
@@ -620,6 +622,7 @@ model User {
   signatureRequestsRevoked          SignatureRequest[]                   @relation("SignatureRequestRevokedBy")
   // DX-561: quién cambió los ajustes del seguimiento y quién lo pausó.
   quoteFollowUpSettingsUpdated      LocationQuoteFollowUpSettings[]
+  recallNoticeSettingsUpdated       LocationRecallNoticeSettings[]
   // DX-171: ajustes de la encuesta, envíos y respuestas de sus citas y wa.me abiertos.
   satisfactionSurveySettingsUpdated LocationSatisfactionSurveySettings[]
   satisfactionSurveyDispatches      SatisfactionSurveyDispatch[]         @relation("SatisfactionSurveyDispatchProvider")
@@ -791,7 +794,9 @@ model Location {
   reminderSettings             LocationReminderSettings[]
   // DX-561: ajustes y avisos del seguimiento automático de presupuestos.
   quoteFollowUpSettings        LocationQuoteFollowUpSettings[]
+  recallNoticeSettings         LocationRecallNoticeSettings[]
   quoteFollowUpMessages        QuoteFollowUpMessage[]
+  recallNotices                RecallNotice[]
   // DX-171: encuesta de satisfacción de la sede.
   satisfactionSurveySettings   LocationSatisfactionSurveySettings[]
   satisfactionSurveyDispatches SatisfactionSurveyDispatch[]
@@ -1184,6 +1189,7 @@ model Patient {
   patientAccessLinks           PatientAccessLink[]
   // DX-561: avisos del seguimiento automático de presupuestos.
   quoteFollowUpMessages        QuoteFollowUpMessage[]
+  recallNotices                RecallNotice[]
   // DX-016: reserva online (solicitudes y códigos).
   onlineBookingRequests        OnlineBookingRequest[]
   onlineBookingVerifications   OnlineBookingVerification[]
@@ -5516,6 +5522,8 @@ enum EmailTemplate {
   QUOTE_FOLLOW_UP           @map("quote-follow-up")
   // DX-171: encuesta de satisfacción tras la visita.
   SATISFACTION_SURVEY       @map("satisfaction-survey")
+  // DX-391: aviso automático de recall.
+  RECALL_NOTICE             @map("recall-notice")
   // DX-137: aviso de inicio de sesión desde un dispositivo nuevo.
   NEW_LOGIN                 @map("new-login")
   // DX-016: código de la reserva online y acuse de la reserva o solicitud.
@@ -8609,6 +8617,8 @@ enum RecallContactOutcome {
   DECLINED
   WRONG_NUMBER
   BOOKED
+  /// DX-391: aviso automático; lo escribe solo el barrido y no es un intento.
+  NOTICE_SENT
 }
 
 /// DX-015-bis: de dónde salió el recall (para poder deshacer el relleno).
@@ -8777,7 +8787,8 @@ model RecallContact {
   /// DX-465: «Llamar luego» con fecha: el día en que vuelve a la lista. Solo
   /// con CALL_BACK (CHECK).
   callbackOn    DateTime?            @db.Date
-  authorId      String               @db.Uuid
+  /// NULL solo con NOTICE_SENT (CHECK, DX-391).
+  authorId      String?              @db.Uuid
   /// La pone el servidor de BD (trigger).
   createdAt     DateTime             @default(now())
 
@@ -11462,4 +11473,78 @@ model PatientPhotoSeriesItem {
   @@index([linkedById], map: "patient_photo_series_items_linked_by_idx")
   @@index([replacedById], map: "patient_photo_series_items_replaced_by_idx")
   @@map("patient_photo_series_items")
+}
+
+/// DX-391: avisos automáticos de recall de una sede. Sin fila, apagados.
+model LocationRecallNoticeSettings {
+  id               String   @id @default(uuid()) @db.Uuid
+  tenantId         String   @db.Uuid
+  locationId       String   @db.Uuid
+  enabled          Boolean  @default(false)
+  daysBefore       Int
+  repeatEveryDays  Int
+  maxNotices       Int
+  maxMonthsOverdue Int
+  sendFromHour     Int
+  sendUntilHour    Int
+  updatedById      String?  @db.Uuid
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  location  Location @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict, map: "location_recall_notice_settings_location_fkey")
+  updatedBy User?    @relation(fields: [updatedById], references: [id], onDelete: Restrict, map: "location_recall_notice_settings_updated_by_fkey")
+
+  @@unique([tenantId, locationId], map: "location_recall_notice_settings_tenant_location_key")
+  // PARCIAL, no declarable en Prisma:
+  //   location_recall_notice_settings_updated_by_idx ("updatedById") WHERE "updatedById" IS NOT NULL
+  @@map("location_recall_notice_settings")
+}
+
+enum RecallNoticeStatus {
+  SENT
+  /// Tarea para recepción: prefiere WhatsApp y se manda a mano (wa.me).
+  MANUAL
+  SKIPPED
+}
+
+enum RecallNoticeSkipReason {
+  OPTED_OUT
+  CHANNEL_NONE
+  NO_CONSENT
+  NO_EMAIL
+  NO_PHONE
+  NO_LINK_HOST
+  RECENT_NOTICE
+}
+
+/// DX-391: un aviso por recall, vencimiento y etapa. Inmutable (guarda en la
+/// BD); la app solo inserta y lee.
+model RecallNotice {
+  id              String                  @id @db.Uuid
+  tenantId        String                  @db.Uuid
+  /// Puntero suave (sin FK): la fusión borra el recall repetido y sus avisos
+  /// siguen siendo historia del paciente conservado.
+  recallId        String                  @db.Uuid
+  patientId       String                  @db.Uuid
+  /// Sede del paciente al decidirlo (la de sus ajustes y su zona).
+  locationId      String                  @db.Uuid
+  dueAt           DateTime                @db.Date
+  /// 0 previo, 1 vencimiento, k = vencimiento + (k − 1) repeticiones.
+  stage           Int                     @db.SmallInt
+  status          RecallNoticeStatus
+  reason          RecallNoticeSkipReason?
+  recipientMasked String?
+  language        String?
+  emailOutboxId   String?                 @db.Uuid
+  decidedAt       DateTime                @default(now())
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  patient  Patient  @relation(fields: [tenantId, patientId], references: [tenantId, id], onDelete: Restrict, map: "recall_notices_patient_fkey")
+  location Location @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict, map: "recall_notices_location_fkey")
+
+  @@unique([tenantId, recallId, dueAt, stage], map: "recall_notices_recall_due_stage_key")
+  @@index([tenantId, patientId, decidedAt], map: "recall_notices_patient_idx")
+  @@index([tenantId, locationId, decidedAt], map: "recall_notices_location_idx")
+  @@map("recall_notices")
 }

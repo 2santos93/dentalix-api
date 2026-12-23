@@ -2927,6 +2927,7 @@ const AUDITED_IN_USE_CASE: Record<string, string> = {
   'POST /recall/contacts/batch':
     'recall-attempts.int-spec.ts y recall-attempts.e2e-spec.ts',
   'PUT /recall-settings/:locationId': 'recall-attempts.e2e-spec.ts',
+  'PUT /recall-notice-settings/:locationId': 'recall-notices.e2e-spec.ts',
   'POST /patients/:id/phone-review/clear':
     'recall-attempts.int-spec.ts y recall-attempts.e2e-spec.ts',
   // DX-516: ajustes por medio de pago (solo ADMIN): UPDATE/CREATE

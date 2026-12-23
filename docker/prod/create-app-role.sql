@@ -178,7 +178,7 @@ BEGIN
     'commission_settlements', 'commission_settlement_lines',
     'catalog_price_batches', 'catalog_price_history',
     'post_op_check_attempts',
-    'quote_follow_up_messages', 'clinic_sessions',
+    'quote_follow_up_messages', 'recall_notices', 'clinic_sessions',
     'appointment_series', 'payment_change_lines',
     'bank_statement_imports', 'bank_movements',
     'sterilization_package_uses'
@@ -211,7 +211,8 @@ BEGIN
     'weekly_digest_runs', 'weekly_digest_deliveries',
     'commission_payments', 'commission_payment_lines', 'commission_receipt_requests',
     'post_op_checks',
-    'location_quote_follow_up_settings', 'location_recall_settings', 'session_alerts',
+    'location_quote_follow_up_settings', 'location_recall_settings',
+    'location_recall_notice_settings', 'session_alerts',
     'leads', 'lead_reasons',
     'bank_accounts', 'bank_reconciliation_matches',
     'waiting_room_screens', 'location_turn_counters',

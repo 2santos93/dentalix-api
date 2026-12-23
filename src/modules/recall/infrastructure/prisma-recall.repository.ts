@@ -264,6 +264,8 @@ interface DuePageColumns {
   hiddenUntil: Date | null;
   callbackOn: Date | null;
   phoneReview: boolean;
+  noticeStage: number | null;
+  noticeSince: Date | null;
 }
 
 /**
@@ -279,6 +281,43 @@ export interface RecallDueSqlParams extends RecallDueQuery {
   tenantId: string;
   /** Sedes del request (activa o permitidas); `undefined` = sin restricción. */
   locationIds?: readonly string[];
+}
+
+/**
+ * DX-391: los avisos por WhatsApp del vencimiento actual que nadie ha mandado
+ * (sin un contacto de recepción posterior), mientras el paciente siga queriendo
+ * WhatsApp: la baja, otro canal o el consentimiento retirado después del aviso
+ * quitan la tarea, como la quitan del barrido. `alias` lleva "id", "tenantId",
+ * "patientId" y "dueAt" del recall. Por recall_notices_recall_due_stage_key.
+ */
+function pendingNoticeSql(alias: Prisma.Sql): Prisma.Sql {
+  return Prisma.sql`
+        SELECT n."stage", n."decidedAt"
+          FROM "recall_notices" n
+         WHERE n."tenantId" = ${alias}."tenantId"
+           AND n."recallId" = ${alias}."id"
+           AND n."dueAt" = ${alias}."dueAt"
+           AND n."status" = 'MANUAL'
+           AND NOT EXISTS (
+             SELECT 1 FROM "recall_contacts" h
+              WHERE h."tenantId" = n."tenantId"
+                AND h."recallId" = n."recallId"
+                AND h."createdAt" >= n."decidedAt"
+                AND h."outcome" <> 'NOTICE_SENT')
+           AND EXISTS (
+             SELECT 1 FROM "patients" np
+              WHERE np."tenantId" = ${alias}."tenantId"
+                AND np."id" = ${alias}."patientId"
+                AND np."contactChannel" = 'WHATSAPP'
+                AND np."reminderOptOutAt" IS NULL)
+           -- DX-037: rige la última fila del consentimiento GENERAL.
+           AND coalesce((
+             SELECT dc."granted" FROM "data_processing_consents" dc
+              WHERE dc."tenantId" = ${alias}."tenantId"
+                AND dc."patientId" = ${alias}."patientId"
+                AND dc."scope" = 'GENERAL'
+              ORDER BY dc."recordedAt" DESC, dc."id" DESC
+              LIMIT 1), true)`;
 }
 
 /**
@@ -319,6 +358,8 @@ export interface RecallDueSqlParams extends RecallDueQuery {
  * agregados sobre recall_contacts: solo columnas.
  */
 export function recallDueSql(p: RecallDueSqlParams): Prisma.Sql {
+  // DX-391: con el aviso pendiente salen también los ocultos y los agotados:
+  // la tarea es de recepción aunque el ciclo de llamadas esté en pausa.
   const kindFilter = p.kind
     ? Prisma.sql`AND pr."kind" = ${p.kind}::"RecallKind"`
     : Prisma.empty;
@@ -332,9 +373,11 @@ export function recallDueSql(p: RecallDueSqlParams): Prisma.Sql {
   const offset = (p.page - 1) * p.pageSize;
   // DX-465: agotados = intentos del ciclo ≥ tope de la sede; ocultos = el día
   // de vuelta aún no llegó.
-  const cycleFilter = p.exhausted
-    ? Prisma.sql`AND c."attempts" >= c."maxAttempts" AND c."callbackOn" IS NULL`
-    : Prisma.sql`AND (c."attempts" < c."maxAttempts" OR c."callbackOn" IS NOT NULL)
+  const cycleFilter = p.pendingNotice
+    ? Prisma.sql`AND EXISTS (${pendingNoticeSql(Prisma.raw('c'))})`
+    : p.exhausted
+      ? Prisma.sql`AND c."attempts" >= c."maxAttempts" AND c."callbackOn" IS NULL`
+      : Prisma.sql`AND (c."attempts" < c."maxAttempts" OR c."callbackOn" IS NOT NULL)
          ${p.includeContacted ? Prisma.empty : Prisma.sql`AND (c."until" IS NULL OR c."until" <= c."today")`}`;
   return Prisma.sql`
     WITH locs AS MATERIALIZED (
@@ -464,7 +507,9 @@ export function recallDueSql(p: RecallDueSqlParams): Prisma.Sql {
            pg."exhausted",
            pg."hiddenUntil",
            pg."callbackOn",
-           pg."phoneReview"
+           pg."phoneReview",
+           wn."stage" AS "noticeStage",
+           wn."decidedAt" AS "noticeSince"
       FROM (SELECT count(*)::int AS "total" FROM d) t
       LEFT JOIN page pg ON true
       LEFT JOIN "recall_types" rt
@@ -474,9 +519,16 @@ export function recallDueSql(p: RecallDueSqlParams): Prisma.Sql {
           FROM "recall_contacts" x
          WHERE x."tenantId" = pg."tenantId"
            AND x."recallId" = pg."id"
+           -- DX-391: el aviso automático no es un intento de recepción.
+           AND x."outcome" <> 'NOTICE_SENT'
          ORDER BY x."createdAt" DESC, x."id" DESC
          LIMIT 1
       ) rc ON true
+      LEFT JOIN LATERAL (
+        ${pendingNoticeSql(Prisma.raw('pg'))}
+         ORDER BY n."stage" DESC
+         LIMIT 1
+      ) wn ON true
      ORDER BY ${order(Prisma.raw('pg'))}`;
 }
 
@@ -768,6 +820,10 @@ export class PrismaRecallRepository implements RecallRepository {
                     callbackOn: r.callbackOn ? civilOf(r.callbackOn) : null,
                   },
                   phoneReview: r.phoneReview,
+                  whatsappNotice:
+                    r.noticeStage !== null && r.noticeSince
+                      ? { stage: r.noticeStage, since: r.noticeSince }
+                      : null,
                 },
               ],
         ),
@@ -1751,9 +1807,9 @@ export class PrismaRecallRepository implements RecallRepository {
   /** Nombre de cada miembro de la clínica (bajo RLS), en una consulta. */
   private async staffNames(
     tx: Prisma.TransactionClient,
-    userIds: readonly string[],
+    userIds: readonly (string | null)[],
   ): Promise<Map<string, string>> {
-    const ids = [...new Set(userIds)];
+    const ids = [...new Set(userIds)].filter((id) => id !== null);
     if (ids.length === 0) return new Map();
     const members = await tx.clinicMembership.findMany({
       where: { userId: { in: ids } },
@@ -1779,7 +1835,9 @@ export class PrismaRecallRepository implements RecallRepository {
       note: row.note,
       appointmentId: row.appointmentId,
       callbackOn: row.callbackOn ? civilOf(row.callbackOn) : null,
-      author: { id: row.authorId, fullName: names.get(row.authorId) ?? null },
+      author: row.authorId
+        ? { id: row.authorId, fullName: names.get(row.authorId) ?? null }
+        : null,
       createdAt: row.createdAt,
     };
   }

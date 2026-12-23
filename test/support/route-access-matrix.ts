@@ -1666,6 +1666,9 @@ export const ROUTE_ACCESS: Record<string, RouteAccess> = {
   // DX-171: encuesta de satisfacción. Ajustes por sede e informe (NPS y
   // comentarios), solo ADMIN; el estado de la encuesta de una cita (sin la
   // nota) y mandarla por wa.me, quien gestiona la cita.
+  // DX-391: avisos automáticos de recall por sede.
+  'GET /recall-notice-settings': ADMIN_ONLY,
+  'PUT /recall-notice-settings/:locationId': ADMIN_ONLY,
   'GET /satisfaction-survey-settings': ADMIN_ONLY,
   'PUT /satisfaction-survey-settings/:locationId': ADMIN_ONLY,
   'GET /reports/satisfaction': ADMIN_ONLY,

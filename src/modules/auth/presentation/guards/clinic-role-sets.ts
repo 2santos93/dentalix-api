@@ -564,6 +564,9 @@ export const RECALL_DEFAULT_ROLES: ClinicRole[] = [
 // editar, desactivar, retirar y fijar sus disparadores: solo gestión, como
 // los tipos de cita. Leerlos: APPOINTMENT_ROLES.
 export const RECALL_TYPE_WRITE_ROLES: ClinicRole[] = [ClinicRole.ADMIN];
+// DX-391: avisos automáticos de recall por sede (Ajustes › Recall), leer y
+// escribir: solo ADMIN, como los intentos (`recall-settings`).
+export const RECALL_NOTICE_SETTINGS_ROLES: ClinicRole[] = [ClinicRole.ADMIN];
 
 // DX-342: paso a la mayoría de edad. La lista «Pasan a la mayoría de edad» y
 // la revisión (a quién van los avisos del paciente ya adulto) son trabajo de

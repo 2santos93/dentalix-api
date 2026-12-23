@@ -1731,6 +1731,23 @@ describe('Tenant isolation matrix (e2e, DX-068)', () => {
       status: 404,
       message: 'Sede no encontrada',
     },
+    // DX-391: avisos automáticos de recall por sede.
+    {
+      name: 'PUT /recall-notice-settings/:locationId',
+      verb: 'put',
+      path: () => `/recall-notice-settings/${a.locationId}`,
+      body: () => ({
+        enabled: true,
+        daysBefore: 14,
+        repeatEveryDays: 60,
+        maxNotices: 6,
+        maxMonthsOverdue: 24,
+        sendFromHour: 9,
+        sendUntilHour: 19,
+      }),
+      status: 404,
+      message: 'Sede no encontrada',
+    },
     // DX-561: seguimiento automático de presupuestos por sede.
     {
       name: 'PUT /quote-follow-up-settings/:locationId',

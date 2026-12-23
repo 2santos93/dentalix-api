@@ -116,6 +116,7 @@ export const MERGE_TABLE_CATEGORY: Record<string, MergeCategory> = {
   patient_responsible_parties: 'responsibleParties',
   patient_recalls: 'recalls',
   recall_contacts: 'recalls',
+  recall_notices: 'recalls',
   reminder_opt_out_links: 'other',
   reminder_opt_out_match_warnings: 'other',
   patient_majority_reviews: 'other',

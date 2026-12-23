@@ -61,6 +61,8 @@ interface ReferenceSqlRow {
   hiddenUntil: Date | null;
   callbackOn: Date | null;
   phoneReview: boolean;
+  noticeStage: number | null;
+  noticeSince: Date | null;
 }
 
 const civilOf = (date: Date): string => date.toISOString().slice(0, 10);
@@ -165,12 +167,41 @@ export async function referenceListDue(
                END AS "until"
           FROM w
       )`;
+  // DX-391: el aviso MANUAL más avanzado del vencimiento sin un contacto de
+  // recepción posterior; ninguno si el paciente ya no quiere WhatsApp, se dio
+  // de baja o su último consentimiento GENERAL está retirado.
+  const notice = Prisma.sql`
+              SELECT n."stage", n."decidedAt"
+                FROM "recall_notices" n
+               WHERE n."tenantId" = d."tenantId"
+                 AND n."recallId" = d."id"
+                 AND n."dueAt" = d."dueAt"
+                 AND n."status" = 'MANUAL'
+                 AND NOT d."reminderOptedOut"
+                 AND d."patientId" IN (
+                   SELECT p."id" FROM "patients" p
+                    WHERE p."contactChannel" = 'WHATSAPP')
+                 AND d."patientId" NOT IN (
+                   SELECT last."patientId" FROM (
+                     SELECT DISTINCT ON (g."patientId") g."patientId", g."granted"
+                       FROM "data_processing_consents" g
+                      WHERE g."scope" = 'GENERAL'
+                      ORDER BY g."patientId", g."recordedAt" DESC, g."id" DESC
+                   ) last WHERE NOT last."granted")
+                 AND n."decidedAt" > coalesce((
+                   SELECT max(h."createdAt") FROM "recall_contacts" h
+                    WHERE h."tenantId" = d."tenantId" AND h."recallId" = d."id"
+                      AND h."outcome" <> 'NOTICE_SENT'), '-infinity')
+               ORDER BY n."stage" DESC
+               LIMIT 1`;
   const exhausted = Prisma.sql`(d."attempts" >= d."maxAttempts" AND d."cycleCallbackOn" IS NULL)`;
-  const cycleFilter = query.exhausted
-    ? Prisma.sql`AND ${exhausted}`
-    : query.includeContacted
-      ? Prisma.sql`AND NOT ${exhausted}`
-      : Prisma.sql`AND NOT ${exhausted}
+  const cycleFilter = query.pendingNotice
+    ? Prisma.sql`AND EXISTS (${notice})`
+    : query.exhausted
+      ? Prisma.sql`AND ${exhausted}`
+      : query.includeContacted
+        ? Prisma.sql`AND NOT ${exhausted}`
+        : Prisma.sql`AND NOT ${exhausted}
                    AND NOT coalesce(d."until" > d."today", false)`;
   const where = Prisma.sql`
       NOT d."hasUpcomingAppointment"
@@ -212,16 +243,20 @@ export async function referenceListDue(
                  ${exhausted} AS "exhausted",
                  CASE WHEN d."until" > d."today" THEN d."until" END AS "hiddenUntil",
                  d."cycleCallbackOn" AS "callbackOn",
-                 d."phoneReview"
+                 d."phoneReview",
+                 wn."stage" AS "noticeStage",
+                 wn."decidedAt" AS "noticeSince"
             FROM d
             LEFT JOIN LATERAL (
               SELECT rc."channel", rc."outcome", rc."createdAt"
                 FROM "recall_contacts" rc
                WHERE rc."tenantId" = d."tenantId"
                  AND rc."recallId" = d."id"
+                 AND rc."outcome" <> 'NOTICE_SENT'
                ORDER BY rc."createdAt" DESC, rc."id" DESC
                LIMIT 1
             ) c ON true
+            LEFT JOIN LATERAL (${notice}) wn ON true
            WHERE ${where}
            ORDER BY ${order}, d."lastName" ASC, d."firstName" ASC, d."id" ASC
            LIMIT ${query.pageSize} OFFSET ${offset}`;
@@ -259,6 +294,10 @@ export async function referenceListDue(
         callbackOn: r.callbackOn ? civilOf(r.callbackOn) : null,
       },
       phoneReview: r.phoneReview,
+      whatsappNotice:
+        r.noticeStage !== null && r.noticeSince
+          ? { stage: r.noticeStage, since: r.noticeSince }
+          : null,
     })),
   };
 }

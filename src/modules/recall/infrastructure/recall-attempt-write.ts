@@ -1,10 +1,7 @@
 import { ConflictException } from '@nestjs/common';
-import type {
-  Prisma,
-  RecallContactChannel,
-  RecallContactOutcome,
-} from '@prisma/client';
+import type { Prisma, RecallContactChannel } from '@prisma/client';
 import { nextCycleState, type RecallCycleState } from '../domain/recall-cycle';
+import type { RecallAttemptOutcome } from '../domain/recall.entity';
 import { flagPhoneReviewInTx } from './recall-phone-review';
 
 /**
@@ -134,7 +131,7 @@ export async function writeCycleState(
 export interface AttemptData {
   locationId: string | null;
   channel: RecallContactChannel;
-  outcome: RecallContactOutcome;
+  outcome: RecallAttemptOutcome;
   note: string | null;
   appointmentId: string | null;
   callbackOn: string | null;

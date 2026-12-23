@@ -87,6 +87,8 @@ export const NO_APP_UPDATE_DELETE = [
   // DX-561: los avisos del seguimiento automático de presupuestos (enviados u
   // omitidos; la app solo inserta y lee; dx_quote_follow_up_messages_guard).
   'quote_follow_up_messages',
+  // DX-391: los avisos automáticos de recall (dx_recall_notices_guard).
+  'recall_notices',
   // DX-137: a qué clínica pertenece una familia de refresh (solo se crea; se
   // va con su familia por la cascada).
   'clinic_sessions',
@@ -171,6 +173,8 @@ export const NO_APP_DELETE = [
   // DX-465: ajustes de intentos de recall por sede. Volver a 7/3 es
   // guardarlos; la fila no se borra (el upsert bloquea la sede al guardar).
   'location_recall_settings',
+  // DX-391: ajustes de los avisos de recall por sede (se apagan, no se borran).
+  'location_recall_notice_settings',
   // DX-137: el enlace «No fui yo» solo se marca usado (dx_session_alert_guard).
   'session_alerts',
   // DX-556: el prospecto se marca perdido y se anonimiza, nunca se borra

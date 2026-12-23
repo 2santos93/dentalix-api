@@ -1119,6 +1119,8 @@ describe('recall en la BD (int, DX-551)', () => {
           callbackOn: null,
         },
         phoneReview: false,
+        // DX-391
+        whatsappNotice: null,
       });
       // DX-015-bis: la visita atendida en Sur (posterior a lo fijado) da la
       // sede, pero ya NO la base: sin un procedimiento disparador, no mueve

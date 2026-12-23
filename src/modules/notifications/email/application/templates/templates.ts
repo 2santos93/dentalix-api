@@ -33,6 +33,7 @@ import {
   QuoteFollowUpEmailVars,
   AppointmentSeriesEmailVars,
   SatisfactionSurveyEmailVars,
+  RecallNoticeEmailVars,
 } from '../../domain/email-message';
 import { PRESCRIPTION_COPY_CATALOG } from './catalog/prescription-copy.catalog';
 import { QUOTE_FOLLOW_UP_CATALOG } from './catalog/quote-follow-up.catalog';
@@ -54,6 +55,7 @@ import { SIGNED_CONSENT_COPY_CATALOG } from './catalog/signed-consent-copy.catal
 import { EXTERNAL_ORDER_COPY_CATALOG } from './catalog/external-order-copy.catalog';
 import { ONLINE_BOOKING_RECEIVED_CATALOG } from './catalog/online-booking-received.catalog';
 import { SATISFACTION_SURVEY_CATALOG } from './catalog/satisfaction-survey.catalog';
+import { RECALL_NOTICE_CATALOG } from './catalog/recall-notice.catalog';
 
 // DX-497: re-exportado para quien ya lo importaba de aquí (vista previa).
 export { cancellationPolicyText } from './appointment-reminder.template';
@@ -1250,6 +1252,43 @@ function satisfactionSurvey(
   });
 }
 
+/** DX-391: el aviso automático de recall, en el idioma del paciente. */
+function recallNotice(
+  vars: RecallNoticeEmailVars,
+  brand: EmailBrand | null,
+  locale: EmailLocale,
+): RenderedEmail {
+  const t = RECALL_NOTICE_CATALOG[locale];
+  const blocks: EmailBlock[] = [
+    {
+      kind: 'paragraph',
+      text: t.intro(vars.clinicName, vars.patientFirstName),
+    },
+  ];
+  if (!vars.whatsappUrl) {
+    blocks.push({
+      kind: 'paragraph',
+      text: vars.locationPhone ? t.callUs(vars.locationPhone) : t.contactUs,
+    });
+  }
+  blocks.push({ kind: 'note', text: t.note });
+  return renderLayout({
+    brand,
+    chrome: t,
+    subject: t.subject(vars.clinicName, vars.patientFirstName),
+    heading: t.heading(vars.recipientFirstName),
+    blocks,
+    action: vars.whatsappUrl
+      ? { label: t.whatsappAction, url: vars.whatsappUrl }
+      : null,
+    footerLink: {
+      lead: t.unsubscribeLead,
+      label: t.unsubscribeLabel,
+      url: vars.unsubscribeUrl,
+    },
+  });
+}
+
 type Renderer<T extends EmailTemplateName> = (
   vars: EmailVarsByTemplate[T],
   brand: EmailBrand | null,
@@ -1286,6 +1325,7 @@ const RENDERERS: { [T in EmailTemplateName]: Renderer<T> } = {
   'appointment-series': appointmentSeries,
   'clinic-export-ready': clinicExportReady,
   'satisfaction-survey': satisfactionSurvey,
+  'recall-notice': recallNotice,
 };
 
 /**

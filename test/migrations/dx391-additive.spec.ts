@@ -1,0 +1,98 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+// DX-391: avisos automáticos de recall. Cuatro migraciones: los dos valores de
+// enum, cada uno en su fichero; las dos tablas nuevas (RLS FORCE con NULLIF,
+// sin DELETE para la app); y la validación del CHECK aparte. Única relajación:
+// recall_contacts."authorId" admite NULL (el aviso automático no tiene autor);
+// el código anterior siempre lo rellena.
+
+const code = (migration: string): string =>
+  readFileSync(
+    join(__dirname, '../../prisma/migrations', migration, 'migration.sql'),
+    'utf8',
+  )
+    .replace(/--[^\n]*/g, '')
+    .trim();
+
+const TEMPLATE = '20270224090000_dx391_email_template';
+const OUTCOME = '20270224090100_dx391_recall_contact_outcome';
+const TABLES = '20270224090200_dx391_recall_notices';
+const VALIDATE = '20270224090300_dx391_validate';
+const ALL = [TEMPLATE, OUTCOME, TABLES, VALIDATE];
+const PREVIOUS_MERGE_LIST = '20270221140200_dx444_photo_series';
+
+function mergeList(migration: string): string[] {
+  const sql = code(migration);
+  const body = sql.slice(
+    sql.indexOf('CREATE OR REPLACE FUNCTION public.dx_patient_merge_tables()'),
+  );
+  return [...body.matchAll(/'([a-z_]+\.[A-Za-z]+)'/g)].map((m) => m[1]);
+}
+
+describe('DX-391: migraciones aditivas', () => {
+  it.each(ALL)('%s fija lock_timeout antes de la primera sentencia', (m) => {
+    expect(code(m)).toMatch(/^SET LOCAL lock_timeout = '5s';/);
+  });
+
+  it('ninguna borra, renombra ni recorre filas; solo authorId deja de ser NOT NULL', () => {
+    for (const m of ALL) {
+      expect(code(m)).not.toMatch(
+        /\bDROP\s+(TABLE|COLUMN|TYPE|INDEX)\b|\bRENAME\b|SET\s+NOT\s+NULL|^\s*TRUNCATE\b|^\s*UPDATE\b|^\s*DELETE\b|DISABLE\s+TRIGGER/im,
+      );
+    }
+    expect(code(TABLES).match(/DROP NOT NULL/g)).toEqual(['DROP NOT NULL']);
+    expect(code(TABLES)).toContain(
+      'ALTER TABLE "recall_contacts" ALTER COLUMN "authorId" DROP NOT NULL;',
+    );
+  });
+
+  it.each([
+    [
+      TEMPLATE,
+      `ALTER TYPE "EmailTemplate" ADD VALUE IF NOT EXISTS 'recall-notice';`,
+    ],
+    [
+      OUTCOME,
+      `ALTER TYPE "RecallContactOutcome" ADD VALUE IF NOT EXISTS 'NOTICE_SENT';`,
+    ],
+  ])('%s: el valor de enum va solo en su fichero', (m, statement) => {
+    expect(
+      code(m)
+        .replace(/^SET LOCAL lock_timeout = '5s';/, '')
+        .trim(),
+    ).toBe(statement);
+  });
+
+  it('las tablas: RLS FORCE y lo que la app no puede hacer', () => {
+    const sql = code(TABLES).replace(/\s+/g, ' ');
+    for (const [table, revoked] of [
+      ['location_recall_notice_settings', 'DELETE, TRUNCATE'],
+      ['recall_notices', 'UPDATE, DELETE, TRUNCATE'],
+    ]) {
+      expect(sql).toContain(`CREATE TABLE "${table}"`);
+      expect(sql).toContain(
+        `ALTER TABLE "${table}" ENABLE ROW LEVEL SECURITY;`,
+      );
+      expect(sql).toContain(`ALTER TABLE "${table}" FORCE ROW LEVEL SECURITY;`);
+      expect(sql).toContain(
+        `REVOKE ${revoked} ON "${table}" FROM dentalix_app;`,
+      );
+    }
+  });
+
+  it('el CHECK del autor nace NOT VALID y se valida en su propio fichero', () => {
+    expect(code(TABLES)).toMatch(
+      /"recall_contacts_author_check"[\s\S]*?NOT VALID;/,
+    );
+    expect(code(VALIDATE)).toMatch(
+      /VALIDATE CONSTRAINT "recall_contacts_author_check";/,
+    );
+  });
+
+  it('la lista de la fusión es la anterior + los avisos', () => {
+    expect(mergeList(TABLES)).toEqual(
+      [...mergeList(PREVIOUS_MERGE_LIST), 'recall_notices.patientId'].sort(),
+    );
+  });
+});
