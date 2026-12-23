@@ -49,6 +49,8 @@ function rowColumns(tenantId: string, now: Date): Prisma.Sql {
     t."appointmentId", a."start" AS "appointmentStart",
     t."status"::text AS "status", t."createdById",
     (t."surveyResponseId" IS NOT NULL) AS "fromSurvey",
+    (t."whatsappSessionId" IS NOT NULL) AS "fromAssistant",
+    t."contactPhone", t."contactMessage",
     ${staffDisplayNameSql(Prisma.sql`cu."id"`, Prisma.sql`cu."fullName"`, tenantId)} AS "createdByName",
     t."createdAt", t."doneAt", t."doneById",
     CASE WHEN t."doneById" IS NULL THEN NULL
@@ -117,9 +119,15 @@ const patientRef = (patientId: string | null) =>
 
 /**
  * DX-201 · Supresión parcial del paciente (DX-039): sus tareas pierden el
- * título (queda el aviso) y su hilo de notas. Lo demás (sede, responsable,
- * fechas, estado) no es dato del paciente y se conserva. En la transacción de
- * la supresión; la hora la pone la BD (dx_staff_tasks_guard).
+ * título (queda el aviso), el contacto de WhatsApp (DX-575) y su hilo de
+ * notas. Lo demás (sede, responsable, fechas, estado) no es dato del paciente
+ * y se conserva. En la transacción de la supresión y ANTES de tocar su ficha
+ * (se lee su teléfono); la hora la pone la BD (dx_staff_tasks_guard).
+ *
+ * DX-575: también las que abrió el asistente sin saber de qué paciente eran
+ * (teléfono compartido o aún sin ficha) y llevan su número o el de un
+ * responsable suyo: lo escrito puede ser sobre él, así que se retira aunque
+ * otra ficha comparta el teléfono.
  */
 export async function suppressPatientStaffTasksInTx(
   tx: Tx,
@@ -130,10 +138,27 @@ export async function suppressPatientStaffTasksInTx(
   const rows = await tx.$queryRaw<{ id: string }[]>`
     UPDATE "staff_tasks" SET
       "title" = ${title},
+      "contactPhone" = NULL,
+      "contactMessage" = NULL,
       "suppressedAt" = ${NOW},
       "updatedAt" = ${NOW}
-     WHERE "tenantId" = ${tenantId}::uuid AND "patientId" = ${patientId}::uuid
+     WHERE "tenantId" = ${tenantId}::uuid
        AND "suppressedAt" IS NULL
+       AND ("patientId" = ${patientId}::uuid
+            OR ("patientId" IS NULL
+                AND "whatsappSessionId" IS NOT NULL
+                AND "contactPhone" IN (
+                  SELECT p."phoneE164" FROM "patients" p
+                   WHERE p."tenantId" = ${tenantId}::uuid
+                     AND p."id" = ${patientId}::uuid
+                  UNION ALL
+                  SELECT COALESCE(rp."phoneE164", r."phoneE164")
+                    FROM "patient_responsible_parties" r
+                    LEFT JOIN "patients" rp
+                      ON rp."tenantId" = r."tenantId"
+                     AND rp."id" = r."responsiblePatientId"
+                   WHERE r."tenantId" = ${tenantId}::uuid
+                     AND r."patientId" = ${patientId}::uuid)))
     RETURNING "id"`;
   if (rows.length === 0) return 0;
   // El guardián deja borrar las notas de una tarea ya suprimida.

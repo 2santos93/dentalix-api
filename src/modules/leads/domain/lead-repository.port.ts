@@ -45,7 +45,9 @@ export interface LeadRow {
   convertedAt: Date | null;
   firstAppointmentId: string | null;
   anonymizedAt: Date | null;
-  createdById: string;
+  /** null = lo abrió el asistente de WhatsApp (DX-575). */
+  createdById: string | null;
+  fromAssistant: boolean;
   createdAt: Date;
   updatedAt: Date;
   /** «Sin contactar hace más de 24 h», con la hora de la BD. */

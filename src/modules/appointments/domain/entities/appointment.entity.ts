@@ -61,6 +61,8 @@ export interface Appointment {
    */
   whatsappReplyAt: Date | null;
   whatsappReplyText: string | null;
+  /** DX-575: última vez que el asistente de WhatsApp actuó sobre la cita. */
+  whatsappAssistantAt: Date | null;
   /**
    * DX-210: «Adelantar si hay hueco». La cita sale como candidata para los
    * huecos libres de días anteriores; al moverla a uno se apaga.

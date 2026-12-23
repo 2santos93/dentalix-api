@@ -32,6 +32,11 @@ export interface StaffTaskRow {
   createdById: string | null;
   createdByName: string | null;
   fromSurvey: boolean;
+  /** DX-575: la abrió el asistente de WhatsApp. */
+  fromAssistant: boolean;
+  /** A qué número contestar y qué escribió (solo del asistente). */
+  contactPhone: string | null;
+  contactMessage: string | null;
   createdAt: Date;
   doneAt: Date | null;
   doneById: string | null;

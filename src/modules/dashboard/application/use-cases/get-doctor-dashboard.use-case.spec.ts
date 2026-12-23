@@ -153,6 +153,7 @@ function makeAppointment(overrides: Partial<Appointment>): Appointment {
     confirmationSentAt: null,
     callbackRequestedAt: null,
     whatsappReplyAt: null,
+    whatsappAssistantAt: null,
     whatsappReplyText: null,
     wantsEarlier: false,
     earlierWindow: null,

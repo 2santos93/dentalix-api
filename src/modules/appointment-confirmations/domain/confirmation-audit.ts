@@ -115,9 +115,10 @@ export interface ConfirmationResponseAudit {
   notice: CancellationNotice | null;
   /**
    * DX-126: por dónde respondió: el enlace (LINK, por defecto) o los botones
-   * del recordatorio de WhatsApp (WHATSAPP).
+   * del recordatorio de WhatsApp (WHATSAPP) o, DX-575, el menú del asistente
+   * (ASSISTANT).
    */
-  origin?: 'LINK' | 'WHATSAPP';
+  origin?: 'LINK' | 'WHATSAPP' | 'ASSISTANT';
 }
 
 /**

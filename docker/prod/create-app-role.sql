@@ -221,7 +221,8 @@ BEGIN
     'satisfaction_survey_dispatches', 'satisfaction_survey_responses',
     'sterilizers', 'sterilization_loads',
     'patient_photo_series', 'patient_photo_series_items',
-    'implant_milestones'
+    'implant_milestones',
+    'location_whatsapp_assistant_settings', 'whatsapp_assistant_sessions'
   ] LOOP
     IF pg_catalog.to_regclass('public.' || t) IS NOT NULL THEN
       EXECUTE pg_catalog.format('REVOKE DELETE, TRUNCATE ON TABLE public.%I FROM dentalix_app', t);

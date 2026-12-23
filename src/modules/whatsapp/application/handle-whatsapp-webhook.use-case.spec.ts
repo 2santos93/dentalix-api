@@ -8,6 +8,7 @@ import type { OptOutByMessageUseCase } from '../../reminders/application/use-cas
 import { signWebhookBody } from '../domain/whatsapp-webhook-signature';
 import { WhatsappCipher } from '../infrastructure/whatsapp-cipher';
 import { InMemoryWhatsappRepository } from './__fixtures__/in-memory-whatsapp.repository';
+import type { AnswerWhatsappAssistantUseCase } from './answer-whatsapp-assistant.use-case';
 import { HandleWhatsappWebhookUseCase } from './handle-whatsapp-webhook.use-case';
 
 const TENANT_A = '11111111-1111-4111-8111-111111111111';
@@ -65,6 +66,9 @@ describe('webhook de WhatsApp (DX-126)', () => {
   let groupOptOuts: { tenantId: string; patientIds: readonly string[] }[];
   let calls: string[];
   let useCase: HandleWhatsappWebhookUseCase;
+  /** DX-575: ¿lo atiende el asistente?, y lo que le llegó. */
+  let assistantActive: boolean;
+  let answered: { text: string; tenant: string | undefined }[];
   const tenantContext = new TenantContextService();
 
   function send(b: unknown, secret = SECRET_A) {
@@ -103,6 +107,15 @@ describe('webhook de WhatsApp (DX-126)', () => {
     groupOptOuts = [];
     calls = [];
     outcome = 'OK';
+    assistantActive = false;
+    answered = [];
+    const assistant = {
+      shouldAnswer: () => Promise.resolve(assistantActive),
+      answer: (_tenantId: string, _event: unknown, text: string) => {
+        answered.push({ text, tenant: tenantContext.getTenantId() });
+        return Promise.resolve();
+      },
+    } as unknown as AnswerWhatsappAssistantUseCase;
     const respond = {
       execute: (input: { confirmationId: string; response: string }) => {
         responses.push({ ...input, tenant: tenantContext.getTenantId() });
@@ -146,7 +159,49 @@ describe('webhook de WhatsApp (DX-126)', () => {
       respond,
       optOut,
       { now: () => new Date() },
+      assistant,
     );
+  });
+
+  describe('DX-575: el asistente', () => {
+    const text = (b: string, id = 'wamid.AS') =>
+      body(PHONE_A, {
+        messages: [
+          { from: '584141234567', id, type: 'text', text: { body: b } },
+        ],
+      });
+
+    beforeEach(() => {
+      assistantActive = true;
+    });
+
+    it('atiende el texto bajo su clínica, una vez por wamid, y no marca la cita', async () => {
+      await send(text('Hola'));
+      await send(text('Hola'));
+      expect(answered).toEqual([{ text: 'Hola', tenant: TENANT_A }]);
+      expect(repo.textReplies).toEqual([]);
+    });
+
+    it('«BAJA» sigue siendo la baja, no un mensaje para el asistente', async () => {
+      await send(text('BAJA'));
+      expect(answered).toEqual([]);
+      expect(optOuts).toHaveLength(1);
+    });
+
+    it('los botones del recordatorio siguen respondiendo su enlace', async () => {
+      await send(body(PHONE_A, button('CONFIRM')));
+      expect(answered).toEqual([]);
+      expect(responses).toHaveLength(1);
+    });
+
+    it('si falla, el wamid queda libre para el reintento de Meta', async () => {
+      const assistant = useCase['assistant'] as unknown as {
+        answer: () => Promise<void>;
+      };
+      assistant.answer = () => Promise.reject(new Error('BD caída'));
+      await expect(send(text('Hola'))).rejects.toThrow('BD caída');
+      expect(repo.inbound.size).toBe(0);
+    });
   });
 
   it.each([

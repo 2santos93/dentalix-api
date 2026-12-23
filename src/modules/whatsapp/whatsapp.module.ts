@@ -5,6 +5,8 @@ import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.in
 import { TokenService } from '../../shared/crypto/token.service';
 import { JobsModule } from '../jobs/jobs.module';
 import { AppointmentConfirmationsModule } from '../appointment-confirmations/appointment-confirmations.module';
+import { AppointmentsModule } from '../appointments/appointments.module';
+import { OnlineBookingModule } from '../online-booking/online-booking.module';
 import { RemindersModule } from '../reminders/reminders.module';
 import { MESSAGING_PROVIDER } from './domain/messaging-provider.port';
 import { WHATSAPP_REPOSITORY } from './domain/ports/whatsapp-repository.port';
@@ -17,6 +19,13 @@ import {
 } from './infrastructure/whatsapp-config';
 import { MetaCloudApiProvider } from './infrastructure/meta-cloud-api.provider';
 import { FakeMessagingProvider } from './infrastructure/fake-messaging.provider';
+import { WHATSAPP_ASSISTANT_REPOSITORY } from './domain/ports/whatsapp-assistant-repository.port';
+import { PrismaWhatsappAssistantRepository } from './infrastructure/prisma-whatsapp-assistant.repository';
+import { AssistantBooking } from './application/assistant-booking';
+import { AssistantReschedule } from './application/assistant-reschedule';
+import { AnswerWhatsappAssistantUseCase } from './application/answer-whatsapp-assistant.use-case';
+import { WhatsappAssistantSettingsUseCases } from './application/whatsapp-assistant-settings.use-cases';
+import { WhatsappAssistantSettingsController } from './presentation/whatsapp-assistant-settings.controller';
 import { WhatsappClock } from './application/whatsapp-clock';
 import { PlanWhatsappReminders } from './application/plan-whatsapp-reminders';
 import { SendWhatsappReminder } from './application/send-whatsapp-reminder';
@@ -36,6 +45,9 @@ import { GetWhatsappReplyContactUseCase } from './application/get-whatsapp-reply
  * WhatsApp), el enlace de confirmación de DX-005 (los botones lo responden),
  * la baja por mensaje de DX-128 y la auditoría de DX-009 (origen WHATSAPP).
  *
+ * DX-575: con el asistente encendido en una sede, lo que el paciente escribe
+ * fuera de un recordatorio lo contesta un menú fijo (sin IA).
+ *
  * El proveedor va detrás del puerto MessagingProvider: hoy la Cloud API de
  * Meta (`WHATSAPP_TRANSPORT=meta`) o, en desarrollo y tests, el adaptador
  * falso (`console`/`file`). Sin canal configurado en la clínica no sale nada
@@ -48,9 +60,13 @@ import { GetWhatsappReplyContactUseCase } from './application/get-whatsapp-reply
     AppointmentConfirmationsModule,
     // DX-128: la baja por mensaje («BAJA»).
     RemindersModule,
+    // DX-575: horas libres y cambio de la cita desde el asistente.
+    AppointmentsModule,
+    OnlineBookingModule,
   ],
   controllers: [
     WhatsappSettingsController,
+    WhatsappAssistantSettingsController,
     PublicWhatsappWebhookController,
     WhatsappReplyController,
   ],
@@ -74,7 +90,15 @@ import { GetWhatsappReplyContactUseCase } from './application/get-whatsapp-reply
     },
     whatsappCipherProvider,
     { provide: WHATSAPP_REPOSITORY, useClass: PrismaWhatsappRepository },
+    {
+      provide: WHATSAPP_ASSISTANT_REPOSITORY,
+      useClass: PrismaWhatsappAssistantRepository,
+    },
     WhatsappClock,
+    AssistantReschedule,
+    AssistantBooking,
+    AnswerWhatsappAssistantUseCase,
+    WhatsappAssistantSettingsUseCases,
     PlanWhatsappReminders,
     SendWhatsappReminder,
     WhatsappJobs,

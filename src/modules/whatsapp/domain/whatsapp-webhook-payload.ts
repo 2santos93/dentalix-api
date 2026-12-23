@@ -119,7 +119,9 @@ function content(m: Json): InboundContent | null {
   }
   if (type === 'interactive') {
     const interactive = obj(m.interactive);
-    const reply = obj(interactive?.button_reply);
+    // DX-575: un botón o una fila de una lista del asistente.
+    const reply =
+      obj(interactive?.button_reply) ?? obj(interactive?.list_reply);
     const payload = str(reply?.id, 256);
     if (!payload) return null;
     return { type: 'BUTTON', payload, text: str(reply?.title, 256) ?? '' };

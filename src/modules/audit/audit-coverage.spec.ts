@@ -2876,6 +2876,9 @@ const AUDITED_IN_USE_CASE: Record<string, string> = {
   'PUT /whatsapp/channel': 'whatsapp-reminders.e2e-spec.ts',
   'DELETE /whatsapp/channel': 'whatsapp-reminders.e2e-spec.ts',
   'PUT /whatsapp/locations/:locationId': 'whatsapp-reminders.e2e-spec.ts',
+  // DX-575: el asistente de la sede (UPDATE REMINDER_SETTINGS,
+  // WHATSAPP_ASSISTANT_SETTINGS_UPDATED), en la transacción del guardado.
+  'PUT /whatsapp/assistant/:locationId': 'whatsapp-assistant.e2e-spec.ts',
   // DX-126: el webhook firmado de Meta. Los botones dejan el UPDATE de la cita
   // del enlace de confirmación (origen WHATSAPP) y el texto libre
   // WHATSAPP_REPLY_RECEIVED, en la transacción de cada cambio; la baja, el
