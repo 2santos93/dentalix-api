@@ -1,4 +1,4 @@
-import { ConflictException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 
 /**
  * DX-016: mensajes de la página pública de reserva. Uno solo para «no hay
@@ -32,6 +32,9 @@ export const ONLINE_BOOKING_MESSAGES = {
     'La política de tratamiento de datos cambió mientras reservabas. Recarga la página para ver la versión vigente.',
   consentRequired:
     'Para reservar como paciente nuevo tienes que aceptar el tratamiento de tus datos.',
+  // DX-391: usado, caducado, desconocido o de un recall cerrado: el mismo.
+  recallLinkInvalid:
+    'Este enlace ya no sirve para reservar. Ponte en contacto con la clínica para pedir tu cita.',
   requestNotFound: 'Solicitud no encontrada',
   requestNotPending: 'Esta solicitud ya se resolvió.',
   // DX-583: aceptar desde la bandeja cuando todos los sillones están ocupados.
@@ -49,6 +52,26 @@ export class OutdatedPolicyError extends ConflictException {
       error: 'Conflict',
       code: 'PRIVACY_POLICY_OUTDATED',
       message: ONLINE_BOOKING_MESSAGES.outdatedPolicy,
+    });
+  }
+}
+
+/** Cómo pedir la cita cuando el enlace no vale: el contacto de su sede. */
+export interface RecallLinkContact {
+  phone: string | null;
+  whatsappUrl: string | null;
+}
+
+/** DX-391: el enlace del aviso de recall no abre la reserva. */
+export class RecallLinkInvalidError extends NotFoundException {
+  constructor(contact: RecallLinkContact | null) {
+    super({
+      statusCode: 404,
+      error: 'Not Found',
+      code: 'RECALL_LINK_INVALID',
+      message: ONLINE_BOOKING_MESSAGES.recallLinkInvalid,
+      phone: contact?.phone ?? null,
+      whatsappUrl: contact?.whatsappUrl ?? null,
     });
   }
 }

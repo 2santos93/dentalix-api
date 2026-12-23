@@ -1262,10 +1262,18 @@ function recallNotice(
   const blocks: EmailBlock[] = [
     {
       kind: 'paragraph',
-      text: t.intro(vars.clinicName, vars.patientFirstName),
+      text: (vars.bookingUrl ? t.introOnline : t.intro)(
+        vars.clinicName,
+        vars.patientFirstName,
+      ),
     },
   ];
-  if (!vars.whatsappUrl) {
+  if (vars.bookingUrl) {
+    if (vars.locationPhone) {
+      blocks.push({ kind: 'paragraph', text: t.orCallUs(vars.locationPhone) });
+    }
+    blocks.push({ kind: 'note', text: t.bookNote });
+  } else if (!vars.whatsappUrl) {
     blocks.push({
       kind: 'paragraph',
       text: vars.locationPhone ? t.callUs(vars.locationPhone) : t.contactUs,
@@ -1278,9 +1286,11 @@ function recallNotice(
     subject: t.subject(vars.clinicName, vars.patientFirstName),
     heading: t.heading(vars.recipientFirstName),
     blocks,
-    action: vars.whatsappUrl
-      ? { label: t.whatsappAction, url: vars.whatsappUrl }
-      : null,
+    action: vars.bookingUrl
+      ? { label: t.bookAction, url: vars.bookingUrl }
+      : vars.whatsappUrl
+        ? { label: t.whatsappAction, url: vars.whatsappUrl }
+        : null,
     footerLink: {
       lead: t.unsubscribeLead,
       label: t.unsubscribeLabel,

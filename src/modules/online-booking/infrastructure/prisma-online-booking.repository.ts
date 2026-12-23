@@ -39,6 +39,7 @@ import type {
   OnlineBookingRepository,
   OnlineRequestView,
   PatientIdentity,
+  RecallBookingLinkView,
   RequestRowInput,
   VerificationRow,
 } from '../domain/ports/online-booking-repository.port';
@@ -614,6 +615,9 @@ export class PrismaOnlineBookingRepository implements OnlineBookingRepository {
           patientKind: true,
           sessionExpiresAt: true,
           consumedAt: true,
+          recallBookingLink: {
+            select: { locationId: true, appointmentTypeId: true },
+          },
         },
       }),
     );
@@ -624,7 +628,73 @@ export class PrismaOnlineBookingRepository implements OnlineBookingRepository {
       patientKind: row.patientKind,
       expiresAt: row.sessionExpiresAt,
       consumedAt: row.consumedAt,
+      recallLink: row.recallBookingLink,
     };
+  }
+
+  async findRecallLink(
+    tokenHash: string,
+    now: Date,
+  ): Promise<RecallBookingLinkView | null> {
+    const tenantId = this.tenantId();
+    const rows = await this.prisma.runWithTenant(
+      (tx) => tx.$queryRaw<RecallBookingLinkView[]>`
+        SELECT l."id", l."patientId", l."locationId", l."appointmentTypeId",
+               l."expiresAt", l."usedAt",
+               lo."phone", lo."defaultPhoneRegion",
+               (EXISTS (
+                  SELECT 1
+                    FROM "patient_recalls" pr
+                    JOIN "recall_types" ty
+                      ON ty."tenantId" = pr."tenantId"
+                     AND ty."id" = pr."recallTypeId"
+                     AND ty."deletedAt" IS NULL
+                    JOIN "patients" pa
+                      ON pa."tenantId" = pr."tenantId"
+                     AND pa."id" = pr."patientId"
+                     AND pa."deletedAt" IS NULL
+                   WHERE pr."tenantId" = l."tenantId"
+                     AND pr."id" = l."recallId"
+                     AND pr."patientId" = l."patientId"
+                     AND pr."active")
+                AND NOT EXISTS (
+                  SELECT 1 FROM "appointments" a
+                   WHERE a."tenantId" = l."tenantId"
+                     AND a."patientId" = l."patientId"
+                     AND a."deletedAt" IS NULL
+                     AND a."status" IN ('SCHEDULED', 'CONFIRMED')
+                     AND a."start" > ${now}
+                     AND a."appointmentTypeId" = l."appointmentTypeId")
+               ) AS "recallOpen"
+          FROM "recall_booking_links" l
+          JOIN "locations" lo
+            ON lo."tenantId" = l."tenantId" AND lo."id" = l."locationId"
+         WHERE l."tenantId" = ${tenantId}::uuid
+           AND l."tokenHash" = ${tokenHash}`,
+    );
+    return rows[0] ?? null;
+  }
+
+  async createRecallLinkSession(
+    link: Pick<RecallBookingLinkView, 'id' | 'patientId'>,
+    session: { tokenHash: string; expiresAt: Date },
+    now: Date,
+  ): Promise<void> {
+    const tenantId = this.tenantId();
+    await this.prisma.runWithTenant((tx) =>
+      tx.onlineBookingVerification.create({
+        data: {
+          tenantId,
+          patientId: link.patientId,
+          patientKind: 'EXISTING',
+          verifiedAt: now,
+          sessionTokenHash: session.tokenHash,
+          sessionExpiresAt: session.expiresAt,
+          recallBookingLinkId: link.id,
+        },
+        select: { id: true },
+      }),
+    );
   }
 
   async createNewPatient(
@@ -702,6 +772,18 @@ export class PrismaOnlineBookingRepository implements OnlineBookingRepository {
     });
     // Dos reservas con la misma sesión a la vez: solo una la gasta.
     if (count === 0) throw new SessionAlreadyUsedError();
+    // DX-391: el enlace de recall se gasta al reservar. Dos sesiones abiertas
+    // con el mismo enlace: solo la primera reserva.
+    const session = await tx.onlineBookingVerification.findFirst({
+      where: { id: sessionId },
+      select: { recallBookingLinkId: true },
+    });
+    if (!session?.recallBookingLinkId) return;
+    const link = await tx.recallBookingLink.updateMany({
+      where: { id: session.recallBookingLinkId, usedAt: null },
+      data: { usedAt: new Date() },
+    });
+    if (link.count === 0) throw new SessionAlreadyUsedError();
   }
 
   async insertRequestInTx(

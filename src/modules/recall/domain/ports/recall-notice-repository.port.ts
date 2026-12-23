@@ -55,6 +55,11 @@ export interface RecallNoticeSnapshot {
   responsibles: NoticeResponsible[];
   majorityReview: MajorityReviewRecord | null;
   majorityAge: number;
+  /**
+   * El tipo de cita del recall si el paciente puede reservarlo online en su
+   * sede ahora mismo; `null` si no (el email lleva el WhatsApp de la sede).
+   */
+  onlineAppointmentTypeId: string | null;
 }
 
 export type RecallNoticeRecord =
@@ -66,6 +71,12 @@ export type RecallNoticeRecord =
       language: 'es' | 'en';
       insertEmail: (tx: Prisma.TransactionClient) => Promise<{ id: string }>;
       optOut: { tokenHash: string; expiresAt: Date };
+      /** El enlace de autorreserva; `null` si el email no lo lleva. */
+      bookingLink: {
+        tokenHash: string;
+        expiresAt: Date;
+        appointmentTypeId: string;
+      } | null;
       /** Tope diario de avisos de recall de la clínica. */
       dailyCap: number;
     };

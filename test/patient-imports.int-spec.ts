@@ -566,6 +566,8 @@ describe('patient_import_batches/rows: RLS, FK, CHECKs, único por documento y d
       // DX-561: un aviso del seguimiento de presupuestos solo existe con un
       // plan presentado (que ya bloquea el deshacer): bloquea igual.
       'quote_follow_up_messages.patientId',
+      // DX-391: el enlace de autorreserva del aviso, igual.
+      'recall_booking_links.patientId',
       'recall_contacts.patientId',
       // DX-391: el aviso automático enviado u omitido, igual.
       'recall_notices.patientId',

@@ -41,6 +41,11 @@ import {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/** Vigencia del enlace de autorreserva del aviso. */
+export const RECALL_BOOKING_LINK_TTL_DAYS = 14;
+/** La página de la web que lo abre. */
+export const RECALL_BOOKING_PATH = '/reservar/aviso';
+
 /**
  * Los avisos gastan como mucho una cuarta parte del tope diario de emails de
  * la clínica: activarlos en una sede con muchos vencidos no deja sin correo a
@@ -83,6 +88,8 @@ type Plan =
       recipientName: string | null;
       /** Va al responsable: el email nombra al paciente. */
       toGuardian: boolean;
+      /** Reservable online: el email lleva el enlace de autorreserva. */
+      onlineAppointmentTypeId: string | null;
     };
 
 /** La decisión con el destinatario resuelto (sin email o móvil, se omite). */
@@ -124,6 +131,7 @@ function planNotice(snapshot: RecallNoticeSnapshot, now: Date): Plan {
     to: recipient.email,
     recipientName: recipient.name,
     toGuardian: recipient.kind !== 'PATIENT',
+    onlineAppointmentTypeId: snapshot.onlineAppointmentTypeId,
   };
 }
 
@@ -276,6 +284,7 @@ export class RecallNoticeSweep {
       snapshot.location.defaultPhoneRegion,
     );
     const optOutToken = generateConfirmationToken();
+    const bookingToken = generateConfirmationToken();
     const mail = await this.email.prepareInTx({
       tenantId,
       to: plan.to,
@@ -287,6 +296,9 @@ export class RecallNoticeSweep {
         recipientFirstName: plan.recipientName,
         patientFirstName: plan.toGuardian ? snapshot.patient.firstName : null,
         clinicName: snapshot.clinicName,
+        bookingUrl: plan.onlineAppointmentTypeId
+          ? `${linkBase}${RECALL_BOOKING_PATH}/${bookingToken}`
+          : null,
         whatsappUrl: digits ? `https://wa.me/${digits}` : null,
         locationPhone: snapshot.location.phone,
         unsubscribeUrl: `${linkBase}${OPT_OUT_PATH}/${optOutToken}`,
@@ -303,6 +315,15 @@ export class RecallNoticeSweep {
           tokenHash: hashConfirmationToken(optOutToken),
           expiresAt: new Date(now.getTime() + this.optOutTtlDays * DAY_MS),
         },
+        bookingLink: plan.onlineAppointmentTypeId
+          ? {
+              tokenHash: hashConfirmationToken(bookingToken),
+              expiresAt: new Date(
+                now.getTime() + RECALL_BOOKING_LINK_TTL_DAYS * DAY_MS,
+              ),
+              appointmentTypeId: plan.onlineAppointmentTypeId,
+            }
+          : null,
         dailyCap: recallNoticeDailyCap(this.mailConfig),
       });
     } catch (error) {

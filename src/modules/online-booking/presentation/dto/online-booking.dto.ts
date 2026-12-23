@@ -554,6 +554,47 @@ export class BookingSessionDto {
   expiresAt!: Date;
 }
 
+export class OpenRecallBookingLinkDto {
+  @ApiProperty({ description: 'El token del enlace del aviso.' })
+  @IsString({ message: BAD })
+  @MaxLength(100, { message: BAD })
+  token!: string;
+}
+
+export class RecallBookingSessionDto extends BookingSessionDto {
+  @ApiProperty({
+    format: 'uuid',
+    description: 'La única sede para la que vale esta sesión.',
+  })
+  locationId!: string;
+  @ApiProperty({
+    format: 'uuid',
+    description: 'El único tipo de cita para el que vale esta sesión.',
+  })
+  appointmentTypeId!: string;
+}
+
+export class RecallLinkInvalidDto {
+  @ApiProperty({ example: 404 })
+  statusCode!: number;
+  @ApiProperty({ example: 'RECALL_LINK_INVALID' })
+  code!: string;
+  @ApiProperty()
+  message!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Teléfono de la sede del enlace, si se conoce.',
+  })
+  phone!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'WhatsApp de la sede del enlace, si tiene móvil.',
+  })
+  whatsappUrl!: string | null;
+}
+
 export class NewPatientDto {
   @ApiProperty({ maxLength: 80, example: 'Luis' })
   @IsString({ message: BAD })

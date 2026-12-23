@@ -26,6 +26,7 @@ import {
   GetPublicBookingConfigUseCase,
   ListPublicSlotsUseCase,
   ONLINE_BOOKING_CLOCK,
+  OpenRecallBookingLinkUseCase,
   RequestBookingCodeUseCase,
   VerifyBookingCodeUseCase,
 } from './application/use-cases/public-booking.use-cases';
@@ -72,6 +73,7 @@ import { OnlineBookingController } from './presentation/online-booking.controlle
     OnlineBookingEmail,
     GetPublicBookingConfigUseCase,
     ListPublicSlotsUseCase,
+    OpenRecallBookingLinkUseCase,
     RequestBookingCodeUseCase,
     VerifyBookingCodeUseCase,
     CreatePublicBookingUseCase,

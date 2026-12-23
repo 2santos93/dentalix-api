@@ -96,3 +96,39 @@ describe('DX-391: migraciones aditivas', () => {
     );
   });
 });
+
+describe('DX-391 (B): el enlace de autorreserva', () => {
+  const LINKS = '20270224090400_dx391_recall_booking_links';
+  const LINKS_VALIDATE = '20270224090500_dx391_recall_booking_links_validate';
+
+  it('solo añade, con lock_timeout primero', () => {
+    for (const m of [LINKS, LINKS_VALIDATE]) {
+      expect(code(m)).toMatch(/^SET LOCAL lock_timeout = '5s';/);
+      expect(code(m)).not.toMatch(
+        /\bDROP\b|\bRENAME\b|SET\s+NOT\s+NULL|^\s*UPDATE\b|^\s*DELETE\b/im,
+      );
+    }
+  });
+
+  it('RLS FORCE, sin borrado para la app y la FK validada aparte', () => {
+    const sql = code(LINKS);
+    expect(sql).toContain(
+      'ALTER TABLE "recall_booking_links" FORCE ROW LEVEL SECURITY;',
+    );
+    expect(sql).toContain(
+      'REVOKE DELETE, TRUNCATE ON "recall_booking_links" FROM dentalix_app;',
+    );
+    expect(sql).toMatch(
+      /"online_booking_verifications_recall_link_fkey"[\s\S]*?NOT VALID;/,
+    );
+    expect(code(LINKS_VALIDATE)).toContain(
+      'VALIDATE CONSTRAINT "online_booking_verifications_recall_link_fkey";',
+    );
+  });
+
+  it('la lista de la fusión es la anterior + el enlace', () => {
+    expect(mergeList(LINKS)).toEqual(
+      [...mergeList(TABLES), 'recall_booking_links.patientId'].sort(),
+    );
+  });
+});

@@ -43,6 +43,7 @@ import {
 import {
   ONLINE_BOOKING_MESSAGES,
   ONLINE_SLOT_TAKEN_CODE,
+  RecallLinkInvalidError,
   SessionAlreadyUsedError,
 } from '../../domain/online-booking-errors';
 import {
@@ -60,8 +61,10 @@ import {
   type BookingSession,
   type OnlineBookingRepository,
   type PatientIdentity,
+  type RecallBookingLinkView,
   type RequestRowInput,
 } from '../../domain/ports/online-booking-repository.port';
+import { whatsAppDigits } from '../../../../shared/phone/phone-number';
 import { OnlineBookingEmail } from '../online-booking-email';
 import {
   OnlineSlotService,
@@ -231,6 +234,20 @@ function cleanPhone(value: unknown): string {
     throw bad();
   }
   return v;
+}
+
+/** Con un enlace de recall (DX-391), solo su sede y su tipo de cita. */
+function withinRecallLink(
+  session: BookingSession | null,
+  locationId: string,
+  appointmentTypeId: string,
+): boolean {
+  const link = session?.recallLink;
+  return (
+    !link ||
+    (link.locationId === locationId &&
+      link.appointmentTypeId === appointmentTypeId)
+  );
 }
 
 /**
@@ -406,6 +423,86 @@ export class GetPublicBookingConfigUseCase extends PublicBookingBase {
   }
 }
 
+/**
+ * POST /public/booking/recall-link (DX-391): el enlace del aviso de recall abre
+ * una sesión de paciente existente para su sede y su tipo de cita. Abrirlo no
+ * lo gasta (los antivirus de correo abren los enlaces): lo gasta la reserva.
+ */
+@Injectable()
+export class OpenRecallBookingLinkUseCase extends PublicBookingBase {
+  constructor(
+    @Inject(ONLINE_BOOKING_REPOSITORY) repo: OnlineBookingRepository,
+    tenantContext: TenantContextService,
+    slotService: OnlineSlotService,
+    @Inject(ONLINE_BOOKING_CLOCK) clock: OnlineBookingClock,
+    @Inject(BOT_CHALLENGE_VERIFIER) challenge: BotChallengeVerifier,
+    config: ConfigService,
+  ) {
+    super(repo, tenantContext, slotService, clock, challenge, config);
+  }
+
+  async execute(token: unknown): Promise<{
+    sessionToken: string;
+    expiresAt: Date;
+    locationId: string;
+    appointmentTypeId: string;
+  }> {
+    this.tenantId();
+    if (!isWellFormedSessionToken(token)) {
+      throw new RecallLinkInvalidError(null);
+    }
+    const now = this.clock();
+    const link = await this.repo.findRecallLink(hashSessionToken(token), now);
+    if (!link) throw new RecallLinkInvalidError(null);
+    if (!(await this.usable(link, now))) {
+      const digits = whatsAppDigits(link.phone, link.defaultPhoneRegion);
+      throw new RecallLinkInvalidError({
+        phone: link.phone,
+        whatsappUrl: digits ? `https://wa.me/${digits}` : null,
+      });
+    }
+    const sessionToken = generateSessionToken();
+    const expiresAt = new Date(
+      now.getTime() + BOOKING_SESSION_TTL_MINUTES * 60_000,
+    );
+    await this.repo.createRecallLinkSession(
+      link,
+      { tokenHash: hashSessionToken(sessionToken), expiresAt },
+      now,
+    );
+    return {
+      sessionToken,
+      expiresAt,
+      locationId: link.locationId,
+      appointmentTypeId: link.appointmentTypeId,
+    };
+  }
+
+  private async usable(
+    link: RecallBookingLinkView,
+    now: Date,
+  ): Promise<boolean> {
+    if (
+      link.usedAt !== null ||
+      link.expiresAt.getTime() <= now.getTime() ||
+      !link.recallOpen ||
+      !(await this.repo.getSettings()).enabled
+    ) {
+      return false;
+    }
+    const { catalog, providers } = await this.offer();
+    return (
+      this.slotService.resolve(
+        catalog,
+        providers,
+        link.locationId,
+        link.appointmentTypeId,
+        null,
+      ) !== null
+    );
+  }
+}
+
 /** GET /public/booking/slots: solo instantes libres. */
 @Injectable()
 export class ListPublicSlotsUseCase extends PublicBookingBase {
@@ -439,7 +536,10 @@ export class ListPublicSlotsUseCase extends PublicBookingBase {
       input.appointmentTypeId,
       input.providerId,
     );
-    if (!choice) {
+    if (
+      !choice ||
+      !withinRecallLink(session, input.locationId, input.appointmentTypeId)
+    ) {
       throw new NotFoundException(ONLINE_BOOKING_MESSAGES.invalidOption);
     }
     const result = await this.slotService.slots(settings, choice, {
@@ -673,7 +773,10 @@ export class CreatePublicBookingUseCase extends PublicBookingBase {
       input.appointmentTypeId,
       input.providerId,
     );
-    if (!choice) {
+    if (
+      !choice ||
+      !withinRecallLink(session, input.locationId, input.appointmentTypeId)
+    ) {
       throw new NotFoundException(ONLINE_BOOKING_MESSAGES.invalidOption);
     }
 

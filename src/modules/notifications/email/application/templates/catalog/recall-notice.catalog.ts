@@ -12,6 +12,14 @@ export interface RecallNoticeTexts {
   heading: (name: string | null) => string;
   /** `patient`: el nombre de pila del menor si escribe a su responsable. */
   intro: (clinic: string, patient: string | null) => string;
+  /** Lo mismo cuando puede elegir la hora en internet. */
+  introOnline: (clinic: string, patient: string | null) => string;
+  /** El botón que abre la reserva. */
+  bookAction: string;
+  /** Vigencia del enlace de reserva. */
+  bookNote: string;
+  /** Con enlace de reserva: la alternativa por teléfono. */
+  orCallUs: (phone: string) => string;
   /** El botón que abre el WhatsApp de la sede. */
   whatsappAction: string;
   /** La sede sin móvil: su teléfono, en texto. */
@@ -40,6 +48,13 @@ export const RECALL_NOTICE_CATALOG: Readonly<
       patient
         ? `En ${clinic} queremos ayudarte a programar la próxima visita de ${patient}. Escríbenos y buscamos juntos el día que mejor les venga.`
         : `En ${clinic} queremos ayudarte a programar tu próxima visita. Escríbenos y buscamos juntos el día que mejor te venga.`,
+    introOnline: (clinic, patient) =>
+      patient
+        ? `En ${clinic} queremos ayudarte a programar la próxima visita de ${patient}. Elige tú el día y la hora que mejor les vengan.`
+        : `En ${clinic} queremos ayudarte a programar tu próxima visita. Elige tú el día y la hora que mejor te vengan.`,
+    bookAction: 'Elegir día y hora',
+    bookNote: 'El enlace caduca en 14 días y sirve para una sola cita.',
+    orCallUs: (phone) => `Si prefieres que te ayudemos, llámanos al ${phone}.`,
     whatsappAction: 'Pedir cita por WhatsApp',
     callUs: (phone) => `Para pedir la cita, llámanos al ${phone}.`,
     contactUs: 'Para pedir la cita, ponte en contacto con la clínica.',
@@ -63,6 +78,14 @@ export const RECALL_NOTICE_CATALOG: Readonly<
       patient
         ? `At ${clinic} we would like to help you schedule ${patient}’s next visit. Write to us and we will find a day that suits you.`
         : `At ${clinic} we would like to help you schedule your next visit. Write to us and we will find a day that suits you.`,
+    introOnline: (clinic, patient) =>
+      patient
+        ? `At ${clinic} we would like to help you schedule ${patient}’s next visit. Choose the day and time that suit you.`
+        : `At ${clinic} we would like to help you schedule your next visit. Choose the day and time that suit you.`,
+    bookAction: 'Choose a day and time',
+    bookNote: 'The link expires in 14 days and works for one appointment.',
+    orCallUs: (phone) =>
+      `If you would rather have our help, call us at ${phone}.`,
     whatsappAction: 'Book on WhatsApp',
     callUs: (phone) => `To book, call us at ${phone}.`,
     contactUs: 'To book, please contact the clinic.',

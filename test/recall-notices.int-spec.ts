@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { Prisma, PrismaClient } from '@prisma/client';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { AppModule } from '../src/app.module';
 import { MAILER } from '../src/modules/notifications/email/domain/ports/mailer.port';
 import {
@@ -290,6 +290,55 @@ describe('DX-391 · avisos automáticos de recall (int)', () => {
     const [text] = await mailer.waitFor(r.email, /[\s\S]+/);
     expect(text).not.toMatch(/higiene|limpieza|periodon/i);
     expect(text).toMatch(/https?:\/\/\S+\/[A-Za-z0-9_-]{43}/);
+  });
+
+  it('con el tipo reservable online en la sede el email lleva el enlace; si no, el WhatsApp', async () => {
+    const online = { tenantId: a.tenantId, appointmentTypeId: cleaning };
+    await owner.onlineBookingSettings.create({
+      data: { tenantId: a.tenantId, enabled: true },
+    });
+    await owner.appointmentTypeOnlineSettings.create({
+      data: { ...online, visibleOnline: true, locationIds: [a.norte] },
+    });
+    try {
+      // Solo se ofrece en la otra sede: sin enlace.
+      const elsewhere = await recall(a);
+      await sweepAt(0);
+      expect(await notices(elsewhere.recallId)).toEqual([[1, 'SENT', null]]);
+      const [plain] = await mailer.waitFor(elsewhere.email, /[\s\S]+/);
+      expect(plain).not.toContain('/reservar/aviso/');
+
+      await owner.appointmentTypeOnlineSettings.updateMany({
+        where: online,
+        data: { locationIds: [] },
+      });
+      const here = await recall(a);
+      await sweepAt(0);
+      const [text] = await mailer.waitFor(here.email, /[\s\S]+/);
+      const token = /\/reservar\/aviso\/([A-Za-z0-9_-]{43})/.exec(text)?.[1];
+      expect(token).toBeDefined();
+      const links = await owner.recallBookingLink.findMany({
+        where: { tenantId: a.tenantId },
+      });
+      expect(links).toHaveLength(1);
+      // Solo el hash, atado al recall, 14 días y sin gastar.
+      expect(links[0]).toMatchObject({
+        patientId: here.patientId,
+        recallId: here.recallId,
+        locationId: a.main,
+        appointmentTypeId: cleaning,
+        tokenHash: createHash('sha256').update(token!).digest('hex'),
+        usedAt: null,
+      });
+      expect(links[0].expiresAt.getTime() - at(0).getTime()).toBe(
+        14 * 24 * 60 * 60_000,
+      );
+    } finally {
+      await owner.appointmentTypeOnlineSettings.deleteMany({ where: online });
+      await owner.onlineBookingSettings.deleteMany({
+        where: { tenantId: a.tenantId },
+      });
+    }
   });
 
   it('dos pasadas a la vez dejan un solo aviso', async () => {

@@ -713,6 +713,8 @@ export interface RecallNoticeEmailVars {
   /** Va al responsable de un menor: el nombre de pila del paciente. */
   patientFirstName: string | null;
   clinicName: string;
+  /** El enlace para que elija su hora (14 días, un uso); null si no puede. */
+  bookingUrl: string | null;
   /** El WhatsApp de la sede (`https://wa.me/…`); null si no tiene móvil. */
   whatsappUrl: string | null;
   /** Teléfono de la sede, tal como lo escribió; null si no tiene. */
