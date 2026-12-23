@@ -282,6 +282,9 @@ describe('Diagnóstico periodontal — /patients/:id/perio-exams/:id/diagnosis (
     expect(view.suggestion.missing).toContain('DIABETES');
   });
 
+  // ISOLATION_COVERS: GET /patients/:patientId/perio-exams/:id/diagnosis
+  // ISOLATION_COVERS: POST /patients/:patientId/perio-exams/:id/diagnosis/suggestion
+  // ISOLATION_COVERS: POST /patients/:patientId/perio-exams/:id/diagnosis
   it('recepción no entra; B recibe 404 y no guarda nada; queda auditado', async () => {
     const url = await exam(patientA, '2026-07-10');
     const own = await createPatient(b, 'DX573-B');
