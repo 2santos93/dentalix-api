@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { resolveReferenceLocation } from '../../../shared/locations/reference-location';
+import { decimalAmountText } from '../../../shared/money/decimal-text';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import { writeAuditEvent } from '../../audit';
@@ -142,7 +143,7 @@ export class PrismaAcquisitionSpendRepository implements AcquisitionSpendReposit
         // «Instagram · 2026-10 · 300.00 USD»: un cambio de solo el importe
         // también dice de qué fuente y mes es.
         const label = (value: Prisma.Decimal, currency: string) => ({
-          acquisitionSpend: `${nameOf.get(line.sourceId)} · ${target.month} · ${value.toFixed(2)} ${currency}`,
+          acquisitionSpend: `${nameOf.get(line.sourceId)} · ${target.month} · ${decimalAmountText(value)} ${currency}`,
         });
         const base = {
           resourceType: 'CLINIC_SETTINGS',

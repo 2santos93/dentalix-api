@@ -11,6 +11,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { CURRENCY_CODE_MESSAGE } from '../../../../shared/money/currency-messages';
 import {
   ACQUISITION_SPEND_MAX,
   ACQUISITION_SPEND_MAX_ITEMS,
@@ -53,9 +54,9 @@ export class AcquisitionSpendLineDto {
   @Max(ACQUISITION_SPEND_MAX, { message: 'amount es demasiado grande.' })
   amount!: number;
 
-  @ApiProperty({ example: 'USD', description: 'ISO 4217' })
+  @ApiProperty({ description: 'ISO 4217' })
   @Matches(/^[A-Z]{3}$/, {
-    message: 'currency debe ser un código de moneda de 3 letras.',
+    message: CURRENCY_CODE_MESSAGE,
   })
   currency!: string;
 }
@@ -98,7 +99,7 @@ export class AcquisitionSpendItemDto {
     description: 'null = nada anotado ese mes.',
   })
   amount!: number | null;
-  @ApiProperty({ type: String, nullable: true, example: 'USD' })
+  @ApiProperty({ type: String, nullable: true })
   currency!: string | null;
 }
 
@@ -112,7 +113,6 @@ export class AcquisitionSpendMonthDto {
   })
   locationId!: string | null;
   @ApiProperty({
-    example: 'USD',
     description:
       'La moneda por defecto de una línea nueva: la de la sede o, sin ella, la de la principal.',
   })

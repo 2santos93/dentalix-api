@@ -85,6 +85,8 @@ export const APP_TABLE_PRIVILEGES: Record<
   patient_access_links: ['SELECT', 'INSERT', 'UPDATE'],
   // DX-172: los orígenes de paciente se retiran con borrado lógico.
   patient_sources: ['SELECT', 'INSERT', 'UPDATE'],
+  // DX-557: se edita en su sitio; la app no la borra.
+  acquisition_spends: ['SELECT', 'INSERT', 'UPDATE'],
   // DX-571: qué medios concilia cada cuenta (se reemplazan al editarla).
   bank_account_payment_methods: ['SELECT', 'INSERT', 'DELETE'],
   // DX-585: tasas del BCV guardadas (no se borran).

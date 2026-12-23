@@ -1,4 +1,5 @@
 import type { AllowedLocations } from '../../../shared/tenancy/location-access';
+import { UNKNOWN_CURRENCY_MESSAGE } from '../../../shared/money/currency-messages';
 import type { AuditRequestContext } from '../../audit/domain/audit-request-context';
 
 export const ACQUISITION_SPEND_REPOSITORY = Symbol(
@@ -14,7 +15,7 @@ export const ACQUISITION_SPEND_MESSAGES = {
   adminOnly: 'Solo la administración ve y cambia la inversión en captación.',
   month: 'month debe ser un mes AAAA-MM entre 2000-01 y 2100-12.',
   repeated: 'Cada fuente puede ir una sola vez en el mes.',
-  currency: 'La moneda no está en la lista de monedas.',
+  currency: UNKNOWN_CURRENCY_MESSAGE,
   source: 'Alguna de las fuentes no existe en la clínica.',
 } as const;
 

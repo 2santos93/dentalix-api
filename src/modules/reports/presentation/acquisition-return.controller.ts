@@ -21,10 +21,10 @@ import {
   RolesDeniedMessage,
 } from '../../../shared/auth/roles.decorator';
 import { RolesGuard } from '../../../shared/auth/roles.guard';
+import { UNKNOWN_CURRENCY_MESSAGE } from '../../../shared/money/currency-messages';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import {
-  ACQUISITION_RETURN_CURRENCY_MESSAGE,
   GetAcquisitionReturnUseCase,
   type AcquisitionReturnReport,
 } from '../application/use-cases/get-acquisition-return.use-case';
@@ -63,7 +63,7 @@ export class AcquisitionReturnController {
   })
   @ApiOkResponse({ type: AcquisitionReturnReportDto })
   @ApiBadRequestResponse({
-    description: `${ACQUISITION_INVALID_PERIOD_MESSAGE} / ${ACQUISITION_PERIOD_TOO_LONG_MESSAGE} / ${ACQUISITION_RETURN_CURRENCY_MESSAGE}`,
+    description: `${ACQUISITION_INVALID_PERIOD_MESSAGE} / ${ACQUISITION_PERIOD_TOO_LONG_MESSAGE} / ${UNKNOWN_CURRENCY_MESSAGE}`,
   })
   @ApiForbiddenResponse({
     description: `${ACQUISITION_RETURN_FORBIDDEN_MESSAGE} / No tienes acceso a esta sede.`,

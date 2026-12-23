@@ -1,4 +1,5 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import { UNKNOWN_CURRENCY_MESSAGE } from '../../../../shared/money/currency-messages';
 import { todayIn } from '../../../../shared/time/civil-day';
 import { GetRatesForDateUseCase } from '../../../exchange/application/use-cases/get-rates-for-date.use-case';
 import { BASE_CURRENCY } from '../../../exchange/domain/exchange-rate-source';
@@ -34,9 +35,6 @@ import {
 } from './get-acquisition.use-case';
 
 export const ACQUISITION_RETURN_CLOCK = Symbol('ACQUISITION_RETURN_CLOCK');
-
-export const ACQUISITION_RETURN_CURRENCY_MESSAGE =
-  'La moneda no está en la lista de monedas.';
 
 export interface AcquisitionReturnReport {
   period: CivilPeriod;
@@ -95,7 +93,7 @@ export class GetAcquisitionReturnUseCase {
       input.currency !== undefined &&
       !(await this.currencies.has(input.currency))
     ) {
-      throw new BadRequestException(ACQUISITION_RETURN_CURRENCY_MESSAGE);
+      throw new BadRequestException(UNKNOWN_CURRENCY_MESSAGE);
     }
     const { period, scope } = await resolveAcquisitionScope(
       this.acquisition,

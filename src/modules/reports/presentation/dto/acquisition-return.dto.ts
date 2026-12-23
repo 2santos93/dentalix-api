@@ -1,18 +1,18 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsOptional, Matches } from 'class-validator';
+import { CURRENCY_CODE_MESSAGE } from '../../../../shared/money/currency-messages';
 import { AcquisitionPeriodDto, AcquisitionQueryDto } from './acquisition.dto';
 
 // Filtros de GET /reports/acquisition-return (DX-557): los de «Captación» y
 // la moneda.
 export class AcquisitionReturnQueryDto extends AcquisitionQueryDto {
   @ApiPropertyOptional({
-    example: 'USD',
     description:
       'Moneda del informe (ISO 4217). Sin ella, la de la sede elegida o, sin sede, la de la principal.',
   })
   @IsOptional()
   @Matches(/^[A-Z]{3}$/, {
-    message: 'currency debe ser un código de moneda de 3 letras.',
+    message: CURRENCY_CODE_MESSAGE,
   })
   currency?: string;
 }
@@ -89,7 +89,7 @@ export class AcquisitionReturnReportDto {
       'false: el período no son meses completos y la inversión cubre más días que él.',
   })
   wholeMonths!: boolean;
-  @ApiProperty({ example: 'USD' }) currency!: string;
+  @ApiProperty({ description: 'ISO 4217' }) currency!: string;
   @ApiProperty({
     description:
       'Hay inversión de «toda la clínica» que no se incluye porque se mira una sede (o quien consulta no las ve todas).',

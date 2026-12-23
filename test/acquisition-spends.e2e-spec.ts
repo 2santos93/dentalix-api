@@ -20,10 +20,8 @@ import {
   ACQUISITION_SPEND_MESSAGES,
   type AcquisitionSpendMonth,
 } from '../src/modules/patient-sources/domain/acquisition-spend';
-import {
-  ACQUISITION_RETURN_CURRENCY_MESSAGE,
-  type AcquisitionReturnReport,
-} from '../src/modules/reports/application/use-cases/get-acquisition-return.use-case';
+import { UNKNOWN_CURRENCY_MESSAGE } from '../src/shared/money/currency-messages';
+import { type AcquisitionReturnReport } from '../src/modules/reports/application/use-cases/get-acquisition-return.use-case';
 import { ACQUISITION_RETURN_FORBIDDEN_MESSAGE } from '../src/modules/reports/presentation/acquisition-return.controller';
 
 /**
@@ -258,7 +256,7 @@ describe('Inversión en captación (DX-557, e2e)', () => {
           .get(RETURN, { ...OCTOBER, currency: 'ZZZ' })
           .expect(400),
       ),
-    ).toBe(ACQUISITION_RETURN_CURRENCY_MESSAGE);
+    ).toBe(UNKNOWN_CURRENCY_MESSAGE);
     expect(
       await raw.acquisitionSpend.count({
         where: { tenantId: a.tenantId, month: new Date('2026-08-01') },
