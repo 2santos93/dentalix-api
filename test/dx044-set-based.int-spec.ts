@@ -37,6 +37,7 @@ import {
   locationData,
 } from './support/location-fixtures';
 import { purgeTenants } from './support/tenant-purge';
+import { waitFor } from './support/wait-for';
 
 // DX-044 contra Postgres (rol dentalix_app, RLS):
 // - totales y saldo: las SENTENCIAS SQL que tocan `payments` y
@@ -88,11 +89,10 @@ let marks = 0;
 async function settled(): Promise<void> {
   const mark = `dx044-marca-${++marks}`;
   await observed.$queryRawUnsafe(`SELECT 1 /* ${mark} */`);
-  const deadline = Date.now() + 10_000;
-  while (!statements.some((q) => q.includes(mark))) {
-    if (Date.now() > deadline) throw new Error(`No llega el aviso de ${mark}`);
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
+  await waitFor(
+    () => statements.some((q) => q.includes(mark)),
+    `no llegó el aviso de ${mark}`,
+  );
 }
 
 function touching(table: string): number {
