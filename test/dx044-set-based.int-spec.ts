@@ -79,6 +79,22 @@ const observedService = Object.assign(observed, {
     Reflect.apply(service.readWithTenant, observed, args) as unknown,
 }) as unknown as PrismaService;
 
+/**
+ * Prisma avisa de cada sentencia de forma asíncrona, en orden: se lanza una
+ * marca y se espera a verla. Sin esto, el último aviso de una medición puede
+ * llegar tarde y contarse en la siguiente.
+ */
+let marks = 0;
+async function settled(): Promise<void> {
+  const mark = `dx044-marca-${++marks}`;
+  await observed.$queryRawUnsafe(`SELECT 1 /* ${mark} */`);
+  const deadline = Date.now() + 10_000;
+  while (!statements.some((q) => q.includes(mark))) {
+    if (Date.now() > deadline) throw new Error(`No llega el aviso de ${mark}`);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+}
+
 function touching(table: string): number {
   return statements.filter((q) => q.includes(`"${table}"`)).length;
 }
@@ -230,6 +246,7 @@ describe('DX-044: totales y saldo por conjuntos (int, recuento de sentencias)', 
         converter(observedService),
       ).execute({ ...PERIOD, currency: target }),
     );
+    await settled();
     return {
       result,
       payments: touching('payments'),
@@ -283,6 +300,7 @@ describe('DX-044: totales y saldo por conjuntos (int, recuento de sentencias)', 
         {} as PlanAllocationRepository,
       ).execute(s.planId),
     );
+    await settled();
     return {
       result,
       payments: touching('payments'),
@@ -431,6 +449,7 @@ describe('DX-044: stock materializado (int)', () => {
     const lowOnly = await inTenant(() =>
       list.execute({ lowStockOnly: true, pageSize: 1 }),
     );
+    await settled();
     expect(touching('inventory_movements')).toBe(0);
 
     expect(all.items.map((i) => [i.name, i.stock, i.lowStock])).toEqual([
