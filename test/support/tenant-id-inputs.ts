@@ -231,6 +231,7 @@ export const ID_INPUTS_IN_MATRIX: readonly string[] = [
   'GET /reports/scheduled-production ?providerId',
   'GET /reports/scheduled-production/unlinked ?locationId',
   'GET /reports/scheduled-production/unlinked ?providerId',
+  'GET /reports/urgencies ?locationId',
   'GET /reports/recovered-slots ?locationId',
   'GET /reports/recovered-slots ?providerId',
   'GET /reports/recovered-slots.csv ?locationId',
