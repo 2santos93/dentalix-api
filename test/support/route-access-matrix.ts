@@ -762,6 +762,8 @@ export const ROUTE_ACCESS: Record<string, RouteAccess> = {
   'GET /implants/catalog': PRESCRIBERS,
   'GET /implants/search': ADMIN_ONLY,
   'GET /implants/search.csv': ADMIN_ONLY,
+  'POST /implants/:id/milestones': PRESCRIBERS,
+  'POST /implants/:id/milestones/:milestoneId/void': PRESCRIBERS,
   'POST /implants/:id/void': PRESCRIBERS,
 
   // --- Ortodoncia (DX-190) ----------------------------------------------------
