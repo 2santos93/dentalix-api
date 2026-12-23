@@ -23,6 +23,8 @@ const ALLOWED = new Set([
   'modules/appointments/presentation/dto/appointment.dto.ts',
   'modules/appointments/presentation/dto/in-clinic.dto.ts',
   'modules/appointments/presentation/dto/walk-in.dto.ts',
+  // DX-471-bis: solo cuenta cuántas urgencias tuvo cada señal, sin pacientes.
+  'modules/reports/infrastructure/prisma-urgencies.repository.ts',
   // Redacta el triaje de cualquier log estructurado.
   'shared/observability/redact.ts',
 ]);

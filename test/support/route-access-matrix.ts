@@ -1458,6 +1458,8 @@ export const ROUTE_ACCESS: Record<string, RouteAccess> = {
   // DX-436: «Huecos recuperados» y su CSV (auditado). Solo ADMIN.
   'GET /reports/recovered-slots': ADMIN_ONLY,
   'GET /reports/recovered-slots.csv': ADMIN_ONLY,
+  // DX-471-bis: «Urgencias» (REPORT_ROLES).
+  'GET /reports/urgencies': ADMIN_ONLY,
   // DX-481: ocupación por sillón (REPORT_ROLES).
   'GET /reports/chair-occupancy': ADMIN_ONLY,
   'GET /reports/chair-occupancy.csv': ADMIN_ONLY,

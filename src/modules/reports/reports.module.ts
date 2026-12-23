@@ -68,6 +68,13 @@ import { GetTimingUseCase } from './application/use-cases/get-timing.use-case';
 import { TIMING_REPOSITORY } from './domain/ports/timing-repository.port';
 import { PrismaTimingRepository } from './infrastructure/prisma-timing.repository';
 import { TimingController } from './presentation/timing.controller';
+import {
+  GetUrgenciesUseCase,
+  URGENCIES_CLOCK,
+} from './application/use-cases/get-urgencies.use-case';
+import { URGENCIES_REPOSITORY } from './domain/ports/urgencies-repository.port';
+import { PrismaUrgenciesRepository } from './infrastructure/prisma-urgencies.repository';
+import { UrgenciesController } from './presentation/urgencies.controller';
 import { ExchangeModule } from '../exchange/exchange.module';
 import { CATALOG_CURRENCY_READER } from '../dental-catalog/domain/ports/catalog-currency-reader.port';
 import { PrismaCatalogCurrencyReader } from '../dental-catalog/infrastructure/prisma-catalog-currency-reader';
@@ -103,6 +110,8 @@ import { PrismaCatalogCurrencyReader } from '../dental-catalog/infrastructure/pr
     TimingController,
     // DX-217: «Retratamientos».
     RedosController,
+    // DX-471-bis: «Urgencias».
+    UrgenciesController,
   ],
   providers: [
     GetLocationsComparisonUseCase,
@@ -120,6 +129,9 @@ import { PrismaCatalogCurrencyReader } from '../dental-catalog/infrastructure/pr
     GetRetentionUseCase,
     GetTimingUseCase,
     GetRedosUseCase,
+    GetUrgenciesUseCase,
+    { provide: URGENCIES_REPOSITORY, useClass: PrismaUrgenciesRepository },
+    { provide: URGENCIES_CLOCK, useValue: () => new Date() },
     { provide: REDOS_REPOSITORY, useClass: PrismaRedosRepository },
     TokenService,
     TenantContextInterceptor,
