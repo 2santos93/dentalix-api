@@ -46,6 +46,7 @@ import {
   RECALL_DISABLED_REASON_MAX,
   RECALL_MAX_PAGE_SIZE,
   RECALL_NOTE_MAX,
+  type RecallAttemptOutcome,
   type RecallDueSort,
 } from '../../domain/recall.entity';
 import {
@@ -69,6 +70,11 @@ import {
 /** `?x=true|false` de la query; cualquier otra cosa la rechaza @IsBoolean. */
 const queryBoolean = ({ value }: { value: unknown }) =>
   value === 'true' ? true : value === 'false' ? false : value;
+
+/** Lo que registra una persona: sin NOTICE_SENT, que es del sistema (DX-391). */
+const ATTEMPT_OUTCOMES = Object.values(RecallContactOutcome).filter(
+  (o): o is RecallAttemptOutcome => o !== 'NOTICE_SENT',
+);
 
 const MAX_PAGE = 100000;
 const SORTS: RecallDueSort[] = ['MOST_OVERDUE', 'LEAST_OVERDUE'];
@@ -142,6 +148,16 @@ export class RecallDueCountQueryDto {
   @Transform(queryBoolean)
   @IsBoolean({ message: 'exhausted debe ser true o false.' })
   exhausted?: boolean;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      'DX-391: true = SOLO los que tienen un aviso automático por WhatsApp sin mandar (`whatsappNotice`), aunque estén ocultos, agotados o venzan en los próximos 60 días (ignora `withinDays`, `includeContacted` y `exhausted`). Por defecto, false.',
+  })
+  @IsOptional()
+  @Transform(queryBoolean)
+  @IsBoolean({ message: 'pendingNotice debe ser true o false.' })
+  pendingNotice?: boolean;
 }
 
 export class RecallDueQueryDto extends RecallDueCountQueryDto {
@@ -309,16 +325,16 @@ export class CreateRecallContactDto {
   channel!: RecallContactChannel;
 
   @ApiProperty({
-    enum: RecallContactOutcome,
-    enumName: 'RecallContactOutcome',
+    enum: ATTEMPT_OUTCOMES,
+    enumName: 'RecallAttemptOutcome',
     description:
       'No contesta, dejó mensaje, llamar luego, agendará, rechaza, número erróneo o agendó (con la cita)',
   })
-  @IsEnum(RecallContactOutcome, {
+  @IsIn(ATTEMPT_OUTCOMES, {
     message:
       'outcome debe ser NO_ANSWER, LEFT_MESSAGE, CALL_BACK, WILL_BOOK, DECLINED, WRONG_NUMBER o BOOKED.',
   })
-  outcome!: RecallContactOutcome;
+  outcome!: RecallAttemptOutcome;
 
   @ApiPropertyOptional({
     type: String,
@@ -392,16 +408,16 @@ export class CreateRecallContactsBatchDto {
   channel!: RecallContactChannel;
 
   @ApiProperty({
-    enum: RecallContactOutcome,
-    enumName: 'RecallContactOutcome',
+    enum: ATTEMPT_OUTCOMES,
+    enumName: 'RecallAttemptOutcome',
     description:
       'El mismo para todos. Sin BOOKED: «Agendó» se registra al crear la cita de cada paciente.',
   })
-  @IsEnum(RecallContactOutcome, {
+  @IsIn(ATTEMPT_OUTCOMES, {
     message:
       'outcome debe ser NO_ANSWER, LEFT_MESSAGE, CALL_BACK, WILL_BOOK, DECLINED o WRONG_NUMBER.',
   })
-  outcome!: RecallContactOutcome;
+  outcome!: RecallAttemptOutcome;
 
   @ApiPropertyOptional({
     type: String,
@@ -488,6 +504,19 @@ export class RecallLastAttemptDto {
 
   @ApiProperty({ enum: RecallContactChannel, enumName: 'RecallContactChannel' })
   channel!: RecallContactChannel;
+}
+
+/** DX-391: el aviso automático que recepción manda por WhatsApp. */
+export class PendingWhatsAppNoticeDto {
+  @ApiProperty({
+    minimum: 0,
+    description:
+      '0 = aviso previo, 1 = el día del vencimiento, 2 o más = repeticiones',
+  })
+  stage!: number;
+
+  @ApiProperty({ format: 'date-time', description: 'Desde cuándo espera' })
+  since!: Date;
 }
 
 export class RecallDueItemDto {
@@ -608,6 +637,14 @@ export class RecallDueItemDto {
       'DX-465: el teléfono está marcado para revisar («Número equivocado»)',
   })
   phoneReview!: boolean;
+
+  @ApiProperty({
+    type: PendingWhatsAppNoticeDto,
+    nullable: true,
+    description:
+      'DX-391: el paciente prefiere WhatsApp y le toca un aviso que nadie ha mandado. Registrar un contacto lo quita. null = nada pendiente.',
+  })
+  whatsappNotice!: PendingWhatsAppNoticeDto | null;
 }
 
 export class RecallDuePageDto {
@@ -881,8 +918,13 @@ export class RecallContactDto {
   })
   callbackOn!: string | null;
 
-  @ApiProperty({ type: RecallStaffRefDto })
-  author!: RecallStaffRefDto;
+  @ApiProperty({
+    type: RecallStaffRefDto,
+    nullable: true,
+    description:
+      'Quién lo registró; null en los avisos automáticos (NOTICE_SENT, DX-391)',
+  })
+  author!: RecallStaffRefDto | null;
 
   @ApiProperty({ format: 'date-time' })
   createdAt!: Date;

@@ -4,11 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type {
-  RecallContactChannel,
-  RecallContactOutcome,
-  RecallKind,
-} from '@prisma/client';
+import type { RecallContactChannel, RecallKind } from '@prisma/client';
 import {
   phoneRegionOrNull,
   whatsAppDigits,
@@ -27,6 +23,7 @@ import {
   RECALL_NOTE_MAX,
   type LocationRecallSettingsView,
   type PatientRecalls,
+  type RecallAttemptOutcome,
   type RecallContactView,
   type RecallRef,
   type RecordedRecallContact,
@@ -99,6 +96,8 @@ export interface ListDueRecallsInput {
   includeContacted?: boolean;
   /** DX-465: solo los de intentos agotados. */
   exhausted?: boolean;
+  /** DX-391: solo los que esperan un aviso por WhatsApp. */
+  pendingNotice?: boolean;
 }
 
 /**
@@ -129,8 +128,9 @@ export class ListDueRecallsUseCase {
     const { rows, total } = await this.repo.listDue({
       kind: input.kind,
       recallTypeId: input.recallTypeId,
+      // DX-391: un aviso previo puede salir hasta 60 días antes de vencer.
       withinDays: wholeOrDefault(
-        input.withinDays,
+        input.pendingNotice ? RECALL_WITHIN_DAYS_MAX : input.withinDays,
         0,
         0,
         RECALL_WITHIN_DAYS_MAX,
@@ -141,6 +141,7 @@ export class ListDueRecallsUseCase {
       now: this.now(),
       includeContacted: input.includeContacted ?? false,
       exhausted: input.exhausted ?? false,
+      pendingNotice: input.pendingNotice ?? false,
     });
     return {
       items: rows.map((row) => ({
@@ -178,6 +179,7 @@ export class ListDueRecallsUseCase {
         hiddenUntil: row.cycle.hiddenUntil,
         callbackOn: row.cycle.callbackOn,
         phoneReview: row.phoneReview,
+        whatsappNotice: row.whatsappNotice,
       })),
       total,
       page,
@@ -488,7 +490,7 @@ export class ListRecallTypesUseCase {
 
 export interface CreateRecallContactInput {
   channel: RecallContactChannel;
-  outcome: RecallContactOutcome;
+  outcome: RecallAttemptOutcome;
   note?: string | null;
   appointmentId?: string | null;
   /** DX-465: «Llamar luego» con fecha (solo con CALL_BACK). */
@@ -510,7 +512,7 @@ function cleanNote(note: string | null | undefined): string | null {
  * 409 LOCATION_TIMEZONE_REQUIRED si esa sede no tiene zona.
  */
 function checkedCallbackOn(
-  outcome: RecallContactOutcome,
+  outcome: RecallAttemptOutcome,
   callbackOn: string | null | undefined,
   recalls: readonly RecallRef[],
   now: Date,
@@ -597,7 +599,7 @@ export class CreateRecallContactUseCase {
 export interface CreateRecallContactsBatchInput {
   recallIds: string[];
   channel: RecallContactChannel;
-  outcome: RecallContactOutcome;
+  outcome: RecallAttemptOutcome;
   note?: string | null;
   callbackOn?: string | null;
 }

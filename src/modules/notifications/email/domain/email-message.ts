@@ -38,6 +38,7 @@ export const EMAIL_TEMPLATES = [
   'appointment-series',
   'clinic-export-ready',
   'satisfaction-survey',
+  'recall-notice',
 ] as const;
 export type EmailTemplateName = (typeof EMAIL_TEMPLATES)[number];
 
@@ -104,6 +105,9 @@ export const TENANT_DAILY_BUDGET: Readonly<
   // DX-171: lo dispara la clínica (su barrido de la encuesta): cuenta en el
   // tope diario y, al encolarse con tope, se frena al pasarlo.
   'satisfaction-survey': 'clinic',
+  // DX-391: lo dispara la clínica (su barrido de recall): cuenta en el tope
+  // diario y se frena al pasarlo; además tiene un cupo propio.
+  'recall-notice': 'clinic',
 };
 
 /** Las plantillas que no gastan el tope diario de la clínica (ver arriba). */
@@ -143,6 +147,8 @@ export const LOCALIZED_EMAIL_TEMPLATES: readonly EmailTemplateName[] = [
   'online-booking-received',
   // DX-171: la encuesta de satisfacción tras la visita.
   'satisfaction-survey',
+  // DX-391: el aviso automático de recall.
+  'recall-notice',
 ];
 
 /** Marca de la clínica que firma el email; `null` = email de plataforma. */
@@ -697,6 +703,24 @@ export interface SatisfactionSurveyEmailVars {
   unsubscribeUrl: string | null;
 }
 
+/**
+ * DX-391: el aviso automático de recall. SOLO el nombre de la clínica, el
+ * saludo, cómo pedir la cita y la baja: ni el tipo de control ni nada clínico.
+ */
+export interface RecallNoticeEmailVars {
+  /** Nombre de pila de quien lo recibe (el paciente o su responsable). */
+  recipientFirstName: string | null;
+  /** Va al responsable de un menor: el nombre de pila del paciente. */
+  patientFirstName: string | null;
+  clinicName: string;
+  /** El WhatsApp de la sede (`https://wa.me/…`); null si no tiene móvil. */
+  whatsappUrl: string | null;
+  /** Teléfono de la sede, tal como lo escribió; null si no tiene. */
+  locationPhone: string | null;
+  /** Enlace de baja de los envíos (DX-128). */
+  unsubscribeUrl: string;
+}
+
 export interface EmailVarsByTemplate {
   invitation: InvitationEmailVars;
   'password-reset': PasswordResetEmailVars;
@@ -725,6 +749,7 @@ export interface EmailVarsByTemplate {
   'appointment-series': AppointmentSeriesEmailVars;
   'clinic-export-ready': ClinicExportReadyEmailVars;
   'satisfaction-survey': SatisfactionSurveyEmailVars;
+  'recall-notice': RecallNoticeEmailVars;
 }
 
 /** Lo que el remitente produce para una plantilla: asunto, HTML y texto. */

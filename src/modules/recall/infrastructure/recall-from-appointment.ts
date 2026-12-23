@@ -158,6 +158,7 @@ export async function recallOnAppointmentBookedInTx(
              WHERE x."tenantId" = pr."tenantId" AND x."recallId" = pr."id"
                AND pr."cycleDueAt" = pr."dueAt"
                AND x."createdAt" = pr."lastAttemptAt"
+               AND x."outcome" <> 'NOTICE_SENT'
              ORDER BY x."id" DESC
              LIMIT 1) AS "lastChannel"
       FROM "patient_recalls" pr

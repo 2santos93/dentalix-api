@@ -2,6 +2,14 @@ import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
+import { JobsModule } from '../jobs/jobs.module';
+import { EmailModule } from '../notifications/email/email.module';
+import { RecallNoticeJobs } from './application/recall-notice-jobs';
+import { RecallNoticeSweep } from './application/recall-notice-sweep';
+import {
+  ListRecallNoticeSettingsUseCase,
+  UpdateRecallNoticeSettingsUseCase,
+} from './application/use-cases/recall-notice-settings.use-cases';
 import {
   ClearPhoneReviewUseCase,
   CreateDefaultRecallUseCase,
@@ -22,7 +30,14 @@ import {
   SetRecallTypeTriggersUseCase,
   UpdateRecallTypeUseCase,
 } from './application/use-cases/recall-types.use-cases';
+import {
+  RECALL_NOTICE_CLOCK,
+  RECALL_NOTICE_REPOSITORY,
+  type RecallNoticeClock,
+  type RecallNoticeRepository,
+} from './domain/ports/recall-notice-repository.port';
 import { RECALL_REPOSITORY } from './domain/ports/recall-repository.port';
+import { PrismaRecallNoticeRepository } from './infrastructure/prisma-recall-notice.repository';
 import { PrismaRecallRepository } from './infrastructure/prisma-recall.repository';
 import {
   PatientPhoneReviewController,
@@ -31,6 +46,7 @@ import {
   RecallSettingsController,
   RecallTypesController,
 } from './presentation/recall.controller';
+import { RecallNoticeSettingsController } from './presentation/recall-notice-settings.controller';
 
 /**
  * Recall (DX-015): recall por paciente y tipo, lista de llamada de los
@@ -42,17 +58,18 @@ import {
  * para el recuento de «Mi día» (DX-503). DX-465: el contacto es el intento y
  * deja el estado del ciclo (ocultar N días, «Llamar luego», tope por sede,
  * lote, teléfono por revisar); los escritores de citas cierran el ciclo con
- * `recall-from-appointment.ts`. DX-391 (avisos automáticos) se apoya en estas
- * tablas.
+ * `recall-from-appointment.ts`. DX-391: los avisos
+ * automáticos por sede (`/recall-notice-settings`) y su barrido horario.
  */
 @Module({
-  imports: [JwtAuthModule],
+  imports: [JwtAuthModule, JobsModule, EmailModule],
   controllers: [
     RecallController,
     PatientRecallsController,
     RecallTypesController,
     RecallSettingsController,
     PatientPhoneReviewController,
+    RecallNoticeSettingsController,
   ],
   providers: [
     ListDueRecallsUseCase,
@@ -70,10 +87,27 @@ import {
     UpdateRecallTypeUseCase,
     RetireRecallTypeUseCase,
     SetRecallTypeTriggersUseCase,
+    ListRecallNoticeSettingsUseCase,
+    UpdateRecallNoticeSettingsUseCase,
+    RecallNoticeSweep,
+    RecallNoticeJobs,
     TokenService,
     TenantContextInterceptor,
     { provide: RECALL_REPOSITORY, useClass: PrismaRecallRepository },
     { provide: RECALL_CLOCK, useValue: () => new Date() },
+    {
+      provide: RECALL_NOTICE_REPOSITORY,
+      useClass: PrismaRecallNoticeRepository,
+    },
+    // La hora de los avisos es la de la BD (no la del proceso).
+    {
+      provide: RECALL_NOTICE_CLOCK,
+      inject: [RECALL_NOTICE_REPOSITORY],
+      useFactory:
+        (repo: RecallNoticeRepository): RecallNoticeClock =>
+        () =>
+          repo.dbNow(),
+    },
   ],
   exports: [ListDueRecallsUseCase],
 })

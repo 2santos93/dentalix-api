@@ -567,6 +567,8 @@ describe('patient_import_batches/rows: RLS, FK, CHECKs, único por documento y d
       // plan presentado (que ya bloquea el deshacer): bloquea igual.
       'quote_follow_up_messages.patientId',
       'recall_contacts.patientId',
+      // DX-391: el aviso automático enviado u omitido, igual.
+      'recall_notices.patientId',
       'reminder_opt_out_links.patientId',
       // DX-214: el aviso auditable es actividad durable y debe bloquear undo.
       'reminder_opt_out_match_warnings.patientId',

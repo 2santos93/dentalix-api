@@ -7,6 +7,12 @@ import type {
 import type { AuditRequestContext } from '../../audit/domain/audit-request-context';
 import type { RecallStatus } from './recall-rules';
 
+/**
+ * Lo que registra una persona. `NOTICE_SENT` (DX-391) solo lo escribe el
+ * barrido de avisos automáticos, sin autor.
+ */
+export type RecallAttemptOutcome = Exclude<RecallContactOutcome, 'NOTICE_SENT'>;
+
 /** Tope de la nota de un contacto (CHECK en la BD). */
 export const RECALL_NOTE_MAX = 280;
 /** Tope del motivo de desactivación (CHECK en la BD). */
@@ -35,6 +41,18 @@ export interface RecallDueQuery {
   includeContacted?: boolean;
   /** DX-465: SOLO los de intentos agotados (con o sin ocultación). Sin él, sin ellos. */
   exhausted?: boolean;
+  /**
+   * DX-391: SOLO los que tienen un aviso por WhatsApp pendiente de mandar,
+   * ocultos o agotados incluidos.
+   */
+  pendingNotice?: boolean;
+}
+
+/** DX-391: el aviso automático que recepción tiene que mandar por WhatsApp. */
+export interface PendingWhatsAppNotice {
+  /** 0 = aviso previo, 1 = vencimiento, k ≥ 2 = repeticiones. */
+  stage: number;
+  since: Date;
 }
 
 /** D17: «Sin recall configurado», paginada. */
@@ -131,6 +149,8 @@ export interface RecallDueRow {
   cycle: RecallCycleFields;
   /** DX-465: el teléfono está marcado para revisar. */
   phoneReview: boolean;
+  /** DX-391: el aviso por WhatsApp pendiente, o null. */
+  whatsappNotice: PendingWhatsAppNotice | null;
 }
 
 export interface RecallDueItem {
@@ -159,6 +179,8 @@ export interface RecallDueItem {
   hiddenUntil: string | null;
   callbackOn: string | null;
   phoneReview: boolean;
+  /** DX-391: el aviso por WhatsApp pendiente, o null. */
+  whatsappNotice: PendingWhatsAppNotice | null;
 }
 
 export interface RecallDuePage {
@@ -263,7 +285,8 @@ export interface RecallContactView {
   appointmentId: string | null;
   /** DX-465: «Llamar luego» con fecha. */
   callbackOn: string | null;
-  author: StaffRef;
+  /** null: lo envió el sistema (NOTICE_SENT, DX-391). */
+  author: StaffRef | null;
   createdAt: Date;
 }
 
@@ -324,7 +347,7 @@ export interface NewRecallContact {
   patientId: string;
   locationId: string | null;
   channel: RecallContactChannel;
-  outcome: RecallContactOutcome;
+  outcome: RecallAttemptOutcome;
   note: string | null;
   appointmentId: string | null;
   authorId: string;
@@ -343,7 +366,7 @@ export interface RecordedRecallContact {
 export interface RecallContactBatchData {
   recalls: RecallRef[];
   channel: RecallContactChannel;
-  outcome: Exclude<RecallContactOutcome, 'BOOKED'>;
+  outcome: Exclude<RecallAttemptOutcome, 'BOOKED'>;
   note: string | null;
   callbackOn: string | null;
   authorId: string;

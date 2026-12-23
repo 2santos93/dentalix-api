@@ -582,6 +582,7 @@ function dueRow(data: Partial<RecallDueRow> = {}): RecallDueRow {
       callbackOn: null,
     },
     phoneReview: false,
+    whatsappNotice: null,
     ...data,
   };
 }
@@ -609,6 +610,8 @@ describe('ListDueRecallsUseCase (DX-015)', () => {
         // DX-465: por defecto sin ocultos ni agotados.
         includeContacted: false,
         exhausted: false,
+        // DX-391
+        pendingNotice: false,
       },
     ]);
     expect(page).toEqual({ items: [], total: 0, page: 1, pageSize: 20 });
@@ -736,6 +739,8 @@ describe('ListDueRecallsUseCase (DX-015)', () => {
       hiddenUntil: null,
       callbackOn: null,
       phoneReview: false,
+      // DX-391
+      whatsappNotice: null,
     });
     // Sin apellido no queda un espacio colgando; el número local se lee con la
     // región de la sede (en minúsculas también) y la sede es la del paciente.

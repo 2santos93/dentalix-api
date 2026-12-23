@@ -41,6 +41,7 @@ const TEMPLATE_TO_DB: Record<EmailTemplateName, EmailTemplate> = {
   'weekly-digest': EmailTemplate.WEEKLY_DIGEST,
   'quote-follow-up': EmailTemplate.QUOTE_FOLLOW_UP,
   'satisfaction-survey': EmailTemplate.SATISFACTION_SURVEY,
+  'recall-notice': EmailTemplate.RECALL_NOTICE,
   'new-login': EmailTemplate.NEW_LOGIN,
   'online-booking-code': EmailTemplate.ONLINE_BOOKING_CODE,
   'online-booking-received': EmailTemplate.ONLINE_BOOKING_RECEIVED,

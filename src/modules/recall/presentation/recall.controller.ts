@@ -191,7 +191,7 @@ export class RecallController {
   @ApiOperation({
     summary: 'Lista de llamada: pacientes con el control vencido y sin cita',
     description:
-      'Recalls activos vencidos (o que vencen en ≤ withinDays) cuyo paciente no tiene cita futura agendada o confirmada ni una en curso, en cualquier sede; sin pausa vigente ni paciente archivado. Vencimiento (guardado) = MAX(último control fijado a mano, último procedimiento disparador del tipo realizado) + intervalo; una cita atendida sin ese procedimiento ya no lo mueve (DX-015-bis). Ordenada por días de vencido. DX-465: por defecto sin los contactados que siguen ocultos (tras un intento, los días de la sede del paciente desde el día del intento, o hasta «Llamar luego»; tras «Rechaza», hasta el vencimiento siguiente) ni los de intentos agotados (intentos del ciclo ≥ tope de la sede); `includeContacted` y `exhausted` los muestran. Cada fila con sus intentos, el último, hasta cuándo está oculta y si el teléfono está por revisar.',
+      'Recalls activos vencidos (o que vencen en ≤ withinDays) cuyo paciente no tiene cita futura agendada o confirmada ni una en curso, en cualquier sede; sin pausa vigente ni paciente archivado. Vencimiento (guardado) = MAX(último control fijado a mano, último procedimiento disparador del tipo realizado) + intervalo; una cita atendida sin ese procedimiento ya no lo mueve (DX-015-bis). Ordenada por días de vencido. DX-465: por defecto sin los contactados que siguen ocultos (tras un intento, los días de la sede del paciente desde el día del intento, o hasta «Llamar luego»; tras «Rechaza», hasta el vencimiento siguiente) ni los de intentos agotados (intentos del ciclo ≥ tope de la sede); `includeContacted` y `exhausted` los muestran. DX-391: `pendingNotice` trae solo los que tienen un aviso automático por enviar a mano (wa.me). Cada fila con sus intentos, el último, hasta cuándo está oculta y si el teléfono está por revisar.',
   })
   @ApiHeader(LOCATION_HEADER)
   @ApiOkResponse({ type: RecallDuePageDto })
@@ -206,6 +206,7 @@ export class RecallController {
       pageSize: query.pageSize,
       includeContacted: query.includeContacted,
       exhausted: query.exhausted,
+      pendingNotice: query.pendingNotice,
     });
   }
 
@@ -225,6 +226,7 @@ export class RecallController {
       withinDays: query.withinDays,
       includeContacted: query.includeContacted,
       exhausted: query.exhausted,
+      pendingNotice: query.pendingNotice,
       page: 1,
       pageSize: 1,
     });
