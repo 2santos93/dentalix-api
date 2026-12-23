@@ -174,7 +174,8 @@ function isExamined(site: PerioSiteMeasure): boolean {
   );
 }
 
-function percent(part: number, total: number): number {
+/** % con 1 decimal; 0 si no hay total. */
+export function percent(part: number, total: number): number {
   if (total === 0) return 0;
   return Math.round((part / total) * 1000) / 10;
 }

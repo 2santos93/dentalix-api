@@ -622,6 +622,10 @@ export const ROUTE_ACCESS: Record<string, RouteAccess> = {
   // DX-066: notas del DRAFT, comparación y umbrales de la clínica.
   'PATCH /patients/:patientId/perio-exams/:id': CLINICAL,
   'GET /patients/:patientId/perio-exams/compare': CLINICAL,
+  // DX-573: diagnóstico asistido (ver, recalcular y confirmar).
+  'GET /patients/:patientId/perio-exams/:id/diagnosis': CLINICAL,
+  'POST /patients/:patientId/perio-exams/:id/diagnosis/suggestion': CLINICAL,
+  'POST /patients/:patientId/perio-exams/:id/diagnosis': CLINICAL,
   'GET /perio/settings': CLINICAL,
   'PUT /perio/settings': ADMIN_ONLY,
 

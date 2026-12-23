@@ -273,6 +273,7 @@ model Tenant {
   // DX-566: controles postoperatorios y sus intentos de llamada.
   postOpChecks                            PostOpCheck[]
   postOpCheckAttempts                     PostOpCheckAttempt[]
+  perioDiagnoses                          PerioDiagnosis[]
   // DX-556: prospectos, sus notas y los motivos propios.
   leads                                   Lead[]
   // DX-562: series de citas.
@@ -513,6 +514,7 @@ model User {
   privacyPoliciesPublished          PrivacyPolicyVersion[]
   dataConsentsRecorded              DataProcessingConsent[]
   perioExamsPerformed               PerioExam[]
+  perioDiagnoses                    PerioDiagnosis[]
   prescriptionsIssued               Prescription[]                       @relation("PrescriptionProfessional")
   prescriptionsVoided               Prescription[]                       @relation("PrescriptionVoidedBy")
   // DX-191: implantes colocados, anulados y tarjetas entregadas.
@@ -5048,6 +5050,8 @@ model PerioExam {
   provider      User                @relation(fields: [providerId], references: [id])
   siteMeasures  PerioSiteMeasure[]
   toothMeasures PerioToothMeasure[]
+  // DX-573: diagnóstico confirmado y sus adendas.
+  diagnoses     PerioDiagnosis[]
 
   // Destino de las FK compuestas de las medidas.
   @@unique([tenantId, id], map: "perio_exams_tenant_id_key")
@@ -5092,6 +5096,64 @@ model PerioToothMeasure {
 
   @@unique([tenantId, examId, toothFdi], map: "perio_tooth_measures_exam_tooth_key")
   @@map("perio_tooth_measures")
+}
+
+// DX-573: clasificación de periodontitis de 2018 (AAP/EFP).
+enum PerioCondition {
+  PERIODONTITIS
+  NO_PERIODONTITIS
+}
+
+enum PerioStage {
+  I
+  II
+  III
+  IV
+}
+
+enum PerioGrade {
+  A
+  B
+  C
+}
+
+enum PerioExtent {
+  LOCALIZED
+  GENERALIZED
+  MOLAR_INCISOR
+}
+
+/// DX-573: diagnóstico periodontal que el profesional confirmó en un examen
+/// FINAL, con lo que se le sugirió y los datos de entrada. APPEND-ONLY: la
+/// versión 1 es la confirmación y cada cambio es una adenda (otra versión, con
+/// motivo). Vale la de mayor versión.
+model PerioDiagnosis {
+  id         String         @id @default(uuid()) @db.Uuid
+  tenantId   String         @db.Uuid
+  examId     String         @db.Uuid
+  version    Int
+  condition  PerioCondition
+  // Los tres, solo con PERIODONTITIS.
+  stage      PerioStage?
+  extent     PerioExtent?
+  grade      PerioGrade?
+  // Lo que contestó el profesional (PerioDiagnosisInputs).
+  inputs     Json
+  // La sugerencia completa que calculó el servidor (PerioDiagnosisSuggestion).
+  suggestion Json
+  // Motivo de la adenda; NULL solo en la versión 1.
+  reason     String?
+  authorId   String         @db.Uuid
+  /// La pone el servidor de BD (trigger).
+  createdAt  DateTime       @default(now())
+
+  tenant Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  exam   PerioExam @relation(fields: [tenantId, examId], references: [tenantId, id], onDelete: Restrict, map: "perio_diagnoses_exam_fkey")
+  author User      @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, examId, version], map: "perio_diagnoses_exam_version_key")
+  @@index([authorId], map: "perio_diagnoses_author_idx")
+  @@map("perio_diagnoses")
 }
 
 // ---------------------------------------------------------------------------

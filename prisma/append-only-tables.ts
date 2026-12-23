@@ -104,6 +104,9 @@ export const NO_APP_UPDATE_DELETE = [
   // DX-192: el paquete esterilizado usado en una cita (historia clínica de
   // la visita; la app solo inserta y lee; dx_sterilization_package_uses_guard).
   'sterilization_package_uses',
+  // DX-573: el diagnóstico periodontal confirmado y sus adendas
+  // (dx_perio_diagnoses_immutable).
+  'perio_diagnoses',
 ] as const;
 
 /** Sin DELETE (ni TRUNCATE); conservan UPDATE para anular, cerrar o bloquear. */

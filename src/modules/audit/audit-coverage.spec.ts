@@ -42,6 +42,7 @@ import {
   PerioExamsController,
   PerioSettingsController,
 } from '../periodontal/presentation/perio-exams.controller';
+import { PerioDiagnosisController } from '../periodontal/presentation/perio-diagnosis.controller';
 import { PatientConsentsController } from '../consents/presentation/patient-consents.controller';
 import { PatientDataConsentsController } from '../data-consents/presentation/patient-data-consents.controller';
 import {
@@ -738,6 +739,28 @@ const EXPECTED: Record<string, AuditOptions> = {
     resource: 'PERIO_EXAM',
     patient: P,
     reason: 'PERIO_COMPARISON',
+  },
+  // DX-573: diagnóstico asistido; recalcular no guarda nada.
+  'GET /patients/:patientId/perio-exams/:id/diagnosis': {
+    action: 'VIEW',
+    resource: 'PERIO_EXAM',
+    resourceId: { param: 'id' },
+    patient: P,
+    reason: 'PERIO_DIAGNOSIS',
+  },
+  'POST /patients/:patientId/perio-exams/:id/diagnosis/suggestion': {
+    action: 'VIEW',
+    resource: 'PERIO_EXAM',
+    resourceId: { param: 'id' },
+    patient: P,
+    reason: 'PERIO_DIAGNOSIS',
+  },
+  'POST /patients/:patientId/perio-exams/:id/diagnosis': {
+    action: 'UPDATE',
+    resource: 'PERIO_EXAM',
+    resourceId: { param: 'id' },
+    patient: P,
+    reason: 'PERIO_DIAGNOSIS',
   },
 
   'GET /patients/:patientId/consents': {
@@ -3142,6 +3165,7 @@ const CONTROLLERS: Type[] = [
   OdontogramController,
   PerioExamsController,
   PerioSettingsController,
+  PerioDiagnosisController,
   PatientConsentsController,
   PatientDataConsentsController,
   PatientPrescriptionsController,
