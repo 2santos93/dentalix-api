@@ -79,6 +79,8 @@ export const APP_TABLE_PRIVILEGES: Record<
   online_booking_requests: ['SELECT', 'INSERT', 'UPDATE'],
   online_booking_settings: ['SELECT', 'INSERT', 'UPDATE'],
   online_booking_verifications: ['SELECT', 'INSERT', 'UPDATE'],
+  // DX-391: el enlace de autorreserva del recall se gasta, no se borra.
+  recall_booking_links: ['SELECT', 'INSERT', 'UPDATE'],
   // DX-101: los enlaces de acceso del paciente se revocan.
   patient_access_links: ['SELECT', 'INSERT', 'UPDATE'],
   // DX-172: los orígenes de paciente se retiran con borrado lógico.

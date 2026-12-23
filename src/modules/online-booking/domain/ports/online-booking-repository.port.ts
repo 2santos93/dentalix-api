@@ -65,6 +65,25 @@ export interface BookingSession {
   patientKind: OnlineBookingPatientKind;
   expiresAt: Date;
   consumedAt: Date | null;
+  /** La abrió un enlace de recall (DX-391): solo vale para su sede y su tipo. */
+  recallLink: { locationId: string; appointmentTypeId: string } | null;
+}
+
+/** Un enlace de autorreserva del aviso de recall (DX-391). */
+export interface RecallBookingLinkView {
+  id: string;
+  patientId: string;
+  locationId: string;
+  appointmentTypeId: string;
+  expiresAt: Date;
+  usedAt: Date | null;
+  /**
+   * El recall sigue activo, su paciente no está archivado y no tiene ya una
+   * cita futura de ese tipo.
+   */
+  recallOpen: boolean;
+  phone: string | null;
+  defaultPhoneRegion: string | null;
 }
 
 export interface NewPatientInput {
@@ -195,6 +214,18 @@ export interface OnlineBookingRepository {
     now: Date,
   ): Promise<void>;
   findSession(tokenHash: string): Promise<BookingSession | null>;
+  /** El enlace de recall de ese token, valga o no; `null` si no existe. */
+  findRecallLink(
+    tokenHash: string,
+    now: Date,
+  ): Promise<RecallBookingLinkView | null>;
+  /** Sesión de paciente existente abierta por un enlace de recall + auditoría. */
+  createRecallLinkSession(
+    link: Pick<RecallBookingLinkView, 'id' | 'patientId' | 'locationId'>,
+    session: { tokenHash: string; expiresAt: Date },
+    now: Date,
+    meta: AuditRequestMeta,
+  ): Promise<void>;
   /** Ficha nueva + consentimiento + auditoría; `then` va en la misma tx. */
   createNewPatient(
     input: NewPatientInput,

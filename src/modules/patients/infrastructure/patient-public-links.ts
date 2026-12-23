@@ -146,6 +146,21 @@ function livePatientAccessLinks({
   };
 }
 
+function liveRecallBookingLinks({
+  tenantId,
+  patientId,
+  now,
+}: Scope): Prisma.RecallBookingLinkWhereInput {
+  // DX-391: abrirlo no lo gasta; vivo hasta que reserva, se anula o caduca.
+  return {
+    tenantId,
+    patientId,
+    usedAt: null,
+    revokedAt: null,
+    expiresAt: { gt: now },
+  };
+}
+
 /** Enlaces vivos del paciente por tipo (todas las sedes). */
 export async function countLivePublicLinks(
   tx: Tx,
@@ -162,6 +177,7 @@ export async function countLivePublicLinks(
     paymentLinks,
     externalOrderCopies,
     patientAccessLinks,
+    recallBookingLinks,
   ] = await Promise.all([
     tx.waitlistOffer.count({ where: liveSlotOffers(scope) }),
     tx.signatureRequest.count({ where: liveSignatures(scope, 'CONSENT') }),
@@ -177,6 +193,7 @@ export async function countLivePublicLinks(
       where: liveExternalOrderCopies(scope),
     }),
     tx.patientAccessLink.count({ where: livePatientAccessLinks(scope) }),
+    tx.recallBookingLink.count({ where: liveRecallBookingLinks(scope) }),
   ]);
   return {
     slotOffers,
@@ -189,6 +206,7 @@ export async function countLivePublicLinks(
     paymentLinks,
     externalOrderCopies,
     patientAccessLinks,
+    recallBookingLinks,
   };
 }
 
@@ -200,7 +218,8 @@ export async function countLivePublicLinks(
  * la anamnesis EXPIRED y las copias de la receta (DX-468) y del certificado
  * (DX-306) invalidadas, el enlace de pago anulado (DX-569) y la copia de la
  * orden externa invalidada (DX-572) y el enlace de acceso del paciente
- * revocado por quien archiva (DX-101). Ninguna vuelve atrás: desarchivar no las reactiva.
+ * revocado por quien archiva (DX-101); el de autorreserva del recall, anulado
+ * con las sesiones que abrió (DX-391). Ninguna vuelve atrás: desarchivar no las reactiva.
  */
 export async function revokeLivePublicLinks(
   tx: Tx,
@@ -255,6 +274,10 @@ export async function revokeLivePublicLinks(
     where: livePatientAccessLinks(scope),
     data: { revokedAt: now, revokedById: actorId },
   });
+  const recallBookingLinks = await tx.recallBookingLink.updateMany({
+    where: liveRecallBookingLinks(scope),
+    data: { revokedAt: now },
+  });
   return {
     slotOffers: slotOffers.count,
     consentSignatures: consentSignatures.count,
@@ -266,5 +289,6 @@ export async function revokeLivePublicLinks(
     paymentLinks: paymentLinks.count,
     externalOrderCopies: externalOrderCopies.count,
     patientAccessLinks: patientAccessLinks.count,
+    recallBookingLinks: recallBookingLinks.count,
   };
 }

@@ -200,6 +200,13 @@ export class LivePublicLinksDto {
   })
   patientAccessLinks!: number;
 
+  @ApiProperty({
+    minimum: 0,
+    description:
+      'Enlaces de autorreserva del aviso de recall sin usar, anular ni caducar (DX-391)',
+  })
+  recallBookingLinks!: number;
+
   @ApiProperty({ minimum: 0, description: 'Suma de todos los tipos' })
   total!: number;
 }

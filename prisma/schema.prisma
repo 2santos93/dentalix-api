@@ -292,6 +292,7 @@ model Tenant {
   quoteFollowUpSettings                   LocationQuoteFollowUpSettings[]
   recallNoticeSettings                    LocationRecallNoticeSettings[]
   recallNotices                           RecallNotice[]
+  recallBookingLinks                      RecallBookingLink[]
   quoteFollowUpMessages                   QuoteFollowUpMessage[]
   // DX-171: encuesta de satisfacción (ajustes, envíos y respuestas).
   satisfactionSurveySettings              LocationSatisfactionSurveySettings[]
@@ -797,6 +798,7 @@ model Location {
   recallNoticeSettings         LocationRecallNoticeSettings[]
   quoteFollowUpMessages        QuoteFollowUpMessage[]
   recallNotices                RecallNotice[]
+  recallBookingLinks           RecallBookingLink[]
   // DX-171: encuesta de satisfacción de la sede.
   satisfactionSurveySettings   LocationSatisfactionSurveySettings[]
   satisfactionSurveyDispatches SatisfactionSurveyDispatch[]
@@ -1190,6 +1192,7 @@ model Patient {
   // DX-561: avisos del seguimiento automático de presupuestos.
   quoteFollowUpMessages        QuoteFollowUpMessage[]
   recallNotices                RecallNotice[]
+  recallBookingLinks           RecallBookingLink[]
   // DX-016: reserva online (solicitudes y códigos).
   onlineBookingRequests        OnlineBookingRequest[]
   onlineBookingVerifications   OnlineBookingVerification[]
@@ -2249,6 +2252,7 @@ model AppointmentType {
   recallTypes           RecallType[]
   // DX-016: configuración de la reserva online del tipo.
   onlineSettings        AppointmentTypeOnlineSettings?
+  recallBookingLinks    RecallBookingLink[]
   onlineBookingRequests OnlineBookingRequest[]
 
   // Destino de la FK compuesta de appointments.appointmentTypeId.
@@ -10466,29 +10470,33 @@ model OnlineBookingRequest {
 /// sesión de reintento de un paciente nuevo ya creado). `patientId` NULL =
 /// los datos no casaron: no se envió nada y ningún código vale.
 model OnlineBookingVerification {
-  id               String                   @id @default(uuid()) @db.Uuid
-  tenantId         String                   @db.Uuid
-  patientId        String?                  @db.Uuid
-  patientKind      OnlineBookingPatientKind
+  id                  String                   @id @default(uuid()) @db.Uuid
+  tenantId            String                   @db.Uuid
+  patientId           String?                  @db.Uuid
+  patientKind         OnlineBookingPatientKind
   /// HMAC-SHA256 (hex) del código; null en una sesión sin código.
-  codeHmac         String?
-  codeExpiresAt    DateTime?
-  attempts         Int                      @default(0)
-  verifiedAt       DateTime?
-  lockedAt         DateTime?
+  codeHmac            String?
+  codeExpiresAt       DateTime?
+  attempts            Int                      @default(0)
+  verifiedAt          DateTime?
+  lockedAt            DateTime?
   /// SHA-256 (hex) del token de sesión (el token solo lo ve el paciente).
-  sessionTokenHash String?
-  sessionExpiresAt DateTime?
+  sessionTokenHash    String?
+  sessionExpiresAt    DateTime?
   /// La sesión ya reservó: no vale para otra.
-  consumedAt       DateTime?
-  createdAt        DateTime                 @default(now())
-  updatedAt        DateTime                 @updatedAt
+  consumedAt          DateTime?
+  /// La sesión la abrió un enlace de recall (DX-391): su sede y su tipo mandan.
+  recallBookingLinkId String?                  @db.Uuid
+  createdAt           DateTime                 @default(now())
+  updatedAt           DateTime                 @updatedAt
 
-  tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  patient Patient? @relation(fields: [tenantId, patientId], references: [tenantId, id], onDelete: Restrict, map: "online_booking_verifications_patient_fkey")
+  tenant            Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  patient           Patient?           @relation(fields: [tenantId, patientId], references: [tenantId, id], onDelete: Restrict, map: "online_booking_verifications_patient_fkey")
+  recallBookingLink RecallBookingLink? @relation(fields: [tenantId, recallBookingLinkId], references: [tenantId, id], onDelete: Restrict, map: "online_booking_verifications_recall_link_fkey")
 
   @@unique([tenantId, sessionTokenHash], map: "online_booking_verifications_session_key")
   @@index([tenantId, patientId, createdAt], map: "online_booking_verifications_patient_idx")
+  @@index([tenantId, recallBookingLinkId], map: "online_booking_verifications_recall_link_idx")
   @@map("online_booking_verifications")
 }
 
@@ -11547,4 +11555,37 @@ model RecallNotice {
   @@index([tenantId, patientId, decidedAt], map: "recall_notices_patient_idx")
   @@index([tenantId, locationId, decidedAt], map: "recall_notices_location_idx")
   @@map("recall_notices")
+}
+
+/// Enlace de autorreserva del aviso de recall (DX-391): 14 días y un uso. Abre
+/// una sesión de la reserva online atada a su sede y su tipo de cita.
+model RecallBookingLink {
+  id                String    @id @db.Uuid
+  tenantId          String    @db.Uuid
+  patientId         String    @db.Uuid
+  /// Puntero suave (sin FK), como en RecallNotice.
+  recallId          String    @db.Uuid
+  locationId        String    @db.Uuid
+  appointmentTypeId String    @db.Uuid
+  /// SHA-256 (hex) del token (el token solo va en el email).
+  tokenHash         String
+  expiresAt         DateTime
+  /// Reservó con él: no vale para otra.
+  usedAt            DateTime?
+  /// Archivar o fusionar al paciente, o reservar con otro enlace suyo.
+  revokedAt         DateTime?
+  createdAt         DateTime  @default(now())
+
+  tenant          Tenant                      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  patient         Patient                     @relation(fields: [tenantId, patientId], references: [tenantId, id], onDelete: Restrict, map: "recall_booking_links_patient_fkey")
+  location        Location                    @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict, map: "recall_booking_links_location_fkey")
+  appointmentType AppointmentType             @relation(fields: [tenantId, appointmentTypeId], references: [tenantId, id], onDelete: Restrict, map: "recall_booking_links_type_fkey")
+  sessions        OnlineBookingVerification[]
+
+  @@unique([tenantId, id], map: "recall_booking_links_tenant_id_key")
+  @@unique([tenantId, tokenHash], map: "recall_booking_links_token_key")
+  @@index([tenantId, patientId], map: "recall_booking_links_patient_idx")
+  @@index([tenantId, locationId], map: "recall_booking_links_location_idx")
+  @@index([tenantId, appointmentTypeId], map: "recall_booking_links_type_idx")
+  @@map("recall_booking_links")
 }

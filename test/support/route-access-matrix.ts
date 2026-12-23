@@ -126,6 +126,7 @@ export const PUBLIC_RATE_LIMITS: Record<string, PublicRateLimit> = {
   'POST /public/slot-offers/:token/decline': limit('slot-offer', 'slot-token'),
   'GET /public/booking': limit('online-booking'),
   'GET /public/booking/slots': limit('online-booking'),
+  'POST /public/booking/recall-link': limit('online-booking-write'),
   'POST /public/booking/verification': limit('online-booking-write'),
   'POST /public/booking/verification/:id/verify': limit('online-booking-write'),
   'POST /public/booking': limit('online-booking-write'),
@@ -1016,6 +1017,7 @@ export const ROUTE_ACCESS: Record<string, RouteAccess> = {
   // personal, ajustes y tipos (los cambia el ADMIN) y la bandeja.
   'GET /public/booking': PUBLIC_TENANT,
   'GET /public/booking/slots': PUBLIC_TENANT,
+  'POST /public/booking/recall-link': PUBLIC_TENANT,
   'POST /public/booking/verification': PUBLIC_TENANT,
   'POST /public/booking/verification/:id/verify': PUBLIC_TENANT,
   'POST /public/booking': PUBLIC_TENANT,

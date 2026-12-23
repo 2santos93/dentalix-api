@@ -14,6 +14,8 @@
  * - `externalOrderCopies`: copia de una orden externa sin descargar (DX-572).
  * - `patientAccessLinks`: enlace de acceso a citas, presupuestos y cuenta sin
  *   revocar ni caducar (DX-101).
+ * - `recallBookingLinks`: enlace de autorreserva del aviso de recall sin usar
+ *   (DX-391).
  *
  * Fuera a propósito (ver el informe de DX-461): la confirmación de cita y las
  * indicaciones postoperatorias (archivar exige no tener citas abiertas ni HC
@@ -31,6 +33,7 @@ export const LIVE_PUBLIC_LINK_KINDS = [
   'paymentLinks',
   'externalOrderCopies',
   'patientAccessLinks',
+  'recallBookingLinks',
 ] as const;
 
 export type LivePublicLinkKind = (typeof LIVE_PUBLIC_LINK_KINDS)[number];
@@ -48,6 +51,7 @@ export const NO_LIVE_PUBLIC_LINKS: LivePublicLinkCounts = {
   paymentLinks: 0,
   externalOrderCopies: 0,
   patientAccessLinks: 0,
+  recallBookingLinks: 0,
 };
 
 export function totalLivePublicLinks(counts: LivePublicLinkCounts): number {

@@ -96,3 +96,56 @@ describe('DX-391: migraciones aditivas', () => {
     );
   });
 });
+
+describe('DX-391 (B): el enlace de autorreserva', () => {
+  const LINKS = '20270224090400_dx391_recall_booking_links';
+  const LINKS_VALIDATE = '20270224090500_dx391_recall_booking_links_validate';
+
+  it('solo añade, con lock_timeout primero', () => {
+    for (const m of [LINKS, LINKS_VALIDATE]) {
+      expect(code(m)).toMatch(/^SET LOCAL lock_timeout = '5s';/);
+      // Lo único que se sustituye: el CHECK de actor, por su unión.
+      expect(
+        code(m).replace('DROP CONSTRAINT "audit_events_actor_check"', ''),
+      ).not.toMatch(
+        /\bDROP\b|\bRENAME\b|SET\s+NOT\s+NULL|^\s*UPDATE\b|^\s*DELETE\b/im,
+      );
+    }
+  });
+
+  it('RLS FORCE, sin borrado para la app y la FK validada aparte', () => {
+    const sql = code(LINKS);
+    expect(sql).toContain(
+      'ALTER TABLE "recall_booking_links" FORCE ROW LEVEL SECURITY;',
+    );
+    expect(sql).toContain(
+      'REVOKE DELETE, TRUNCATE ON "recall_booking_links" FROM dentalix_app;',
+    );
+    expect(sql).toMatch(
+      /"online_booking_verifications_recall_link_fkey"[\s\S]*?NOT VALID;/,
+    );
+    expect(code(LINKS_VALIDATE)).toContain(
+      'VALIDATE CONSTRAINT "online_booking_verifications_recall_link_fkey";',
+    );
+  });
+
+  it('el CHECK de actor es el de DX-126 + abrir el enlace, validado aparte', () => {
+    const check = (m: string) =>
+      /ADD CONSTRAINT "audit_events_actor_check"[\s\S]*?NOT VALID;/
+        .exec(code(m))![0]
+        .replace(/\s+/g, ' ');
+    expect(
+      check(LINKS).replace(", 'ONLINE_BOOKING_RECALL_LINK_OPENED'", ''),
+    ).toBe(check('20270214100100_dx126_whatsapp_reminders'));
+    expect(check(LINKS)).toContain('ONLINE_BOOKING_RECALL_LINK_OPENED');
+    expect(code(LINKS_VALIDATE)).toContain(
+      'VALIDATE CONSTRAINT "audit_events_actor_check";',
+    );
+  });
+
+  it('la lista de la fusión es la anterior + el enlace', () => {
+    expect(mergeList(LINKS)).toEqual(
+      [...mergeList(TABLES), 'recall_booking_links.patientId'].sort(),
+    );
+  });
+});

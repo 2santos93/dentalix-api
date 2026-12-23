@@ -277,6 +277,7 @@ BEGIN
     'online_booking_requests=SELECT,INSERT,UPDATE',
     'online_booking_settings=SELECT,INSERT,UPDATE',
     'online_booking_verifications=SELECT,INSERT,UPDATE',
+    'recall_booking_links=SELECT,INSERT,UPDATE',
     'patient_access_links=SELECT,INSERT,UPDATE',
     'patient_sources=SELECT,INSERT,UPDATE',
     'bank_account_payment_methods=SELECT,INSERT,DELETE',

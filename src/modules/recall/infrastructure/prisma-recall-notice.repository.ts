@@ -97,6 +97,7 @@ interface SnapshotRow {
   locationPhone: string | null;
   defaultPhoneRegion: string | null;
   clinicName: string;
+  onlineAppointmentTypeId: string | null;
 }
 
 /**
@@ -333,7 +334,22 @@ export class PrismaRecallNoticeRepository implements RecallNoticeRepository {
                 LIMIT 1), false) AS "consentRevoked",
              lo."id" AS "locationId", lo."timeZone",
              lo."phone" AS "locationPhone", lo."defaultPhoneRegion",
-             te."name" AS "clinicName"
+             te."name" AS "clinicName",
+             -- Lo mismo que ofrece la página /reservar (DX-016).
+             (SELECT o."appointmentTypeId"
+                FROM "appointment_type_online_settings" o
+                JOIN "online_booking_settings" os
+                  ON os."tenantId" = o."tenantId" AND os."enabled"
+                JOIN "appointment_types" t
+                  ON t."tenantId" = o."tenantId" AND t."id" = o."appointmentTypeId"
+                 AND t."active" AND t."deletedAt" IS NULL
+               WHERE o."tenantId" = ty."tenantId"
+                 AND o."appointmentTypeId" = ty."appointmentTypeId"
+                 AND o."visibleOnline"
+                 AND lo."isActive"
+                 AND (cardinality(o."locationIds") = 0
+                   OR lo."id" = ANY (o."locationIds"))
+             ) AS "onlineAppointmentTypeId"
         FROM "patient_recalls" pr
         JOIN "recall_types" ty
           ON ty."tenantId" = pr."tenantId" AND ty."id" = pr."recallTypeId"
@@ -404,6 +420,7 @@ export class PrismaRecallNoticeRepository implements RecallNoticeRepository {
       responsibles: await loadNoticeResponsibles(tx, r.patientId),
       majorityReview: await loadMajorityReview(tx, r.patientId),
       majorityAge: await loadTenantMajorityAge(tx, tenantId),
+      onlineAppointmentTypeId: r.onlineAppointmentTypeId,
     };
   }
 
@@ -469,6 +486,20 @@ export class PrismaRecallNoticeRepository implements RecallNoticeRepository {
         },
         select: { id: true },
       });
+      if (notice.bookingLink) {
+        await tx.recallBookingLink.create({
+          data: {
+            id: uuidV7(input.now.getTime()),
+            tenantId,
+            patientId: snapshot.patientId,
+            recallId: input.recallId,
+            locationId: snapshot.location.id,
+            createdAt: input.now,
+            ...notice.bookingLink,
+          },
+          select: { id: true },
+        });
+      }
       // En el historial del recall, sin tocar el ciclo de intentos: no es una
       // gestión de recepción (ni lo oculta de la lista ni gasta su tope).
       await tx.recallContact.create({

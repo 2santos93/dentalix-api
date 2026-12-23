@@ -31,6 +31,7 @@ import {
   CreatePublicBookingUseCase,
   GetPublicBookingConfigUseCase,
   ListPublicSlotsUseCase,
+  OpenRecallBookingLinkUseCase,
   RequestBookingCodeUseCase,
   VerifyBookingCodeUseCase,
   type PublicRequestInfo,
@@ -40,10 +41,13 @@ import {
   BookingCodeSentDto,
   BookingSessionDto,
   CreatePublicBookingDto,
+  OpenRecallBookingLinkDto,
   PublicBookingConfigDto,
   PublicBookingResultDto,
   PublicSlotsDto,
   PublicSlotsQueryDto,
+  RecallBookingSessionDto,
+  RecallLinkInvalidDto,
   RequestBookingCodeDto,
   VerifyBookingCodeDto,
 } from './dto/online-booking.dto';
@@ -89,6 +93,7 @@ export class PublicBookingController {
   constructor(
     private readonly getConfig: GetPublicBookingConfigUseCase,
     private readonly listSlots: ListPublicSlotsUseCase,
+    private readonly openRecallLink: OpenRecallBookingLinkUseCase,
     private readonly requestCode: RequestBookingCodeUseCase,
     private readonly verifyCode: VerifyBookingCodeUseCase,
     private readonly createBooking: CreatePublicBookingUseCase,
@@ -131,6 +136,27 @@ export class PublicBookingController {
       days: query.days ?? 7,
       sessionToken: sessionOf(session),
     });
+  }
+
+  @Post('recall-link')
+  @HttpCode(200)
+  @RateLimit('online-booking-write')
+  @ApiOperation({
+    summary: 'Abrir el enlace del aviso de recall (sesión de 30 minutos)',
+    description:
+      'Identifica al paciente sin código, solo para la sede y el tipo de cita de su recall. Abrirlo no lo gasta; reservar, sí. Caduca a los 14 días.',
+  })
+  @ApiOkResponse({ type: RecallBookingSessionDto })
+  @ApiNotFoundResponse({
+    type: RecallLinkInvalidDto,
+    description:
+      '`RECALL_LINK_INVALID`: usado, caducado, desconocido, con la cita ya pedida o sin reserva online (la misma respuesta), con el contacto de la sede si se conoce.',
+  })
+  recallLink(
+    @Body() dto: OpenRecallBookingLinkDto,
+    @Req() req: PublicRequest,
+  ): Promise<RecallBookingSessionDto> {
+    return this.openRecallLink.execute(dto.token, infoOf(req));
   }
 
   @Post('verification')
