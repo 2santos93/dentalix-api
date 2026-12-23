@@ -532,6 +532,12 @@ export const ID_INPUTS_COVERED_ELSEWHERE: Record<string, string> = {
     'anesthesia.e2e-spec.ts',
   'POST /patients/:patientId/clinical-entries/:entryId/anesthesia/check body.anestheticId':
     'anesthesia.e2e-spec.ts',
+  // DX-421-bis: un procedimiento del catálogo de otra clínica (400, la
+  // plantilla intacta).
+  'POST /consent-templates body.procedureIds[]':
+    'consent-template-procedures.e2e-spec.ts',
+  'PATCH /consent-templates/:id body.procedureIds[]':
+    'consent-template-procedures.e2e-spec.ts',
   // DX-407: «un consentimiento o un monitor de otra clínica no se acepta».
   'POST /patients/:patientId/clinical-entries/:entryId/sedation body.consentId':
     'sedation.e2e-spec.ts',

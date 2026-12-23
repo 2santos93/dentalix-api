@@ -507,6 +507,7 @@ export class PrismaSignatureRequestRepository implements SignatureRequestReposit
       const labels = new Map(catalog.map((c) => [c.id, c.labelEs]));
       return plans.map(({ items, ...plan }) => ({
         ...plan,
+        catalogItemIds: items.map((item) => item.catalogItemId),
         ...summarizePlanOption(
           items.map((item) => ({
             label: labels.get(item.catalogItemId) ?? 'Procedimiento',

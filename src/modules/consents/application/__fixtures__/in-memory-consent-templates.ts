@@ -5,6 +5,9 @@ import {
   UpdateConsentTemplateRepoInput,
 } from '../../domain/ports/consent-template-repository.port';
 
+const proceduresOf = (ids: string[]) =>
+  ids.map((id) => ({ catalogItemId: id, code: id, name: id }));
+
 /**
  * Repositorio de plantillas en memoria con estado: los tests afirman sobre
  * `rows` igual que un e2e lo haría sobre la tabla.
@@ -21,6 +24,7 @@ export class InMemoryConsentTemplateRepository implements ConsentTemplateReposit
       body: 'Yo, {{paciente}}, autorizo {{tratamiento}}.',
       active: true,
       version: 1,
+      procedures: [],
       createdAt: new Date('2026-10-01T00:00:00.000Z'),
       updatedAt: new Date('2026-10-01T00:00:00.000Z'),
       ...partial,
@@ -45,7 +49,12 @@ export class InMemoryConsentTemplateRepository implements ConsentTemplateReposit
 
   create(input: CreateConsentTemplateRepoInput): Promise<ConsentTemplate> {
     return Promise.resolve(
-      this.seed({ title: input.title, body: input.body, active: input.active }),
+      this.seed({
+        title: input.title,
+        body: input.body,
+        active: input.active,
+        procedures: proceduresOf(input.procedureIds),
+      }),
     );
   }
 
@@ -58,6 +67,7 @@ export class InMemoryConsentTemplateRepository implements ConsentTemplateReposit
     if (input.title !== undefined) row.title = input.title;
     if (input.body !== undefined) row.body = input.body;
     if (input.active !== undefined) row.active = input.active;
+    if (input.procedureIds) row.procedures = proceduresOf(input.procedureIds);
     if (input.bumpVersion) row.version += 1;
     return Promise.resolve({ ...row });
   }

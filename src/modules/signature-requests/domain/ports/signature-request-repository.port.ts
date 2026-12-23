@@ -74,6 +74,8 @@ export interface SignaturePlanOption extends PlanOptionSummary {
   createdAt: Date;
   /** ISO 4217 del plan (la de `total`). */
   currency: string;
+  /** Los procedimientos de sus ítems vivos (DX-421-bis). */
+  catalogItemIds: string[];
 }
 
 /** Lo que se hace además en la transacción de `create`. */

@@ -8,6 +8,7 @@ import { ConsentTemplate } from '../../domain/entities/consent-template.entity';
 import {
   CONSENT_TEMPLATE_REPOSITORY,
   type ConsentTemplateRepository,
+  UnknownConsentProcedureError,
 } from '../../domain/ports/consent-template-repository.port';
 import { findUnknownVariables } from '../../domain/render-consent';
 
@@ -15,10 +16,23 @@ import type { AuditRequestContext } from '../../../audit/domain/audit-request-co
 
 export const CONSENT_TEMPLATE_NOT_FOUND_MESSAGE = 'Plantilla no encontrada';
 
+export const CONSENT_PROCEDURE_UNKNOWN_MESSAGE =
+  'Alguno de los procedimientos ya no está en el catálogo de la clínica.';
+
 export interface ConsentTemplateInput {
   title: string;
   body: string;
   active?: boolean;
+  /** DX-421-bis: procedimientos del catálogo que espera en el plan. */
+  procedureIds?: string[];
+}
+
+/** Un procedimiento desconocido es un 400; lo demás, tal cual. */
+function rethrowUnknownProcedure(error: unknown): never {
+  if (error instanceof UnknownConsentProcedureError) {
+    throw new BadRequestException(CONSENT_PROCEDURE_UNKNOWN_MESSAGE);
+  }
+  throw error;
 }
 
 function requireText(value: string, field: string): string {
@@ -64,15 +78,18 @@ export class CreateConsentTemplateUseCase {
     const title = requireText(input.title, 'El título');
     const body = requireText(input.body, 'El texto');
     assertKnownVariables(body);
-    return this.repo.create(
-      {
-        title,
-        body,
-        active: input.active ?? true,
-        createdById: audit.actor.userId,
-      },
-      audit,
-    );
+    return this.repo
+      .create(
+        {
+          title,
+          body,
+          active: input.active ?? true,
+          procedureIds: [...new Set(input.procedureIds ?? [])],
+          createdById: audit.actor.userId,
+        },
+        audit,
+      )
+      .catch(rethrowUnknownProcedure);
   }
 }
 
@@ -87,7 +104,7 @@ export class UpdateConsentTemplateUseCase {
    * Editar la plantilla NUNCA toca los consentimientos ya firmados: cada uno
    * guarda su propia foto del texto. Cambiar título o texto sube `version`
    * (así un consentimiento sabe de qué versión salió y la firma rechaza una
-   * vista previa vieja); activar/desactivar no.
+   * vista previa vieja); activar/desactivar y los procedimientos esperados, no.
    */
   async execute(
     id: string,
@@ -112,16 +129,19 @@ export class UpdateConsentTemplateUseCase {
       (title !== undefined && title !== current.title) ||
       (body !== undefined && body !== current.body);
 
-    return this.repo.update(
-      id,
-      {
-        title,
-        body,
-        active: input.active,
-        bumpVersion: textChanged,
-        updatedById: audit.actor.userId,
-      },
-      audit,
-    );
+    return this.repo
+      .update(
+        id,
+        {
+          title,
+          body,
+          active: input.active,
+          procedureIds: input.procedureIds && [...new Set(input.procedureIds)],
+          bumpVersion: textChanged,
+          updatedById: audit.actor.userId,
+        },
+        audit,
+      )
+      .catch(rethrowUnknownProcedure);
   }
 }

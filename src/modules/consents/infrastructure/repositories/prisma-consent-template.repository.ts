@@ -7,6 +7,7 @@ import { ConsentTemplate } from '../../domain/entities/consent-template.entity';
 import {
   ConsentTemplateRepository,
   CreateConsentTemplateRepoInput,
+  UnknownConsentProcedureError,
   UpdateConsentTemplateRepoInput,
 } from '../../domain/ports/consent-template-repository.port';
 import type { AuditRequestContext } from '../../../audit/domain/audit-request-context';
@@ -17,9 +18,19 @@ import {
   consentTemplateSnapshot,
 } from '../../domain/consent-template-audit';
 
-type PrismaConsentTemplate = Prisma.ConsentTemplateGetPayload<
-  Record<string, never>
->;
+/** DX-421-bis: los esperados, por nombre (también los retirados del catálogo). */
+const WITH_PROCEDURES = {
+  procedures: {
+    orderBy: [{ catalogItem: { labelEs: 'asc' } }, { catalogItemId: 'asc' }],
+    select: {
+      catalogItem: { select: { id: true, code: true, labelEs: true } },
+    },
+  },
+} as const satisfies Prisma.ConsentTemplateInclude;
+
+type PrismaConsentTemplate = Prisma.ConsentTemplateGetPayload<{
+  include: typeof WITH_PROCEDURES;
+}>;
 
 function mapToEntity(row: PrismaConsentTemplate): ConsentTemplate {
   return {
@@ -29,6 +40,11 @@ function mapToEntity(row: PrismaConsentTemplate): ConsentTemplate {
     body: row.body,
     active: row.active,
     version: row.version,
+    procedures: row.procedures.map(({ catalogItem: c }) => ({
+      catalogItemId: c.id,
+      code: c.code,
+      name: c.labelEs,
+    })),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -52,6 +68,28 @@ function rethrowDuplicateTitle(error: unknown): never {
   throw error;
 }
 
+/** Los añade si TODOS son procedimientos vivos del catálogo de la clínica; si no, lanza. */
+async function addProcedures(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  templateId: string,
+  ids: readonly string[],
+): Promise<void> {
+  if (ids.length === 0) return;
+  const found = await tx.dentalCatalogItem.count({
+    where: {
+      tenantId,
+      id: { in: [...ids] },
+      kind: 'PROCEDURE',
+      deletedAt: null,
+    },
+  });
+  if (found !== ids.length) throw new UnknownConsentProcedureError();
+  await tx.consentTemplateProcedure.createMany({
+    data: ids.map((catalogItemId) => ({ tenantId, templateId, catalogItemId })),
+  });
+}
+
 @Injectable()
 export class PrismaConsentTemplateRepository implements ConsentTemplateRepository {
   constructor(
@@ -64,6 +102,7 @@ export class PrismaConsentTemplateRepository implements ConsentTemplateRepositor
       const rows = await tx.consentTemplate.findMany({
         where: params?.active === undefined ? {} : { active: params.active },
         orderBy: { title: 'asc' },
+        include: WITH_PROCEDURES,
       });
       return rows.map(mapToEntity);
     });
@@ -71,7 +110,10 @@ export class PrismaConsentTemplateRepository implements ConsentTemplateRepositor
 
   findById(id: string): Promise<ConsentTemplate | null> {
     return this.prisma.runWithTenant(async (tx) => {
-      const row = await tx.consentTemplate.findFirst({ where: { id } });
+      const row = await tx.consentTemplate.findFirst({
+        where: { id },
+        include: WITH_PROCEDURES,
+      });
       return row ? mapToEntity(row) : null;
     });
   }
@@ -83,16 +125,22 @@ export class PrismaConsentTemplateRepository implements ConsentTemplateRepositor
     const tenantId = this.tenantContext.requireTenantId();
     return this.prisma
       .runWithTenant(async (tx) => {
+        const { id } = await tx.consentTemplate.create({
+          data: {
+            tenantId,
+            title: input.title,
+            body: input.body,
+            active: input.active,
+            createdById: input.createdById,
+            updatedById: input.createdById,
+          },
+          select: { id: true },
+        });
+        await addProcedures(tx, tenantId, id, input.procedureIds);
         const created = mapToEntity(
-          await tx.consentTemplate.create({
-            data: {
-              tenantId,
-              title: input.title,
-              body: input.body,
-              active: input.active,
-              createdById: input.createdById,
-              updatedById: input.createdById,
-            },
+          await tx.consentTemplate.findUniqueOrThrow({
+            where: { id },
+            include: WITH_PROCEDURES,
           }),
         );
         await writeAuditEvent(
@@ -120,13 +168,32 @@ export class PrismaConsentTemplateRepository implements ConsentTemplateRepositor
     input: UpdateConsentTemplateRepoInput,
     audit: AuditRequestContext,
   ): Promise<ConsentTemplate> {
+    const tenantId = this.tenantContext.requireTenantId();
     return this.prisma
       .runWithTenant(async (tx) => {
         // DX-360: el antes, con la fila bloqueada hasta el final.
         await lockRow(tx, 'consent_templates', id);
         const before = mapToEntity(
-          await tx.consentTemplate.findUniqueOrThrow({ where: { id } }),
+          await tx.consentTemplate.findUniqueOrThrow({
+            where: { id },
+            include: WITH_PROCEDURES,
+          }),
         );
+        if (input.procedureIds) {
+          const had = new Set(before.procedures.map((p) => p.catalogItemId));
+          const added = input.procedureIds.filter((p) => !had.has(p));
+          // Configuración, no datos: el conjunto se sustituye (allowlist en
+          // no-hard-delete.ts) y el cambio queda en la auditoría.
+          // eslint-disable-next-line no-restricted-syntax
+          await tx.consentTemplateProcedure.deleteMany({
+            where: {
+              tenantId,
+              templateId: id,
+              catalogItemId: { notIn: input.procedureIds },
+            },
+          });
+          await addProcedures(tx, tenantId, id, added);
+        }
         const after = mapToEntity(
           await tx.consentTemplate.update({
             where: { id },
@@ -137,6 +204,7 @@ export class PrismaConsentTemplateRepository implements ConsentTemplateRepositor
               updatedById: input.updatedById,
               ...(input.bumpVersion ? { version: { increment: 1 } } : {}),
             },
+            include: WITH_PROCEDURES,
           }),
         );
         const event = configAuditEvent(audit, {

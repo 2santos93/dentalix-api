@@ -71,7 +71,8 @@ export class ConsentTemplatesController {
   @Roles(...CONSENT_TEMPLATE_WRITE_ROLES)
   @ApiCreatedResponse({ type: ConsentTemplateDto })
   @ApiBadRequestResponse({
-    description: 'Texto vacío o variables desconocidas',
+    description:
+      'Texto vacío, variables desconocidas o un procedimiento que no es del catálogo',
   })
   @ApiConflictResponse({
     description: 'Ya existe una plantilla con ese título',
@@ -82,7 +83,12 @@ export class ConsentTemplatesController {
     @Req() req: AuditableRequest,
   ): Promise<ConsentTemplate> {
     return this.createTemplate.execute(
-      { title: dto.title, body: dto.body, active: dto.active },
+      {
+        title: dto.title,
+        body: dto.body,
+        active: dto.active,
+        procedureIds: dto.procedureIds,
+      },
       this.audit(req),
     );
   }
@@ -101,7 +107,12 @@ export class ConsentTemplatesController {
   ): Promise<ConsentTemplate> {
     return this.updateTemplate.execute(
       id,
-      { title: dto.title, body: dto.body, active: dto.active },
+      {
+        title: dto.title,
+        body: dto.body,
+        active: dto.active,
+        procedureIds: dto.procedureIds,
+      },
       this.audit(req),
     );
   }

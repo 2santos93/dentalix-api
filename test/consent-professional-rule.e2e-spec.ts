@@ -380,6 +380,8 @@ describe('DX-421 · consentimientos: profesional, etiqueta del plan y responsabl
       procedureCount: 5,
       total: 810.49,
       currency: 'USD',
+      // DX-421-bis: ninguna plantilla espera procedimientos.
+      mismatchedTemplateIds: [],
     });
   });
 });

@@ -16,5 +16,6 @@ export function consentTemplateSnapshot(
     body: template.body,
     active: template.active,
     version: template.version,
+    procedures: template.procedures.map((p) => p.name),
   };
 }

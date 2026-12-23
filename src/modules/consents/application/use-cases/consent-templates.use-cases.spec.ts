@@ -75,6 +75,26 @@ describe('UpdateConsentTemplateUseCase', () => {
     expect(updated.version).toBe(1);
   });
 
+  it('DX-421-bis: los procedimientos esperados se reemplazan sin repetir y sin subir la versión; sin ellos, se quedan', async () => {
+    const repo = new InMemoryConsentTemplateRepository();
+    const tpl = repo.seed();
+    const uc = new UpdateConsentTemplateUseCase(repo);
+
+    const updated = await uc.execute(
+      tpl.id,
+      { procedureIds: ['c1', 'c2', 'c1'] },
+      TEST_AUDIT,
+    );
+    expect(updated.version).toBe(1);
+    expect(updated.procedures.map((p) => p.catalogItemId)).toEqual([
+      'c1',
+      'c2',
+    ]);
+
+    const renamed = await uc.execute(tpl.id, { title: 'Otro' }, TEST_AUDIT);
+    expect(renamed.procedures).toHaveLength(2);
+  });
+
   it('reenviar el mismo texto no sube la versión', async () => {
     const repo = new InMemoryConsentTemplateRepository();
     const tpl = repo.seed();
