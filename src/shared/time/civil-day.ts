@@ -180,6 +180,20 @@ export function addCivilDays(day: string, days: number): string {
   return `${pad(next.getUTCFullYear(), 4)}-${pad(next.getUTCMonth() + 1)}-${pad(next.getUTCDate())}`;
 }
 
+/**
+ * DX-217: `day` más `months` meses de calendario (negativo resta). Si el mes de
+ * llegada no tiene ese día, el último que tenga: 31/01 + 1 mes = 28/02 (29/02
+ * en bisiesto) y 29/02 + 12 meses = 28/02.
+ */
+export function addCivilMonths(day: string, months: number): string {
+  const [y, m, d] = requireCivilDate(day);
+  const first = new Date(Date.UTC(y, m - 1 + months, 1));
+  const year = first.getUTCFullYear();
+  const month = first.getUTCMonth();
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return `${pad(year, 4)}-${pad(month + 1)}-${pad(Math.min(d, lastDay))}`;
+}
+
 /** Días de calendario de `from` a `to`, contando ambos (`from = to` → 1). */
 export function civilDaysInclusive(from: string, to: string): number {
   const [fy, fm, fd] = requireCivilDate(from);

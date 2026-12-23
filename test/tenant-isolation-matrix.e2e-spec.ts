@@ -1841,6 +1841,28 @@ describe('Tenant isolation matrix (e2e, DX-068)', () => {
       body: () => ({ price: 1, notes: 'Hackeado' }),
       status: 404,
     },
+    // DX-217: garantías y retratamiento del plan de A; y el ítem de A
+    // colgado del plan de B.
+    {
+      name: 'GET /treatment-plans/:id/warranties',
+      verb: 'get',
+      path: () => `/treatment-plans/${a.planId}/warranties`,
+      status: 404,
+    },
+    {
+      name: 'POST /treatment-plans/:id/items/:itemId/redo',
+      verb: 'post',
+      path: () => `/treatment-plans/${a.planId}/items/${a.planItemId}/redo`,
+      body: () => ({ reason: 'FAILURE' }),
+      status: 404,
+    },
+    {
+      name: 'POST /treatment-plans/:id/items/:itemId/redo (ítem de A en el plan de B)',
+      verb: 'post',
+      path: () => `/treatment-plans/${b.planId}/items/${a.planItemId}/redo`,
+      body: () => ({ reason: 'FAILURE' }),
+      status: 404,
+    },
     // DX-050: B marca realizado SU ítem atribuyéndoselo a la dentista de A.
     // La membresía de A no existe para B (RLS): 404, y nada de A cambia (el
     // ítem de B tampoco: ver «B no puede atribuir…» abajo).
@@ -3416,6 +3438,42 @@ describe('Tenant isolation matrix (e2e, DX-068)', () => {
           : []),
       ];
     }),
+    // DX-217: retratamientos. Una sede de A es 403; el profesional de A da
+    // un informe vacío.
+    ...(['/reports/redos', '/reports/redos.csv'] as const).flatMap(
+      (route): IsolationCase[] => {
+        const range = `from=${day(-30)}&to=${day(0)}&`;
+        return [
+          {
+            name: `GET ${route} ?locationId de A`,
+            verb: 'get',
+            path: () => `${route}?${range}locationId=${a.locationId}`,
+            queryIds: ['locationId'],
+            status: 403,
+            message: 'No tienes acceso a esta sede.',
+          },
+          {
+            name: `GET ${route} ?professionalId de A`,
+            verb: 'get',
+            path: () => `${route}?${range}professionalId=${a.dentistUserId}`,
+            queryIds: ['professionalId'],
+            status: 200,
+            expectBody: (body: unknown, text: string) => {
+              if (route.endsWith('.csv')) {
+                // Cabecera, columnas y el total a cero.
+                expect(text.trim().split('\r\n')).toHaveLength(8);
+              } else {
+                expect(body).toMatchObject({
+                  byProfessional: [],
+                  byProcedure: [],
+                  total: { done: 0, redone: 0 },
+                });
+              }
+            },
+          },
+        ];
+      },
+    ),
     // DX-561: efectividad del seguimiento. Una sede de A es 403 (el mismo
     // rechazo que una sede no permitida).
     {

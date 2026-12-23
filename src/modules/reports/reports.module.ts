@@ -10,6 +10,10 @@ import { GetProductionByProcedureUseCase } from './application/use-cases/get-pro
 import { PRODUCTION_BY_PROCEDURE_REPOSITORY } from './domain/ports/production-by-procedure-repository.port';
 import { PrismaProductionByProcedureRepository } from './infrastructure/prisma-production-by-procedure.repository';
 import { ProductionByProcedureController } from './presentation/production-by-procedure.controller';
+import { GetRedosUseCase } from './application/use-cases/get-redos.use-case';
+import { REDOS_REPOSITORY } from './domain/ports/redos-repository.port';
+import { PrismaRedosRepository } from './infrastructure/prisma-redos.repository';
+import { RedosController } from './presentation/redos.controller';
 import { GetUnallocatedPaymentsUseCase } from './application/use-cases/get-unallocated-payments.use-case';
 import { UNALLOCATED_PAYMENTS_REPOSITORY } from './domain/ports/unallocated-payments-repository.port';
 import { PrismaUnallocatedPaymentsRepository } from './infrastructure/prisma-unallocated-payments.repository';
@@ -97,6 +101,8 @@ import { PrismaCatalogCurrencyReader } from '../dental-catalog/infrastructure/pr
     RetentionController,
     // DX-275: «Tiempos» (espera, duración real y ocupación).
     TimingController,
+    // DX-217: «Retratamientos».
+    RedosController,
   ],
   providers: [
     GetLocationsComparisonUseCase,
@@ -113,6 +119,8 @@ import { PrismaCatalogCurrencyReader } from '../dental-catalog/infrastructure/pr
     GetNoShowsUseCase,
     GetRetentionUseCase,
     GetTimingUseCase,
+    GetRedosUseCase,
+    { provide: REDOS_REPOSITORY, useClass: PrismaRedosRepository },
     TokenService,
     TenantContextInterceptor,
     {

@@ -93,6 +93,13 @@ export interface TreatmentPlanItem {
    * cita, con motivo. `null` en cualquier otro ítem.
    */
   cancellationFeeAppointmentId: string | null;
+  /**
+   * DX-217: el ítem que repite y lo que no se cobró por él (moneda del plan).
+   * `redoWaivedAmount` null = se cobra. Ausentes en un ítem que no es un
+   * retratamiento.
+   */
+  redoOfItemId?: string | null;
+  redoWaivedAmount?: number | null;
   notes: string | null;
   createdAt: Date;
   updatedAt: Date;

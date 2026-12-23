@@ -61,6 +61,10 @@ import { PLAN_CURRENCY_CHANGED_MESSAGE } from './add-treatment-plan-item.use-cas
 import { GetDiscountPolicyUseCase } from '../../../discounts/application/use-cases/discount-policy.use-cases';
 import { TREATMENT_PLAN_CLOCK, type PlanClock } from '../plan-clock';
 import { FEE_ITEM_LOCKED_MESSAGE } from '../../../cancellation-fees/domain/cancellation-fee';
+import {
+  isWaivedRedo,
+  WAIVED_REDO_PRICE_MESSAGE,
+} from '../../domain/plan-item-redo';
 import { PLAN_ITEM_NOT_FOUND_MESSAGE } from '../../domain/treatment-plan-messages';
 
 export interface UpdateTreatmentPlanItemInput {
@@ -198,6 +202,14 @@ export class UpdateTreatmentPlanItemUseCase {
         // es la red.
         if (item.cancellationFeeAppointmentId && touchesFeeItem(item, patch)) {
           throw new ConflictException(FEE_ITEM_LOCKED_MESSAGE);
+        }
+        // DX-217: un retratamiento sin coste sigue a 0 (el CHECK de la BD es la
+        // red): cobrarlo sería quitarlo y añadir el tratamiento.
+        if (
+          isWaivedRedo(item) &&
+          ((patch.price ?? 0) !== 0 || (patch.discount ?? 0) !== 0)
+        ) {
+          throw new ConflictException(WAIVED_REDO_PRICE_MESSAGE);
         }
         // Plan cerrado (DX-109): nada, salvo marcar como realizado lo que quedó
         // aceptado en un plan completado, o corregir quién, cuándo o dónde se

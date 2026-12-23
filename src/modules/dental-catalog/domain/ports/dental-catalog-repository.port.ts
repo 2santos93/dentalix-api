@@ -17,6 +17,10 @@ export interface CreateDentalCatalogItemRepoInput {
   postOpCheckAfterDays?: number;
   /** DX-283-bis: minutos (múltiplo de 5, 5–480); null o sin el campo = sin duración. */
   durationMinutes?: number | null;
+  /** DX-217: meses de garantía (0–120); null o 0 = sin garantía. */
+  warrantyMonths?: number | null;
+  /** DX-217: condiciones de la garantía (≤ 600); null = sin texto. */
+  warrantyConditions?: string | null;
   /** DX-560: el mapa ya validado (idioma → texto); sin él, '{}'. */
   patientDescription?: Record<string, string>;
   active?: boolean;
@@ -40,6 +44,10 @@ export interface UpdateDentalCatalogItemRepoInput {
   postOpCheckAfterDays?: number;
   /** DX-283-bis: minutos (múltiplo de 5, 5–480); null o sin el campo = sin duración. */
   durationMinutes?: number | null;
+  /** DX-217: meses de garantía (0–120); null o 0 = sin garantía. */
+  warrantyMonths?: number | null;
+  /** DX-217: condiciones de la garantía (≤ 600); null = sin texto. */
+  warrantyConditions?: string | null;
   /** DX-560: el mapa ENTERO ya validado; undefined = no cambia. */
   patientDescription?: Record<string, string>;
   active?: boolean;

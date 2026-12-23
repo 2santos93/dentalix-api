@@ -1,3 +1,4 @@
+import { WAIVED_REDO_PRICE_MESSAGE } from '../../domain/plan-item-redo';
 import {
   ADMIN_ACTOR,
   ASSISTANT_ACTOR,
@@ -723,6 +724,40 @@ describe('UpdateTreatmentPlanItemUseCase', () => {
         written,
       ).execute('item1', { price: 250 }, ADMIN_ACTOR);
       expect(written).toEqual([{ price: 250 }]);
+    });
+  });
+
+  describe('retratamiento sin cobro (DX-217)', () => {
+    const free = fakeItem({ price: 0, redoWaivedAmount: 100 });
+    const run = (patch: { price: number; notes?: string }) => {
+      const written: unknown[] = [];
+      const useCase = new UpdateTreatmentPlanItemUseCase(
+        makeRepo({
+          findItemById: () => Promise.resolve(free),
+          updateItem: applying(free, (p) => {
+            written.push(p);
+            return Promise.resolve(free);
+          }),
+        }),
+        makeCatalogRepo(),
+        testDiscountPolicy(),
+        FIXED_CLOCK,
+      );
+      return { result: useCase.execute('item1', patch, ADMIN_ACTOR), written };
+    };
+
+    it('ponerle precio: 409 también a un ADMIN, y no se escribe', async () => {
+      const { result, written } = run({ price: 50 });
+      await expect(result).rejects.toThrow(
+        new ConflictException(WAIVED_REDO_PRICE_MESSAGE),
+      );
+      expect(written).toEqual([]);
+    });
+
+    it('lo demás sí se cambia (precio 0 repetido, notas)', async () => {
+      const { result, written } = run({ price: 0, notes: 'Control' });
+      await result;
+      expect(written).toHaveLength(1);
     });
   });
 

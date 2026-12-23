@@ -225,6 +225,23 @@ export class TreatmentPlanItemDto {
   })
   cancellationFeeAppointmentId!: string | null;
 
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'DX-217: el ítem ya realizado que este repite (retratamiento); null en cualquier otro ítem.',
+  })
+  redoOfItemId!: string | null;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'DX-217: lo que no se cobra por el retratamiento, en la moneda del plan. Con él, el precio y el descuento son 0 y no cambian (409). null si el ítem se cobra.',
+  })
+  redoWaivedAmount!: number | null;
+
   @ApiProperty({ type: String, nullable: true })
   notes!: string | null;
 

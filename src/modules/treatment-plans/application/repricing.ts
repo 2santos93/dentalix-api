@@ -1,3 +1,4 @@
+import { isWaivedRedo } from '../domain/plan-item-redo';
 import { createHash } from 'node:crypto';
 import {
   ConflictException,
@@ -74,6 +75,8 @@ export const REPRICE_CREDIT_MESSAGE =
   'El plan tiene saldo a favor traspasado o devuelto: sus precios ya no se actualizan.';
 export const REPRICE_ITEM_NOT_PROPOSED_MESSAGE =
   'Solo se actualizan los precios de los ítems propuestos: alguno de los elegidos ya está aceptado, realizado o descartado.';
+export const REPRICE_WAIVED_REDO_MESSAGE =
+  'Alguno de los elegidos es un retratamiento sin coste: su precio no se actualiza.';
 export const REPRICE_VALIDITY_NOT_RENEWED_MESSAGE =
   'Quedan ítems con precios anteriores: la validez no se renueva.';
 export const REPRICE_ITEM_NOT_FOUND_MESSAGE =
@@ -89,6 +92,8 @@ export const REPRICING_SKIP_REASONS = [
   'NOT_PROPOSED',
   /** SEC-050: es el cargo vigente por inasistencia de una cita. */
   'CANCELLATION_FEE',
+  /** DX-217: es un retratamiento sin coste: su precio es 0 y no cambia. */
+  'WAIVED_REDO',
   /** D-10: sin precio vigente (o 0), o el procedimiento ya no existe. */
   'NO_CURRENT_PRICE',
   /** El precio vigente está en otra moneda y no hay tasa de hoy. */
@@ -299,6 +304,9 @@ function selectItems(
     ) {
       throw new ConflictException(REPRICE_ITEM_NOT_PROPOSED_MESSAGE);
     }
+    if (chosen.some(isWaivedRedo)) {
+      throw new ConflictException(REPRICE_WAIVED_REDO_MESSAGE);
+    }
     return { candidates: chosen, skipped: [] };
   }
   const candidates: TreatmentPlanItem[] = [];
@@ -308,6 +316,8 @@ function selectItems(
       skipped.push(skipOf(item, 'CANCELLATION_FEE'));
     } else if (item.status !== TreatmentPlanItemStatus.PROPOSED) {
       skipped.push(skipOf(item, 'NOT_PROPOSED'));
+    } else if (isWaivedRedo(item)) {
+      skipped.push(skipOf(item, 'WAIVED_REDO'));
     } else {
       candidates.push(item);
     }
@@ -519,7 +529,8 @@ export function computeRepricing(input: RepricingInput): Repricing {
   const proposed = plan.items.filter(
     (item) =>
       item.status === TreatmentPlanItemStatus.PROPOSED &&
-      !item.cancellationFeeAppointmentId,
+      !item.cancellationFeeAppointmentId &&
+      !isWaivedRedo(item),
   );
   const validityRenewed =
     proposed.length > 0 && proposed.every((item) => repriced.has(item.id));

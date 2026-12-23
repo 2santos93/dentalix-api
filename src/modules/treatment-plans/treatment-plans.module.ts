@@ -19,6 +19,13 @@ import { PLAN_QUOTE_ZONES } from './domain/ports/plan-quote-zones.port';
 import { QUOTE_EXPIRY_REGIONAL } from './domain/ports/quote-expiry-regional.port';
 import { PrismaQuoteExpiryRegional } from './infrastructure/adapters/prisma-quote-expiry-regional';
 import { PrismaPlanQuoteZones } from './infrastructure/adapters/prisma-plan-quote-zones';
+import {
+  GetPlanWarrantiesUseCase,
+  RegisterPlanItemRedoUseCase,
+} from './application/use-cases/plan-item-redo.use-cases';
+import { PLAN_REDO_REPOSITORY } from './domain/ports/plan-redo-repository.port';
+import { PrismaPlanRedoRepository } from './infrastructure/repositories/prisma-plan-redo.repository';
+import { PlanItemRedoController } from './presentation/plan-item-redo.controller';
 import { PlanVisitsService } from './application/plan-visits.service';
 import { PlanVisitsController } from './presentation/plan-visits.controller';
 import { Module } from '@nestjs/common';
@@ -129,6 +136,8 @@ import { PlanTemplateApplyController } from './presentation/plan-template-apply.
     PlanRepricingController,
     // DX-559: vista previa y aplicación de una plantilla de plan.
     PlanTemplateApplyController,
+    // DX-217: garantías y retratamientos.
+    PlanItemRedoController,
   ],
   providers: [
     PlanVisitsService,
@@ -137,6 +146,10 @@ import { PlanTemplateApplyController } from './presentation/plan-template-apply.
     GetTreatmentPlanUseCase,
     UpdateTreatmentPlanUseCase,
     AddTreatmentPlanItemUseCase,
+    // DX-217: garantías y retratamientos.
+    RegisterPlanItemRedoUseCase,
+    GetPlanWarrantiesUseCase,
+    { provide: PLAN_REDO_REPOSITORY, useClass: PrismaPlanRedoRepository },
     UpdateTreatmentPlanItemUseCase,
     RemoveTreatmentPlanItemUseCase,
     // Acción «Descuento %» sobre varios ítems (DX-204).

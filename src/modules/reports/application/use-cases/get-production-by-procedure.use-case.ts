@@ -142,6 +142,23 @@ interface ResolvedScope {
   includeWithoutLocation: boolean;
 }
 
+/** El período validado: días que existen y como mucho 24 meses (400 si no). */
+export function productionPeriod(from: string, to: string): CivilPeriod {
+  const period = checkPeriodDays(from, to);
+  if (!period.ok) {
+    throw new BadRequestException(
+      period.problem === 'OUT_OF_RANGE'
+        ? PERIOD_DAY_OUT_OF_RANGE_MESSAGE
+        : PRODUCTION_INVALID_PERIOD_MESSAGE,
+    );
+  }
+  // 24 meses por calendario (el 29/02 + 24 meses cae en el 28/02).
+  if (period.to >= shiftCivilYears(period.from, PRODUCTION_MAX_MONTHS / 12)) {
+    throw new BadRequestException(PRODUCTION_PERIOD_TOO_LONG_MESSAGE);
+  }
+  return { from: period.from, to: period.to };
+}
+
 /**
  * «Producción por procedimiento» (DX-423): los ítems de plan REALIZADOS del
  * período, por categoría y código del catálogo, en la sede donde se
@@ -155,22 +172,6 @@ export class GetProductionByProcedureUseCase {
     @Inject(PRODUCTION_BY_PROCEDURE_REPOSITORY)
     private readonly repo: ProductionByProcedureRepository,
   ) {}
-
-  private period(from: string, to: string): CivilPeriod {
-    const period = checkPeriodDays(from, to);
-    if (!period.ok) {
-      throw new BadRequestException(
-        period.problem === 'OUT_OF_RANGE'
-          ? PERIOD_DAY_OUT_OF_RANGE_MESSAGE
-          : PRODUCTION_INVALID_PERIOD_MESSAGE,
-      );
-    }
-    // 24 meses por calendario (el 29/02 + 24 meses cae en el 28/02).
-    if (period.to >= shiftCivilYears(period.from, PRODUCTION_MAX_MONTHS / 12)) {
-      throw new BadRequestException(PRODUCTION_PERIOD_TOO_LONG_MESSAGE);
-    }
-    return { from: period.from, to: period.to };
-  }
 
   /** El DENTIST solo ve lo suyo; pedir lo de otro es 403. */
   private professionalOf(input: ProductionFiltersInput): {
@@ -190,7 +191,7 @@ export class GetProductionByProcedureUseCase {
   }
 
   private async resolve(input: ProductionFiltersInput): Promise<ResolvedScope> {
-    const period = this.period(input.from, input.to);
+    const period = productionPeriod(input.from, input.to);
     const { professionalId, kind } = this.professionalOf(input);
     // Sede ajena a la clínica o no permitida: el MISMO 403, para no decir
     // qué sedes existen.

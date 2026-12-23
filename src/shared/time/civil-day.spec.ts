@@ -1,5 +1,6 @@
 import {
   addCivilDays,
+  addCivilMonths,
   checkPeriodDays,
   PERIOD_DAY_MAX,
   PERIOD_DAY_MIN,
@@ -328,5 +329,21 @@ describe('wallMillisOfDay (DX-562)', () => {
     expect(
       wallMillisOfDay(new Date('2027-01-20T04:00:00.000Z'), 'America/Caracas'),
     ).toBe(0);
+  });
+});
+
+describe('addCivilMonths (DX-217)', () => {
+  it.each([
+    ['2026-03-15', 12, '2027-03-15'],
+    ['2026-01-31', 1, '2026-02-28'],
+    ['2028-01-31', 1, '2028-02-29'],
+    ['2028-02-29', 12, '2029-02-28'],
+    ['2028-02-29', 48, '2032-02-29'],
+    ['2026-08-31', 6, '2027-02-28'],
+    ['2026-12-31', 2, '2027-02-28'],
+    ['2026-05-10', 0, '2026-05-10'],
+    ['2026-03-31', -1, '2026-02-28'],
+  ])('%s + %i meses = %s', (day, months, expected) => {
+    expect(addCivilMonths(day, months)).toBe(expected);
   });
 });

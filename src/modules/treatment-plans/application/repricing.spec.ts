@@ -15,6 +15,7 @@ import {
   REPRICE_PAYMENTS_MESSAGE,
   REPRICE_PAYMENT_PLAN_MESSAGE,
   REPRICE_SIGNED_MESSAGE,
+  REPRICE_WAIVED_REDO_MESSAGE,
   assertPlanRepriceable,
   computeRepricing,
   repricingCatalogItemIds,
@@ -506,6 +507,20 @@ describe('computeRepricing (DX-379 porción B)', () => {
       [fee.id, 'CANCELLATION_FEE'],
     ]);
     expect(r.totals).toEqual({ before: 400, after: 410 });
+  });
+
+  it('un retratamiento sin cobro (DX-217) se queda a 0: se salta y, pedido, 409', () => {
+    const proposed = item();
+    const free = item({ price: 0, redoWaivedAmount: 100 });
+    const refs = { endo: catalogRef(110) };
+    const r = computeRepricing(input([proposed, free], refs));
+    expect(r.lines.map((l) => l.itemId)).toEqual([proposed.id]);
+    expect(r.skipped.map((s) => [s.itemId, s.reason])).toEqual([
+      [free.id, 'WAIVED_REDO'],
+    ]);
+    expect(() =>
+      computeRepricing(input([proposed, free], refs, { itemIds: [free.id] })),
+    ).toThrow(new ConflictException(REPRICE_WAIVED_REDO_MESSAGE));
   });
 
   it('ítems pedidos: solo esos; uno no propuesto o un cargo → 409; uno ajeno → 404', () => {
