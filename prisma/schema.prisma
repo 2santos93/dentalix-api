@@ -1718,6 +1718,11 @@ model DentalCatalogItem {
   // «Agendar visita» suma la de los ítems para sugerir la del hueco. CHECK
   // dental_catalog_items_duration_check: NULL o múltiplo de 5 entre 5 y 480.
   durationMinutes        Int?
+  // DX-217: garantía del procedimiento en meses civiles desde que se realiza;
+  // NULL o 0 = sin garantía. CHECK dental_catalog_items_warranty_check: 0..120
+  // y condiciones de hasta 600 caracteres.
+  warrantyMonths         Int?
+  warrantyConditions     String?
   // DX-560: «Descripción para el paciente», mapa idioma BCP 47 → texto (≤ 300
   // caracteres, sin enlaces ni HTML; lo valida la API). '{}' = sin descripción:
   // el paciente lee el nombre del catálogo en su idioma. CHECK
@@ -2834,6 +2839,22 @@ model TreatmentPlanItem {
   performedLocationId     String?   @db.Uuid
   completedAt             DateTime?
 
+  // DX-217: este ítem repite otro ya realizado del MISMO paciente (FK compuesta
+  // con "patientId"). "redoWaivedAmount" (moneda del plan) es lo que NO se cobró:
+  // con él, precio y descuento son 0; NULL si el retratamiento se cobra.
+  // "redoCourtesy": sin garantía vigente, un ADMIN lo dejó a 0 con nota.
+  // CHECK treatment_plan_items_redo_check; se escriben una vez, en el alta
+  // (trigger treatment_plan_items_redo_frozen).
+  redoOfItemId     String?     @db.Uuid
+  redoReason       RedoReason?
+  redoReasonNote   String?
+  redoWaivedAmount Decimal?    @db.Decimal(12, 2)
+  redoCourtesy     Boolean     @default(false)
+
+  // NO ACTION (no RESTRICT): se comprueba al final de la sentencia, así la
+  // fusión de pacientes mueve original y retratamiento a la vez.
+  redoOf                TreatmentPlanItem?          @relation("TreatmentPlanItemRedo", fields: [tenantId, patientId, redoOfItemId], references: [tenantId, patientId, id], onDelete: NoAction, onUpdate: NoAction, map: "treatment_plan_items_redo_of_fkey")
+  redos                 TreatmentPlanItem[]         @relation("TreatmentPlanItemRedo")
   plan                  TreatmentPlan               @relation(fields: [tenantId, planId], references: [tenantId, id], onDelete: Restrict)
   // FK COMPUESTA (DX-050): quien lo realizó es miembro de la MISMA clínica, y
   // la membresía es la de ese usuario.
@@ -2875,6 +2896,9 @@ model TreatmentPlanItem {
   // DX-050: lados hijos de las FK de quien lo realizó y de la sede.
   @@index([tenantId, performedByMembershipId, performedById], map: "treatment_plan_items_tenant_performed_by_idx")
   @@index([tenantId, performedLocationId], map: "treatment_plan_items_tenant_performed_location_idx")
+  // PARCIAL (WHERE "redoOfItemId" IS NOT NULL), no declarable en Prisma:
+  //   treatment_plan_items_tenant_redo_of_idx ("tenantId", "redoOfItemId")
+  //     -> DX-217: los retratamientos de un ítem (y el informe).
   // PARCIAL (WHERE "deletedAt" IS NULL), no declarable en Prisma:
   //   treatment_plan_items_tenant_plan_billable_idx ("tenantId", "planId")
   //     INCLUDE (price, discount, status)
@@ -2912,6 +2936,15 @@ model TreatmentPlanItem {
   //     -> DX-477 (DB-074): detalle de «Producción por procedimiento» (count y
   //        página de un procedimiento en la ventana).
   @@map("treatment_plan_items")
+}
+
+// DX-217: por qué se repite un tratamiento. OTHER exige nota.
+enum RedoReason {
+  FAILURE
+  FRACTURE
+  DEBONDING
+  PATIENT_DISSATISFIED
+  OTHER
 }
 
 // Motivo de un descuento por encima del umbral de la política (DX-204). OTHER

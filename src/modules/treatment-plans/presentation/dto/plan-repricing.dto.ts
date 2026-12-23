@@ -124,7 +124,7 @@ export class RepricingSkipDto {
     enum: REPRICING_SKIP_REASONS,
     enumName: 'RepricingSkipReason',
     description:
-      'NOT_PROPOSED: aceptado, realizado o descartado. CANCELLATION_FEE: cargo vigente por inasistencia. NO_CURRENT_PRICE: el procedimiento no tiene precio vigente (o es 0, o ya no está en el catálogo): no se pone a 0. NO_RATE: el precio vigente está en otra moneda y no hay tasa de hoy (`currency`).',
+      'NOT_PROPOSED: aceptado, realizado o descartado. CANCELLATION_FEE: cargo vigente por inasistencia. WAIVED_REDO: retratamiento sin coste (DX-217). NO_CURRENT_PRICE: el procedimiento no tiene precio vigente (o es 0, o ya no está en el catálogo): no se pone a 0. NO_RATE: el precio vigente está en otra moneda y no hay tasa de hoy (`currency`).',
   })
   reason!: (typeof REPRICING_SKIP_REASONS)[number];
 

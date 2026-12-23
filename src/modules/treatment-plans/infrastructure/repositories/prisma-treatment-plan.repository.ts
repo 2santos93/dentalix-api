@@ -212,7 +212,9 @@ export function mapToEntity(plan: PrismaTreatmentPlan): TreatmentPlan {
 // `price` is a Prisma `Decimal` at the DB layer; the API-facing entity
 // exposes it as a plain `number` — same convention as
 // `PrismaDentalCatalogRepository.mapToEntity` for `defaultPrice`.
-function mapItemToEntity(item: PrismaItemWithAttribution): TreatmentPlanItem {
+export function mapItemToEntity(
+  item: PrismaItemWithAttribution,
+): TreatmentPlanItem {
   const reference = referenceFromRow(item);
   return {
     visit: item.visit,
@@ -248,6 +250,8 @@ function mapItemToEntity(item: PrismaItemWithAttribution): TreatmentPlanItem {
     completedAt: item.completedAt,
     cancellationFeeAppointmentId:
       item.cancellationFees?.[0]?.appointmentId ?? null,
+    redoOfItemId: item.redoOfItemId,
+    redoWaivedAmount: item.redoWaivedAmount?.toNumber() ?? null,
     notes: item.notes,
     createdAt: item.createdAt,
     updatedAt: item.updatedAt,
@@ -1136,7 +1140,7 @@ async function lockPlanOfItem(
  * posterior al bloqueo ve lo que confirmó quien lo tenía (p. ej. una
  * aceptación). null si no existe, está retirado o es de otra clínica.
  */
-async function lockedPlan(
+export async function lockedPlan(
   tx: Prisma.TransactionClient,
   planId: string,
 ): Promise<TreatmentPlanWithItems | null> {

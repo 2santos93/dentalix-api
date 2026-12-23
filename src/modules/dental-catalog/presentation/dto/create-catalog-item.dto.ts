@@ -1,3 +1,7 @@
+import {
+  WarrantyConditionsField,
+  WarrantyMonthsField,
+} from './warranty.fields';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsBoolean,
@@ -127,6 +131,12 @@ export class CreateCatalogItemDto {
 
   @DurationMinutesField()
   durationMinutes?: number | null;
+
+  @WarrantyMonthsField()
+  warrantyMonths?: number | null;
+
+  @WarrantyConditionsField()
+  warrantyConditions?: string | null;
 
   @ApiPropertyOptional({ default: true })
   @IsOptional()

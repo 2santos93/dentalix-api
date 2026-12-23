@@ -26,6 +26,8 @@ function fakeItem(
     requiresPostOpCheck: false,
     postOpCheckAfterDays: 1,
     durationMinutes: null,
+    warrantyMonths: null,
+    warrantyConditions: null,
     active: true,
     clinicalNoteTemplateId: null,
     suggestedClinicalNoteTemplateId: null,

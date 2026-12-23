@@ -70,6 +70,24 @@ export class DentalCatalogItemDto {
   durationMinutes!: number | null;
 
   @ApiProperty({
+    type: 'integer',
+    nullable: true,
+    minimum: 0,
+    maximum: 120,
+    description:
+      'DX-217: garantía en meses desde que se realiza el procedimiento; null o 0 = sin garantía.',
+  })
+  warrantyMonths!: number | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    maxLength: 600,
+    description: 'DX-217: condiciones de la garantía; null = sin texto.',
+  })
+  warrantyConditions!: string | null;
+
+  @ApiProperty({
     type: [PatientDescriptionDto],
     description:
       'DX-560: descripción para el paciente por idioma, el español primero y luego en orden alfabético. Vacía = sin descripción: el paciente lee el nombre del catálogo en su idioma.',

@@ -150,6 +150,12 @@ export class PrismaPlanOptionsRepository implements PlanOptionsRepository {
             discountById: item.discountById,
             discountAt: item.discountAt,
             discountLocationId: item.discountLocationId,
+            // DX-217: un retratamiento sigue siéndolo en la alternativa.
+            redoOfItemId: item.redoOfItemId,
+            redoReason: item.redoReason,
+            redoReasonNote: item.redoReasonNote,
+            redoWaivedAmount: item.redoWaivedAmount,
+            redoCourtesy: item.redoCourtesy,
             notes: item.notes,
             status: TreatmentPlanItemStatus.PROPOSED,
           })),

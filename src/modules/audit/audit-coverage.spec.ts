@@ -1,5 +1,6 @@
 import { CheckInSettingsController } from '../self-check-in/presentation/check-in-settings.controller';
 import { WaitingRoomScreensController } from '../waiting-room/presentation/waiting-room-screens.controller';
+import { PlanItemRedoController } from '../treatment-plans/presentation/plan-item-redo.controller';
 import { PlanVisitsController } from '../treatment-plans/presentation/plan-visits.controller';
 import { AppointmentsController } from '../appointments/presentation/appointments.controller';
 import { RequestMethod, Type } from '@nestjs/common';
@@ -69,6 +70,7 @@ import { PatientCreditController } from '../patient-credit/presentation/patient-
 import { CancellationPolicyController } from '../cancellation-policies/presentation/cancellation-policy.controller';
 import { CancellationFeeController } from '../cancellation-fees/presentation/cancellation-fee.controller';
 import { DiscountReportController } from '../discounts/presentation/discount-report.controller';
+import { RedosController } from '../reports/presentation/redos.controller';
 import { ProductionByProcedureController } from '../reports/presentation/production-by-procedure.controller';
 import { QuoteFunnelController } from '../reports/presentation/quote-funnel.controller';
 import { AcquisitionController } from '../reports/presentation/acquisition.controller';
@@ -233,6 +235,20 @@ const EXPECTED: Record<string, AuditOptions> = {
     action: 'VIEW',
     resource: 'TREATMENT_PLAN',
     resourceId: { param: 'id' },
+    patient: plan(),
+  },
+  // DX-217: garantías y retratamientos. El `reason` del alta (REDO o
+  // REDO_COURTESY) lo pone el handler.
+  'GET /treatment-plans/:id/warranties': {
+    action: 'VIEW',
+    resource: 'TREATMENT_PLAN',
+    resourceId: { param: 'id' },
+    patient: plan(),
+  },
+  'POST /treatment-plans/:id/items/:itemId/redo': {
+    action: 'CREATE',
+    resource: 'TREATMENT_PLAN_ITEM',
+    resourceId: RES,
     patient: plan(),
   },
   'PATCH /treatment-plans/:id/visits': {
@@ -3111,6 +3127,7 @@ const CONTROLLERS: Type[] = [
   PatientImportsController,
   BankReconciliationController,
   PlanVisitsController,
+  PlanItemRedoController,
   AppointmentsController,
   PlanFollowUpController,
   QuoteFollowUpPauseController,
@@ -3135,6 +3152,7 @@ const CONTROLLERS: Type[] = [
   CancellationFeeController,
   DiscountReportController,
   ProductionByProcedureController,
+  RedosController,
   QuoteFunnelController,
   ScheduledProductionController,
   ProfessionalReportsController,

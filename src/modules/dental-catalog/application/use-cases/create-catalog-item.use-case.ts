@@ -97,6 +97,26 @@ export function assertCatalogDuration(
   if (error) throw new BadRequestException(error);
 }
 
+/** DX-217: garantía en meses y sus condiciones (como el CHECK de la BD). */
+export const WARRANTY_MONTHS_MAX = 120;
+export const WARRANTY_CONDITIONS_MAX = 600;
+export const WARRANTY_MONTHS_MESSAGE = `La garantía debe ser un número entero de meses entre 0 y ${WARRANTY_MONTHS_MAX}.`;
+export const WARRANTY_CONDITIONS_MESSAGE = `Las condiciones de la garantía no pueden pasar de ${WARRANTY_CONDITIONS_MAX} caracteres.`;
+
+/** DX-217: la red del caso de uso (el DTO ya lo valida). */
+export function assertCatalogWarranty(fields: {
+  warrantyMonths?: number | null;
+  warrantyConditions?: string | null;
+}): void {
+  const months = fields.warrantyMonths ?? 0;
+  if (!Number.isInteger(months) || months < 0 || months > WARRANTY_MONTHS_MAX) {
+    throw new BadRequestException(WARRANTY_MONTHS_MESSAGE);
+  }
+  if ((fields.warrantyConditions?.length ?? 0) > WARRANTY_CONDITIONS_MAX) {
+    throw new BadRequestException(WARRANTY_CONDITIONS_MESSAGE);
+  }
+}
+
 // NOTE: deliberately NO `tenantId` field — the tenant comes from the guarded
 // request context, never from the client (same convention as patients).
 export interface CreateCatalogItemInput {
@@ -116,6 +136,10 @@ export interface CreateCatalogItemInput {
   postOpCheckAfterDays?: number;
   /** DX-283-bis: minutos (múltiplo de 5, 5–480); null o sin el campo = sin duración. */
   durationMinutes?: number | null;
+  /** DX-217: meses de garantía (0–120); null o 0 = sin garantía. */
+  warrantyMonths?: number | null;
+  /** DX-217: condiciones de la garantía (≤ 600); null = sin texto. */
+  warrantyConditions?: string | null;
   /** DX-560: la lista entera (vacía o sin el campo = sin descripción). */
   patientDescription?: PatientDescriptionEntry[];
   active?: boolean;
@@ -149,6 +173,7 @@ export class CreateCatalogItemUseCase {
 
     assertPostOpCheckFields(input.kind, input);
     assertCatalogDuration(input.durationMinutes);
+    assertCatalogWarranty(input);
 
     const code = input.code.trim();
     if (code === '') {
@@ -178,6 +203,8 @@ export class CreateCatalogItemUseCase {
       requiresPostOpCheck: input.requiresPostOpCheck,
       postOpCheckAfterDays: input.postOpCheckAfterDays,
       durationMinutes: input.durationMinutes ?? null,
+      warrantyMonths: input.warrantyMonths ?? null,
+      warrantyConditions: input.warrantyConditions?.trim() || null,
       patientDescription,
       active: input.active,
       clinicalNoteTemplateId: input.clinicalNoteTemplateId ?? undefined,

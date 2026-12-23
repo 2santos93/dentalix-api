@@ -22,6 +22,7 @@ import {
 } from '../note-template-link';
 import {
   assertCatalogDuration,
+  assertCatalogWarranty,
   assertPostOpCheckFields,
   isValidCatalogKind,
   isValidHexColor,
@@ -109,6 +110,7 @@ export class UpdateCatalogItemUseCase {
     // no lo manda: el CHECK de la BD no admite un diagnóstico con control).
     assertPostOpCheckFields(kind, patch);
     assertCatalogDuration(patch.durationMinutes);
+    assertCatalogWarranty(patch);
     const { patientDescription: descriptionEntries, ...rest } = patch;
     const normalizedPatch: UpdateDentalCatalogItemRepoInput = { ...rest };
     // DX-560: un idioma ya retirado de la clínica se conserva si su texto no
@@ -127,6 +129,10 @@ export class UpdateCatalogItemUseCase {
       existing.requiresPostOpCheck
     ) {
       normalizedPatch.requiresPostOpCheck = false;
+    }
+    if (patch.warrantyConditions !== undefined) {
+      normalizedPatch.warrantyConditions =
+        patch.warrantyConditions?.trim() || null;
     }
     if (normalizedPatch.code !== undefined) {
       normalizedPatch.code = normalizedPatch.code.trim();

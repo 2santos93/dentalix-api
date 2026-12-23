@@ -31,6 +31,10 @@ export interface DentalCatalogItem {
    * null = sin duración. «Agendar visita» suma la de los ítems de la visita.
    */
   durationMinutes: number | null;
+  /** DX-217: meses de garantía (0–120); null o 0 = sin garantía. */
+  warrantyMonths: number | null;
+  /** DX-217: condiciones de la garantía (≤ 600); null = sin texto. */
+  warrantyConditions: string | null;
   /**
    * DX-560: «Descripción para el paciente» por idioma, como lista ordenada
    * (español primero y luego alfabético). Vacía = sin descripción: el

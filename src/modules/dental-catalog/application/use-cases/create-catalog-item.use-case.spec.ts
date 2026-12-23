@@ -32,6 +32,8 @@ function fakeItemFrom(
     requiresPostOpCheck: input.requiresPostOpCheck ?? false,
     postOpCheckAfterDays: input.postOpCheckAfterDays ?? 1,
     durationMinutes: input.durationMinutes ?? null,
+    warrantyMonths: input.warrantyMonths ?? null,
+    warrantyConditions: input.warrantyConditions ?? null,
     active: input.active ?? true,
     clinicalNoteTemplateId: input.clinicalNoteTemplateId ?? null,
     suggestedClinicalNoteTemplateId: input.clinicalNoteTemplateId ?? null,

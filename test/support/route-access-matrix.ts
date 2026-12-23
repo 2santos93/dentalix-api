@@ -1046,6 +1046,11 @@ export const ROUTE_ACCESS: Record<string, RouteAccess> = {
   'GET /treatment-plans/unscheduled': EVERY_ROLE,
   'GET /treatment-plans/unscheduled/count': EVERY_ROLE,
   'GET /treatment-plans/:id/visits': EVERY_ROLE,
+  // DX-217: recepción ve las garantías (sin el motivo); registrar un
+  // retratamiento es clínico. Dejarlo sin cobro sin garantía, solo ADMIN: lo
+  // comprueba el caso de uso (403).
+  'GET /treatment-plans/:id/warranties': EVERY_ROLE,
+  'POST /treatment-plans/:id/items/:itemId/redo': CLINICAL,
   'PATCH /treatment-plans/:id/visits': PLAN_DECIDERS,
   'POST /treatment-plans/:id/present': PLAN_DECIDERS,
   'POST /treatment-plans/:id/reject': PLAN_REJECTERS,
@@ -1355,6 +1360,9 @@ export const ROUTE_ACCESS: Record<string, RouteAccess> = {
   'PUT /discount-policy': ADMIN_ONLY,
   'GET /reports/discounts': ADMIN_ONLY,
   'GET /reports/discounts.csv': ADMIN_ONLY,
+  // DX-217: retratamientos por profesional y tratamiento.
+  'GET /reports/redos': ADMIN_ONLY,
+  'GET /reports/redos.csv': ADMIN_ONLY,
   // Reportes (loop/informes/DX-014.md): «Comparar sedes» y su CSV, la mirada
   // del dueño sobre producción, cobros y citas de todas las sedes. Solo ADMIN.
   'GET /reports/locations-comparison': orPermission(
