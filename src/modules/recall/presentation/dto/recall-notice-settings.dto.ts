@@ -10,8 +10,8 @@ function InRange(field: keyof typeof LIMITS): PropertyDecorator {
   const { min, max, message } = LIMITS[field];
   return (target, key) => {
     IsInt({ message })(target, key);
-    Min(min, { message })(target, key as string);
-    Max(max, { message })(target, key as string);
+    Min(min, { message })(target, key);
+    Max(max, { message })(target, key);
   };
 }
 

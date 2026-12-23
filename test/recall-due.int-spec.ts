@@ -97,6 +97,8 @@ async function seedClinic(
   const rnd = mulberry32(seed);
   // DX-465: el ciclo con su propio generador (no cambia el resto de los datos).
   const crnd = mulberry32(seed + 1_000);
+  // DX-391: los avisos, también con el suyo.
+  const nrnd = mulberry32(seed + 2_000);
   const cint = (min: number, max: number) =>
     min + Math.floor(crnd() * (max - min + 1));
   const int = (min: number, max: number) =>
@@ -141,6 +143,7 @@ async function seedClinic(
   const recallRows: Prisma.PatientRecallCreateManyInput[] = [];
   const appointmentRows: Prisma.AppointmentCreateManyInput[] = [];
   const contactRows: Prisma.RecallContactCreateManyInput[] = [];
+  const consentRows: Prisma.DataProcessingConsentCreateManyInput[] = [];
 
   for (let i = 0; i < patients; i += 1) {
     const patientId = randomUUID();
@@ -157,7 +160,26 @@ async function seedClinic(
           }
         : {}),
       deletedAt: rnd() < 0.08 ? new Date('2026-06-01T00:00:00Z') : null,
+      contactChannel: nrnd() < 0.7 ? 'WHATSAPP' : 'EMAIL',
     });
+    // DX-391: uno de cada cuatro con historial de consentimiento; rige el
+    // último, que puede ser el que lo retira o el que lo vuelve a dar.
+    if (nrnd() < 0.25) {
+      const last = nrnd() < 0.5;
+      for (const [day, granted] of [
+        ['2026-01-10', !last],
+        ['2026-02-10', last],
+      ] as const) {
+        consentRows.push({
+          tenantId: tenant.id,
+          patientId,
+          scope: 'GENERAL',
+          granted,
+          channel: 'LEGACY',
+          recordedAt: DAY(day),
+        });
+      }
+    }
 
     for (const kind of [RecallKind.HYGIENE, RecallKind.CHECKUP]) {
       if (rnd() >= 0.65) continue;
@@ -216,6 +238,11 @@ async function seedClinic(
       });
       const contacts = rnd() < 0.3 ? int(1, 2) : 0;
       for (let c = 0; c < contacts; c += 1) {
+        const outcome = pick(
+          Object.values(RecallContactOutcome).filter(
+            (o) => o !== RecallContactOutcome.BOOKED,
+          ),
+        );
         contactRows.push({
           id: randomUUID(),
           tenantId: tenant.id,
@@ -223,12 +250,10 @@ async function seedClinic(
           patientId,
           locationId: pick(sedes),
           channel: pick(Object.values(RecallContactChannel)),
-          outcome: pick(
-            Object.values(RecallContactOutcome).filter(
-              (o) => o !== RecallContactOutcome.BOOKED,
-            ),
-          ),
-          authorId: author.id,
+          outcome,
+          // DX-391: el aviso automático no tiene autor.
+          authorId:
+            outcome === RecallContactOutcome.NOTICE_SENT ? null : author.id,
         });
       }
     }
@@ -323,6 +348,35 @@ async function seedClinic(
   for (const row of contactRows) {
     await raw.recallContact.create({ data: row });
   }
+  // DX-391: tareas de WhatsApp de la mitad de los recalls, unas anteriores a
+  // los contactos de arriba (hora de la BD) y otras posteriores, y algunas de
+  // un vencimiento viejo.
+  await raw.dataProcessingConsent.createMany({ data: consentRows });
+  const seeded = await raw.patientRecall.findMany({
+    where: { tenantId: tenant.id },
+    select: { id: true, patientId: true, locationId: true, dueAt: true },
+    orderBy: { id: 'asc' },
+  });
+  await raw.recallNotice.createMany({
+    data: seeded.flatMap((r) =>
+      nrnd() < 0.5
+        ? [1, 2].slice(0, nrnd() < 0.5 ? 1 : 2).map((stage) => ({
+            id: randomUUID(),
+            tenantId: tenant.id,
+            recallId: r.id,
+            patientId: r.patientId,
+            locationId: r.locationId,
+            dueAt: nrnd() < 0.85 ? r.dueAt : DAY('2020-01-01'),
+            stage,
+            status: 'MANUAL' as const,
+            decidedAt:
+              nrnd() < 0.3
+                ? new Date('2026-01-01T12:00:00Z')
+                : new Date('2100-01-01T12:00:00Z'),
+          }))
+        : [],
+    ),
+  });
   return {
     tenantId: tenant.id,
     sedes,
@@ -361,6 +415,7 @@ const both = (c: Clinic, scope: Scope, query: RecallDueQuery) =>
 
 interface PlanNode {
   'Index Name'?: string;
+  Alias?: string;
   'Index Cond'?: string;
   'Actual Loops'?: number;
   'Actual Rows'?: number;
@@ -538,6 +593,8 @@ describe('lista de recall en la BD: equivalencia y aislamiento (int, DX-547)', (
       'location_recall_settings',
       'recall_types',
       'recall_contacts',
+      'recall_notices',
+      'data_processing_consents',
     );
   }, 120_000);
 
@@ -649,13 +706,15 @@ describe('lista de recall en la BD: equivalencia y aislamiento (int, DX-547)', (
   )(
     'DX-465: por defecto, con «Incluir contactados» y solo agotados, igual que el oráculo (now = %s)',
     async (_label, now) => {
-      const seen = { hidden: 0, exhausted: 0, visible: 0 };
+      const seen = { hidden: 0, exhausted: 0, visible: 0, pending: 0 };
       for (const scope of scopesOf(a, b)) {
         for (const flags of [
           {},
           { includeContacted: true },
           { exhausted: true },
           { includeContacted: true, exhausted: true },
+          // DX-391
+          { pendingNotice: true },
         ]) {
           for (let page = 1; ; page += 1) {
             const query = {
@@ -673,6 +732,7 @@ describe('lista de recall en la BD: equivalencia y aislamiento (int, DX-547)', (
               ...expected,
             });
             for (const row of actual.rows) {
+              if (row.whatsappNotice) seen.pending += 1;
               if (row.cycle.exhausted) seen.exhausted += 1;
               else if (row.cycle.hiddenUntil) seen.hidden += 1;
               else seen.visible += 1;
@@ -685,6 +745,7 @@ describe('lista de recall en la BD: equivalencia y aislamiento (int, DX-547)', (
       // nada); meses después (LATER) ya no queda nadie oculto.
       expect(seen.exhausted).toBeGreaterThan(0);
       expect(seen.visible).toBeGreaterThan(0);
+      expect(seen.pending).toBeGreaterThan(0);
       if (now !== LATER) expect(seen.hidden).toBeGreaterThan(0);
     },
     120_000,
@@ -833,9 +894,17 @@ describe('lista de recall en la BD: equivalencia y aislamiento (int, DX-547)', (
     expect(
       plan.filter((n) => n['Relation Name'] === 'patient_recalls'),
     ).toHaveLength(1);
+    // El último contacto y, por el aviso pendiente (DX-391), si hubo otro
+    // después: los dos por el índice del recall, nunca recorriendo la tabla.
     expect(
-      plan.filter((n) => n['Relation Name'] === 'recall_contacts'),
-    ).toHaveLength(1);
+      plan
+        .filter((n) => n['Relation Name'] === 'recall_contacts')
+        .map((n) => [n['Alias'], n['Index Name']])
+        .sort(),
+    ).toEqual([
+      ['h', 'recall_contacts_tenant_recall_created_idx'],
+      ['x', 'recall_contacts_tenant_recall_created_idx'],
+    ]);
     expect(plan.map((n) => n['Index Name'])).toContain(
       'appointments_tenant_patient_upcoming_idx',
     );

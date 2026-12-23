@@ -168,7 +168,8 @@ export async function referenceListDue(
           FROM w
       )`;
   // DX-391: el aviso MANUAL más avanzado del vencimiento sin un contacto de
-  // recepción posterior; con baja de los avisos, ninguno.
+  // recepción posterior; ninguno si el paciente ya no quiere WhatsApp, se dio
+  // de baja o su último consentimiento GENERAL está retirado.
   const notice = Prisma.sql`
               SELECT n."stage", n."decidedAt"
                 FROM "recall_notices" n
@@ -177,6 +178,16 @@ export async function referenceListDue(
                  AND n."dueAt" = d."dueAt"
                  AND n."status" = 'MANUAL'
                  AND NOT d."reminderOptedOut"
+                 AND d."patientId" IN (
+                   SELECT p."id" FROM "patients" p
+                    WHERE p."contactChannel" = 'WHATSAPP')
+                 AND d."patientId" NOT IN (
+                   SELECT last."patientId" FROM (
+                     SELECT DISTINCT ON (g."patientId") g."patientId", g."granted"
+                       FROM "data_processing_consents" g
+                      WHERE g."scope" = 'GENERAL'
+                      ORDER BY g."patientId", g."recordedAt" DESC, g."id" DESC
+                   ) last WHERE NOT last."granted")
                  AND n."decidedAt" > coalesce((
                    SELECT max(h."createdAt") FROM "recall_contacts" h
                     WHERE h."tenantId" = d."tenantId" AND h."recallId" = d."id"

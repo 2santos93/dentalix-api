@@ -285,8 +285,10 @@ export interface RecallDueSqlParams extends RecallDueQuery {
 
 /**
  * DX-391: los avisos por WhatsApp del vencimiento actual que nadie ha mandado
- * (sin un contacto de recepción posterior). `alias` lleva "id", "tenantId" y
- * "dueAt" del recall. Por recall_notices_recall_due_stage_key.
+ * (sin un contacto de recepción posterior), mientras el paciente siga queriendo
+ * WhatsApp: la baja, otro canal o el consentimiento retirado después del aviso
+ * quitan la tarea, como la quitan del barrido. `alias` lleva "id", "tenantId",
+ * "patientId" y "dueAt" del recall. Por recall_notices_recall_due_stage_key.
  */
 function pendingNoticeSql(alias: Prisma.Sql): Prisma.Sql {
   return Prisma.sql`
@@ -301,7 +303,21 @@ function pendingNoticeSql(alias: Prisma.Sql): Prisma.Sql {
               WHERE h."tenantId" = n."tenantId"
                 AND h."recallId" = n."recallId"
                 AND h."createdAt" >= n."decidedAt"
-                AND h."outcome" <> 'NOTICE_SENT')`;
+                AND h."outcome" <> 'NOTICE_SENT')
+           AND EXISTS (
+             SELECT 1 FROM "patients" np
+              WHERE np."tenantId" = ${alias}."tenantId"
+                AND np."id" = ${alias}."patientId"
+                AND np."contactChannel" = 'WHATSAPP'
+                AND np."reminderOptOutAt" IS NULL)
+           -- DX-037: rige la última fila del consentimiento GENERAL.
+           AND coalesce((
+             SELECT dc."granted" FROM "data_processing_consents" dc
+              WHERE dc."tenantId" = ${alias}."tenantId"
+                AND dc."patientId" = ${alias}."patientId"
+                AND dc."scope" = 'GENERAL'
+              ORDER BY dc."recordedAt" DESC, dc."id" DESC
+              LIMIT 1), true)`;
 }
 
 /**
@@ -358,8 +374,7 @@ export function recallDueSql(p: RecallDueSqlParams): Prisma.Sql {
   // DX-465: agotados = intentos del ciclo ≥ tope de la sede; ocultos = el día
   // de vuelta aún no llegó.
   const cycleFilter = p.pendingNotice
-    ? Prisma.sql`AND pa."reminderOptOutAt" IS NULL
-         AND EXISTS (${pendingNoticeSql(Prisma.raw('c'))})`
+    ? Prisma.sql`AND EXISTS (${pendingNoticeSql(Prisma.raw('c'))})`
     : p.exhausted
       ? Prisma.sql`AND c."attempts" >= c."maxAttempts" AND c."callbackOn" IS NULL`
       : Prisma.sql`AND (c."attempts" < c."maxAttempts" OR c."callbackOn" IS NOT NULL)
@@ -513,7 +528,7 @@ export function recallDueSql(p: RecallDueSqlParams): Prisma.Sql {
         ${pendingNoticeSql(Prisma.raw('pg'))}
          ORDER BY n."stage" DESC
          LIMIT 1
-      ) wn ON NOT pg."reminderOptedOut"
+      ) wn ON true
      ORDER BY ${order(Prisma.raw('pg'))}`;
 }
 

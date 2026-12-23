@@ -549,6 +549,61 @@ describe('DX-391 · avisos automáticos de recall (int)', () => {
     expect((await list(true)).items).toEqual([]);
   });
 
+  it('la tarea de WhatsApp se va si después cambia de canal, se da de baja o retira el consentimiento', async () => {
+    const whatsapp = {
+      contactChannel: 'WHATSAPP' as const,
+      phone: '+58 412 555 0101',
+    };
+    const seeded = {
+      stays: await recall(a, { patient: whatsapp }),
+      channel: await recall(a, { patient: whatsapp }),
+      optOut: await recall(a, { patient: whatsapp }),
+      consent: await recall(a, { patient: whatsapp }),
+    };
+    await sweepAt(0);
+    const pending = () =>
+      inTenant(a.tenantId, async () => {
+        const list = new ListDueRecallsUseCase(
+          app.get(RECALL_REPOSITORY),
+          () => clock.now,
+        );
+        const only = await list.execute({ pendingNotice: true, pageSize: 100 });
+        const all = await list.execute({ pageSize: 100 });
+        const ids = only.items.map((i) => i.recallId).sort();
+        // El filtro y la marca de cada fila dicen lo mismo.
+        expect(
+          all.items
+            .filter((i) => i.whatsappNotice)
+            .map((i) => i.recallId)
+            .sort(),
+        ).toEqual(ids);
+        return ids;
+      });
+    expect(await pending()).toEqual(
+      Object.values(seeded)
+        .map((r) => r.recallId)
+        .sort(),
+    );
+    await owner.patient.update({
+      where: { id: seeded.channel.patientId },
+      data: { contactChannel: 'NONE' },
+    });
+    await owner.patient.update({
+      where: { id: seeded.optOut.patientId },
+      data: { reminderOptOutAt: at(0), reminderOptOutSource: 'LINK' },
+    });
+    await owner.dataProcessingConsent.create({
+      data: {
+        tenantId: a.tenantId,
+        patientId: seeded.consent.patientId,
+        scope: 'GENERAL',
+        granted: false,
+        channel: 'LEGACY',
+      },
+    });
+    expect(await pending()).toEqual([seeded.stays.recallId]);
+  });
+
   it('gastado el cupo diario, no queda nada escrito y la pasada siguiente lo reintenta', async () => {
     const config = app.get<MailConfig>(MAIL_CONFIG);
     const original = config.quotas.tenantDaily;
