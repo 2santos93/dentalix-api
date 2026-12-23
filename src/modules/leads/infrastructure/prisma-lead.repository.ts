@@ -58,7 +58,7 @@ const ROW_COLUMNS = Prisma.sql`
   ${staffDisplayNameSql(Prisma.sql`u."id"`, Prisma.sql`u."fullName"`, Prisma.sql`l."tenantId"`)} AS "ownerName",
   l."nextActionAt", l."nextActionNote", l."lastContactAt", l."scheduledAt",
   l."attendedAt", l."lostAt", l."patientId" AS "convertedPatientId", l."convertedAt",
-  l."firstAppointmentId", l."anonymizedAt", l."createdById", l."createdAt",
+  l."firstAppointmentId", l."anonymizedAt", l."createdById", l."fromAssistant", l."createdAt",
   l."updatedAt", ${STALE} AS "stale"`;
 
 const ROW_FROM = Prisma.sql`

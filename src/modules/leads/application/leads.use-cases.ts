@@ -72,6 +72,8 @@ export interface LeadView {
   anonymized: boolean;
   /** «Sin contactar hace más de 24 h» (cuenta en «Mi día»). */
   stale: boolean;
+  /** Lo abrió el asistente de WhatsApp (DX-575). */
+  fromAssistant: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -202,6 +204,7 @@ export function toLeadView(row: LeadRow): LeadView {
     firstAppointmentId: row.firstAppointmentId,
     anonymized: row.anonymizedAt !== null,
     stale: row.stale,
+    fromAssistant: row.fromAssistant,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };

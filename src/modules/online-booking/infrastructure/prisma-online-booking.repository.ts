@@ -184,6 +184,7 @@ export class PrismaOnlineBookingRepository implements OnlineBookingRepository {
     event: Pick<AuditEventDraft, 'action' | 'resourceType' | 'resourceId'> & {
       reason: string;
       locationId?: string | null;
+      origin?: 'ASSISTANT';
     },
   ): AuditEventDraft {
     return {
@@ -197,7 +198,10 @@ export class PrismaOnlineBookingRepository implements OnlineBookingRepository {
       requestId: meta.requestId,
       ip: meta.ip,
       userAgent: meta.userAgent,
-      metadata: { origin: 'ONLINE_BOOKING', reason: event.reason },
+      metadata: {
+        origin: event.origin ?? 'ONLINE_BOOKING',
+        reason: event.reason,
+      },
     };
   }
 
@@ -881,6 +885,7 @@ export class PrismaOnlineBookingRepository implements OnlineBookingRepository {
         resourceId: row.id,
         reason: ONLINE_BOOKING_AUDIT_REASONS.REQUESTED,
         locationId: input.locationId,
+        origin: input.origin,
       }),
     );
     return row.id;
@@ -909,6 +914,7 @@ export class PrismaOnlineBookingRepository implements OnlineBookingRepository {
         resourceId: input.appointmentId,
         reason: ONLINE_BOOKING_AUDIT_REASONS.BOOKED,
         locationId: input.locationId,
+        origin: input.origin,
       }),
     );
     await writeAuditEvent(
@@ -919,9 +925,24 @@ export class PrismaOnlineBookingRepository implements OnlineBookingRepository {
         resourceId: row.id,
         reason: ONLINE_BOOKING_AUDIT_REASONS.BOOKED,
         locationId: input.locationId,
+        origin: input.origin,
       }),
     );
     return row.id;
+  }
+
+  async hasPendingRequest(
+    patientId: string,
+    locationId: string,
+    start: Date,
+  ): Promise<boolean> {
+    const row = await this.prisma.runWithTenant((tx) =>
+      tx.onlineBookingRequest.findFirst({
+        where: { patientId, locationId, start, status: 'PENDING' },
+        select: { id: true },
+      }),
+    );
+    return row !== null;
   }
 
   private requestData(input: RequestRowInput) {

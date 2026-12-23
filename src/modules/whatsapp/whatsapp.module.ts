@@ -21,6 +21,7 @@ import { MetaCloudApiProvider } from './infrastructure/meta-cloud-api.provider';
 import { FakeMessagingProvider } from './infrastructure/fake-messaging.provider';
 import { WHATSAPP_ASSISTANT_REPOSITORY } from './domain/ports/whatsapp-assistant-repository.port';
 import { PrismaWhatsappAssistantRepository } from './infrastructure/prisma-whatsapp-assistant.repository';
+import { AssistantBooking } from './application/assistant-booking';
 import { AssistantReschedule } from './application/assistant-reschedule';
 import { AnswerWhatsappAssistantUseCase } from './application/answer-whatsapp-assistant.use-case';
 import { WhatsappAssistantSettingsUseCases } from './application/whatsapp-assistant-settings.use-cases';
@@ -95,6 +96,7 @@ import { GetWhatsappReplyContactUseCase } from './application/get-whatsapp-reply
     },
     WhatsappClock,
     AssistantReschedule,
+    AssistantBooking,
     AnswerWhatsappAssistantUseCase,
     WhatsappAssistantSettingsUseCases,
     PlanWhatsappReminders,

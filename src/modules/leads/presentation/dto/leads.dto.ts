@@ -443,6 +443,8 @@ export class LeadDto {
   @ApiProperty() anonymized!: boolean;
   @ApiProperty({ description: '«Sin contactar hace más de 24 h».' })
   stale!: boolean;
+  @ApiProperty({ description: 'Lo abrió el asistente de WhatsApp.' })
+  fromAssistant!: boolean;
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
   @ApiProperty({ format: 'date-time' }) updatedAt!: string;
 }

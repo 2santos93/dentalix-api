@@ -8,10 +8,12 @@ import {
   OPTION_TITLES,
   TEXTS,
   alreadyConfirmedText,
+  bookedText,
   confirmedText,
   defaultWelcome,
   movedText,
   outOfHoursText,
+  requestedText,
   timeLabels,
   type AttentionHours,
   type HandoffReason,
@@ -41,16 +43,23 @@ export const MAX_MISSES = 2;
 /** Límite por número: mensajes atendidos por ventana. */
 export const RATE_LIMIT = 20;
 export const RATE_WINDOW_MS = 10 * 60_000;
-/** Horas que se ofrecen para cambiar una cita. */
+/** Horas que se ofrecen para cambiar o pedir una cita. */
 export const MAX_SLOTS = 5;
 /** Filas de una lista de Meta. */
 const MAX_ROWS = 10;
+/** Topes de leads."fullName" e "interestReason". */
+const MAX_LEAD_NAME = 120;
+const MAX_LEAD_REASON = 60;
+
+/** Lo que el asistente acaba de preguntar a un número desconocido. */
+export type Awaiting = 'NAME' | 'REASON';
 
 export interface AssistantSession {
   locationId: string | null;
   misses: number;
   lastSeenAt: Date | null;
   pausedUntil: Date | null;
+  awaiting: Awaiting | null;
 }
 
 export interface AssistantLocation {
@@ -69,6 +78,7 @@ export interface AssistantAppointment extends TimeLabels {
   patientId: string;
   locationId: string;
   status: 'SCHEDULED' | 'CONFIRMED';
+  start: Date;
   /** Ya no llega al aviso que pide la política de su sede (DX-279). */
   lateChange: boolean;
 }
@@ -82,10 +92,20 @@ export interface AssistantContext {
   patients: readonly { id: string; firstName: string }[];
   /** Sus citas próximas en sedes con el asistente, por fecha. */
   appointments: readonly AssistantAppointment[];
+  /** El número vale para un prospecto y la clínica aún no tiene uno con él. */
+  canCreateLead: boolean;
+}
+
+/** A quién, dónde y qué se pide. */
+export interface AssistantBooking {
+  patientId: string;
+  location: AssistantLocation;
 }
 
 export type AssistantInput =
-  { kind: 'CHOICE'; id: string } | { kind: 'TEXT'; text: string };
+  | { kind: 'CHOICE'; id: string }
+  /** `media`: imagen, audio…; `text` solo dice qué era. */
+  | { kind: 'TEXT'; text: string; media?: boolean };
 
 export interface AssistantChoice {
   id: string;
@@ -111,6 +131,16 @@ export type AssistantEffect =
       start: Date;
       location: AssistantLocation;
     }
+  /** Pedir cita: los tipos de la reserva online (`typesReply`). */
+  | ({ kind: 'OFFER_TYPES' } & AssistantBooking)
+  /** Sus horas libres (`bookSlotsReply`). */
+  | ({ kind: 'OFFER_BOOK_SLOTS'; typeId: string } & AssistantBooking)
+  /** Reservarla, si sigue libre: `bookedReply` o se ofrecen otras. */
+  | ({ kind: 'BOOK'; typeId: string; start: Date } & AssistantBooking)
+  /** Un número desconocido dio su nombre: queda como prospecto. */
+  | { kind: 'CREATE_LEAD'; locationId: string; fullName: string }
+  /** …y después el motivo. */
+  | { kind: 'LEAD_REASON'; reason: string }
   | {
       kind: 'HANDOFF';
       reason: HandoffReason;
@@ -133,6 +163,10 @@ const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const CHOICE_ID = new RegExp(
   `^${PREFIX}(menu|confirm|move|reception)(?::([pas]):(${UUID}))?$`,
 );
+/** Pedir cita: paciente, sede, tipo y hora, según se van eligiendo. */
+const BOOK_ID = new RegExp(
+  `^${PREFIX}book(?::p(${UUID}))?(?::s(${UUID}))?(?::t(${UUID}))?(?::m([0-9]{1,8}))?$`,
+);
 /** La cita y la hora elegida, en minutos desde la época. */
 // Ocho cifras de minutos llegan al año 2160: más allá la fecha no es válida.
 const SLOT_ID = new RegExp(`^${PREFIX}slot:(${UUID}):([0-9]{1,8})$`);
@@ -146,7 +180,7 @@ export function assistantInput(
 ): AssistantInput {
   return content.type === 'BUTTON' && isAssistantChoiceId(content.payload)
     ? { kind: 'CHOICE', id: content.payload }
-    : { kind: 'TEXT', text };
+    : { kind: 'TEXT', text, media: content.type === 'OTHER' };
 }
 
 const ACTION = { CONFIRM: 'confirm', RESCHEDULE: 'move' } as const;
@@ -201,6 +235,19 @@ const MOVE_WORDS = new Set([
   'reagendar',
   'reprogramar',
 ]);
+const BOOK_WORDS = new Set([
+  normalizeText(OPTION_TITLES.BOOK),
+  'pedir cita',
+  'quiero una cita',
+  'quiero pedir una cita',
+  'necesito una cita',
+  'agendar',
+  'agendar cita',
+  'agendar una cita',
+  'reservar',
+  'reservar cita',
+  'reservar una cita',
+]);
 const RECEPTION_WORDS = new Set([
   normalizeText(OPTION_TITLES.RECEPTION),
   'recepcion',
@@ -214,6 +261,13 @@ type Intent =
       appointmentId?: string;
     }
   | { kind: 'SLOT'; appointmentId: string; start: Date }
+  | {
+      kind: 'BOOK';
+      patientId?: string;
+      locationId?: string;
+      typeId?: string;
+      start?: Date;
+    }
   | { kind: 'RECEPTION'; locationId?: string }
   | { kind: 'UNKNOWN' };
 
@@ -225,6 +279,17 @@ function intentOf(input: AssistantInput): Intent {
         kind: 'SLOT',
         appointmentId: slot[1],
         start: new Date(Number(slot[2]) * 60_000),
+      };
+    }
+    const book = BOOK_ID.exec(input.id);
+    if (book) {
+      const [, patientId, locationId, typeId, minutes] = book;
+      return {
+        kind: 'BOOK',
+        patientId,
+        locationId,
+        typeId,
+        start: minutes ? new Date(Number(minutes) * 60_000) : undefined,
       };
     }
     const [, action, type, id] = CHOICE_ID.exec(input.id) ?? [];
@@ -245,6 +310,7 @@ function intentOf(input: AssistantInput): Intent {
   if (GREETINGS.has(text)) return { kind: 'MENU' };
   if (CONFIRM_WORDS.has(text)) return { kind: 'CONFIRM' };
   if (MOVE_WORDS.has(text)) return { kind: 'RESCHEDULE' };
+  if (BOOK_WORDS.has(text)) return { kind: 'BOOK' };
   if (RECEPTION_WORDS.has(text)) return { kind: 'RECEPTION' };
   return { kind: 'UNKNOWN' };
 }
@@ -254,15 +320,117 @@ const cut = (text: string, max: number): string => {
   return chars.length > max ? `${chars.slice(0, max - 1).join('')}…` : text;
 };
 
+/** Lo que un número desconocido escribe como nombre; null si no lo parece. */
+export function leadName(text: string): string | null {
+  const name = text
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^(me llamo|mi nombre es|soy)\s+/iu, '');
+  return /^\p{L}[\p{L}\p{M}'’.\- ]*$/u.test(name) &&
+    [...name].length >= 2 &&
+    [...name].length <= MAX_LEAD_NAME
+    ? name
+    : null;
+}
+
+/** El motivo, en una línea y recortado; null si no dice nada. */
+export function leadReason(text: string): string | null {
+  const reason = text.replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ').trim();
+  return (reason.match(/\p{L}/gu)?.length ?? 0) >= 2
+    ? cut(reason, MAX_LEAD_REASON)
+    : null;
+}
+
+const bookId = (b: {
+  patientId?: string;
+  locationId?: string;
+  typeId?: string;
+  start?: Date;
+}): string =>
+  [
+    `${PREFIX}book`,
+    ...(b.patientId ? [`p${b.patientId}`] : []),
+    ...(b.locationId ? [`s${b.locationId}`] : []),
+    ...(b.typeId ? [`t${b.typeId}`] : []),
+    ...(b.start ? [`m${b.start.getTime() / 60_000}`] : []),
+  ].join(':');
+
+/** Una fila con el nombre entero en la descripción si no cabe en el título. */
+const named = (id: string, name: string): AssistantChoice => ({
+  id,
+  title: cut(name, 24),
+  ...([...name].length > 24 ? { description: cut(name, 72) } : {}),
+});
+
+/** Los tipos de cita que se pueden pedir (el resto, con recepción). */
+export const typesReply = (
+  { patientId, location }: AssistantBooking,
+  types: readonly { id: string; name: string }[],
+): AssistantReply =>
+  types.length === 0
+    ? { body: TEXTS.noTypes, choices: [RECEPTION_CHOICE, MENU_CHOICE] }
+    : {
+        body: TEXTS.pickType,
+        choices: [
+          ...types
+            .slice(0, MAX_ROWS - 1)
+            .map((t) =>
+              named(
+                bookId({ patientId, locationId: location.id, typeId: t.id }),
+                t.name,
+              ),
+            ),
+          RECEPTION_CHOICE,
+        ],
+      };
+
+/** Las horas libres para pedir una cita (como mucho `MAX_SLOTS`). */
+export const bookSlotsReply = (
+  { patientId, location, typeId }: AssistantBooking & { typeId: string },
+  starts: readonly Date[],
+  gone = false,
+): AssistantReply =>
+  timesReply(
+    (start) => bookId({ patientId, locationId: location.id, typeId, start }),
+    starts,
+    location,
+    { gone, none: TEXTS.noBookSlots },
+  );
+
+export const bookedReply = (
+  start: Date,
+  location: AssistantLocation,
+  status: 'BOOKED' | 'REQUESTED',
+): AssistantReply => ({
+  body: (status === 'BOOKED' ? bookedText : requestedText)({
+    ...timeLabels(start, location),
+    place: location.name,
+  }),
+  choices: [MENU_CHOICE],
+});
+
 /** Las horas libres para cambiar una cita (como mucho `MAX_SLOTS`). */
-export function slotsReply(
+export const slotsReply = (
   appointmentId: string,
   starts: readonly Date[],
   location: AssistantLocation,
   gone = false,
+): AssistantReply =>
+  timesReply(
+    (start) => `${PREFIX}slot:${appointmentId}:${start.getTime() / 60_000}`,
+    starts,
+    location,
+    { gone, none: TEXTS.noSlots },
+  );
+
+function timesReply(
+  idOf: (start: Date) => string,
+  starts: readonly Date[],
+  location: AssistantLocation,
+  { gone, none }: { gone: boolean; none: string },
 ): AssistantReply {
   if (starts.length === 0) {
-    return { body: TEXTS.noSlots, choices: [RECEPTION_CHOICE, MENU_CHOICE] };
+    return { body: none, choices: [RECEPTION_CHOICE, MENU_CHOICE] };
   }
   return {
     body: gone ? TEXTS.slotGone : TEXTS.pickSlot,
@@ -270,7 +438,7 @@ export function slotsReply(
       ...starts.slice(0, MAX_SLOTS).map((start) => {
         const t = timeLabels(start, location);
         return {
-          id: `${PREFIX}slot:${appointmentId}:${start.getTime() / 60_000}`,
+          id: idOf(start),
           title: cut(`${t.shortDateLabel}, ${t.timeLabel}`, 24),
           description: cut(`${t.dateLabel}, ${t.timeLabel}`, 72),
         };
@@ -337,15 +505,15 @@ export function decideAssistant(
     byId(nextAppointment?.locationId) ??
     byId(previous.locationId) ??
     (locations.length === 1 ? locations[0] : null);
+  const alive =
+    previous.lastSeenAt !== null &&
+    now.getTime() - previous.lastSeenAt.getTime() <= SESSION_IDLE_MS;
   const session: AssistantSession = {
     locationId: byId(previous.locationId)?.id ?? null,
-    misses:
-      previous.lastSeenAt &&
-      now.getTime() - previous.lastSeenAt.getTime() <= SESSION_IDLE_MS
-        ? previous.misses
-        : 0,
+    misses: alive ? previous.misses : 0,
     lastSeenAt: now,
     pausedUntil: null,
+    awaiting: null,
   };
   const text = input.kind === 'TEXT' ? input.text : null;
 
@@ -423,18 +591,24 @@ export function decideAssistant(
     (location ? [location] : [...locations]).some((l) =>
       l.options.includes(option),
     );
+  /** El aviso de que recepción está fuera de su horario, si lo está. */
+  const closed = (l: AssistantLocation): string =>
+    isWithinAttention(l.attention, l.timeZone, now)
+      ? ''
+      : `\n\n${outOfHoursText(l.attention, l.locale, l.hourCycle)}`;
+  /** Las sedes en las que se puede pedir cita, sea cual sea la suya. */
+  const bookable = locations.filter((l) => l.options.includes('BOOK'));
   const menu = (): AssistantDecision => {
     const greeting = location?.welcomeText ?? defaultWelcome(ctx.clinicName);
-    const closed =
-      location && !isWithinAttention(location.attention, location.timeZone, now)
-        ? `\n\n${outOfHoursText(location.attention, location.locale, location.hourCycle)}`
-        : '';
-    return respond(`${greeting}${closed}`, [
+    return respond(`${greeting}${location ? closed(location) : ''}`, [
       ...(offered('CONFIRM')
         ? [{ id: `${PREFIX}confirm`, title: OPTION_TITLES.CONFIRM }]
         : []),
       ...(offered('RESCHEDULE')
         ? [{ id: `${PREFIX}move`, title: OPTION_TITLES.RESCHEDULE }]
+        : []),
+      ...(bookable.length > 0
+        ? [{ id: bookId({}), title: OPTION_TITLES.BOOK }]
         : []),
       RECEPTION_CHOICE,
     ]);
@@ -454,6 +628,28 @@ export function decideAssistant(
   });
 
   /**
+   * Quién es: el único de ese teléfono, el elegido (`pickedId`) o la pregunta
+   * (null = nadie). Solo nombres de pila, y de TODOS: ni quién tiene cita ni
+   * apellidos.
+   */
+  const whoIs = (
+    pickedId: string | undefined,
+    idOf: (patientId: string) => string,
+  ): string | null | AssistantDecision => {
+    const who = patient?.id ?? ctx.patients.find((p) => p.id === pickedId)?.id;
+    if (who || ctx.patients.length === 0) return who ?? null;
+    const titles = ctx.patients.map((p) => cut(p.firstName, 24));
+    const repeated = new Set(titles.map(normalizeText)).size < titles.length;
+    if (repeated || ctx.patients.length >= MAX_ROWS) {
+      return handoff('AMBIGUOUS', location ?? locations[0]);
+    }
+    return respond(TEXTS.pickPatient, [
+      ...ctx.patients.map((p, i) => ({ id: idOf(p.id), title: titles[i] })),
+      RECEPTION_CHOICE,
+    ]);
+  };
+
+  /**
    * Sus citas para confirmar o cambiar (al menos una), o lo que hay que
    * contestar antes: quién es, que no hay ninguna o que lo ve recepción.
    */
@@ -466,23 +662,11 @@ export function decideAssistant(
     );
     const one = available.find((a) => a.id === picked.appointmentId);
     if (one) return [one];
-    const who =
-      patient?.id ?? ctx.patients.find((p) => p.id === picked.patientId)?.id;
-    if (!who && ctx.patients.length > 1) {
-      // Solo nombres de pila, y de TODOS: ni quién tiene cita ni apellidos.
-      const titles = ctx.patients.map((p) => cut(p.firstName, 24));
-      const repeated = new Set(titles.map(normalizeText)).size < titles.length;
-      if (repeated || ctx.patients.length >= MAX_ROWS) {
-        return handoff('AMBIGUOUS', location ?? locations[0]);
-      }
-      return respond(TEXTS.pickPatient, [
-        ...ctx.patients.map((p, i) => ({
-          id: `${PREFIX}${ACTION[option]}:p:${p.id}`,
-          title: titles[i],
-        })),
-        RECEPTION_CHOICE,
-      ]);
-    }
+    const who = whoIs(
+      picked.patientId,
+      (id) => `${PREFIX}${ACTION[option]}:p:${id}`,
+    );
+    if (who !== null && typeof who !== 'string') return who;
     const own = available.filter((a) => a.patientId === who);
     return own.length > 0
       ? own
@@ -503,12 +687,107 @@ export function decideAssistant(
       RECEPTION_CHOICE,
     ]);
 
+  /**
+   * Pedir cita: quién, dónde y, si es paciente, qué tipo y a qué hora. Un
+   * número desconocido deja su nombre y el motivo (prospecto, DX-556); si ya
+   * los dejó o su número no vale para uno, lo atiende recepción.
+   */
+  const book = (
+    picked: Extract<Intent, { kind: 'BOOK' }>,
+  ): AssistantDecision => {
+    if (bookable.length === 0) return menu();
+    const who = whoIs(picked.patientId, (id) => bookId({ patientId: id }));
+    if (who !== null && typeof who !== 'string') return who;
+    const chosen =
+      bookable.find((l) => l.id === picked.locationId) ??
+      (bookable.length === 1 ? bookable[0] : null);
+    if (!chosen) {
+      return respond(
+        TEXTS.pickBookLocation,
+        bookable
+          .slice(0, MAX_ROWS)
+          .map((l) =>
+            named(
+              bookId({ patientId: who ?? undefined, locationId: l.id }),
+              l.name,
+            ),
+          ),
+      );
+    }
+    if (who === null) {
+      if (!ctx.canCreateLead) return handoff('BOOK', chosen);
+      const asked = respond(TEXTS.askName, []);
+      return {
+        ...asked,
+        session: { ...asked.session, locationId: chosen.id, awaiting: 'NAME' },
+      };
+    }
+    const target = { patientId: who, location: chosen };
+    const { typeId, start } = picked;
+    if (!typeId) return later({ kind: 'OFFER_TYPES', ...target });
+    if (!start) return later({ kind: 'OFFER_BOOK_SLOTS', typeId, ...target });
+    // Pulsó dos veces la misma hora: ya está hecho.
+    const done = ctx.appointments.some(
+      (a) =>
+        a.patientId === who &&
+        a.locationId === chosen.id &&
+        a.start.getTime() === start.getTime(),
+    );
+    if (done) {
+      const { body, choices } = bookedReply(start, chosen, 'BOOKED');
+      return respond(body, choices);
+    }
+    return later({ kind: 'BOOK', typeId, start, ...target });
+  };
+
+  /** La respuesta de un número desconocido a lo que se le preguntó. */
+  const answered = (
+    awaiting: Awaiting,
+    written: string,
+    chosen: AssistantLocation,
+  ): AssistantDecision => {
+    const again = (body: string): AssistantDecision => {
+      const misses = session.misses + 1;
+      if (misses >= MAX_MISSES) return handoff('BOOK', chosen);
+      const asked = respond(body, []);
+      return { ...asked, session: { ...asked.session, misses, awaiting } };
+    };
+    if (awaiting === 'REASON') {
+      const reason = leadReason(written);
+      return reason
+        ? respond(`${TEXTS.leadTaken}${closed(chosen)}`, [MENU_CHOICE], {
+            kind: 'LEAD_REASON',
+            reason,
+          })
+        : again(TEXTS.reasonAgain);
+    }
+    // Entre medias recepción lo dio de alta.
+    if (!ctx.canCreateLead) return handoff('BOOK', chosen);
+    const fullName = leadName(written);
+    if (!fullName) return again(TEXTS.nameAgain);
+    const asked = respond(TEXTS.askReason, [], {
+      kind: 'CREATE_LEAD',
+      locationId: chosen.id,
+      fullName,
+    });
+    return { ...asked, session: { ...asked.session, awaiting: 'REASON' } };
+  };
+
   const intent = intentOf(input);
   switch (intent.kind) {
     case 'MENU':
       return menu();
 
+    case 'BOOK':
+      return book(intent);
+
     case 'UNKNOWN': {
+      const asking = alive ? previous.awaiting : null;
+      const chosen = bookable.find((l) => l.id === previous.locationId);
+      if (asking && chosen && text !== null && ctx.patients.length === 0) {
+        const media = input.kind === 'TEXT' && input.media;
+        return answered(asking, media ? '' : text, chosen);
+      }
       const misses = session.misses + 1;
       if (misses >= MAX_MISSES) {
         return handoff('NOT_UNDERSTOOD', location ?? locations[0]);
@@ -522,12 +801,9 @@ export function decideAssistant(
       if (chosen) return handoff('REQUESTED', chosen);
       return respond(
         TEXTS.pickLocation,
-        locations.slice(0, MAX_ROWS).map((l) => ({
-          id: `${PREFIX}reception:s:${l.id}`,
-          title: cut(l.name, 24),
-          // El nombre entero si no cabe en el título.
-          ...([...l.name].length > 24 ? { description: cut(l.name, 72) } : {}),
-        })),
+        locations
+          .slice(0, MAX_ROWS)
+          .map((l) => named(`${PREFIX}reception:s:${l.id}`, l.name)),
       );
     }
 

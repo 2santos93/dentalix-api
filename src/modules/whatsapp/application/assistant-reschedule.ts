@@ -1,5 +1,5 @@
 import { HttpException, Inject, Injectable } from '@nestjs/common';
-import { addCivilDays, civilDateIn } from '../../../shared/time/civil-day';
+import { civilDateIn } from '../../../shared/time/civil-day';
 import { UpdateAppointmentUseCase } from '../../appointments/application/use-cases/update-appointment.use-case';
 import type { Appointment } from '../../appointments/domain/entities/appointment.entity';
 import {
@@ -9,14 +9,12 @@ import {
 import type { AuditRequestMeta } from '../../audit/domain/audit-request-context';
 import { OnlineChairService } from '../../online-booking/application/online-chair.service';
 import { OnlineSlotService } from '../../online-booking/application/online-slot.service';
-import { MAX_ONLINE_SLOT_DAYS } from '../../online-booking/domain/online-slots';
 import {
   ONLINE_BOOKING_REPOSITORY,
   type OnlineBookingRepository,
 } from '../../online-booking/domain/ports/online-booking-repository.port';
 import { MOVABLE_STATUSES } from '../../waitlist/domain/opening-candidates';
 import {
-  MAX_SLOTS,
   movedReply,
   notMovedReply,
   slotsReply,
@@ -24,7 +22,7 @@ import {
   type AssistantLocation,
   type AssistantReply,
 } from '../domain/whatsapp-assistant';
-import { spreadSlots } from '../domain/spread-slots';
+import { nextSlots } from './next-slots';
 
 type Offer = Extract<AssistantEffect, { kind: 'OFFER_SLOTS' }>;
 type Move = Extract<AssistantEffect, { kind: 'MOVE' }>;
@@ -55,24 +53,12 @@ export class AssistantReschedule {
     const appointment = await this.movable(appointmentId, now);
     if (!appointment) return notMovedReply();
     const { maxAdvanceDays } = await this.online.getSettings();
-    const today = civilDateIn(now, location.timeZone);
-    const found: Date[] = [];
-    for (
-      let day = 0;
-      day <= maxAdvanceDays && found.length < MAX_SLOTS;
-      day += MAX_ONLINE_SLOT_DAYS
-    ) {
-      const free = await this.free(
-        appointment,
-        location,
-        addCivilDays(today, day),
-        MAX_ONLINE_SLOT_DAYS,
-        now,
-      );
-      found.push(
-        ...spreadSlots(free, location.timeZone, MAX_SLOTS - found.length),
-      );
-    }
+    const found = await nextSlots(
+      (fromDay, days) => this.free(appointment, location, fromDay, days, now),
+      location.timeZone,
+      maxAdvanceDays,
+      now,
+    );
     return slotsReply(appointmentId, found, location, gone);
   }
 

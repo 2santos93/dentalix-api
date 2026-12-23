@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { ClinicRole, Prisma } from '@prisma/client';
 import { isHourCycle } from '../../../shared/locations/location-regional';
 import { lockRow } from '../../../shared/prisma/lock-row';
+import { phoneInternational } from '../../../shared/phone/phone-number';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import { civilDateIn, isValidTimeZone } from '../../../shared/time/civil-day';
@@ -29,10 +30,12 @@ import {
   type AssistantLocation,
   type AssistantOption,
   type AssistantSession,
+  type Awaiting,
 } from '../domain/whatsapp-assistant';
 import {
   WHATSAPP_ASSISTANT_SETTINGS_UPDATED,
   assistantHandoffAuditEvent,
+  assistantLeadAuditEvent,
 } from '../domain/whatsapp-assistant-audit';
 import {
   DEFAULT_ASSISTANT_SETTINGS,
@@ -64,6 +67,11 @@ type SettingsRow = Prisma.LocationWhatsappAssistantSettingsGetPayload<{
   select: typeof SETTINGS_SELECT;
 }>;
 
+/** Lo que admite leads."phoneE164" (CHECK). */
+const LEAD_PHONE = /^\+[1-9][0-9]{6,14}$/;
+
+const isAwaiting = (value: string | null): value is Awaiting =>
+  value === 'NAME' || value === 'REASON';
 const isOption = (value: string): value is AssistantOption =>
   (ASSISTANT_OPTIONS as readonly string[]).includes(value);
 
@@ -158,6 +166,7 @@ export class PrismaWhatsappAssistantRepository implements WhatsappAssistantRepos
           misses: row.misses,
           lastSeenAt: row.lastSeenAt,
           pausedUntil: row.pausedUntil,
+          awaiting: isAwaiting(row.awaiting) ? row.awaiting : null,
         },
         context,
       );
@@ -167,6 +176,10 @@ export class PrismaWhatsappAssistantRepository implements WhatsappAssistantRepos
       });
       if (decision.effect.kind === 'HANDOFF') {
         await this.handoff(tx, tenantId, id, decision.effect, context, input);
+      } else if (decision.effect.kind === 'CREATE_LEAD') {
+        await this.createLead(tx, tenantId, decision.effect, input);
+      } else if (decision.effect.kind === 'LEAD_REASON') {
+        await this.leadReason(tx, tenantId, decision.effect.reason, input);
       }
       return decision;
     });
@@ -270,6 +283,7 @@ export class PrismaWhatsappAssistantRepository implements WhatsappAssistantRepos
           patientId: a.patientId,
           locationId: a.locationId,
           status: a.status === 'CONFIRMED' ? 'CONFIRMED' : 'SCHEDULED',
+          start: a.start,
           ...timeLabels(a.start, sede),
           // La misma cuenta que una cancelación del paciente (DX-279).
           lateChange: computeCancellationNotice({
@@ -280,7 +294,81 @@ export class PrismaWhatsappAssistantRepository implements WhatsappAssistantRepos
           }).lateCancellation,
         };
       }),
+      canCreateLead:
+        patients.length === 0 &&
+        LEAD_PHONE.test(input.mobile) &&
+        (await tx.lead.count({ where: { phoneE164: input.mobile } })) === 0,
     };
+  }
+
+  /**
+   * El prospecto de un número desconocido (DX-556): sin autor ni responsable.
+   * Si recepción lo dio de alta a la vez, gana el suyo.
+   */
+  private async createLead(
+    tx: Tx,
+    tenantId: string,
+    effect: Extract<AssistantEffect, { kind: 'CREATE_LEAD' }>,
+    input: ConverseInput,
+  ): Promise<void> {
+    const id = randomUUID();
+    const { count } = await tx.lead.createMany({
+      data: {
+        id,
+        tenantId,
+        locationId: effect.locationId,
+        fullName: effect.fullName,
+        phone: phoneInternational(input.mobile, null) ?? input.mobile,
+        phoneE164: input.mobile,
+        channel: 'WHATSAPP',
+        fromAssistant: true,
+      },
+      skipDuplicates: true,
+    });
+    if (count === 0) return;
+    await writeAuditEvent(
+      tx,
+      assistantLeadAuditEvent(input.request, {
+        tenantId,
+        locationId: effect.locationId,
+        leadId: id,
+        reason: 'LEAD_CREATED',
+      }),
+    );
+  }
+
+  /** El motivo, solo en el prospecto que abrió el asistente y aún sin él. */
+  private async leadReason(
+    tx: Tx,
+    tenantId: string,
+    reason: string,
+    input: ConverseInput,
+  ): Promise<void> {
+    const pending = {
+      phoneE164: input.mobile,
+      fromAssistant: true,
+      interestReason: null,
+      stage: 'NEW',
+    } as const;
+    const lead = await tx.lead.findFirst({
+      where: pending,
+      select: { id: true, locationId: true },
+    });
+    if (!lead) return;
+    const { count } = await tx.lead.updateMany({
+      where: { ...pending, id: lead.id },
+      data: { interestReason: reason },
+    });
+    if (count === 0) return;
+    await writeAuditEvent(
+      tx,
+      assistantLeadAuditEvent(input.request, {
+        tenantId,
+        locationId: lead.locationId,
+        leadId: lead.id,
+        reason: 'LEAD_UPDATED',
+      }),
+    );
   }
 
   /**

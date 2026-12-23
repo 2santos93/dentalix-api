@@ -693,6 +693,207 @@ describe('DX-575 · asistente de WhatsApp (int)', () => {
     });
   });
 
+  describe('pedir cita', () => {
+    let typeId: string;
+    const offered = () => last().choices.filter((c) => /:m[0-9]+$/.test(c.id));
+    const startOf = (choice: string) =>
+      new Date(Number(choice.split(':m').pop()) * 60_000);
+    const mode = (existingPatientMode: 'DIRECT' | 'REQUEST', enabled = true) =>
+      owner.onlineBookingSettings.upsert({
+        where: { tenantId: a.tenantId },
+        create: { tenantId: a.tenantId, enabled, existingPatientMode },
+        update: { enabled, existingPatientMode },
+      });
+    const events = (resourceId: string) =>
+      owner.auditEvent.findMany({
+        where: { tenantId: a.tenantId, resourceId },
+        orderBy: { occurredAt: 'asc' },
+      });
+
+    /** Hasta la lista de horas; devuelve teléfono, paciente y horas. */
+    async function untilTimes() {
+      const phone = newPhone();
+      const { id: patientId } = await patient(a, phone);
+      await receive(a, text(phone, 'Pedir una cita'));
+      expect(last().choices[0].title).toBe('Limpieza');
+      await receive(a, press(phone, last().choices[0].id));
+      expect(last().body).toBe(TEXTS.pickSlot);
+      return { phone, patientId, times: offered() };
+    }
+
+    beforeAll(async () => {
+      await owner.locationWhatsappAssistantSettings.updateMany({
+        where: { tenantId: { in: [a.tenantId, b.tenantId] } },
+        data: { options: ['CONFIRM', 'RESCHEDULE', 'BOOK'] },
+      });
+      const type = await owner.appointmentType.create({
+        data: {
+          tenantId: a.tenantId,
+          name: 'Limpieza',
+          durationMinutes: 30,
+          color: '#2563EB',
+        },
+      });
+      typeId = type.id;
+      await owner.appointmentTypeOnlineSettings.create({
+        data: {
+          tenantId: a.tenantId,
+          appointmentTypeId: typeId,
+          visibleOnline: true,
+        },
+      });
+    });
+
+    it('reserva directa: crea la cita una vez, con su origen en la auditoría', async () => {
+      await mode('DIRECT');
+      const { phone, patientId, times } = await untilTimes();
+      expect(times).toHaveLength(5);
+      await receive(a, press(phone, times[1].id));
+      expect(last().body).toContain('queda reservada');
+      await receive(a, press(phone, times[1].id));
+      expect(last().body).toContain('queda reservada');
+      const own = await owner.appointment.findMany({ where: { patientId } });
+      expect(own).toHaveLength(1);
+      expect(own[0]).toMatchObject({
+        start: startOf(times[1].id),
+        appointmentTypeId: typeId,
+        locationId: a.locationId,
+        status: 'SCHEDULED',
+      });
+      expect(own[0].whatsappAssistantAt).not.toBeNull();
+      const [request] = await owner.onlineBookingRequest.findMany({
+        where: { patientId },
+      });
+      expect(request).toMatchObject({
+        status: 'BOOKED',
+        appointmentId: own[0].id,
+      });
+      for (const resourceId of [request.id, own[0].id]) {
+        const [event] = await events(resourceId);
+        expect(event).toMatchObject({ action: 'CREATE', actorUserId: null });
+        expect(event.metadata).toMatchObject({
+          origin: 'ASSISTANT',
+          reason: 'ONLINE_BOOKING_BOOKED',
+        });
+      }
+    });
+
+    it('como solicitud: una sola en la bandeja y sin prometer la cita', async () => {
+      await mode('REQUEST');
+      const { phone, patientId, times } = await untilTimes();
+      await receive(a, press(phone, times[2].id));
+      expect(last().body).toContain('Aún no está reservada');
+      await receive(a, press(phone, times[2].id));
+      expect(last().body).toContain('Aún no está reservada');
+      const requests = await owner.onlineBookingRequest.findMany({
+        where: { patientId },
+      });
+      expect(requests).toHaveLength(1);
+      expect(requests[0].status).toBe('PENDING');
+      expect(await owner.appointment.count({ where: { patientId } })).toBe(0);
+      expect((await events(requests[0].id))[0].metadata).toMatchObject({
+        origin: 'ASSISTANT',
+        reason: 'ONLINE_BOOKING_REQUESTED',
+      });
+    });
+
+    it('dos pacientes a la vez por la misma hora: una cita y otras horas para el otro', async () => {
+      await mode('DIRECT');
+      const one = await untilTimes();
+      const two = await untilTimes();
+      const minute = one.times[0].id.split(':m').pop()!;
+      await Promise.all(
+        [one, two].map((p) =>
+          receive(
+            a,
+            press(p.phone, p.times[0].id.replace(/:m[0-9]+$/, `:m${minute}`)),
+          ),
+        ),
+      );
+      const bodies = provider.interactive.slice(-2).map((m) => m.message.body);
+      expect(bodies.filter((t) => t.includes('queda reservada'))).toHaveLength(
+        1,
+      );
+      expect(bodies.filter((t) => t === TEXTS.slotGone)).toHaveLength(1);
+      expect(
+        await owner.appointment.count({
+          where: { patientId: { in: [one.patientId, two.patientId] } },
+        }),
+      ).toBe(1);
+    });
+
+    it('con la reserva online apagada propone recepción y no reserva', async () => {
+      await mode('DIRECT');
+      const { phone, patientId, times } = await untilTimes();
+      await mode('DIRECT', false);
+      await receive(a, press(phone, times[0].id));
+      expect(last().body).toBe(TEXTS.noTypes);
+      expect(await owner.appointment.count({ where: { patientId } })).toBe(0);
+    });
+
+    it('un número desconocido queda como prospecto, una sola vez, con su motivo', async () => {
+      const phone = newPhone();
+      await receive(a, text(phone, 'Quiero una cita'));
+      expect(last().body).toBe(TEXTS.askName);
+      await Promise.all([
+        receive(a, text(phone, 'Soy Carla Mejía')),
+        receive(a, text(phone, 'Carla Mejía')),
+      ]);
+      const leads = await owner.lead.findMany({
+        where: { tenantId: a.tenantId, phoneE164: phone },
+      });
+      expect(leads).toHaveLength(1);
+      expect(leads[0]).toMatchObject({
+        fullName: 'Carla Mejía',
+        channel: 'WHATSAPP',
+        stage: 'NEW',
+        fromAssistant: true,
+        createdById: null,
+        ownerId: null,
+        locationId: a.locationId,
+      });
+      const after = await events(leads[0].id);
+      expect(after.map((e) => [e.action, e.actorUserId])).toEqual([
+        ['CREATE', null],
+        ['UPDATE', null],
+      ]);
+      expect(JSON.stringify(after)).not.toContain('Carla');
+      // Vuelve a pedirla: ya está en la lista, lo lleva recepción.
+      await receive(a, text(phone, 'Pedir una cita'));
+      expect((await tasks(a, phone))[0].title).toBe(HANDOFF_TITLES.BOOK);
+    });
+
+    it('RLS: el prospecto de una clínica no impide el de otra', async () => {
+      const phone = newPhone();
+      for (const clinic of [a, b]) {
+        await receive(clinic, text(phone, 'Pedir una cita'));
+        await receive(clinic, text(phone, 'Luis Rojas'));
+        await receive(clinic, text(phone, 'Revisión'));
+        expect(last().body).toBe(TEXTS.leadTaken);
+        const [lead] = await owner.lead.findMany({
+          where: { tenantId: clinic.tenantId, phoneE164: phone },
+        });
+        expect(lead.interestReason).toBe('Revisión');
+      }
+    });
+
+    it('la base no admite un prospecto sin autor que no sea del asistente', async () => {
+      const phone = newPhone();
+      await expect(
+        owner.lead.create({
+          data: {
+            tenantId: a.tenantId,
+            locationId: a.locationId,
+            fullName: 'Sin autor',
+            phone,
+            phoneE164: phone,
+            channel: 'WHATSAPP',
+          },
+        }),
+      ).rejects.toThrow(/leads_author_check/);
+    });
+  });
+
   it('apagado: nadie contesta', async () => {
     const where = { tenantId: b.tenantId };
     await owner.locationWhatsappAssistantSettings.updateMany({

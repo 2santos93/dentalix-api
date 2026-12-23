@@ -32,3 +32,37 @@ export function assistantHandoffAuditEvent(
     metadata: { origin: 'ASSISTANT', reason: WHATSAPP_ASSISTANT_HANDOFF },
   };
 }
+
+/**
+ * DX-575: un número desconocido dejó su nombre (alta) o su motivo (cambio).
+ * Ni el nombre, ni el teléfono ni el motivo van en el evento.
+ */
+export function assistantLeadAuditEvent(
+  request: AuditRequestMeta | null,
+  input: {
+    tenantId: string;
+    locationId: string;
+    leadId: string;
+    reason: 'LEAD_CREATED' | 'LEAD_UPDATED';
+  },
+): AuditEventDraft {
+  return {
+    tenantId: input.tenantId,
+    locationId: input.locationId,
+    actor: { kind: 'patient' },
+    action: input.reason === 'LEAD_CREATED' ? 'CREATE' : 'UPDATE',
+    resourceType: 'LEAD',
+    resourceId: input.leadId,
+    patient: null,
+    requestId: request?.requestId ?? null,
+    ip: request?.ip ?? null,
+    userAgent: request?.userAgent ?? null,
+    metadata: {
+      origin: 'ASSISTANT',
+      reason: input.reason,
+      ...(input.reason === 'LEAD_UPDATED'
+        ? { changedFields: ['interestReason'] }
+        : {}),
+    },
+  };
+}

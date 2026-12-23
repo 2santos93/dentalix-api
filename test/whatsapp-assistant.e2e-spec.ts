@@ -157,7 +157,7 @@ describe('Asistente de WhatsApp (e2e, DX-575)', () => {
   });
 
   it.each([
-    [{ options: ['BOOK'] }, ASSISTANT_SETTINGS_MESSAGES.options],
+    [{ options: ['OTRA'] }, ASSISTANT_SETTINGS_MESSAGES.options],
     [{ attentionDays: [] }, ASSISTANT_SETTINGS_MESSAGES.days],
     [{ attentionUntilMinute: 1500 }, ASSISTANT_SETTINGS_MESSAGES.hours],
     [
