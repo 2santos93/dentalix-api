@@ -21,6 +21,7 @@ import {
   ACQUISITION_REPOSITORY,
   type AcquisitionLocation,
   type AcquisitionRepository,
+  type AcquisitionScope,
 } from '../../domain/ports/acquisition-repository.port';
 
 /** Tope del período por calendario, como los demás reportes: 24 meses. */
@@ -45,6 +46,62 @@ export interface AcquisitionReport extends AcquisitionBody {
   options: { locations: AcquisitionLocation[] };
 }
 
+function acquisitionPeriod(from: string, to: string): CivilPeriod {
+  const period = checkPeriodDays(from, to);
+  if (!period.ok) {
+    throw new BadRequestException(
+      period.problem === 'OUT_OF_RANGE'
+        ? PERIOD_DAY_OUT_OF_RANGE_MESSAGE
+        : ACQUISITION_INVALID_PERIOD_MESSAGE,
+    );
+  }
+  if (period.to >= shiftCivilYears(period.from, ACQUISITION_MAX_MONTHS / 12)) {
+    throw new BadRequestException(ACQUISITION_PERIOD_TOO_LONG_MESSAGE);
+  }
+  return { from: period.from, to: period.to };
+}
+
+export interface ResolvedAcquisitionScope {
+  period: CivilPeriod;
+  /** Las sedes que ve quien consulta. */
+  locations: AcquisitionLocation[];
+  /** La elegida, si hay. */
+  location: AcquisitionLocation | undefined;
+  scope: AcquisitionScope;
+}
+
+/** El período y las sedes de una consulta: «Captación» y su retorno (DX-557). */
+export async function resolveAcquisitionScope(
+  repo: Pick<AcquisitionRepository, 'listLocations' | 'locationInClinic'>,
+  input: AcquisitionInput,
+): Promise<ResolvedAcquisitionScope> {
+  const period = acquisitionPeriod(input.from, input.to);
+  // Sede ajena a la clínica o no permitida: el MISMO 403, para no decir
+  // qué sedes existen.
+  if (
+    input.locationId !== undefined &&
+    (!isLocationAllowed(input.allowedLocationIds, input.locationId) ||
+      !(await repo.locationInClinic(input.locationId)))
+  ) {
+    throw locationNotAllowed();
+  }
+  const locations = await repo.listLocations(input.allowedLocationIds);
+  return {
+    period,
+    locations,
+    location: locations.find((l) => l.id === input.locationId),
+    scope: {
+      locationIds: locations
+        .map((l) => l.id)
+        .filter(
+          (id) => input.locationId === undefined || id === input.locationId,
+        ),
+      includeWithoutLocation:
+        input.allowedLocationIds === 'ALL' && input.locationId === undefined,
+    },
+  };
+}
+
 /**
  * «Captación» (DX-172): de dónde vienen los pacientes nuevos del período y lo
  * que se les cobró. Un paciente es de la sede de su PRIMERA cita (su sede de
@@ -58,50 +115,14 @@ export class GetAcquisitionUseCase {
     private readonly repo: AcquisitionRepository,
   ) {}
 
-  private period(from: string, to: string): CivilPeriod {
-    const period = checkPeriodDays(from, to);
-    if (!period.ok) {
-      throw new BadRequestException(
-        period.problem === 'OUT_OF_RANGE'
-          ? PERIOD_DAY_OUT_OF_RANGE_MESSAGE
-          : ACQUISITION_INVALID_PERIOD_MESSAGE,
-      );
-    }
-    if (
-      period.to >= shiftCivilYears(period.from, ACQUISITION_MAX_MONTHS / 12)
-    ) {
-      throw new BadRequestException(ACQUISITION_PERIOD_TOO_LONG_MESSAGE);
-    }
-    return { from: period.from, to: period.to };
-  }
-
   async execute(input: AcquisitionInput): Promise<AcquisitionReport> {
-    const period = this.period(input.from, input.to);
-    // Sede ajena a la clínica o no permitida: el MISMO 403, para no decir
-    // qué sedes existen.
-    if (
-      input.locationId !== undefined &&
-      (!isLocationAllowed(input.allowedLocationIds, input.locationId) ||
-        !(await this.repo.locationInClinic(input.locationId)))
-    ) {
-      throw locationNotAllowed();
-    }
-    const locations = await this.repo.listLocations(input.allowedLocationIds);
-    const locationIds = locations
-      .map((l) => l.id)
-      .filter(
-        (id) => input.locationId === undefined || id === input.locationId,
-      );
+    const { period, locations, location, scope } =
+      await resolveAcquisitionScope(this.repo, input);
     const aggregate = await this.repo.aggregate(
       period,
-      {
-        locationIds,
-        includeWithoutLocation:
-          input.allowedLocationIds === 'ALL' && input.locationId === undefined,
-      },
+      scope,
       ACQUISITION_TOP_REFERRERS,
     );
-    const location = locations.find((l) => l.id === input.locationId);
     return {
       period,
       filters: {

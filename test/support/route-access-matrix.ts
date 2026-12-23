@@ -891,6 +891,9 @@ export const ROUTE_ACCESS: Record<string, RouteAccess> = {
   'GET /patient-sources': EVERY_ROLE,
   'POST /patient-sources': ADMIN_ONLY,
   'PATCH /patient-sources/:id': ADMIN_ONLY,
+  // DX-557: lo invertido cada mes en cada fuente.
+  'GET /acquisition-spends': ADMIN_ONLY,
+  'PUT /acquisition-spends': ADMIN_ONLY,
   'GET /patients/:id/acquisition': EVERY_ROLE,
 
   // --- Documentos del paciente (DX-151) -------------------------------------
@@ -1397,6 +1400,8 @@ export const ROUTE_ACCESS: Record<string, RouteAccess> = {
     'FINANCIAL_REPORTS_VIEW',
   ),
   'GET /reports/acquisition.csv': ADMIN_ONLY,
+  // DX-557: lo invertido y su retorno. Solo ADMIN, sin permiso que lo abra.
+  'GET /reports/acquisition-return': ADMIN_ONLY,
   // DX-260: retención por sede y profesional y la lista de cada cifra. ADMIN
   // o FINANCIAL_REPORTS_VIEW (también el CSV del informe, sin pacientes); el
   // CSV de una lista (nombres y teléfonos), solo ADMIN.

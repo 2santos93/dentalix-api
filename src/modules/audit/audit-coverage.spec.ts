@@ -74,6 +74,8 @@ import { RedosController } from '../reports/presentation/redos.controller';
 import { ProductionByProcedureController } from '../reports/presentation/production-by-procedure.controller';
 import { QuoteFunnelController } from '../reports/presentation/quote-funnel.controller';
 import { AcquisitionController } from '../reports/presentation/acquisition.controller';
+import { AcquisitionReturnController } from '../reports/presentation/acquisition-return.controller';
+import { AcquisitionSpendsController } from '../patient-sources/presentation/acquisition-spends.controller';
 import { AppointmentSurveyController } from '../satisfaction-surveys/presentation/appointment-survey.controller';
 import { SatisfactionReportController } from '../satisfaction-surveys/presentation/satisfaction-report.controller';
 import { RetentionController } from '../reports/presentation/retention.controller';
@@ -2412,6 +2414,10 @@ const AUDITED_IN_USE_CASE: Record<string, string> = {
   // cambia), en la transacción del guardado.
   'POST /patient-sources': 'patient-acquisition.e2e-spec.ts',
   'PATCH /patient-sources/:id': 'patient-acquisition.e2e-spec.ts',
+  // DX-557: la inversión en captación de un mes (CREATE/UPDATE
+  // CLINIC_SETTINGS, ACQUISITION_SPEND_SAVED, uno por fuente que cambia), en
+  // la transacción del guardado.
+  'PUT /acquisition-spends': 'acquisition-spends.e2e-spec.ts',
   // DX-562: citas en serie. UN evento por operación, escrito en su
   // transacción: CREATE APPOINTMENT APPOINTMENT_SERIES_CREATED (la serie, sus
   // citas, sus fechas y el intervalo), UPDATE APPOINTMENT
@@ -3097,6 +3103,8 @@ const CONTROLLERS: Type[] = [
   SterilizationController,
   PhotoSeriesController,
   AcquisitionController,
+  AcquisitionReturnController,
+  AcquisitionSpendsController,
   RetentionController,
   TimingController,
   PatientSourcesController,

@@ -299,6 +299,14 @@ export const ID_INPUTS_COVERED_ELSEWHERE: Record<string, string> = {
   // que una sede no permitida).
   'GET /reports/acquisition ?locationId': 'patient-acquisition.e2e-spec.ts',
   'GET /reports/acquisition.csv ?locationId': 'patient-acquisition.e2e-spec.ts',
+  // DX-557: B con la sede de A → 403 en la inversión y su retorno; con una
+  // fuente de A → 400 y no se guarda nada.
+  'GET /reports/acquisition-return ?locationId':
+    'acquisition-spends.e2e-spec.ts',
+  'GET /acquisition-spends ?locationId': 'acquisition-spends.e2e-spec.ts',
+  'PUT /acquisition-spends body.locationId': 'acquisition-spends.e2e-spec.ts',
+  'PUT /acquisition-spends body.items[].sourceId':
+    'acquisition-spends.e2e-spec.ts',
   // DX-171: B con la sede de A → 403; con un profesional de A, el informe
   // vacío (sin datos de A).
   'GET /reports/satisfaction ?locationId': 'satisfaction-surveys.e2e-spec.ts',
