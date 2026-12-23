@@ -192,6 +192,9 @@ export interface ReplyTarget {
   /** DX-126-bis: el paciente de la cita y a quién se le escribió. */
   patientId: string | null;
   recipientKind: OutboundRecipientKind;
+  /** DX-575: la sede de la cita y si el paciente citó el recordatorio. */
+  locationId: string | null;
+  byContext: boolean;
 }
 
 /**

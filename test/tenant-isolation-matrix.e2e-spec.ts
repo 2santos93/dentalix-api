@@ -1713,6 +1713,22 @@ describe('Tenant isolation matrix (e2e, DX-068)', () => {
       status: 404,
       message: 'Sede no encontrada',
     },
+    // DX-575: el asistente de WhatsApp de la sede.
+    {
+      name: 'PUT /whatsapp/assistant/:locationId',
+      verb: 'put',
+      path: () => `/whatsapp/assistant/${a.locationId}`,
+      body: () => ({
+        enabled: false,
+        welcomeText: null,
+        options: ['CONFIRM'],
+        attentionDays: [1],
+        attentionFromMinute: 540,
+        attentionUntilMinute: 1080,
+      }),
+      status: 404,
+      message: 'Sede no encontrada',
+    },
     // DX-171: encuesta de satisfacción por sede.
     {
       name: 'PUT /satisfaction-survey-settings/:locationId',

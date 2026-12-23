@@ -240,6 +240,8 @@ model Tenant {
   whatsappChannel                         WhatsappChannel?
   whatsappInboundMessages                 WhatsappInboundMessage[]
   whatsappLocationSettings                LocationWhatsappSettings[]
+  whatsappAssistantSettings               LocationWhatsappAssistantSettings[]
+  whatsappAssistantSessions               WhatsappAssistantSession[]
   scheduleBlocks                          ScheduleBlock[]
   waitlistEntries                         AppointmentWaitlistEntry[]
   // DX-210: ofertas de huecos libres a candidatos.
@@ -627,6 +629,7 @@ model User {
   recallNoticeSettingsUpdated       LocationRecallNoticeSettings[]
   // DX-171: ajustes de la encuesta, envíos y respuestas de sus citas y wa.me abiertos.
   satisfactionSurveySettingsUpdated LocationSatisfactionSurveySettings[]
+  whatsappAssistantSettingsUpdated  LocationWhatsappAssistantSettings[]
   satisfactionSurveyDispatches      SatisfactionSurveyDispatch[]         @relation("SatisfactionSurveyDispatchProvider")
   satisfactionSurveyDispatchesSent  SatisfactionSurveyDispatch[]         @relation("SatisfactionSurveyDispatchSentBy")
   satisfactionSurveyResponses       SatisfactionSurveyResponse[]
@@ -803,6 +806,8 @@ model Location {
   recallDueHistory             RecallDueHistory[]
   // DX-171: encuesta de satisfacción de la sede.
   satisfactionSurveySettings   LocationSatisfactionSurveySettings[]
+  whatsappAssistantSettings    LocationWhatsappAssistantSettings[]
+  whatsappAssistantSessions    WhatsappAssistantSession[]
   satisfactionSurveyDispatches SatisfactionSurveyDispatch[]
   satisfactionSurveyResponses  SatisfactionSurveyResponse[]
   // DX-465: días de ocultación y tope de intentos de recall.
@@ -1945,6 +1950,8 @@ model Appointment {
   // limpian juntos. Las dos o ninguna (CHECK), texto de 1 a 1000.
   whatsappReplyAt        DateTime?
   whatsappReplyText      String?
+  // DX-575: «Atendido por el asistente» de WhatsApp (la última vez).
+  whatsappAssistantAt    DateTime?
   // DX-210: «Adelantar si hay hueco». La cita es candidata para ocupar un
   // hueco libre anterior; al moverla a uno se apaga.
   wantsEarlier           Boolean                   @default(false)
@@ -11034,7 +11041,7 @@ model WhatsappInboundMessage {
   tenantId          String   @db.Uuid
   providerMessageId String
   outboundMessageId String?  @db.Uuid
-  /// CONFIRM, CANCEL, CALL_ME, TEXT, OPT_OUT o UNMATCHED (CHECK).
+  /// CONFIRM, CANCEL, CALL_ME, TEXT, OPT_OUT, UNMATCHED o ASSISTANT (CHECK).
   kind              String
   receivedAt        DateTime @default(now())
 
@@ -11070,6 +11077,63 @@ model LocationWhatsappSettings {
   @@map("location_whatsapp_settings")
 }
 
+/// DX-575: asistente de WhatsApp de la sede (sin fila = apagado). `options`:
+/// CONFIRM, RESCHEDULE, BOOK (hablar con recepción siempre se ofrece). El
+/// horario es el de recepción (días 0 = domingo, minutos de pared de la sede).
+model LocationWhatsappAssistantSettings {
+  tenantId             String   @db.Uuid
+  locationId           String   @db.Uuid
+  enabled              Boolean  @default(false)
+  welcomeText          String?
+  options              String[]
+  attentionDays        Int[]
+  attentionFromMinute  Int
+  attentionUntilMinute Int
+  updatedById          String?  @db.Uuid
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  location  Location @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict, map: "location_whatsapp_assistant_settings_location_fkey")
+  updatedBy User?    @relation(fields: [updatedById], references: [id], onDelete: Restrict, map: "location_whatsapp_assistant_settings_updated_by_fkey")
+
+  @@id([tenantId, locationId])
+  // PARCIAL: location_whatsapp_assistant_settings_updated_by_idx
+  //   ("updatedById") WHERE "updatedById" IS NOT NULL
+  @@map("location_whatsapp_assistant_settings")
+}
+
+/// DX-575: la conversación del asistente con un teléfono de la clínica (solo
+/// su HMAC). La fila se bloquea por mensaje. Sin paciente: se resuelve cada
+/// vez por el teléfono.
+model WhatsappAssistantSession {
+  id              String    @id @default(uuid()) @db.Uuid
+  tenantId        String    @db.Uuid
+  phoneHash       String
+  /// Sede que eligió (o la de su cita).
+  locationId      String?   @db.Uuid
+  /// Mensajes seguidos no entendidos (al segundo, recepción).
+  misses          Int       @default(0)
+  lastSeenAt      DateTime?
+  /// Pasada a recepción: sin respuestas automáticas hasta entonces.
+  pausedUntil     DateTime?
+  /// Ventana del límite de mensajes por número.
+  windowStartedAt DateTime?
+  windowCount     Int       @default(0)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  tenant     Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  location   Location?   @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict, map: "whatsapp_assistant_sessions_location_fkey")
+  staffTasks StaffTask[]
+
+  @@unique([tenantId, phoneHash], map: "whatsapp_assistant_sessions_tenant_phone_key")
+  @@unique([tenantId, id], map: "whatsapp_assistant_sessions_tenant_id_key")
+  // PARCIAL: whatsapp_assistant_sessions_location_idx ("tenantId",
+  //   "locationId") WHERE "locationId" IS NOT NULL
+  @@map("whatsapp_assistant_sessions")
+}
+
 // ---------------------------------------------------------------------------
 // DX-201 · Tareas internas («Pendientes»)
 // ---------------------------------------------------------------------------
@@ -11090,43 +11154,51 @@ enum StaffTaskPriority {
 }
 
 model StaffTask {
-  id               String            @id @default(uuid()) @db.Uuid
-  tenantId         String            @db.Uuid
-  locationId       String            @db.Uuid
+  id                String            @id @default(uuid()) @db.Uuid
+  tenantId          String            @db.Uuid
+  locationId        String            @db.Uuid
   /// 1–200 caracteres (CHECK). Sin diagnósticos: no es historia clínica.
-  title            String
+  title             String
   /// Responsable: una persona (miembro activo, lo comprueba la API) O un rol
   /// de la sede (CHECK: exactamente uno).
-  assigneeUserId   String?           @db.Uuid
-  assigneeRole     ClinicRole?
+  assigneeUserId    String?           @db.Uuid
+  assigneeRole      ClinicRole?
   /// Día civil del vencimiento en la zona de la sede.
-  dueOn            DateTime?         @db.Date
-  priority         StaffTaskPriority @default(NORMAL)
-  patientId        String?           @db.Uuid
+  dueOn             DateTime?         @db.Date
+  priority          StaffTaskPriority @default(NORMAL)
+  patientId         String?           @db.Uuid
   /// Con cita hay paciente (CHECK) y es el de la cita (FK compuesta).
-  appointmentId    String?           @db.Uuid
-  status           StaffTaskStatus   @default(OPEN)
-  /// DX-171: NULL solo en la tarea «Detractor» de una encuesta (CHECK).
-  createdById      String?           @db.Uuid
+  appointmentId     String?           @db.Uuid
+  status            StaffTaskStatus   @default(OPEN)
+  /// NULL solo en la tarea «Detractor» de una encuesta (DX-171) y en la que
+  /// abre el asistente de WhatsApp (DX-575) (CHECK).
+  createdById       String?           @db.Uuid
   /// DX-171: la respuesta de la encuesta que abrió la tarea (sin autor).
-  surveyResponseId String?           @db.Uuid
+  surveyResponseId  String?           @db.Uuid
+  /// DX-575: la conversación de WhatsApp que el asistente pasó a recepción
+  /// (sin autor), el número al que contestar y su último mensaje. Los dos
+  /// últimos se borran en la supresión parcial.
+  whatsappSessionId String?           @db.Uuid
+  contactPhone      String?
+  contactMessage    String?
   /// La pone el servidor de BD al cerrar (trigger).
-  doneAt           DateTime?
-  doneById         String?           @db.Uuid
+  doneAt            DateTime?
+  doneById          String?           @db.Uuid
   /// Supresión parcial del paciente (DX-039): título retirado y notas borradas.
-  suppressedAt     DateTime?
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
+  suppressedAt      DateTime?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
 
-  tenant         Tenant                      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  location       Location                    @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict, map: "staff_tasks_location_fkey")
-  assignee       User?                       @relation("StaffTaskAssignee", fields: [assigneeUserId], references: [id], onDelete: Restrict, map: "staff_tasks_assignee_fkey")
-  patient        Patient?                    @relation(fields: [tenantId, patientId], references: [tenantId, id], onDelete: Restrict, map: "staff_tasks_patient_fkey")
-  appointment    Appointment?                @relation(fields: [tenantId, patientId, appointmentId], references: [tenantId, patientId, id], onDelete: Restrict, map: "staff_tasks_appointment_fkey")
-  createdBy      User?                       @relation("StaffTaskCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, map: "staff_tasks_created_by_fkey")
-  surveyResponse SatisfactionSurveyResponse? @relation(fields: [tenantId, surveyResponseId], references: [tenantId, id], onDelete: Restrict, map: "staff_tasks_survey_response_fkey")
-  doneBy         User?                       @relation("StaffTaskDoneBy", fields: [doneById], references: [id], onDelete: Restrict, map: "staff_tasks_done_by_fkey")
-  notes          StaffTaskNote[]
+  tenant          Tenant                      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  location        Location                    @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict, map: "staff_tasks_location_fkey")
+  assignee        User?                       @relation("StaffTaskAssignee", fields: [assigneeUserId], references: [id], onDelete: Restrict, map: "staff_tasks_assignee_fkey")
+  patient         Patient?                    @relation(fields: [tenantId, patientId], references: [tenantId, id], onDelete: Restrict, map: "staff_tasks_patient_fkey")
+  appointment     Appointment?                @relation(fields: [tenantId, patientId, appointmentId], references: [tenantId, patientId, id], onDelete: Restrict, map: "staff_tasks_appointment_fkey")
+  createdBy       User?                       @relation("StaffTaskCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, map: "staff_tasks_created_by_fkey")
+  surveyResponse  SatisfactionSurveyResponse? @relation(fields: [tenantId, surveyResponseId], references: [tenantId, id], onDelete: Restrict, map: "staff_tasks_survey_response_fkey")
+  whatsappSession WhatsappAssistantSession?   @relation(fields: [tenantId, whatsappSessionId], references: [tenantId, id], onDelete: Restrict, map: "staff_tasks_whatsapp_session_fkey")
+  doneBy          User?                       @relation("StaffTaskDoneBy", fields: [doneById], references: [id], onDelete: Restrict, map: "staff_tasks_done_by_fkey")
+  notes           StaffTaskNote[]
 
   // Destino de la FK compuesta de las notas (SEC-004).
   @@unique([tenantId, id], map: "staff_tasks_tenant_id_key")
@@ -11139,6 +11211,7 @@ model StaffTask {
   //   staff_tasks_appointment_idx ("tenantId", "patientId", "appointmentId") WHERE "appointmentId" IS NOT NULL
   //   staff_tasks_assignee_idx ("assigneeUserId") WHERE "assigneeUserId" IS NOT NULL
   //   staff_tasks_done_by_idx ("doneById") WHERE "doneById" IS NOT NULL
+  //   staff_tasks_whatsapp_session_idx ("tenantId", "whatsappSessionId", "status") WHERE "whatsappSessionId" IS NOT NULL
   //   staff_tasks_survey_response_key UNIQUE ("tenantId", "surveyResponseId") WHERE "surveyResponseId" IS NOT NULL
   @@map("staff_tasks")
 }

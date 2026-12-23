@@ -1660,6 +1660,9 @@ export const ROUTE_ACCESS: Record<string, RouteAccess> = {
   'DELETE /whatsapp/channel': ADMIN_ONLY,
   'GET /whatsapp/locations': ADMIN_ONLY,
   'PUT /whatsapp/locations/:locationId': ADMIN_ONLY,
+  // DX-575: Ajustes → WhatsApp → Asistente.
+  'GET /whatsapp/assistant': ADMIN_ONLY,
+  'PUT /whatsapp/assistant/:locationId': ADMIN_ONLY,
   'GET /whatsapp/stats': ADMIN_ONLY,
   // DX-126-bis: el detalle del panel y el aviso del canal, como el panel.
   'GET /whatsapp/messages': ADMIN_ONLY,

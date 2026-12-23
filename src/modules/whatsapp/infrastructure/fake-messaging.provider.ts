@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { maskRecipient } from '../../notifications/outbound/domain/mask-recipient';
 import {
   MessagingProviderError,
+  type InteractiveMessage,
   type MessagingCredentials,
   type MessagingProvider,
   type SendResult,
@@ -16,6 +17,13 @@ export interface FakeSentMessage {
   providerMessageId: string;
   phoneNumberId: string;
   message: TemplateMessage;
+}
+
+/** DX-575: una respuesta del asistente que «salió». */
+export interface FakeSentInteractive {
+  providerMessageId: string;
+  phoneNumberId: string;
+  message: InteractiveMessage;
 }
 
 /**
@@ -30,6 +38,8 @@ export interface FakeSentMessage {
 export class FakeMessagingProvider implements MessagingProvider {
   private readonly logger = new Logger('WhatsApp');
   readonly sent: FakeSentMessage[] = [];
+  /** DX-575: aparte de los recordatorios, que miran `sent`. */
+  readonly interactive: FakeSentInteractive[] = [];
   private failures: MessagingProviderError[] = [];
 
   constructor(
@@ -44,6 +54,7 @@ export class FakeMessagingProvider implements MessagingProvider {
 
   reset(): void {
     this.sent.length = 0;
+    this.interactive.length = 0;
     this.failures = [];
   }
 
@@ -51,14 +62,40 @@ export class FakeMessagingProvider implements MessagingProvider {
     credentials: MessagingCredentials,
     message: TemplateMessage,
   ): Promise<SendResult> {
-    const failure = this.failures.shift();
-    if (failure) throw failure;
-    const providerMessageId = `wamid.fake.${randomUUID()}`;
+    const providerMessageId = await this.deliver(message);
     this.sent.push({
       providerMessageId,
       phoneNumberId: credentials.phoneNumberId,
       message,
     });
+    this.logSent(message.to, providerMessageId, {
+      template: message.templateName,
+      language: message.languageCode,
+    });
+    return { providerMessageId };
+  }
+
+  async sendInteractive(
+    credentials: MessagingCredentials,
+    message: InteractiveMessage,
+  ): Promise<SendResult> {
+    const providerMessageId = await this.deliver(message);
+    this.interactive.push({
+      providerMessageId,
+      phoneNumberId: credentials.phoneNumberId,
+      message,
+    });
+    this.logSent(message.to, providerMessageId, { template: 'assistant' });
+    return { providerMessageId };
+  }
+
+  /** El fallo simulado o el wamid inventado (y el fichero, con `file`). */
+  private async deliver(
+    message: TemplateMessage | InteractiveMessage,
+  ): Promise<string> {
+    const failure = this.failures.shift();
+    if (failure) throw failure;
+    const providerMessageId = `wamid.fake.${randomUUID()}`;
     if (this.name === 'file' && this.dir) {
       await mkdir(this.dir, { recursive: true, mode: 0o700 });
       await writeFile(
@@ -67,14 +104,20 @@ export class FakeMessagingProvider implements MessagingProvider {
         { mode: 0o600 },
       );
     }
+    return providerMessageId;
+  }
+
+  private logSent(
+    to: string,
+    providerMessageId: string,
+    detail: Record<string, string>,
+  ): void {
     this.logger.log({
       event: 'whatsapp.fake_sent',
       transport: this.name,
-      to: maskRecipient('WHATSAPP', message.to),
-      template: message.templateName,
-      language: message.languageCode,
+      to: maskRecipient('WHATSAPP', to),
+      ...detail,
       providerMessageId,
     });
-    return { providerMessageId };
   }
 }

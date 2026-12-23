@@ -143,6 +143,10 @@ export type UpdateAppointmentInput = Omit<
   keepOverbooked?: boolean;
 };
 
+/** DX-575: la cita ya no la puede mover el paciente. */
+export const PATIENT_MOVE_GONE_MESSAGE =
+  'La cita ya no se puede cambiar: se canceló, empezó o está en curso.';
+
 /** DX-509: qué pasa con el sobrecupo de la cita en este cambio. */
 type OverbookTransition = 'clear' | 'keep' | null;
 
@@ -219,6 +223,12 @@ export type AppointmentAuditContext = AuditRequestContext;
  */
 export interface SelfCheckInContext {
   source: AppointmentArrivalSource;
+  request: AuditRequestMeta | null;
+}
+
+/** DX-575: el paciente cambia su cita desde el asistente de WhatsApp. */
+export interface PatientMoveContext {
+  origin: 'ASSISTANT';
   request: AuditRequestMeta | null;
 }
 
@@ -324,6 +334,41 @@ export class UpdateAppointmentUseCase {
       },
       auditContext,
       true,
+    );
+  }
+
+  /**
+   * DX-575 «Cambiar mi cita»: el paciente mueve su cita agendada o confirmada,
+   * que aún no ha empezado, a otra hora con el MISMO profesional y duración,
+   * con todas las reglas de un reagendado. Condicionado al estado leído (409
+   * si cambió). Quien llama ya miró el plazo de la política y que la hora
+   * salga del cálculo de huecos. Auditoría sin usuario, con el origen.
+   */
+  async moveByPatient(
+    id: string,
+    slot: { start: Date; chairId?: string | null },
+    byPatient: PatientMoveContext,
+  ): Promise<AppointmentWriteResult> {
+    const existing = await this.repo.findById(id);
+    if (!existing) throw new NotFoundException('Cita no encontrada');
+    if (
+      !MOVABLE_STATUSES.includes(existing.status) ||
+      existing.start.getTime() <= this.clock().getTime()
+    ) {
+      throw new ConflictException(PATIENT_MOVE_GONE_MESSAGE);
+    }
+    const duration = existing.end.getTime() - existing.start.getTime();
+    return this.apply(
+      id,
+      {
+        start: slot.start,
+        end: new Date(slot.start.getTime() + duration),
+        ...(slot.chairId !== undefined ? { chairId: slot.chairId } : {}),
+      },
+      undefined,
+      false,
+      undefined,
+      byPatient,
     );
   }
 
@@ -485,6 +530,7 @@ export class UpdateAppointmentUseCase {
     auditContext: AppointmentAuditContext | undefined,
     fromOpening: boolean,
     selfCheckIn?: SelfCheckInContext,
+    byPatient?: PatientMoveContext,
   ): Promise<AppointmentWriteResult> {
     const {
       statusReason,
@@ -711,6 +757,7 @@ export class UpdateAppointmentUseCase {
       ...(reactivatesSlot ? { recheckSlot: true as const } : {}),
       ...(overbook === 'clear' ? { overbooked: false as const } : {}),
       ...(fromOpening ? { requireWantsEarlier: true } : {}),
+      ...(byPatient ? { expectStatus: existing.status } : {}),
       ...(completedExit ? { completedExit } : {}),
       ...(auditContext ? { audit: auditContext } : {}),
       ...(enqueuesWaitlist
@@ -774,6 +821,9 @@ export class UpdateAppointmentUseCase {
 
     if ((isReschedule || chairChanged) && auditContext) {
       await this.recordMove(existing, updated, auditContext, fromOpening);
+    }
+    if (isReschedule && byPatient) {
+      await this.recordPatientMove(existing, updated, byPatient);
     }
     if (overbook !== null && auditContext) {
       await this.recordOverbook(updated, overbook, auditContext);
@@ -1277,21 +1327,36 @@ export class UpdateAppointmentUseCase {
       metadata: {
         reason: 'APPOINTMENT_MOVED',
         move: {
-          from: {
-            start: before.start.toISOString(),
-            end: before.end.toISOString(),
-            providerId: before.providerId,
-            chairId: before.chairId,
-          },
-          to: {
-            start: after.start.toISOString(),
-            end: after.end.toISOString(),
-            providerId: after.providerId,
-            chairId: after.chairId,
-          },
+          from: placeOf(before),
+          to: placeOf(after),
           // DX-436-bis: el informe «Huecos recuperados» lo cuenta «por la lista».
           ...(fromOpening ? { via: 'OPENING' as const } : {}),
         },
+      },
+    });
+  }
+
+  /** DX-575: el mismo evento cuando la mueve el paciente (sin usuario). */
+  private recordPatientMove(
+    before: Appointment,
+    after: Appointment,
+    ctx: PatientMoveContext,
+  ): Promise<void> {
+    return this.audit.record({
+      tenantId: before.tenantId,
+      locationId: before.locationId,
+      actor: { kind: 'patient' },
+      action: 'UPDATE',
+      resourceType: 'APPOINTMENT',
+      resourceId: before.id,
+      patient: { kind: 'patient', id: before.patientId },
+      requestId: ctx.request?.requestId ?? null,
+      ip: ctx.request?.ip ?? null,
+      userAgent: ctx.request?.userAgent ?? null,
+      metadata: {
+        origin: ctx.origin,
+        reason: 'APPOINTMENT_MOVED',
+        move: { from: placeOf(before), to: placeOf(after) },
       },
     });
   }
@@ -1303,6 +1368,14 @@ export class UpdateAppointmentUseCase {
     return this.chairs;
   }
 }
+
+/** Hora, profesional y sillón de una cita, para el evento de moverla. */
+const placeOf = (a: Appointment) => ({
+  start: a.start.toISOString(),
+  end: a.end.toISOString(),
+  providerId: a.providerId,
+  chairId: a.chairId,
+});
 
 /** DX-509: 409 del sobrecupo que no cabe en su hora; se puede mantener. */
 function overbookSlotTaken(): ConflictException {

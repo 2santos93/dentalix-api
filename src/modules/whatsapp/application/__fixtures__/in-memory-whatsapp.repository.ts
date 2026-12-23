@@ -396,6 +396,8 @@ export class InMemoryWhatsappRepository implements WhatsappRepository {
             confirmationId: row.confirmationId,
             patientId: this.patientOf.get(row.appointmentId) ?? null,
             recipientKind: row.recipientKind,
+            locationId: row.locationId,
+            byContext: row.providerMessageId === contextId,
           }
         : null,
     );

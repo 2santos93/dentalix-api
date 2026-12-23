@@ -10,6 +10,7 @@ import {
 } from '../domain/ports/whatsapp-repository.port';
 import type { QuickReplyPayload } from '../domain/messaging-provider.port';
 import { mapReply } from '../domain/whatsapp-reply';
+import { AnswerWhatsappAssistantUseCase } from './answer-whatsapp-assistant.use-case';
 import {
   failureReasonFor,
   finalFailureReason,
@@ -59,6 +60,9 @@ export type WebhookOutcome = 'OK' | 'UNAUTHORIZED';
  * (RLS): estados de entrega y respuestas (botones, texto libre, baja).
  * Idempotente: un wamid entrante repetido no hace nada; un estado repetido
  * no cambia nada (solo avanza).
+ *
+ * DX-575: lo que no es ni una baja ni la respuesta a un recordatorio lo
+ * atiende el asistente, si alguna sede lo tiene encendido.
  */
 @Injectable()
 export class HandleWhatsappWebhookUseCase {
@@ -71,6 +75,7 @@ export class HandleWhatsappWebhookUseCase {
     private readonly respond: RespondConfirmationByChannelUseCase,
     private readonly optOut: OptOutByMessageUseCase,
     private readonly clock: WhatsappClock,
+    private readonly assistant: AnswerWhatsappAssistantUseCase,
   ) {}
 
   async verifySubscription(
@@ -170,20 +175,32 @@ export class HandleWhatsappWebhookUseCase {
       this.cipher.hashPhone(`+${event.from}`, tenantId),
       now,
     );
-    const kind =
-      action.kind === 'OPT_OUT' || target ? action.kind : 'UNMATCHED';
+    // DX-575: primero la baja, después la respuesta a un recordatorio y, si
+    // no es ninguna de las dos, el asistente (si alguna sede lo tiene).
+    const assisted =
+      action.kind === 'TEXT' &&
+      (await this.assistant.shouldAnswer(event.content, target));
+    const kind = assisted
+      ? 'ASSISTANT'
+      : action.kind === 'OPT_OUT' || target
+        ? action.kind
+        : 'UNMATCHED';
     if (
       !(await this.repo.claimInbound(
         event.providerMessageId,
         kind,
-        target?.outboundMessageId ?? null,
+        assisted ? null : (target?.outboundMessageId ?? null),
       ))
     ) {
       this.logger.log({ event: 'whatsapp.inbound_duplicate', kind });
       return;
     }
     try {
-      await this.apply(tenantId, event, action, target, now, request);
+      if (assisted) {
+        await this.assistant.answer(tenantId, event, action.text, now, request);
+      } else {
+        await this.apply(tenantId, event, action, target, now, request);
+      }
     } catch (error) {
       // Que Meta lo reintente: el wamid queda libre otra vez.
       await this.repo.releaseInbound(event.providerMessageId);
