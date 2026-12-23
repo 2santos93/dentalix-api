@@ -117,11 +117,24 @@ describe('DX-575 · asistente de WhatsApp (int)', () => {
         tenantId: tenant.id,
         locationId: location.id,
         enabled: true,
-        options: ['CONFIRM'],
+        options: ['CONFIRM', 'RESCHEDULE'],
         attentionDays: [0, 1, 2, 3, 4, 5, 6],
         attentionFromMinute: 0,
         attentionUntilMinute: 1440,
       },
+    });
+    // Abierta siempre: las horas libres no dependen de cuándo corre la prueba.
+    const schedule = await owner.locationSchedule.create({
+      data: { tenantId: tenant.id, locationId: location.id },
+    });
+    await owner.locationScheduleRange.createMany({
+      data: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+        tenantId: tenant.id,
+        scheduleId: schedule.id,
+        weekday,
+        startMinute: 0,
+        endMinute: 1440,
+      })),
     });
     return {
       tenantId: tenant.id,
@@ -262,6 +275,7 @@ describe('DX-575 · asistente de WhatsApp (int)', () => {
     await receive(a, text(phone, 'Hola'));
     expect(last().choices.map((c) => c.id)).toEqual([
       'dxa:confirm',
+      'dxa:move',
       'dxa:reception',
     ]);
     await receive(a, press(phone, 'dxa:confirm'));
@@ -546,6 +560,136 @@ describe('DX-575 · asistente de WhatsApp (int)', () => {
     ).toMatchObject({
       contactPhone: null,
       suppressedAt: expect.any(Date) as Date,
+    });
+  });
+
+  describe('cambiar la cita', () => {
+    const read = (id: string) =>
+      owner.appointment.findUniqueOrThrow({ where: { id } });
+    const offered = () =>
+      last().choices.filter((c) => c.id.startsWith('dxa:slot:'));
+    const startOf = (choice: string) =>
+      new Date(Number(choice.split(':').pop()) * 60_000);
+
+    async function booked() {
+      const phone = newPhone();
+      const { id: patientId } = await patient(a, phone);
+      return { phone, ...(await appointment(a, patientId)) };
+    }
+
+    it('ofrece cinco horas y mueve la cita con el mismo profesional, auditado con origen ASSISTANT', async () => {
+      const { phone, id, start, end, providerId } = await booked();
+      await receive(a, press(phone, 'dxa:move'));
+      expect(last().body).toBe(TEXTS.pickSlot);
+      expect(offered()).toHaveLength(5);
+      const chosen = offered()[2].id;
+      await receive(a, press(phone, chosen));
+      expect(last().body).toMatch(/queda cambiada: .*Sede Altamira/);
+      const after = await read(id);
+      expect(after.start).toEqual(startOf(chosen));
+      expect(after.end.getTime() - after.start.getTime()).toBe(
+        end.getTime() - start.getTime(),
+      );
+      expect(after).toMatchObject({ providerId, status: 'SCHEDULED' });
+      expect(after.whatsappAssistantAt).not.toBeNull();
+      const events = await owner.auditEvent.findMany({
+        where: { resourceId: id, action: 'UPDATE' },
+      });
+      expect(events).toHaveLength(1);
+      expect(events[0].actorUserId).toBeNull();
+      expect(events[0].metadata).toMatchObject({
+        origin: 'ASSISTANT',
+        reason: 'APPOINTMENT_MOVED',
+        move: { from: { start: start.toISOString() } },
+      });
+      // Pulsar otra vez la misma hora no hace nada más.
+      await receive(a, press(phone, chosen));
+      expect(last().body).toContain('queda cambiada');
+      expect(await owner.auditEvent.count({ where: { resourceId: id } })).toBe(
+        1,
+      );
+    });
+
+    it('dos pacientes a la vez por la misma hora: uno la consigue y al otro se le ofrecen otras', async () => {
+      const one = await booked();
+      const two = await booked();
+      await receive(a, press(one.phone, 'dxa:move'));
+      const minute = offered()[0].id.split(':').pop()!;
+      await Promise.all(
+        [one, two].map((p) =>
+          receive(a, press(p.phone, `dxa:slot:${p.id}:${minute}`)),
+        ),
+      );
+      const bodies = provider.interactive.slice(-2).map((m) => m.message.body);
+      expect(bodies.filter((t) => t.includes('queda cambiada'))).toHaveLength(
+        1,
+      );
+      expect(bodies.filter((t) => t === TEXTS.slotGone)).toHaveLength(1);
+      const rows = await Promise.all([read(one.id), read(two.id)]);
+      const target = startOf(minute).getTime();
+      expect(rows.filter((r) => r.start.getTime() === target)).toHaveLength(1);
+      const loser = rows[0].start.getTime() === target ? 1 : 0;
+      expect(rows[loser].start).toEqual([one, two][loser].start);
+    });
+
+    it('una hora inventada (ocupada, pasada o fuera de alcance) no mueve la cita', async () => {
+      const mine = await booked();
+      const other = await booked();
+      const minute = (d: Date) => Math.floor(d.getTime() / 60_000);
+      const past = Math.floor(Date.now() / 60_000) - 600;
+      for (const m of [minute(other.start), past, 99_999_999]) {
+        await receive(a, press(mine.phone, `dxa:slot:${mine.id}:${m}`));
+        expect(last().body).toBe(TEXTS.slotGone);
+      }
+      expect((await read(mine.id)).start).toEqual(mine.start);
+    });
+
+    it('la cita de otro teléfono, u otra clínica, no se mueve', async () => {
+      const { phone, id, start } = await booked();
+      await receive(a, press(phone, 'dxa:move'));
+      const chosen = offered()[0].id;
+      await receive(a, press(newPhone(), chosen));
+      expect(last().body).toBe(TEXTS.notMoved);
+      await receive(b, press(phone, chosen));
+      expect(last().body).toBe(TEXTS.notMoved);
+      expect((await read(id)).start).toEqual(start);
+    });
+
+    it('con sillones: solo donde quede uno libre, y se le asigna', async () => {
+      const chair = await owner.chair.create({
+        data: { tenantId: a.tenantId, locationId: a.locationId, name: 'Uno' },
+      });
+      const { phone, id } = await booked();
+      await receive(a, press(phone, 'dxa:move'));
+      await receive(a, press(phone, offered()[1].id));
+      expect((await read(id)).chairId).toBe(chair.id);
+      await owner.chair.update({
+        where: { id: chair.id },
+        data: { active: false },
+      });
+    });
+
+    it('dentro del plazo de la política: no la mueve y avisa a recepción', async () => {
+      const { phone, patientId, id, start } = await booked();
+      await receive(a, press(phone, 'dxa:move'));
+      const chosen = offered()[0].id;
+      await owner.cancellationPolicyVersion.create({
+        data: {
+          tenantId: a.tenantId,
+          locationId: a.locationId,
+          version: 1,
+          noticeHours: 168,
+          createdById: a.providerId,
+        },
+      });
+      await receive(a, press(phone, chosen));
+      expect(last().body).toContain(TEXTS.lateChange);
+      expect((await read(id)).start).toEqual(start);
+      expect((await tasks(a, phone))[0]).toMatchObject({
+        title: HANDOFF_TITLES.LATE_CHANGE,
+        patientId,
+        appointmentId: id,
+      });
     });
   });
 

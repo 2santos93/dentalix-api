@@ -18,6 +18,8 @@ const flat = (sql: string): string => sql.replace(/\s+/g, ' ');
 
 const MAIN = '20270224090700_dx575_whatsapp_assistant';
 const VALIDATE = '20270224090800_dx575_validate';
+const MOVE = '20270224090900_dx575_assistant_move_audit';
+const MOVE_VALIDATE = '20270224091000_dx575_move_audit_validate';
 const PREVIOUS_ACTOR_CHECK = '20270224090400_dx391_recall_booking_links';
 
 function actorCheck(migration: string): string {
@@ -27,7 +29,7 @@ function actorCheck(migration: string): string {
 }
 
 describe('DX-575: migraciones aditivas', () => {
-  it.each([MAIN, VALIDATE])(
+  it.each([MAIN, VALIDATE, MOVE, MOVE_VALIDATE])(
     '%s fija lock_timeout antes de la primera sentencia',
     (m) => {
       expect(code(m)).toMatch(/^SET LOCAL lock_timeout = '5s';/);
@@ -35,7 +37,7 @@ describe('DX-575: migraciones aditivas', () => {
   );
 
   it('ninguna borra, renombra ni recorre filas', () => {
-    for (const m of [MAIN, VALIDATE]) {
+    for (const m of [MAIN, VALIDATE, MOVE, MOVE_VALIDATE]) {
       expect(code(m)).not.toMatch(
         /\bDROP\s+(TABLE|COLUMN|TYPE|INDEX)\b|\bRENAME\b|SET\s+NOT\s+NULL|^\s*TRUNCATE\b|^\s*UPDATE\b|^\s*DELETE\b|DISABLE\s+TRIGGER/im,
       );
@@ -81,5 +83,16 @@ describe('DX-575: migraciones aditivas', () => {
     expect(before.length).toBeGreaterThan(1000);
     expect(after.startsWith(before)).toBe(true);
     expect(after.slice(before.length)).toContain("'ASSISTANT'");
+  });
+
+  it('mover la cita desde el asistente solo añade su rama, validada aparte', () => {
+    const before = actorCheck(MAIN);
+    const after = actorCheck(MOVE);
+    expect(after.startsWith(before)).toBe(true);
+    expect(after.slice(before.length)).toContain("= 'APPOINTMENT_MOVED'");
+    expect(code(MOVE)).toMatch(/\) NOT VALID;$/);
+    expect(code(MOVE_VALIDATE)).toContain(
+      'VALIDATE CONSTRAINT "audit_events_actor_check";',
+    );
   });
 });

@@ -15,9 +15,10 @@ export interface AssistantSettingsInput {
 
 export const WELCOME_TEXT_MAX = 500;
 
-/** Las opciones que hoy sabe atender (las demás llegan en otra entrega). */
+/** Las opciones que hoy sabe atender (BOOK llega en otra entrega). */
 export const AVAILABLE_ASSISTANT_OPTIONS = [
   'CONFIRM',
+  'RESCHEDULE',
 ] as const satisfies readonly AssistantOption[];
 
 export const DEFAULT_ASSISTANT_SETTINGS: Readonly<AssistantSettingsInput> = {

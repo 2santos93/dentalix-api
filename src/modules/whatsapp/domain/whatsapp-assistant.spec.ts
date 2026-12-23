@@ -1,6 +1,7 @@
 import { regionalFormat } from '../../../shared/format/regional-format';
 import {
   MAX_MISSES,
+  MAX_SLOTS,
   PAUSE_MS,
   RATE_LIMIT,
   RATE_WINDOW_MS,
@@ -8,7 +9,9 @@ import {
   assistantInput,
   decideAssistant,
   isWithinAttention,
+  movedReply,
   nextRateWindow,
+  slotsReply,
   type AssistantAppointment,
   type AssistantContext,
   type AssistantInput,
@@ -58,6 +61,7 @@ const appointment = (
   dateLabel: 'jueves 8 de octubre',
   shortDateLabel: 'jue 8 oct',
   timeLabel: '3:00 p. m.',
+  lateChange: false,
   ...over,
 });
 const ctx = (over: Partial<AssistantContext> = {}): AssistantContext => ({
@@ -180,6 +184,147 @@ describe('asistente de WhatsApp (DX-575)', () => {
         expect(d.effect.kind).toBe('NONE');
         expect(d.reply?.body).toBe(TEXTS.noAppointment);
       }
+    });
+  });
+
+  describe('cambiar', () => {
+    const both = location({ options: ['CONFIRM', 'RESCHEDULE'] });
+    const open = (over: Partial<AssistantContext> = {}) =>
+      ctx({ locations: [both], ...over });
+    const minutes = Date.parse('2026-10-09T14:00:00.000Z') / 60_000;
+    const slot = `dxa:slot:${CITA}:${minutes}`;
+
+    it('el menú lo ofrece solo si la sede lo tiene', () => {
+      expect(titles(decideAssistant(fresh, says('hola'), open()))).toEqual([
+        'Confirmar mi cita',
+        'Cambiar mi cita',
+        'Hablar con recepción',
+      ]);
+      const off = decideAssistant(fresh, taps('dxa:move'), ctx());
+      expect(off.effect.kind).toBe('NONE');
+      expect(titles(off)).not.toContain('Cambiar mi cita');
+      expect(decideAssistant(fresh, taps(slot), ctx()).effect.kind).toBe(
+        'NONE',
+      );
+    });
+
+    it.each([taps('dxa:move'), says('Cambiar mi cita'), says('Reagendar')])(
+      'con una cita pide sus horas libres (%j)',
+      (input) => {
+        const d = decideAssistant(fresh, input, open());
+        expect(d.reply).toBeNull();
+        expect(d.effect).toEqual({
+          kind: 'OFFER_SLOTS',
+          appointmentId: CITA,
+          location: both,
+        });
+      },
+    );
+
+    it('una confirmada también se puede cambiar; con varias, se elige', () => {
+      const d = decideAssistant(
+        fresh,
+        taps('dxa:move'),
+        open({
+          appointments: [
+            appointment({ status: 'CONFIRMED' }),
+            appointment({ id: CITA_2 }),
+          ],
+        }),
+      );
+      expect(d.reply?.body).toBe(TEXTS.pickAppointmentToMove);
+      expect(d.reply?.choices.map((c) => c.id)).toEqual([
+        `dxa:move:a:${CITA}`,
+        `dxa:move:a:${CITA_2}`,
+        'dxa:reception',
+      ]);
+    });
+
+    it('elegir una hora pide moverla a ese instante', () => {
+      expect(decideAssistant(fresh, taps(slot), open()).effect).toEqual({
+        kind: 'MOVE',
+        appointmentId: CITA,
+        start: new Date('2026-10-09T14:00:00.000Z'),
+        location: both,
+      });
+    });
+
+    it('una hora imposible no se interpreta: vuelve el menú', () => {
+      const d = decideAssistant(
+        fresh,
+        taps(`dxa:slot:${CITA}:9999999999`),
+        open(),
+      );
+      expect(d.effect.kind).toBe('NONE');
+      expect(titles(d)).toContain('Cambiar mi cita');
+    });
+
+    it('la hora de una cita que no es de ese teléfono no mueve nada', () => {
+      const d = decideAssistant(
+        fresh,
+        taps(slot),
+        open({ patients: [], appointments: [] }),
+      );
+      expect(d.effect.kind).toBe('NONE');
+      expect(d.reply?.body).toBe(TEXTS.notMoved);
+    });
+
+    it.each(['dxa:move', `dxa:move:a:${CITA}`, slot])(
+      'dentro del plazo de la política pasa a recepción con su cita (%s)',
+      (choice) => {
+        const d = decideAssistant(
+          fresh,
+          taps(choice),
+          open({ appointments: [appointment({ lateChange: true })] }),
+        );
+        expect(d.effect).toMatchObject({
+          kind: 'HANDOFF',
+          reason: 'LATE_CHANGE',
+          patientId: ANA,
+          appointmentId: CITA,
+          message: null,
+        });
+        expect(d.reply?.body).toContain(TEXTS.lateChange);
+        expect(d.session.pausedUntil).not.toBeNull();
+      },
+    );
+
+    it('teléfono compartido: primero el nombre de pila', () => {
+      const d = decideAssistant(
+        fresh,
+        taps('dxa:move'),
+        open({
+          patients: [
+            { id: ANA, firstName: 'Ana' },
+            { id: LUIS, firstName: 'Luis' },
+          ],
+        }),
+      );
+      expect(d.reply?.body).toBe(TEXTS.pickPatient);
+      expect(d.reply?.choices[1].id).toBe(`dxa:move:p:${LUIS}`);
+    });
+
+    it('ofrece como mucho cinco horas, en la zona de la sede y sin pasarse de Meta', () => {
+      const starts = Array.from(
+        { length: 8 },
+        (_, i) => new Date(Date.parse('2026-09-30T14:30:00Z') + i * 86_400_000),
+      );
+      const { body, choices } = slotsReply(CITA, starts, both);
+      expect(body).toBe(TEXTS.pickSlot);
+      expect(choices).toHaveLength(MAX_SLOTS + 1);
+      expect(choices[0].description).toMatch(
+        /^miércoles,? 30 de septiembre, 10:30/,
+      );
+      for (const c of choices) {
+        expect([...c.title].length).toBeLessThanOrEqual(24);
+        expect(c.title).not.toContain('…');
+      }
+      expect(
+        decideAssistant(fresh, taps(choices[0].id), open()).effect,
+      ).toEqual(expect.objectContaining({ kind: 'MOVE', start: starts[0] }));
+      expect(slotsReply(CITA, starts, both, true).body).toBe(TEXTS.slotGone);
+      expect(slotsReply(CITA, [], both, true).body).toBe(TEXTS.noSlots);
+      expect(movedReply(starts[0], both).body).toContain('en Altamira');
     });
   });
 

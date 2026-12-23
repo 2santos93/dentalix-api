@@ -10,9 +10,12 @@ import {
   alreadyConfirmedText,
   confirmedText,
   defaultWelcome,
+  movedText,
   outOfHoursText,
+  timeLabels,
   type AttentionHours,
   type HandoffReason,
+  type TimeLabels,
 } from './whatsapp-assistant-texts';
 import type { InboundContent } from './whatsapp-webhook-payload';
 
@@ -38,6 +41,8 @@ export const MAX_MISSES = 2;
 /** Límite por número: mensajes atendidos por ventana. */
 export const RATE_LIMIT = 20;
 export const RATE_WINDOW_MS = 10 * 60_000;
+/** Horas que se ofrecen para cambiar una cita. */
+export const MAX_SLOTS = 5;
 /** Filas de una lista de Meta. */
 const MAX_ROWS = 10;
 
@@ -59,16 +64,13 @@ export interface AssistantLocation {
   attention: AttentionHours;
 }
 
-export interface AssistantAppointment {
+export interface AssistantAppointment extends TimeLabels {
   id: string;
   patientId: string;
   locationId: string;
   status: 'SCHEDULED' | 'CONFIRMED';
-  /** «martes 20 de octubre», en la zona de la sede. */
-  dateLabel: string;
-  /** «mar 20 oct», para el título de una fila (24 caracteres). */
-  shortDateLabel: string;
-  timeLabel: string;
+  /** Ya no llega al aviso que pide la política de su sede (DX-279). */
+  lateChange: boolean;
 }
 
 export interface AssistantContext {
@@ -100,6 +102,15 @@ export type AssistantEffect =
   | { kind: 'NONE' }
   /** Si la cita ya no se puede confirmar se contesta `fallback`. */
   | { kind: 'CONFIRM'; appointmentId: string; fallback: AssistantReply }
+  /** Ofrecer horas para cambiar la cita: se contesta `slotsReply`. */
+  | { kind: 'OFFER_SLOTS'; appointmentId: string; location: AssistantLocation }
+  /** Moverla a esa hora, si sigue libre: `movedReply` o se ofrecen otras. */
+  | {
+      kind: 'MOVE';
+      appointmentId: string;
+      start: Date;
+      location: AssistantLocation;
+    }
   | {
       kind: 'HANDOFF';
       reason: HandoffReason;
@@ -112,7 +123,7 @@ export type AssistantEffect =
 
 export interface AssistantDecision {
   session: AssistantSession;
-  /** null = no se contesta (en pausa). */
+  /** null = en pausa, o lo contesta quien aplica el efecto (los huecos). */
   reply: AssistantReply | null;
   effect: AssistantEffect;
 }
@@ -120,8 +131,11 @@ export interface AssistantDecision {
 const PREFIX = 'dxa:';
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const CHOICE_ID = new RegExp(
-  `^${PREFIX}(menu|confirm|reception)(?::([pas]):(${UUID}))?$`,
+  `^${PREFIX}(menu|confirm|move|reception)(?::([pas]):(${UUID}))?$`,
 );
+/** La cita y la hora elegida, en minutos desde la época. */
+// Ocho cifras de minutos llegan al año 2160: más allá la fecha no es válida.
+const SLOT_ID = new RegExp(`^${PREFIX}slot:(${UUID}):([0-9]{1,8})$`);
 
 export const isAssistantChoiceId = (id: string): boolean =>
   id.startsWith(PREFIX);
@@ -134,6 +148,8 @@ export function assistantInput(
     ? { kind: 'CHOICE', id: content.payload }
     : { kind: 'TEXT', text };
 }
+
+const ACTION = { CONFIRM: 'confirm', RESCHEDULE: 'move' } as const;
 
 const MENU_CHOICE: AssistantChoice = {
   id: `${PREFIX}menu`,
@@ -177,6 +193,14 @@ const CONFIRM_WORDS = new Set([
   'confirmo',
   'confirmar cita',
 ]);
+const MOVE_WORDS = new Set([
+  normalizeText(OPTION_TITLES.RESCHEDULE),
+  'cambiar',
+  'cambiar cita',
+  'cambiar la cita',
+  'reagendar',
+  'reprogramar',
+]);
 const RECEPTION_WORDS = new Set([
   normalizeText(OPTION_TITLES.RECEPTION),
   'recepcion',
@@ -184,16 +208,29 @@ const RECEPTION_WORDS = new Set([
 
 type Intent =
   | { kind: 'MENU' }
-  | { kind: 'CONFIRM'; patientId?: string; appointmentId?: string }
+  | {
+      kind: 'CONFIRM' | 'RESCHEDULE';
+      patientId?: string;
+      appointmentId?: string;
+    }
+  | { kind: 'SLOT'; appointmentId: string; start: Date }
   | { kind: 'RECEPTION'; locationId?: string }
   | { kind: 'UNKNOWN' };
 
 function intentOf(input: AssistantInput): Intent {
   if (input.kind === 'CHOICE') {
-    const [, action, type, id] = CHOICE_ID.exec(input.id) ?? [];
-    if (action === 'confirm') {
+    const slot = SLOT_ID.exec(input.id);
+    if (slot) {
       return {
-        kind: 'CONFIRM',
+        kind: 'SLOT',
+        appointmentId: slot[1],
+        start: new Date(Number(slot[2]) * 60_000),
+      };
+    }
+    const [, action, type, id] = CHOICE_ID.exec(input.id) ?? [];
+    if (action === 'confirm' || action === 'move') {
+      return {
+        kind: action === 'confirm' ? 'CONFIRM' : 'RESCHEDULE',
         ...(type === 'p' ? { patientId: id } : {}),
         ...(type === 'a' ? { appointmentId: id } : {}),
       };
@@ -207,6 +244,7 @@ function intentOf(input: AssistantInput): Intent {
   const text = normalizeText(input.text);
   if (GREETINGS.has(text)) return { kind: 'MENU' };
   if (CONFIRM_WORDS.has(text)) return { kind: 'CONFIRM' };
+  if (MOVE_WORDS.has(text)) return { kind: 'RESCHEDULE' };
   if (RECEPTION_WORDS.has(text)) return { kind: 'RECEPTION' };
   return { kind: 'UNKNOWN' };
 }
@@ -215,6 +253,46 @@ const cut = (text: string, max: number): string => {
   const chars = [...text];
   return chars.length > max ? `${chars.slice(0, max - 1).join('')}…` : text;
 };
+
+/** Las horas libres para cambiar una cita (como mucho `MAX_SLOTS`). */
+export function slotsReply(
+  appointmentId: string,
+  starts: readonly Date[],
+  location: AssistantLocation,
+  gone = false,
+): AssistantReply {
+  if (starts.length === 0) {
+    return { body: TEXTS.noSlots, choices: [RECEPTION_CHOICE, MENU_CHOICE] };
+  }
+  return {
+    body: gone ? TEXTS.slotGone : TEXTS.pickSlot,
+    choices: [
+      ...starts.slice(0, MAX_SLOTS).map((start) => {
+        const t = timeLabels(start, location);
+        return {
+          id: `${PREFIX}slot:${appointmentId}:${start.getTime() / 60_000}`,
+          title: cut(`${t.shortDateLabel}, ${t.timeLabel}`, 24),
+          description: cut(`${t.dateLabel}, ${t.timeLabel}`, 72),
+        };
+      }),
+      RECEPTION_CHOICE,
+    ],
+  };
+}
+
+export const movedReply = (
+  start: Date,
+  location: AssistantLocation,
+): AssistantReply => ({
+  body: movedText({ ...timeLabels(start, location), place: location.name }),
+  choices: [MENU_CHOICE],
+});
+
+/** La cita cambió entre medias (cancelada, ya empezó…). */
+export const notMovedReply = (): AssistantReply => ({
+  body: TEXTS.notMoved,
+  choices: [RECEPTION_CHOICE, MENU_CHOICE],
+});
 
 export function isWithinAttention(
   hours: AttentionHours,
@@ -284,10 +362,16 @@ export function decideAssistant(
   const handoff = (
     reason: HandoffReason,
     chosen: AssistantLocation,
+    about?: AssistantAppointment,
   ): AssistantDecision => {
     const inHours = isWithinAttention(chosen.attention, chosen.timeZone, now);
     const appointment =
-      nextAppointment?.locationId === chosen.id ? nextAppointment : null;
+      about ??
+      (nextAppointment?.locationId === chosen.id ? nextAppointment : null);
+    const body =
+      reason === 'LATE_CHANGE'
+        ? `${TEXTS.lateChange}\n\n${TEXTS.handoff}`
+        : TEXTS.handoff;
     return {
       session: {
         ...session,
@@ -297,15 +381,15 @@ export function decideAssistant(
       },
       reply: {
         body: inHours
-          ? TEXTS.handoff
-          : `${TEXTS.handoff}\n\n${outOfHoursText(chosen.attention, chosen.locale, chosen.hourCycle)}`,
+          ? body
+          : `${body}\n\n${outOfHoursText(chosen.attention, chosen.locale, chosen.hourCycle)}`,
         choices: [],
       },
       effect: {
         kind: 'HANDOFF',
         reason,
         locationId: chosen.id,
-        patientId: patient?.id ?? null,
+        patientId: about?.patientId ?? patient?.id ?? null,
         appointmentId: appointment?.id ?? null,
         message: reason === 'REQUESTED' ? null : text,
       },
@@ -335,9 +419,10 @@ export function decideAssistant(
     };
   }
 
-  const confirmOffered = (location ? [location] : [...locations]).some((l) =>
-    l.options.includes('CONFIRM'),
-  );
+  const offered = (option: AssistantOption) =>
+    (location ? [location] : [...locations]).some((l) =>
+      l.options.includes(option),
+    );
   const menu = (): AssistantDecision => {
     const greeting = location?.welcomeText ?? defaultWelcome(ctx.clinicName);
     const closed =
@@ -345,12 +430,78 @@ export function decideAssistant(
         ? `\n\n${outOfHoursText(location.attention, location.locale, location.hourCycle)}`
         : '';
     return respond(`${greeting}${closed}`, [
-      ...(confirmOffered
+      ...(offered('CONFIRM')
         ? [{ id: `${PREFIX}confirm`, title: OPTION_TITLES.CONFIRM }]
+        : []),
+      ...(offered('RESCHEDULE')
+        ? [{ id: `${PREFIX}move`, title: OPTION_TITLES.RESCHEDULE }]
         : []),
       RECEPTION_CHOICE,
     ]);
   };
+
+  /** Lo contesta quien aplica el efecto. */
+  const later = (effect: AssistantEffect): AssistantDecision => ({
+    session: { ...session, misses: 0 },
+    reply: null,
+    effect,
+  });
+
+  const describe = (a: AssistantAppointment) => ({
+    dateLabel: a.dateLabel,
+    timeLabel: a.timeLabel,
+    place: byId(a.locationId)?.name ?? ctx.clinicName,
+  });
+
+  /**
+   * Sus citas para confirmar o cambiar (al menos una), o lo que hay que
+   * contestar antes: quién es, que no hay ninguna o que lo ve recepción.
+   */
+  const appointmentsFor = (
+    option: 'CONFIRM' | 'RESCHEDULE',
+    picked: { patientId?: string; appointmentId?: string },
+  ): AssistantAppointment[] | AssistantDecision => {
+    const available = ctx.appointments.filter((a) =>
+      byId(a.locationId)?.options.includes(option),
+    );
+    const one = available.find((a) => a.id === picked.appointmentId);
+    if (one) return [one];
+    const who =
+      patient?.id ?? ctx.patients.find((p) => p.id === picked.patientId)?.id;
+    if (!who && ctx.patients.length > 1) {
+      // Solo nombres de pila, y de TODOS: ni quién tiene cita ni apellidos.
+      const titles = ctx.patients.map((p) => cut(p.firstName, 24));
+      const repeated = new Set(titles.map(normalizeText)).size < titles.length;
+      if (repeated || ctx.patients.length >= MAX_ROWS) {
+        return handoff('AMBIGUOUS', location ?? locations[0]);
+      }
+      return respond(TEXTS.pickPatient, [
+        ...ctx.patients.map((p, i) => ({
+          id: `${PREFIX}${ACTION[option]}:p:${p.id}`,
+          title: titles[i],
+        })),
+        RECEPTION_CHOICE,
+      ]);
+    }
+    const own = available.filter((a) => a.patientId === who);
+    return own.length > 0
+      ? own
+      : respond(TEXTS.noAppointment, [RECEPTION_CHOICE, MENU_CHOICE]);
+  };
+
+  const pickAppointment = (
+    option: 'CONFIRM' | 'RESCHEDULE',
+    body: string,
+    own: readonly AssistantAppointment[],
+  ): AssistantDecision =>
+    respond(body, [
+      ...own.slice(0, MAX_ROWS - 1).map((a) => ({
+        id: `${PREFIX}${ACTION[option]}:a:${a.id}`,
+        title: cut(`${a.shortDateLabel}, ${a.timeLabel}`, 24),
+        description: cut(describe(a).place, 72),
+      })),
+      RECEPTION_CHOICE,
+    ]);
 
   const intent = intentOf(input);
   switch (intent.kind) {
@@ -381,67 +532,61 @@ export function decideAssistant(
     }
 
     case 'CONFIRM': {
-      if (!confirmOffered) return menu();
-      const picked = ctx.appointments.find(
-        (a) => a.id === intent.appointmentId,
-      );
-      const who = picked
-        ? picked.patientId
-        : (patient?.id ??
-          ctx.patients.find((p) => p.id === intent.patientId)?.id);
-      if (!who && ctx.patients.length > 1) {
-        // Solo nombres de pila, y de TODOS: ni quién tiene cita ni apellidos.
-        const titles = ctx.patients.map((p) => cut(p.firstName, 24));
-        const repeated =
-          new Set(titles.map(normalizeText)).size < titles.length;
-        if (repeated || ctx.patients.length >= MAX_ROWS) {
-          return handoff('AMBIGUOUS', location ?? locations[0]);
-        }
-        return respond(TEXTS.pickPatient, [
-          ...ctx.patients.map((p, i) => ({
-            id: `${PREFIX}confirm:p:${p.id}`,
-            title: titles[i],
-          })),
-          RECEPTION_CHOICE,
-        ]);
-      }
-      const describe = (a: AssistantAppointment) => ({
-        dateLabel: a.dateLabel,
-        timeLabel: a.timeLabel,
-        place: byId(a.locationId)?.name ?? ctx.clinicName,
-      });
-      const own = picked
-        ? [picked]
-        : ctx.appointments.filter(
-            (a) =>
-              a.patientId === who &&
-              byId(a.locationId)?.options.includes('CONFIRM'),
-          );
-      if (own.length === 0) {
-        return respond(TEXTS.noAppointment, [RECEPTION_CHOICE, MENU_CHOICE]);
-      }
+      if (!offered('CONFIRM')) return menu();
+      const own = appointmentsFor('CONFIRM', intent);
+      if (!Array.isArray(own)) return own;
       const pending = own.filter((a) => a.status === 'SCHEDULED');
       if (pending.length === 0) {
         return respond(alreadyConfirmedText(describe(own[0])), [MENU_CHOICE]);
       }
-      if (pending.length === 1) {
-        return respond(confirmedText(describe(pending[0])), [MENU_CHOICE], {
-          kind: 'CONFIRM',
-          appointmentId: pending[0].id,
-          fallback: {
-            body: TEXTS.notConfirmed,
-            choices: [RECEPTION_CHOICE, MENU_CHOICE],
-          },
-        });
+      if (pending.length > 1) {
+        return pickAppointment('CONFIRM', TEXTS.pickAppointment, pending);
       }
-      return respond(TEXTS.pickAppointment, [
-        ...pending.slice(0, MAX_ROWS - 1).map((a) => ({
-          id: `${PREFIX}confirm:a:${a.id}`,
-          title: cut(`${a.shortDateLabel}, ${a.timeLabel}`, 24),
-          description: cut(describe(a).place, 72),
-        })),
-        RECEPTION_CHOICE,
-      ]);
+      return respond(confirmedText(describe(pending[0])), [MENU_CHOICE], {
+        kind: 'CONFIRM',
+        appointmentId: pending[0].id,
+        fallback: {
+          body: TEXTS.notConfirmed,
+          choices: [RECEPTION_CHOICE, MENU_CHOICE],
+        },
+      });
+    }
+
+    case 'RESCHEDULE': {
+      if (!offered('RESCHEDULE')) return menu();
+      const own = appointmentsFor('RESCHEDULE', intent);
+      if (!Array.isArray(own)) return own;
+      if (own.length > 1) {
+        return pickAppointment('RESCHEDULE', TEXTS.pickAppointmentToMove, own);
+      }
+      const chosen = byId(own[0].locationId)!;
+      if (own[0].lateChange) return handoff('LATE_CHANGE', chosen, own[0]);
+      return later({
+        kind: 'OFFER_SLOTS',
+        appointmentId: own[0].id,
+        location: chosen,
+      });
+    }
+
+    case 'SLOT': {
+      // Una cita de ese teléfono, en una sede que deja cambiarlas.
+      const target = ctx.appointments.find(
+        (a) =>
+          a.id === intent.appointmentId &&
+          byId(a.locationId)?.options.includes('RESCHEDULE'),
+      );
+      if (!target) {
+        const { body, choices } = notMovedReply();
+        return respond(body, choices);
+      }
+      const chosen = byId(target.locationId)!;
+      if (target.lateChange) return handoff('LATE_CHANGE', chosen, target);
+      return later({
+        kind: 'MOVE',
+        appointmentId: target.id,
+        start: intent.start,
+        location: chosen,
+      });
     }
   }
 }

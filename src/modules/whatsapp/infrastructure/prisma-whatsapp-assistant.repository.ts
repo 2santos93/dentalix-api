@@ -1,22 +1,19 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { ClinicRole, Prisma } from '@prisma/client';
-import { regionalFormat } from '../../../shared/format/regional-format';
 import { isHourCycle } from '../../../shared/locations/location-regional';
 import { lockRow } from '../../../shared/prisma/lock-row';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import {
-  civilDateIn,
-  civilWeekday,
-  isValidTimeZone,
-} from '../../../shared/time/civil-day';
+import { civilDateIn, isValidTimeZone } from '../../../shared/time/civil-day';
 import type {
   AuditRequestContext,
   AuditRequestMeta,
 } from '../../audit/domain/audit-request-context';
 import { configAuditEvent } from '../../audit/domain/config-audit';
 import { writeAuditEvent } from '../../audit/infrastructure/prisma-audit-event.repository';
+import { findCurrentPolicyInTx } from '../../cancellation-policies/infrastructure/current-policy';
+import { computeCancellationNotice } from '../../cancellation-policies/domain/cancellation-policy';
 import { firstNameOnly } from '../../appointment-confirmations/application/confirmation-token';
 import type {
   AssistantSettingsView,
@@ -41,7 +38,7 @@ import {
   DEFAULT_ASSISTANT_SETTINGS,
   type AssistantSettingsInput,
 } from '../domain/whatsapp-assistant-settings';
-import { HANDOFF_TITLES } from '../domain/whatsapp-assistant-texts';
+import { HANDOFF_TITLES, timeLabels } from '../domain/whatsapp-assistant-texts';
 
 type Tx = Prisma.TransactionClient;
 type Handoff = Extract<AssistantEffect, { kind: 'HANDOFF' }>;
@@ -253,6 +250,11 @@ export class PrismaWhatsappAssistantRepository implements WhatsappAssistantRepos
       orderBy: [{ start: 'asc' }, { id: 'asc' }],
       take: MAX_APPOINTMENTS,
     });
+    const noticeHours = new Map<string, number | null>();
+    for (const locationId of new Set(appointments.map((a) => a.locationId))) {
+      const policy = await findCurrentPolicyInTx(tx, locationId);
+      noticeHours.set(locationId, policy?.noticeHours ?? null);
+    }
     return {
       now,
       clinicName: tenant.name,
@@ -262,20 +264,20 @@ export class PrismaWhatsappAssistantRepository implements WhatsappAssistantRepos
         firstName: firstNameOnly(p.firstName) ?? 'Paciente',
       })),
       appointments: appointments.map((a) => {
-        const { timeZone, locale, hourCycle } = locations.find(
-          (l) => l.id === a.locationId,
-        )!;
-        const fmt = regionalFormat({ locale, hourCycle });
-        const day = civilDateIn(a.start, timeZone);
-        const weekday = fmt.weekdayName(civilWeekday(day)).slice(0, 3);
+        const sede = locations.find((l) => l.id === a.locationId)!;
         return {
           id: a.id,
           patientId: a.patientId,
           locationId: a.locationId,
           status: a.status === 'CONFIRMED' ? 'CONFIRMED' : 'SCHEDULED',
-          dateLabel: fmt.civilLongDate(day, { year: false }),
-          shortDateLabel: `${weekday} ${fmt.dayMonth(a.start, timeZone)}`,
-          timeLabel: fmt.time(a.start, timeZone),
+          ...timeLabels(a.start, sede),
+          // La misma cuenta que una cancelación del paciente (DX-279).
+          lateChange: computeCancellationNotice({
+            start: a.start,
+            cancelledAt: now,
+            byKind: 'PATIENT_LINK',
+            noticeHours: noticeHours.get(a.locationId) ?? null,
+          }).lateCancellation,
         };
       }),
     };

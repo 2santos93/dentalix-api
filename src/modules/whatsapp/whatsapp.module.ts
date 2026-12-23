@@ -5,6 +5,8 @@ import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.in
 import { TokenService } from '../../shared/crypto/token.service';
 import { JobsModule } from '../jobs/jobs.module';
 import { AppointmentConfirmationsModule } from '../appointment-confirmations/appointment-confirmations.module';
+import { AppointmentsModule } from '../appointments/appointments.module';
+import { OnlineBookingModule } from '../online-booking/online-booking.module';
 import { RemindersModule } from '../reminders/reminders.module';
 import { MESSAGING_PROVIDER } from './domain/messaging-provider.port';
 import { WHATSAPP_REPOSITORY } from './domain/ports/whatsapp-repository.port';
@@ -19,6 +21,7 @@ import { MetaCloudApiProvider } from './infrastructure/meta-cloud-api.provider';
 import { FakeMessagingProvider } from './infrastructure/fake-messaging.provider';
 import { WHATSAPP_ASSISTANT_REPOSITORY } from './domain/ports/whatsapp-assistant-repository.port';
 import { PrismaWhatsappAssistantRepository } from './infrastructure/prisma-whatsapp-assistant.repository';
+import { AssistantReschedule } from './application/assistant-reschedule';
 import { AnswerWhatsappAssistantUseCase } from './application/answer-whatsapp-assistant.use-case';
 import { WhatsappAssistantSettingsUseCases } from './application/whatsapp-assistant-settings.use-cases';
 import { WhatsappAssistantSettingsController } from './presentation/whatsapp-assistant-settings.controller';
@@ -56,6 +59,9 @@ import { GetWhatsappReplyContactUseCase } from './application/get-whatsapp-reply
     AppointmentConfirmationsModule,
     // DX-128: la baja por mensaje («BAJA»).
     RemindersModule,
+    // DX-575: horas libres y cambio de la cita desde el asistente.
+    AppointmentsModule,
+    OnlineBookingModule,
   ],
   controllers: [
     WhatsappSettingsController,
@@ -88,6 +94,7 @@ import { GetWhatsappReplyContactUseCase } from './application/get-whatsapp-reply
       useClass: PrismaWhatsappAssistantRepository,
     },
     WhatsappClock,
+    AssistantReschedule,
     AnswerWhatsappAssistantUseCase,
     WhatsappAssistantSettingsUseCases,
     PlanWhatsappReminders,

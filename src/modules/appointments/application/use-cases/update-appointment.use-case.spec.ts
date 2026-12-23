@@ -1658,6 +1658,46 @@ describe('UpdateAppointmentUseCase', () => {
       expect(drafts[0].metadata.move?.via).toBe('OPENING');
     });
 
+    it('DX-575: el paciente mueve su cita: mismo profesional y duración, auditado sin usuario', async () => {
+      const { repo, drafts, uc } = setup();
+      const a = repo.seed({ start: far('10:00'), end: far('10:30') });
+      const res = await uc.moveByPatient(
+        a.id,
+        { start: at('15:00') },
+        { origin: 'ASSISTANT', request: null },
+      );
+      expect(res).toMatchObject({
+        start: at('15:00'),
+        end: at('15:30'),
+        providerId: a.providerId,
+      });
+      expect(drafts).toHaveLength(1);
+      expect(drafts[0]).toMatchObject({
+        actor: { kind: 'patient' },
+        metadata: { origin: 'ASSISTANT', reason: 'APPOINTMENT_MOVED' },
+      });
+      expect(drafts[0].metadata.move?.via).toBeUndefined();
+    });
+
+    it('DX-575: el paciente no mueve una cita cancelada, en curso ni inexistente', async () => {
+      const { repo, drafts, uc } = setup();
+      const by = { origin: 'ASSISTANT' as const, request: null };
+      for (const status of [
+        AppointmentStatus.CANCELLED,
+        AppointmentStatus.ARRIVED,
+        AppointmentStatus.COMPLETED,
+      ]) {
+        const a = repo.seed({ start: far('10:00'), end: far('10:30'), status });
+        await expect(
+          uc.moveByPatient(a.id, { start: at('15:00') }, by),
+        ).rejects.toBeInstanceOf(ConflictException);
+      }
+      await expect(
+        uc.moveByPatient('no-existe', { start: at('15:00') }, by),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(drafts).toEqual([]);
+    });
+
     it('DX-436-bis: un reagendado normal no lleva `via` (no cuenta «por la lista»)', async () => {
       const { repo, drafts, uc } = setup();
       const a = repo.seed({ start: far('10:00'), end: far('10:30') });

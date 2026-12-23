@@ -4,6 +4,7 @@ import {
   type RegionalFormat,
 } from '../../../shared/format/regional-format';
 import { minuteText } from '../../../shared/format/minute-text';
+import { civilDateIn, civilWeekday } from '../../../shared/time/civil-day';
 
 /**
  * DX-575: todos los textos del asistente de WhatsApp, en un solo sitio. Nunca
@@ -27,6 +28,7 @@ export const OPTION_TITLES = {
 export const HANDOFF_TITLES = {
   REQUESTED: 'Contestar por WhatsApp: pide hablar con recepción',
   NOT_UNDERSTOOD: 'Contestar por WhatsApp: el asistente no entendió su mensaje',
+  LATE_CHANGE: 'Contestar por WhatsApp: quiere cambiar su cita con poco aviso',
   AMBIGUOUS: 'Contestar por WhatsApp: el asistente no pudo saber quién escribe',
 } as const;
 export type HandoffReason = keyof typeof HANDOFF_TITLES;
@@ -39,12 +41,44 @@ export const TEXTS = {
     'No encuentro ninguna cita próxima con este número. Si crees que es un error, habla con recepción.',
   pickPatient: '¿Para quién es la cita?',
   pickAppointment: '¿Qué cita quieres confirmar?',
+  pickAppointmentToMove: '¿Qué cita quieres cambiar?',
+  pickSlot: 'Estas son las próximas horas libres. ¿Cuál te viene bien?',
+  slotGone: 'Esa hora ya no está libre. Estas son las que quedan:',
+  noSlots:
+    'Ahora mismo no encuentro horas libres para cambiar tu cita. Recepción puede ayudarte.',
+  notMoved:
+    'No he podido cambiar tu cita porque acaba de cambiar. Recepción puede ayudarte.',
+  lateChange:
+    'Falta poco para tu cita y desde aquí ya no se puede cambiar. Tu cita sigue como estaba.',
   pickLocation: '¿Con qué sede quieres hablar?',
   notConfirmed:
     'No he podido confirmar tu cita porque acaba de cambiar. Recepción puede ayudarte.',
   handoff:
     'Aviso a recepción: una persona te escribirá por WhatsApp en cuanto pueda. Si quieres, escribe aquí lo que necesitas y se lo hago llegar.',
 } as const;
+
+/** La hora de una cita como se le dice al paciente, en la zona de su sede. */
+export interface TimeLabels {
+  /** «martes 20 de octubre». */
+  dateLabel: string;
+  /** «mar 20 oct», para el título de una fila (24 caracteres). */
+  shortDateLabel: string;
+  timeLabel: string;
+}
+
+export function timeLabels(
+  start: Date,
+  sede: { timeZone: string; locale: string; hourCycle: HourCycle },
+): TimeLabels {
+  const fmt = regionalFormat(sede);
+  const day = civilDateIn(start, sede.timeZone);
+  const weekday = fmt.weekdayName(civilWeekday(day)).slice(0, 3);
+  return {
+    dateLabel: fmt.civilLongDate(day, { year: false }),
+    shortDateLabel: `${weekday} ${fmt.dayMonth(start, sede.timeZone)}`,
+    timeLabel: fmt.time(start, sede.timeZone),
+  };
+}
 
 const when = (a: { dateLabel: string; timeLabel: string; place: string }) =>
   `${a.dateLabel}, ${a.timeLabel}, en ${a.place}`;
@@ -53,6 +87,9 @@ export const confirmedText = (a: Parameters<typeof when>[0]): string =>
   `Listo, tu cita queda confirmada: ${when(a)}. ¡Te esperamos!`;
 export const alreadyConfirmedText = (a: Parameters<typeof when>[0]): string =>
   `Tu cita ya está confirmada: ${when(a)}. ¡Te esperamos!`;
+
+export const movedText = (a: Parameters<typeof when>[0]): string =>
+  `Listo, tu cita queda cambiada: ${when(a)}. ¡Te esperamos!`;
 
 /** Horario de atención de recepción: días 0 (domingo) a 6, minutos de pared. */
 export interface AttentionHours {

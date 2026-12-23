@@ -44,6 +44,7 @@ import {
   WHATSAPP_CIPHER,
   WhatsappCipher,
 } from '../infrastructure/whatsapp-cipher';
+import { AssistantReschedule } from './assistant-reschedule';
 import { SENDING_LEASE_MS } from './send-whatsapp-reminder';
 import { WhatsappClock } from './whatsapp-clock';
 
@@ -52,9 +53,9 @@ const CONTACT_PHONE = /^\+[1-9][0-9]{5,19}$/;
 
 /**
  * DX-575: contesta a quien escribe a la clínica por WhatsApp con un menú fijo
- * (sin IA): confirmar su cita o pasar a recepción. La decisión es pura
- * (`decideAssistant`) y se toma con la conversación bloqueada; confirmar y
- * enviar van después, fuera de esa transacción.
+ * (sin IA): confirmar o cambiar su cita, o pasar a recepción. La decisión es pura
+ * (`decideAssistant`) y se toma con la conversación bloqueada; confirmar,
+ * cambiar y enviar van después, fuera de esa transacción.
  *
  * El teléfono NO prueba quién escribe: nunca se contesta con apellidos,
  * importes ni datos clínicos. Solo se escribe en respuesta a un mensaje
@@ -75,6 +76,7 @@ export class AnswerWhatsappAssistantUseCase {
     private readonly confirmations: AppointmentConfirmationRepository,
     private readonly createLink: CreateConfirmationLinkUseCase,
     private readonly respond: RespondConfirmationByChannelUseCase,
+    private readonly reschedule: AssistantReschedule,
     private readonly clock: WhatsappClock,
   ) {}
 
@@ -137,6 +139,16 @@ export class AnswerWhatsappAssistantUseCase {
     if (effect.kind === 'CONFIRM') {
       const confirmed = await this.confirm(effect.appointmentId, now, request);
       if (!confirmed) reply = effect.fallback;
+    } else if (effect.kind === 'OFFER_SLOTS') {
+      reply = await this.reschedule.offer(effect, now);
+    } else if (effect.kind === 'MOVE') {
+      const { moved, ...answer } = await this.reschedule.move(
+        effect,
+        now,
+        request,
+      );
+      if (moved) await this.repo.markAppointment(effect.appointmentId, now);
+      reply = answer;
     }
     this.logger.log({
       event: 'whatsapp.assistant',

@@ -22,13 +22,13 @@ describe('ajustes del asistente de WhatsApp (DX-575)', () => {
       normalizeAssistantSettings(
         input({
           welcomeText: ' \u200b ',
-          options: ['CONFIRM', 'CONFIRM'],
+          options: ['CONFIRM', 'RESCHEDULE', 'CONFIRM'],
           attentionDays: [5, 1, 5],
         }),
       ),
     ).toMatchObject({
       welcomeText: null,
-      options: ['CONFIRM'],
+      options: ['CONFIRM', 'RESCHEDULE'],
       attentionDays: [1, 5],
     });
     expect(
