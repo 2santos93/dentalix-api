@@ -55,8 +55,11 @@ export interface RespondConfirmationInput {
    * SIEMPRE su evento de auditoría en la misma transacción.
    */
   request?: AuditRequestMeta | null;
-  /** DX-126: LINK (por defecto) o WHATSAPP (botones del recordatorio). */
-  origin?: 'LINK' | 'WHATSAPP';
+  /**
+   * DX-126: LINK (por defecto) o WHATSAPP (botones del recordatorio);
+   * DX-575: ASSISTANT (el menú del asistente).
+   */
+  origin?: 'LINK' | 'WHATSAPP' | 'ASSISTANT';
 }
 
 /**

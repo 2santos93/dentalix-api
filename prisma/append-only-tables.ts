@@ -177,6 +177,10 @@ export const NO_APP_DELETE = [
   'location_recall_settings',
   // DX-391: ajustes de los avisos de recall por sede (se apagan, no se borran).
   'location_recall_notice_settings',
+  // DX-575: ajustes del asistente de WhatsApp por sede (se apagan) y la
+  // conversación por teléfono (lleva la pausa y el límite: no se borra).
+  'location_whatsapp_assistant_settings',
+  'whatsapp_assistant_sessions',
   // DX-137: el enlace «No fui yo» solo se marca usado (dx_session_alert_guard).
   'session_alerts',
   // DX-556: el prospecto se marca perdido y se anonimiza, nunca se borra

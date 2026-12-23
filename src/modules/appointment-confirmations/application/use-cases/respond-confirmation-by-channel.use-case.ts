@@ -40,6 +40,8 @@ export class RespondConfirmationByChannelUseCase {
     response: AppointmentConfirmationResponse;
     now: Date;
     request: AuditRequestMeta | null;
+    /** DX-575: ASSISTANT desde el menú del asistente. */
+    origin?: 'WHATSAPP' | 'ASSISTANT';
   }): Promise<ChannelResponseOutcome> {
     const found = await this.repo.findById(input.confirmationId);
     if (!found) return 'NOT_FOUND';
@@ -57,7 +59,7 @@ export class RespondConfirmationByChannelUseCase {
       // Un botón no acepta la política: cancelar tarde queda para recepción.
       acknowledgePolicy: false,
       request: input.request,
-      origin: 'WHATSAPP',
+      origin: input.origin ?? 'WHATSAPP',
     });
     switch (outcome) {
       case 'OK':

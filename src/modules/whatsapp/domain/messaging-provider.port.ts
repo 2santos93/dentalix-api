@@ -43,6 +43,34 @@ export interface TemplateMessage {
   callbackData?: string;
 }
 
+/** DX-575: una opción que el paciente puede pulsar. */
+export interface InteractiveChoice {
+  /** Vuelve tal cual en el webhook (hasta 200 caracteres). */
+  id: string;
+  /** Hasta 24 caracteres (20 si va como botón). */
+  title: string;
+  /** Solo en las listas; hasta 72 caracteres. */
+  description?: string;
+}
+
+/**
+ * DX-575: mensaje libre del asistente (solo dentro de las 24 h desde que el
+ * paciente escribe). Sin opciones es un texto; con hasta tres y títulos
+ * cortos, botones; si no, una lista (hasta 10 filas).
+ */
+export interface InteractiveMessage {
+  /** E.164 con `+`. */
+  to: string;
+  body: string;
+  /** Pie fijo que dice que contesta un asistente automático. */
+  footer: string;
+  choices: InteractiveChoice[];
+  /** El botón que abre la lista. */
+  listButton: string;
+  /** Como en TemplateMessage. */
+  callbackData?: string;
+}
+
 export interface SendResult {
   /** wamid del proveedor. */
   providerMessageId: string;
@@ -82,5 +110,10 @@ export interface MessagingProvider {
   sendTemplate(
     credentials: MessagingCredentials,
     message: TemplateMessage,
+  ): Promise<SendResult>;
+  /** DX-575: respuesta del asistente. Los mismos errores que la plantilla. */
+  sendInteractive(
+    credentials: MessagingCredentials,
+    message: InteractiveMessage,
   ): Promise<SendResult>;
 }

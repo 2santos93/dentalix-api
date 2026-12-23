@@ -1122,19 +1122,24 @@ export class PrismaWhatsappRepository implements WhatsappRepository {
       appointmentId: true,
       confirmationId: true,
       recipientKind: true,
-      appointment: { select: { patientId: true } },
+      appointment: { select: { patientId: true, locationId: true } },
     } as const;
-    const row = await this.prisma.runWithTenant(async (tx) => {
+    // DX-575: las respuestas del asistente no son de ninguna cita.
+    const reminder = {
+      channel: 'WHATSAPP',
+      appointmentId: { not: null },
+    } as const;
+    const found = await this.prisma.runWithTenant(async (tx) => {
       if (contextId) {
         const byContext = await tx.outboundMessage.findFirst({
-          where: { channel: 'WHATSAPP', providerMessageId: contextId },
+          where: { ...reminder, providerMessageId: contextId },
           select,
         });
-        if (byContext) return byContext;
+        if (byContext) return { row: byContext, byContext: true };
       }
-      return tx.outboundMessage.findFirst({
+      const row = await tx.outboundMessage.findFirst({
         where: {
-          channel: 'WHATSAPP',
+          ...reminder,
           recipientHash,
           providerMessageId: { not: null },
           createdAt: {
@@ -1144,7 +1149,9 @@ export class PrismaWhatsappRepository implements WhatsappRepository {
         orderBy: { createdAt: 'desc' },
         select,
       });
+      return { row, byContext: false };
     });
+    const { row } = found;
     if (!row?.appointmentId) return null;
     return {
       outboundMessageId: row.id,
@@ -1152,6 +1159,8 @@ export class PrismaWhatsappRepository implements WhatsappRepository {
       confirmationId: row.confirmationId,
       patientId: row.appointment?.patientId ?? null,
       recipientKind: row.recipientKind,
+      locationId: row.appointment?.locationId ?? null,
+      byContext: found.byContext,
     };
   }
 
