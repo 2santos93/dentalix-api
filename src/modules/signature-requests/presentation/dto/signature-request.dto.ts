@@ -247,6 +247,13 @@ class SignatureTemplateOptionDto {
       'Última vez que el paciente lo firmó y quedó completo (con la firma del profesional)',
   })
   lastCompletedAt!: Date | null;
+  @ApiProperty({
+    type: [String],
+    example: ['Endodoncia'],
+    description:
+      'DX-421-bis: nombres de los procedimientos que la plantilla espera en el plan. Vacío = no espera ninguno',
+  })
+  expectedProcedures!: string[];
 }
 
 class SignatureProfessionalOptionDto {
@@ -292,6 +299,13 @@ class SignaturePlanOptionDto {
       'DX-421: ISO 4217 del plan (la de la sede donde se creó): la moneda de `total`',
   })
   currency!: string;
+  @ApiProperty({
+    type: [String],
+    format: 'uuid',
+    description:
+      'DX-421-bis: plantillas activas que esperan procedimientos y este plan no trae ninguno de ellos: se avisa, sin bloquear',
+  })
+  mismatchedTemplateIds!: string[];
 }
 
 class SignatureRecipientOptionDto {

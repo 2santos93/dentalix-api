@@ -28,6 +28,7 @@ import {
   guardianOf,
 } from '../../../consents/application/use-cases/patient-consents.use-cases';
 import { CONSENT_PROFESSIONAL_NOT_ELIGIBLE_CODE } from '../../../consents/domain/consent-professional';
+import { matchesExpectedProcedures } from '../../../consents/domain/expected-procedures';
 import { usesVariable } from '../../../consents/domain/render-consent';
 import {
   composeQuoteContent,
@@ -245,6 +246,8 @@ export interface SignatureRequestOptions {
     usesTreatment: boolean;
     /** La última vez que el paciente lo firmó y quedó completo (o null). */
     lastCompletedAt: Date | null;
+    /** DX-421-bis: lo que espera en el plan, por nombre (vacío = nada). */
+    expectedProcedures: string[];
   }[];
   /**
    * Quienes firman un consentimiento como profesional (DX-421:
@@ -254,7 +257,10 @@ export interface SignatureRequestOptions {
   /** El propio usuario si es uno de ellos; si no, null (debe elegir). */
   defaultProfessionalId: string | null;
   /** Planes del paciente para {{tratamiento}}, también para recepción. */
-  plans: SignaturePlanOption[];
+  plans: (Omit<SignaturePlanOption, 'catalogItemIds'> & {
+    /** DX-421-bis: plantillas que esperan procedimientos que el plan no trae. */
+    mismatchedTemplateIds: string[];
+  })[];
   recipient: {
     allowed: boolean;
     /** Por qué no se puede enviar (sin email, menor sin responsable, baja). */
@@ -319,13 +325,19 @@ export class GetSignatureRequestOptionsUseCase {
         version: t.version,
         usesTreatment: usesVariable(t.body, 'tratamiento'),
         lastCompletedAt: lastCompleted.get(t.id) ?? null,
+        expectedProcedures: t.procedures.map((p) => p.name),
       })),
       professionals,
       // Solo si quien envía puede firmar como profesional (la misma lista).
       defaultProfessionalId: professionals.some((p) => p.id === actor.userId)
         ? actor.userId
         : null,
-      plans,
+      plans: plans.map(({ catalogItemIds, ...plan }) => ({
+        ...plan,
+        mismatchedTemplateIds: templates
+          .filter((t) => !matchesExpectedProcedures(t, catalogItemIds))
+          .map((t) => t.id),
+      })),
       recipient: recipient.ok
         ? {
             allowed: true,

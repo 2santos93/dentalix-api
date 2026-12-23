@@ -33,6 +33,7 @@ function fakeTx() {
     postOpInstructionTemplateLink: model('postOpInstructionTemplateLink'),
     priceListItem: model('priceListItem'),
     recallTypeTrigger: model('recallTypeTrigger'),
+    consentTemplateProcedure: model('consentTemplateProcedure'),
     treatmentPlanTemplateLine: model('treatmentPlanTemplateLine'),
     $executeRaw: jest.fn(() => {
       calls.push('$executeRaw');
@@ -130,6 +131,14 @@ describe('guardHardDeletes', () => {
 
     await guarded.recallTypeTrigger.deleteMany();
     expect(calls).toEqual(['recallTypeTrigger.deleteMany']);
+  });
+
+  it('deja borrar los procedimientos esperados de un consentimiento (allowlist, DX-421-bis)', async () => {
+    const { tx, calls } = fakeTx();
+    const guarded = guard(tx);
+
+    await guarded.consentTemplateProcedure.deleteMany();
+    expect(calls).toEqual(['consentTemplateProcedure.deleteMany']);
   });
 
   it('deja borrar el precio de un procedimiento en una lista (allowlist, DX-105)', async () => {

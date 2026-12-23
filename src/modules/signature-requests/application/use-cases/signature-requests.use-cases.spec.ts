@@ -765,6 +765,7 @@ describe('opciones del modal «Enviar a firmar» (QA DX-243)', () => {
         procedures: ['Implante dental', 'Corona', 'Endodoncia'],
         procedureCount: 4,
         total: 1250,
+        catalogItemIds: ['implante', 'corona', 'endodoncia', 'limpieza'],
       },
     ];
     const options = await ctx.options.execute('p1', RECEPTION);
@@ -779,9 +780,46 @@ describe('opciones del modal «Enviar a firmar» (QA DX-243)', () => {
         procedures: ['Implante dental', 'Corona', 'Endodoncia'],
         procedureCount: 4,
         total: 1250,
+        mismatchedTemplateIds: [],
       },
     ]);
     expect(options.templates[0]).toMatchObject({ usesTreatment: false });
+  });
+
+  it('DX-421-bis: cada plan dice qué plantillas esperan procedimientos que no trae; basta con uno', async () => {
+    const ctx = setup();
+    const procedure = (id: string) => ({
+      catalogItemId: id,
+      code: id,
+      name: id,
+    });
+    ctx.template.procedures = [procedure('endo-1'), procedure('endo-2')];
+    const plan = (id: string, catalogItemIds: string[]) => ({
+      id,
+      status: 'PRESENTED' as const,
+      optionLabel: null,
+      createdAt: new Date('2026-10-20T15:00:00.000Z'),
+      currency: 'USD',
+      procedures: [],
+      procedureCount: catalogItemIds.length,
+      total: 0,
+      catalogItemIds,
+    });
+    ctx.repo.plans = [
+      plan('con-endodoncia', ['corona', 'endo-2']),
+      plan('sin-endodoncia', ['implante', 'corona']),
+      plan('vacio', []),
+    ];
+    const options = await ctx.options.execute('p1', RECEPTION);
+    expect(options.plans.map((p) => [p.id, p.mismatchedTemplateIds])).toEqual([
+      ['con-endodoncia', []],
+      ['sin-endodoncia', [ctx.template.id]],
+      ['vacio', [ctx.template.id]],
+    ]);
+    expect(options.templates[0].expectedProcedures).toEqual([
+      'endo-1',
+      'endo-2',
+    ]);
   });
 
   it('dice cuándo el paciente ya completó cada plantilla (la última vez)', async () => {

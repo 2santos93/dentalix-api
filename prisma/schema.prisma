@@ -207,6 +207,7 @@ model Tenant {
   privacyPolicyVersions                   PrivacyPolicyVersion[]
   dataProcessingConsents                  DataProcessingConsent[]
   consentTemplates                        ConsentTemplate[]
+  consentTemplateProcedures               ConsentTemplateProcedure[]
   prescriptionTemplates                   PrescriptionTemplate[]
   emailOutbox                             EmailOutbox[]
   clinicalEntryAddenda                    ClinicalEntryAddendum[]
@@ -1764,6 +1765,8 @@ model DentalCatalogItem {
   priceListItems       PriceListItem[]
   // DX-015-bis: tipos de recall a los que este procedimiento mueve el reloj.
   recallTriggers       RecallTypeTrigger[]
+  // DX-421-bis: plantillas de consentimiento que esperan este procedimiento.
+  consentTemplates     ConsentTemplateProcedure[]
   // DX-559: líneas de plantillas de plan que usan este procedimiento.
   planTemplateLines    TreatmentPlanTemplateLine[]
   // DX-205: cada cambio de su precio por defecto (suelto o por lote).
@@ -4672,16 +4675,35 @@ model ConsentTemplate {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  tenant            Tenant             @relation(fields: [tenantId], references: [id])
+  tenant            Tenant                     @relation(fields: [tenantId], references: [id])
   consents          PatientConsent[]
   // DX-243: enviados a firmar a distancia con esta plantilla.
   signatureRequests SignatureRequest[]
+  // DX-421-bis: procedimientos que espera en el plan.
+  procedures        ConsentTemplateProcedure[]
 
   // Destino de la FK compuesta de PatientConsent (SEC-004).
   @@unique([tenantId, id], map: "consent_templates_tenant_id_key")
   @@unique([tenantId, title], map: "consent_templates_tenant_title_key")
   @@index([tenantId, active])
   @@map("consent_templates")
+}
+
+/// DX-421-bis: un procedimiento del catálogo que la plantilla espera encontrar
+/// en el plan. Sin filas, no espera nada (y no se avisa).
+model ConsentTemplateProcedure {
+  tenantId      String   @db.Uuid
+  templateId    String   @db.Uuid
+  catalogItemId String   @db.Uuid
+  createdAt     DateTime @default(now())
+
+  tenant      Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  template    ConsentTemplate   @relation(fields: [tenantId, templateId], references: [tenantId, id], onDelete: Cascade, map: "consent_template_procedures_template_fkey")
+  catalogItem DentalCatalogItem @relation(fields: [tenantId, catalogItemId], references: [tenantId, id], onDelete: Cascade, map: "consent_template_procedures_catalog_item_fkey")
+
+  @@id([tenantId, templateId, catalogItemId])
+  @@index([tenantId, catalogItemId], map: "consent_template_procedures_catalog_item_idx")
+  @@map("consent_template_procedures")
 }
 
 enum ConsentSignerType {

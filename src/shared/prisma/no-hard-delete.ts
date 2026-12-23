@@ -60,6 +60,11 @@ const HARD_DELETE_ALLOWLIST: ReadonlySet<string> = new Set<string>([
   // Ajustes › Recall sustituye el conjunto en la misma transacción y el
   // cambio queda en audit_events (RECALL_TYPE_TRIGGERS_UPDATED).
   'recallTypeTrigger',
+  // DX-421-bis: los procedimientos que espera una plantilla de consentimiento
+  // son configuración, sin datos de pacientes y sin nada que los referencie.
+  // Guardar la plantilla sustituye el conjunto en la misma transacción y el
+  // cambio queda en audit_events (CONSENT_TEMPLATE_UPDATED).
+  'consentTemplateProcedure',
   // DX-018: los % por categoría de una regla de honorarios son configuración,
   // sin datos de pacientes y sin nada que los referencie (la liquidación
   // cerrada guarda su propia foto de la regla). Guardar la regla los sustituye
