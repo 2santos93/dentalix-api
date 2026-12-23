@@ -3,7 +3,6 @@ import { Module } from '@nestjs/common';
 import { ProviderScheduleModule } from '../provider-schedule/provider-schedule.module';
 import { ConfigService } from '@nestjs/config';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { AppointmentsModule } from '../appointments/appointments.module';
 import { AppointmentTypesModule } from '../appointment-types/appointment-types.module';
@@ -103,7 +102,6 @@ import { PrismaWaitlistRepository } from './infrastructure/repositories/prisma-w
     CreateWaitlistEntryUseCase,
     DismissWaitlistEntryUseCase,
     ScheduleFromWaitlistUseCase,
-    TokenService,
     TenantContextInterceptor,
     { provide: WAITLIST_REPOSITORY, useClass: PrismaWaitlistRepository },
     // DX-210: «Ocupar este hueco» (candidatos y ofertas).

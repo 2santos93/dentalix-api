@@ -1,3 +1,4 @@
+import { prismaWaitlistTransitions } from '../src/modules/waitlist/infrastructure/waitlist-transitions';
 import { ConflictException } from '@nestjs/common';
 import { ClinicRole, Prisma, PrismaClient } from '@prisma/client';
 import { TenantContextService } from '../src/shared/tenancy/tenant-context.service';
@@ -25,7 +26,11 @@ const owner = new PrismaClient<Prisma.PrismaClientOptions>({
 });
 const context = new TenantContextService();
 const prisma = new PrismaService(context);
-const repo = new PrismaAppointmentRepository(prisma, context);
+const repo = new PrismaAppointmentRepository(
+  prisma,
+  context,
+  prismaWaitlistTransitions,
+);
 const MIN = 60000;
 /**
  * DX-449: la zona de la sede salvo cerca de su medianoche, cuando las sedes pasan a una

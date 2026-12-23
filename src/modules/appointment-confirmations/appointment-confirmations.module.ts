@@ -1,6 +1,7 @@
 import { MedicalHistorySubmissionsModule } from '../medical-history-submissions/medical-history-submissions.module';
 import { Module } from '@nestjs/common';
 import { MessageTemplatesModule } from '../message-templates/message-templates.module';
+import { WaitlistTransitionsModule } from '../waitlist/waitlist-transitions.module';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { ConfirmationLinksController } from './presentation/confirmation-links.controller';
 import { PublicAppointmentConfirmationsController } from './presentation/public-appointment-confirmations.controller';
@@ -12,7 +13,6 @@ import { SetWantsEarlierFromLinkUseCase } from './application/use-cases/set-want
 import { GetConfirmationCalendarUseCase } from './application/use-cases/get-confirmation-calendar.use-case';
 import { APPOINTMENT_CONFIRMATION_REPOSITORY } from './domain/ports/appointment-confirmation-repository.port';
 import { PrismaAppointmentConfirmationRepository } from './infrastructure/repositories/prisma-appointment-confirmation.repository';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { PublicTenantContextInterceptor } from '../../shared/tenancy/public-tenant-context.interceptor';
 
@@ -26,6 +26,7 @@ import { PublicTenantContextInterceptor } from '../../shared/tenancy/public-tena
   // DX-290: el enlace de anamnesis que acompaña al de confirmación.
   imports: [
     JwtAuthModule,
+    WaitlistTransitionsModule,
     MedicalHistorySubmissionsModule,
     // DX-565: el texto de la clínica para el wa.me de la confirmación.
     MessageTemplatesModule,
@@ -41,7 +42,6 @@ import { PublicTenantContextInterceptor } from '../../shared/tenancy/public-tena
     RespondConfirmationByChannelUseCase,
     SetWantsEarlierFromLinkUseCase,
     GetConfirmationCalendarUseCase,
-    TokenService,
     TenantContextInterceptor,
     PublicTenantContextInterceptor,
     {

@@ -1,6 +1,6 @@
 import { UnprocessableEntityException } from '@nestjs/common';
 import type { ClinicRole } from '@prisma/client';
-import { EXCHANGE_RATE_SETTINGS_ROLES } from '../../../auth/presentation/guards/clinic-role-sets';
+import { EXCHANGE_RATE_SETTINGS_ROLES } from '../../../../shared/auth/clinic-role-sets';
 import {
   agreementBaseRateCurrency,
   freezeAgreementBase,

@@ -7,7 +7,6 @@ import {
 } from './application/use-cases/manage-location-schedule.use-cases';
 import { LOCATION_SCHEDULE_REPOSITORY } from './domain/ports/location-schedule-repository.port';
 import { PrismaLocationScheduleRepository } from './infrastructure/repositories/prisma-location-schedule.repository';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 
 @Module({
@@ -16,7 +15,6 @@ import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.in
   providers: [
     GetLocationScheduleUseCase,
     ReplaceLocationScheduleUseCase,
-    TokenService,
     TenantContextInterceptor,
     {
       provide: LOCATION_SCHEDULE_REPOSITORY,

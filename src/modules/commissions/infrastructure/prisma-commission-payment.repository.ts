@@ -15,7 +15,7 @@ import {
   auditDraftFromContext,
   type AuditRequestContext,
 } from '../../audit/domain/audit-request-context';
-import { writeAuditEvent } from '../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../audit';
 import { guardFinancialLock } from '../../financial-lock/infrastructure/financial-lock-tx';
 import type { CommissionReceiptContent } from '../domain/commission-receipt';
 import type {

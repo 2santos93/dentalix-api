@@ -5,7 +5,7 @@ import { lockRow } from '../../../../shared/prisma/lock-row';
 import { TenantContextService } from '../../../../shared/tenancy/tenant-context.service';
 import type { AuditRequestContext } from '../../../audit/domain/audit-request-context';
 import { configAuditEvent } from '../../../audit/domain/config-audit';
-import { writeAuditEvent } from '../../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../../audit';
 import type { TreatmentPlanTemplate } from '../../domain/entities/treatment-plan-template.entity';
 import type {
   CreatePlanTemplateRepoInput,

@@ -23,7 +23,7 @@ import { resolveReferenceLocation } from '../../../shared/locations/reference-lo
 import { resolveLocationTimeZones } from '../../../shared/locations/location-time-zone';
 import type { AuditRequestContext } from '../../audit/domain/audit-request-context';
 import { configAuditEvent } from '../../audit/domain/config-audit';
-import { writeAuditEvent } from '../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../audit';
 import { lockDailyRefundDay } from './daily-refund-cap-lock';
 import { lockOpenSessionOf } from '../../cash-sessions/infrastructure/payment-cash-session';
 import { enqueuePlanRebalance } from '../../payments/infrastructure/allocations/prisma-plan-allocation.repository';

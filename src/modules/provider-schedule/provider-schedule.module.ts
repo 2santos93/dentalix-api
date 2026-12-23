@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { LocationsModule } from '../locations/locations.module';
 import { StaffModule } from '../staff/staff.module';
@@ -42,7 +41,6 @@ import { PrismaProviderScheduleRepository } from './infrastructure/prisma-provid
     GetProviderScheduleSettingsUseCase,
     UpdateProviderScheduleSettingsUseCase,
     ProviderAvailabilityService,
-    TokenService,
     TenantContextInterceptor,
     {
       provide: PROVIDER_SCHEDULE_REPOSITORY,

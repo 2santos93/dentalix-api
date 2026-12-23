@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { ExpensesModule } from '../expenses/expenses.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { CommissionPaymentUseCases } from './application/commission-payment.use-cases';
 import { CommissionReceiptPublicUseCases } from './application/commission-receipt-public.use-cases';
@@ -47,7 +46,6 @@ import { CommissionsController } from './presentation/commissions.controller';
       provide: COMMISSION_PDF_RENDERER,
       useFactory: () => new PdfkitCommissionPdfRenderer(),
     },
-    TokenService,
     TenantContextInterceptor,
     { provide: COMMISSION_CLOCK, useValue: () => new Date() },
     { provide: COMMISSION_REPOSITORY, useClass: PrismaCommissionRepository },

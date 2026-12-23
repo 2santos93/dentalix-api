@@ -46,13 +46,12 @@ import { CreateClinicalEntryAddendumDto } from './dto/create-clinical-entry-adde
 import { CreateClinicalEntryAddendumUseCase } from '../application/use-cases/create-clinical-entry-addendum.use-case';
 import { ListClinicalEntryAddendaUseCase } from '../application/use-cases/list-clinical-entry-addenda.use-case';
 import { ClinicalEntryAddendum } from '../domain/entities/clinical-entry-addendum.entity';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
-import { Roles } from '../../auth/presentation/guards/roles.decorator';
-import { CLINICAL_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
+import { Roles } from '../../../shared/auth/roles.decorator';
+import { CLINICAL_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import { Audit } from '../../audit/presentation/audit.decorator';
-import { auditRequestContext } from '../../audit/presentation/audit-request-context';
+import { Audit, auditRequestContext } from '../../audit';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import {
   CLINICAL_IDEMPOTENCY_HEADER,
@@ -60,6 +59,8 @@ import {
   type IdempotencySignals,
 } from '../../../shared/validation/idempotent-create';
 import type { AuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { JwtPayload } from '../../../shared/crypto/token.service';
 
 /** Respuesta a cualquier intento de editar o borrar una evolución (DX-038). */
 export const CLINICAL_ENTRY_IMMUTABLE_MESSAGE =
@@ -194,13 +195,13 @@ export class ClinicalEntriesController {
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Param('entryId', ParseUUIDPipe) entryId: string,
     @Body() dto: CreateClinicalEntryAddendumDto,
-    @Req() req: AuthenticatedHttpRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<ClinicalEntryAddendum> {
     return this.createAddendum.execute(
       patientId,
       entryId,
       { reason: dto.reason, text: dto.text },
-      req.user.sub,
+      user.sub,
     );
   }
 

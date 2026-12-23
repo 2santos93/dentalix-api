@@ -2,7 +2,6 @@ import { Module } from '@nestjs/common';
 import { MessageTemplatesModule } from '../message-templates/message-templates.module';
 import { ConfigService } from '@nestjs/config';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { StorageModule } from '../../shared/storage/storage.module';
 import { PublicTenantContextInterceptor } from '../../shared/tenancy/public-tenant-context.interceptor';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
@@ -76,7 +75,6 @@ import { PublicExternalOrderCopiesController } from './presentation/public-exter
     PublicExternalOrderCopyUseCase,
     TenantContextInterceptor,
     PublicTenantContextInterceptor,
-    TokenService,
     { provide: EXTERNAL_ORDER_CLOCK, useValue: () => new Date() },
     {
       provide: EXTERNAL_ORDER_REPOSITORY,

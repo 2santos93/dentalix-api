@@ -1,5 +1,5 @@
 import type { ClinicRole } from '@prisma/client';
-import { RECALL_LIST_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
+import { RECALL_LIST_ROLES } from '../../../shared/auth/clinic-role-sets';
 
 /**
  * Quién gestiona la lista de recall y registra sus contactos (ADMIN y

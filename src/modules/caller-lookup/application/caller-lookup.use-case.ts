@@ -20,7 +20,7 @@ import type { AuditRequestContext } from '../../audit/domain/audit-request-conte
 import {
   CLINICAL_ROLES,
   LEAD_ROLES,
-} from '../../auth/presentation/guards/clinic-role-sets';
+} from '../../../shared/auth/clinic-role-sets';
 import {
   LeadsUseCases,
   type CallerLeadMatch,

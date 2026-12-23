@@ -16,7 +16,6 @@ import {
 } from './domain/prescription-copy-link';
 import { PrismaPrescriptionCopyRepository } from './infrastructure/repositories/prisma-prescription-copy.repository';
 import { PublicPrescriptionCopiesController } from './presentation/public-prescription-copies.controller';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { DocumentTypeNamesModule } from '../document-type-names/document-type-names.module';
 import {
@@ -88,7 +87,6 @@ import { VerifyPublicPrescriptionUseCase } from './application/use-cases/public-
     DeletePrescriptionTemplateUseCase,
     GetPrescriptionSettingsUseCase,
     UpdatePrescriptionSettingsUseCase,
-    TokenService,
     TenantContextInterceptor,
     { provide: PRESCRIPTION_CLOCK, useValue: () => new Date() },
     {

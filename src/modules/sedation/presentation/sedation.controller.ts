@@ -10,7 +10,6 @@ import {
   Patch,
   Post,
   Put,
-  Req,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
@@ -26,16 +25,16 @@ import {
   ApiParam,
   ApiTags,
 } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
-import { Roles } from '../../auth/presentation/guards/roles.decorator';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
+import { Roles } from '../../../shared/auth/roles.decorator';
 import {
   CLINICAL_ROLES,
   SEDATION_VITALS_ROLES,
   SEDATION_WRITE_ROLES,
-} from '../../auth/presentation/guards/clinic-role-sets';
+} from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import { Audit } from '../../audit/presentation/audit.decorator';
+import { Audit } from '../../audit';
 import {
   SedationUseCases,
   type EntrySedation,
@@ -51,7 +50,8 @@ import {
   SedationSheetDto,
   SedationVitalsDto,
 } from './dto/sedation.dto';
-import type { AuthenticatedRequest } from '../../../shared/auth/authenticated-request';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { JwtPayload } from '../../../shared/crypto/token.service';
 
 /** Respuesta a cualquier intento de editar o borrar la hoja (DX-038). */
 export const SEDATION_IMMUTABLE_MESSAGE =
@@ -145,13 +145,13 @@ export class SedationController {
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Param('entryId', ParseUUIDPipe) entryId: string,
     @Body() dto: SedationAssessmentDto,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<SedationSheetView> {
     return this.sedation.assess(
       patientId,
       entryId,
       { ...dto, assessedAt: date(dto.assessedAt) },
-      req.user.sub,
+      user.sub,
     );
   }
 
@@ -173,13 +173,13 @@ export class SedationController {
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Param('entryId', ParseUUIDPipe) entryId: string,
     @Body() dto: SedationChecklistDto,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<SedationSheetView> {
     return this.sedation.check(
       patientId,
       entryId,
       dto.items,
-      req.user.sub,
+      user.sub,
       date(dto.checkedAt),
     );
   }
@@ -201,13 +201,13 @@ export class SedationController {
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Param('entryId', ParseUUIDPipe) entryId: string,
     @Body() dto: SedationAgentDto,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<SedationSheetView> {
     return this.sedation.addAgent(
       patientId,
       entryId,
       { ...dto, administeredAt: date(dto.administeredAt) },
-      req.user.sub,
+      user.sub,
     );
   }
 
@@ -230,13 +230,13 @@ export class SedationController {
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Param('entryId', ParseUUIDPipe) entryId: string,
     @Body() dto: SedationVitalsDto,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<SedationSheetView> {
     return this.sedation.addVitals(
       patientId,
       entryId,
       { ...dto, takenAt: date(dto.takenAt) },
-      req.user.sub,
+      user.sub,
     );
   }
 
@@ -259,13 +259,13 @@ export class SedationController {
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Param('entryId', ParseUUIDPipe) entryId: string,
     @Body() dto: SedationDischargeDto,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<SedationSheetView> {
     return this.sedation.discharge(
       patientId,
       entryId,
       { ...dto, dischargedAt: date(dto.dischargedAt) },
-      req.user.sub,
+      user.sub,
     );
   }
 

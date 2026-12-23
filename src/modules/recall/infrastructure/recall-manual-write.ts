@@ -2,7 +2,7 @@ import { UnprocessableEntityException } from '@nestjs/common';
 import type { Prisma, RecallKind } from '@prisma/client';
 import type { AuditRequestContext } from '../../audit/domain/audit-request-context';
 import type { AuditRecallVia } from '../../audit/domain/audit-metadata';
-import { writeAuditEvent } from '../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../audit';
 import {
   auditExclusions,
   deactivateExcluded,

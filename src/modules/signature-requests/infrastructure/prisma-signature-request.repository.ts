@@ -15,14 +15,14 @@ import {
   staffDisplayName,
   staffNameSelect,
 } from '../../../shared/staff/staff-display-name';
-import { CONSENT_PROFESSIONAL_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
+import { CONSENT_PROFESSIONAL_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { summarizePlanOption } from '../domain/plan-option-summary';
 import { lockLivePatientOrConflict } from '../../../shared/patients/lock-live-patient';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import { resolveReferenceLocation } from '../../../shared/locations/reference-location';
 import { requireLocationTimeZone } from '../../../shared/locations/location-time-zone';
-import { writeAuditEvent } from '../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../audit';
 import { acceptBudgetInTx } from '../../treatment-plans/infrastructure/repositories/budget-acceptance';
 import { readPlanQuoteSource } from '../../treatment-plans/infrastructure/repositories/prisma-plan-quote.repository';
 import {

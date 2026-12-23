@@ -55,7 +55,7 @@ import {
   DeliveredSession,
   SessionCookieService,
 } from './session-cookie.service';
-import { Audit } from '../../audit/presentation/audit.decorator';
+import { Audit } from '../../audit';
 import { LoginLockoutService } from '../application/login-lockout.service';
 import { lockedOr } from './locked-response';
 import { MfaChallengeDto } from './dto/login-mfa.dto';

@@ -75,25 +75,26 @@ import {
   TreatmentPlanItem,
   TreatmentPlanItemUpdate,
 } from '../domain/entities/treatment-plan-item.entity';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
 import {
   ROLES_DENIED_DEFAULT_MESSAGE,
   RolesGuard,
-} from '../../auth/presentation/guards/roles.guard';
-import { Roles } from '../../auth/presentation/guards/roles.decorator';
+} from '../../../shared/auth/roles.guard';
+import { Roles } from '../../../shared/auth/roles.decorator';
 import {
   CLINICAL_ROLES,
   TREATMENT_PLAN_DECISION_ROLES,
   TREATMENT_PLAN_REJECT_ROLES,
-} from '../../auth/presentation/guards/clinic-role-sets';
+} from '../../../shared/auth/clinic-role-sets';
 import { isTenantPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { DrainAllocationRebalancesInterceptor } from '../../payments/presentation/drain-allocation-rebalances.interceptor';
-import { Audit } from '../../audit/presentation/audit.decorator';
-import { auditRequestContext } from '../../audit/presentation/audit-request-context';
+import { Audit, auditRequestContext } from '../../audit';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import { QuoteExpiry } from '../application/quote-expiry';
 import type { AuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { JwtPayload } from '../../../shared/crypto/token.service';
 
 /** DX-379: el plan con `quoteExpired` (día civil de su sede). */
 type StampedPlan<T> = T & { quoteExpired: boolean };
@@ -374,12 +375,12 @@ export class TreatmentPlansController {
   async createAlternative(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CreatePlanAlternativeDto,
-    @Req() req: AuthenticatedHttpRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<StampedPlan<TreatmentPlan>> {
     return this.quoteExpiry.one(
       await this.createPlanAlternative.execute(id, {
         optionLabel: dto.optionLabel,
-        createdById: req.user.sub,
+        createdById: user.sub,
       }),
     );
   }

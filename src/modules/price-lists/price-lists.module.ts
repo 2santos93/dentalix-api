@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { DentalCatalogModule } from '../dental-catalog/dental-catalog.module';
 import { LocationsModule } from '../locations/locations.module';
@@ -38,7 +37,6 @@ import { PrismaPriceListRepository } from './infrastructure/repositories/prisma-
     DeletePriceListUseCase,
     ListPriceListItemsUseCase,
     ReplacePriceListItemsUseCase,
-    TokenService,
     TenantContextInterceptor,
     { provide: PRICE_LIST_REPOSITORY, useClass: PrismaPriceListRepository },
   ],

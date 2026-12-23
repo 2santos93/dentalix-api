@@ -7,6 +7,8 @@ import { join, relative, sep } from 'node:path';
  * importa la compartida en lugar de duplicarla.
  *
  * - `JwtModule.register` → `shared/auth/jwt-auth.module.ts` (`JwtAuthModule`).
+ * - `TokenService` → lo provee solo `JwtAuthModule` (DX-056).
+ * - Guards, roles y permisos → `shared/auth/` (DX-056).
  * - `requireTenantId()` → `TenantContextService.requireTenantId()`.
  * - `AuthenticatedRequest` → `shared/auth/authenticated-request.ts`.
  * - «hoy en la zona» y «zona válida» → `shared/time/civil-day.ts`
@@ -49,6 +51,31 @@ describe('utilidades compartidas de auth, tenancy y día civil (DX-112)', () => 
   it('JwtModule.register solo en JwtAuthModule', () => {
     expect(offenders(/JwtModule\s*\.\s*register\s*\(/)).toEqual([
       'shared/auth/jwt-auth.module.ts',
+    ]);
+  });
+
+  it('TokenService solo lo provee JwtAuthModule (DX-056)', () => {
+    expect(
+      production
+        .filter(
+          ({ path, code }) =>
+            path.endsWith('.module.ts') && /\bTokenService\b/.test(code),
+        )
+        .map(({ path }) => path),
+    ).toEqual(['shared/auth/jwt-auth.module.ts']);
+  });
+
+  it('los guards y decoradores de acceso solo se definen en shared/auth (DX-056)', () => {
+    expect(
+      offenders(
+        /\b(?:class (?:JwtAuthGuard|RolesGuard)|const (?:Roles|AllowPermissions|CurrentUser))\b/,
+      ),
+    ).toEqual([
+      'shared/auth/current-user.decorator.ts',
+      'shared/auth/jwt-auth.guard.ts',
+      'shared/auth/permissions.decorator.ts',
+      'shared/auth/roles.decorator.ts',
+      'shared/auth/roles.guard.ts',
     ]);
   });
 

@@ -4,6 +4,7 @@ import {
   isAllowedOrigin,
   isStaticAllowedOrigin,
   loadSecuritySettings,
+  trustProxyWarning,
 } from './security-settings';
 
 const envOf =
@@ -249,5 +250,22 @@ describe('isStaticAllowedOrigin', () => {
     'no es una url',
   ])('rechaza %s', (origin) => {
     expect(isStaticAllowedOrigin(origin, settings)).toBe(false);
+  });
+});
+
+describe('trustProxyWarning (DX-056)', () => {
+  const warn = (env: Record<string, string>) =>
+    trustProxyWarning((key) => env[key]);
+
+  it('avisa en producción sin TRUST_PROXY=true', () => {
+    expect(warn({ NODE_ENV: 'production' })).toContain('TRUST_PROXY');
+    expect(warn({ NODE_ENV: 'production', TRUST_PROXY: 'false' })).toContain(
+      'TRUST_PROXY',
+    );
+  });
+
+  it('calla con el proxy declarado y fuera de producción', () => {
+    expect(warn({ NODE_ENV: 'production', TRUST_PROXY: 'true' })).toBeNull();
+    expect(warn({ NODE_ENV: 'development' })).toBeNull();
   });
 });

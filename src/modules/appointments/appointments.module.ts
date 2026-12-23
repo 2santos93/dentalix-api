@@ -2,6 +2,7 @@ import { SelfCheckInModule } from '../self-check-in/self-check-in.module';
 import { Module } from '@nestjs/common';
 import { OrthodonticsModule } from '../orthodontics/orthodontics.module';
 import { ProviderScheduleModule } from '../provider-schedule/provider-schedule.module';
+import { WaitlistTransitionsModule } from '../waitlist/waitlist-transitions.module';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { AppointmentsController } from './presentation/appointments.controller';
 import { CreateAppointmentUseCase } from './application/use-cases/create-appointment.use-case';
@@ -16,7 +17,6 @@ import { PrismaReservedOverrideRepository } from './infrastructure/repositories/
 import { WALK_IN_REPOSITORY } from './domain/ports/walk-in-repository.port';
 import { PrismaWalkInRepository } from './infrastructure/repositories/prisma-walk-in.repository';
 import { CreateWalkInUseCase } from './application/use-cases/create-walk-in.use-case';
-import { TokenService } from '../../shared/crypto/token.service';
 import { PatientsModule } from '../patients/patients.module';
 import { StaffModule } from '../staff/staff.module';
 import { LocationScheduleModule } from '../location-schedule/location-schedule.module';
@@ -60,6 +60,7 @@ import { PrismaFamilyBlockRepository } from './infrastructure/repositories/prism
   // clínica; ambos exportan su repositorio para exactamente este caso.
   imports: [
     JwtAuthModule,
+    WaitlistTransitionsModule,
     PatientsModule,
     StaffModule,
     LocationScheduleModule,
@@ -106,7 +107,6 @@ import { PrismaFamilyBlockRepository } from './infrastructure/repositories/prism
     GetCheckoutChecklistUseCase,
     // DX-211: sillón de la cita al agendar o mover.
     ChairAssignmentService,
-    TokenService,
     // TenantContextInterceptor only depends on the @Global TenantContextService;
     // listing it here makes it resolvable for @UseInterceptors on AppointmentsController.
     TenantContextInterceptor,

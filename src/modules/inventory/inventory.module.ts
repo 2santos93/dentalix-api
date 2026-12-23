@@ -20,7 +20,6 @@ import { INVENTORY_REPOSITORY } from './domain/ports/inventory-repository.port';
 import { PrismaInventoryRepository } from './infrastructure/repositories/prisma-inventory.repository';
 import { INVENTORY_AUDITED_WRITES } from './domain/ports/inventory-audited-writes.port';
 import { PrismaInventoryAuditedWritesRepository } from './infrastructure/repositories/prisma-inventory-audited-writes.repository';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 
 @Module({
@@ -50,7 +49,6 @@ import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.in
     GetToOrderUseCase,
     GetStockValuationUseCase,
     InventorySuppliersUseCase,
-    TokenService,
     // TenantContextInterceptor only depends on the @Global TenantContextService;
     // listing it here makes it resolvable for @UseInterceptors on InventoryController.
     TenantContextInterceptor,

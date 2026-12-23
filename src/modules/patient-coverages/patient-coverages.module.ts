@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { PayersModule } from '../payers/payers.module';
 import { PatientCoveragesController } from './presentation/patient-coverages.controller';
@@ -32,7 +31,6 @@ import { PrismaPatientCoverageRepository } from './infrastructure/repositories/p
     DeletePatientCoverageUseCase,
     VerifyPatientCoverageUseCase,
     PatientCoverageFlags,
-    TokenService,
     TenantContextInterceptor,
     { provide: COVERAGES_CLOCK, useValue: () => new Date() },
     {

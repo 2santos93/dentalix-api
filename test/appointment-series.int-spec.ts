@@ -1,3 +1,4 @@
+import { prismaWaitlistTransitions } from '../src/modules/waitlist/infrastructure/waitlist-transitions';
 import { createHash, randomUUID } from 'node:crypto';
 import {
   AppointmentStatus,
@@ -72,7 +73,11 @@ interface Clinic {
 describe('DX-562 · citas en serie en la BD (int)', () => {
   const tenantContext = new TenantContextService();
   const prisma = new PrismaService(tenantContext);
-  const appointments = new PrismaAppointmentRepository(prisma, tenantContext);
+  const appointments = new PrismaAppointmentRepository(
+    prisma,
+    tenantContext,
+    prismaWaitlistTransitions,
+  );
   const repo = new PrismaAppointmentSeriesRepository(
     prisma,
     tenantContext,

@@ -13,7 +13,7 @@ import type {
 import { REFERENCE_LOOKUP } from '../../domain/ports/reference-lookup.port';
 import type { ReferenceLookup } from '../../domain/ports/reference-lookup.port';
 import { Patient } from '../../domain/entities/patient.entity';
-import { CLINICAL_ROLES } from '../../../auth/presentation/guards/clinic-role-sets';
+import { CLINICAL_ROLES } from '../../../../shared/auth/clinic-role-sets';
 import { deriveSafetyFlags } from '../../../medical-history/domain/safety-flags';
 import {
   toVersionData,

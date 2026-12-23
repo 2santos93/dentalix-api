@@ -35,12 +35,12 @@ import { ClinicRole, RecallKind } from '@prisma/client';
 import type { Response } from 'express';
 import { RateLimit } from '../../../shared/security/rate-limit.decorator';
 import { RECALL_LIST_FORBIDDEN_MESSAGE } from '../domain/recall-access';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
 import {
   Roles,
   RolesDeniedMessage,
-} from '../../auth/presentation/guards/roles.decorator';
+} from '../../../shared/auth/roles.decorator';
 import {
   APPOINTMENT_ROLES,
   PATIENT_ROLES,
@@ -48,14 +48,15 @@ import {
   RECALL_INTERVAL_ROLES,
   RECALL_LIST_ROLES,
   RECALL_TYPE_WRITE_ROLES,
-} from '../../auth/presentation/guards/clinic-role-sets';
+} from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import {
   auditRequestContext,
   requireAuditRequestContext,
   type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+  Audit,
+} from '../../audit';
 import {
   CreateRecallTypeUseCase,
   RetireRecallTypeUseCase,
@@ -63,7 +64,6 @@ import {
   UpdateRecallTypeUseCase,
 } from '../application/use-cases/recall-types.use-cases';
 import { RECALL_APPOINTMENT_TYPE_INVALID_MESSAGE } from '../domain/recall-type-rules';
-import { Audit } from '../../audit/presentation/audit.decorator';
 import {
   ClearPhoneReviewUseCase,
   CreateDefaultRecallUseCase,

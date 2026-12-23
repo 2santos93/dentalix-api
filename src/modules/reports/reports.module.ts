@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { GetLocationsComparisonUseCase } from './application/use-cases/get-locations-comparison.use-case';
 import { LOCATIONS_COMPARISON_REPOSITORY } from './domain/ports/locations-comparison-repository.port';
@@ -133,7 +132,6 @@ import { PrismaCatalogCurrencyReader } from '../dental-catalog/infrastructure/pr
     { provide: URGENCIES_REPOSITORY, useClass: PrismaUrgenciesRepository },
     { provide: URGENCIES_CLOCK, useValue: () => new Date() },
     { provide: REDOS_REPOSITORY, useClass: PrismaRedosRepository },
-    TokenService,
     TenantContextInterceptor,
     {
       provide: LOCATIONS_COMPARISON_REPOSITORY,

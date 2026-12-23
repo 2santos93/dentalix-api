@@ -28,21 +28,18 @@ import {
   ApiParam,
   ApiTags,
 } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
 import {
   Roles,
   RolesDeniedMessage,
-} from '../../auth/presentation/guards/roles.decorator';
+} from '../../../shared/auth/roles.decorator';
 import {
   CLINICAL_ROLES,
   CLINIC_SETTINGS_WRITE_ROLES,
-} from '../../auth/presentation/guards/clinic-role-sets';
+} from '../../../shared/auth/clinic-role-sets';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import {
-  auditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+import { auditRequestContext, type AuditableRequest, Audit } from '../../audit';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import {
   ComparePerioExamsUseCase,
@@ -75,9 +72,9 @@ import {
   PerioSettingsDto,
   UpdatePerioSettingsDto,
 } from './dto/perio-settings.dto';
-import { Audit } from '../../audit/presentation/audit.decorator';
 import { PERIO_LIST_MAX } from '../domain/perio-measures';
-import type { AuthenticatedRequest } from '../../../shared/auth/authenticated-request';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { JwtPayload } from '../../../shared/crypto/token.service';
 
 const NOT_FOUND = 'Paciente o examen no encontrado en esta clínica';
 const FINAL = 'El examen está finalizado (inmutable)';
@@ -141,7 +138,7 @@ export class PerioExamsController {
   create(
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Body() dto: CreatePerioExamDto,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<PerioExamDetail> {
     return this.createExam.execute(
       patientId,
@@ -150,7 +147,7 @@ export class PerioExamsController {
         notes: dto.notes,
         copySkippedFromLast: dto.copySkippedFromLast,
       },
-      req.user.sub,
+      user.sub,
     );
   }
 

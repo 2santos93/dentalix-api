@@ -10,8 +10,7 @@ import {
   UserRecord,
 } from '../../domain/ports/user-profile-repository.port';
 import type { AuditEventDraft } from '../../../audit/domain/audit-event';
-import { writeAuditEvent } from '../../../audit/infrastructure/prisma-audit-event.repository';
-import { writePlatformAuditEvent } from '../../../audit/infrastructure/platform-audit-event.writer';
+import { writeAuditEvent, writePlatformAuditEvent } from '../../../audit';
 import type { OwnAccountAuditEvent } from '../../domain/own-account-audit';
 
 // `users` y `tenants` son tablas GLOBALES (sin RLS) → Prisma directo, sin

@@ -7,7 +7,6 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
-  Req,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
@@ -21,15 +20,15 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
 import {
   Roles,
   RolesDeniedMessage,
-} from '../../auth/presentation/guards/roles.decorator';
-import { CHECK_IN_SETTINGS_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
+} from '../../../shared/auth/roles.decorator';
+import { CHECK_IN_SETTINGS_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import { Audit } from '../../audit/presentation/audit.decorator';
+import { Audit } from '../../audit';
 import {
   CheckInSettingsUseCases,
   type CreatedCheckInQr,
@@ -40,7 +39,8 @@ import {
   CreatedCheckInQrDto,
   UpdateCheckInSettingsDto,
 } from './dto/check-in.dto';
-import type { AuthenticatedRequest } from '../../../shared/auth/authenticated-request';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { JwtPayload } from '../../../shared/crypto/token.service';
 
 const FORBIDDEN_MESSAGE =
   'Solo la administración cambia la llegada de pacientes de una sede.';
@@ -90,7 +90,7 @@ export class CheckInSettingsController {
   update(
     @Param('locationId', ParseUUIDPipe) locationId: string,
     @Body() dto: UpdateCheckInSettingsDto,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<LocationCheckInSettingsView> {
     return this.settings.update(
       locationId,
@@ -100,7 +100,7 @@ export class CheckInSettingsController {
         minutesAfter: dto.minutesAfter,
         lateMinutes: dto.lateMinutes,
       },
-      req.user.sub,
+      user.sub,
     );
   }
 
@@ -120,9 +120,9 @@ export class CheckInSettingsController {
   @ApiNotFoundResponse({ description: 'Sede no encontrada o retirada' })
   createQr(
     @Param('locationId', ParseUUIDPipe) locationId: string,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<CreatedCheckInQr> {
-    return this.settings.createQr(locationId, req.user.sub);
+    return this.settings.createQr(locationId, user.sub);
   }
 
   @Audit({
@@ -142,8 +142,8 @@ export class CheckInSettingsController {
   @ApiNotFoundResponse({ description: 'Sede no encontrada o retirada' })
   revokeQr(
     @Param('locationId', ParseUUIDPipe) locationId: string,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<LocationCheckInSettingsView> {
-    return this.settings.revokeQr(locationId, req.user.sub);
+    return this.settings.revokeQr(locationId, user.sub);
   }
 }

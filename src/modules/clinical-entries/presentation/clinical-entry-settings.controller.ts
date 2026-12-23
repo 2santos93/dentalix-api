@@ -15,22 +15,19 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
 import {
   Roles,
   RolesDeniedMessage,
-} from '../../auth/presentation/guards/roles.decorator';
+} from '../../../shared/auth/roles.decorator';
 import {
   CLINIC_SETTINGS_WRITE_ROLES,
   CLINICAL_ROLES,
-} from '../../auth/presentation/guards/clinic-role-sets';
+} from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import {
-  auditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+import { auditRequestContext, type AuditableRequest } from '../../audit';
 import {
   GetClinicalEntrySettingsUseCase,
   GetClinicalEntrySigningUseCase,
@@ -42,7 +39,8 @@ import {
   ClinicalEntrySettingsDto,
   ClinicalEntrySigningDto,
 } from './dto/clinical-entry-settings.dto';
-import type { AuthenticatedRequest } from '../../../shared/auth/authenticated-request';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { JwtPayload } from '../../../shared/crypto/token.service';
 
 export const CLINICAL_ENTRY_SETTINGS_FORBIDDEN_MESSAGE =
   'Solo un administrador puede cambiar los ajustes de las evoluciones.';
@@ -75,8 +73,8 @@ export class ClinicalEntrySettingsController {
       'Para avisar en «Nueva evolución» antes de guardar. Mismo cálculo que el alta.',
   })
   @ApiOkResponse({ type: ClinicalEntrySigningDto })
-  signing(@Req() req: AuthenticatedRequest): Promise<ClinicalEntrySigning> {
-    return this.getSigning.execute(req.user.sub);
+  signing(@CurrentUser() user: JwtPayload): Promise<ClinicalEntrySigning> {
+    return this.getSigning.execute(user.sub);
   }
 
   @Get('settings')

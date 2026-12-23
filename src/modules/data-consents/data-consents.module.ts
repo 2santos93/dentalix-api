@@ -10,7 +10,6 @@ import { PRIVACY_POLICY_REPOSITORY } from './domain/ports/privacy-policy-reposit
 import { DATA_CONSENT_REPOSITORY } from './domain/ports/data-consent-repository.port';
 import { PrismaPrivacyPolicyRepository } from './infrastructure/repositories/prisma-privacy-policy.repository';
 import { PrismaDataConsentRepository } from './infrastructure/repositories/prisma-data-consent.repository';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { PatientsModule } from '../patients/patients.module';
 
@@ -26,7 +25,6 @@ import { PatientsModule } from '../patients/patients.module';
     PublishPrivacyPolicyUseCase,
     GetPatientDataConsentsUseCase,
     RecordDataConsentsUseCase,
-    TokenService,
     TenantContextInterceptor,
     {
       provide: PRIVACY_POLICY_REPOSITORY,

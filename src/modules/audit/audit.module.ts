@@ -10,7 +10,6 @@ import {
 } from './application/list-audit-events.use-case';
 import { AUDIT_EVENT_REPOSITORY } from './domain/ports/audit-event-repository.port';
 import { PrismaAuditEventRepository } from './infrastructure/prisma-audit-event.repository';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { AuditPartitionMaintenance } from './infrastructure/audit-partition-maintenance';
 import {
@@ -32,7 +31,6 @@ import {
     RecordAuditEventUseCase,
     ListAuditEventsUseCase,
     AuditInterceptor,
-    TokenService,
     TenantContextInterceptor,
     { provide: AUDIT_EVENT_REPOSITORY, useClass: PrismaAuditEventRepository },
     { provide: AUDIT_CLOCK, useValue: () => new Date() },

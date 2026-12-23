@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { StorageModule } from '../../shared/storage/storage.module';
 import { JobQueue } from '../jobs/application/job-queue.service';
@@ -30,7 +29,6 @@ import { ClinicExportsController } from './presentation/clinic-exports.controlle
     ClinicExportBuilder,
     ClinicExportJobs,
     TenantContextInterceptor,
-    TokenService,
     {
       provide: CLINIC_EXPORT_REPOSITORY,
       useClass: PrismaClinicExportRepository,

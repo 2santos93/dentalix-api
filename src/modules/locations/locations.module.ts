@@ -8,7 +8,6 @@ import {
 } from './application/use-cases/manage-locations.use-cases';
 import { LOCATION_REPOSITORY } from './domain/ports/location-repository.port';
 import { PrismaLocationRepository } from './infrastructure/repositories/prisma-location.repository';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { COUNTRY_WHITELIST } from './domain/ports/country-whitelist.port';
 import { PrismaCountryWhitelist } from './infrastructure/adapters/prisma-country-whitelist.adapter';
@@ -25,7 +24,6 @@ import { CurrencyWhitelistModule } from '../treatment-plans/currency-whitelist.m
     ListLocationsUseCase,
     CreateLocationUseCase,
     UpdateLocationUseCase,
-    TokenService,
     TenantContextInterceptor,
     { provide: LOCATION_REPOSITORY, useClass: PrismaLocationRepository },
     // El país de la sede tiene que estar en `countries`.

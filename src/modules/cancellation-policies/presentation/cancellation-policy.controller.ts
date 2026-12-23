@@ -6,7 +6,6 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
-  Req,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
@@ -21,15 +20,15 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { ClinicRole } from '@prisma/client';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
 import {
   Roles,
   RolesDeniedMessage,
-} from '../../auth/presentation/guards/roles.decorator';
+} from '../../../shared/auth/roles.decorator';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import type { JwtPayload } from '../../../shared/crypto/token.service';
-import { Audit } from '../../audit/presentation/audit.decorator';
+import { Audit } from '../../audit';
 import {
   CreateCancellationPolicyVersionUseCase,
   GetCancellationPolicyUseCase,
@@ -47,6 +46,7 @@ import {
   CreateCancellationPolicyDto,
   ReminderEmailPreviewDto,
 } from './dto/cancellation-policy.dto';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
 
 const locationIdPipe = new ParseUUIDPipe({
   exceptionFactory: () =>
@@ -129,7 +129,7 @@ export class CancellationPolicyController {
   create(
     @Param('id', locationIdPipe) id: string,
     @Body() dto: CreateCancellationPolicyDto,
-    @Req() req: { user: JwtPayload },
+    @CurrentUser() user: JwtPayload,
   ): Promise<CancellationPolicyVersion> {
     return this.createVersion.execute(
       id,
@@ -140,7 +140,7 @@ export class CancellationPolicyController {
         patientText: dto.patientText ?? '',
         receptionCanCharge: dto.receptionCanCharge,
       },
-      req.user.sub,
+      user.sub,
     );
   }
 }

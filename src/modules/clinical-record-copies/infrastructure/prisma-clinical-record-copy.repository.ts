@@ -3,7 +3,7 @@ import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import type { InstantRange } from '../../../shared/time/civil-day';
-import { writeAuditEvent } from '../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../audit';
 import type { AuditRequestContext } from '../../audit/domain/audit-request-context';
 import { mapMedicalHistoryVersion } from '../../medical-history/infrastructure/repositories/prisma-medical-history.repository';
 import type { MedicalHistory } from '../../medical-history/domain/entities/medical-history.entity';

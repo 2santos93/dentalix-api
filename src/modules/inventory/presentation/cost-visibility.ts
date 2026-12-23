@@ -1,6 +1,6 @@
 import { ClinicRole } from '@prisma/client';
 import { isTenantPayload } from '../../../shared/crypto/token.service';
-import type { AuditableRequest } from '../../audit/presentation/audit-request-context';
+import type { AuditableRequest } from '../../audit';
 
 /**
  * DX-078: el coste del inventario solo lo ve el ADMIN. Para cualquier otro

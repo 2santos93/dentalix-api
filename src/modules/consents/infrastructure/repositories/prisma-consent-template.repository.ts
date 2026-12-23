@@ -11,7 +11,7 @@ import {
 } from '../../domain/ports/consent-template-repository.port';
 import type { AuditRequestContext } from '../../../audit/domain/audit-request-context';
 import { configAuditEvent } from '../../../audit/domain/config-audit';
-import { writeAuditEvent } from '../../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../../audit';
 import {
   CONSENT_TEMPLATE_HIDDEN_FIELDS,
   consentTemplateSnapshot,

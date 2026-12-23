@@ -58,7 +58,7 @@ import {
   type ReferenceSnapshot,
 } from '../../../discounts/domain/reference-in-plan';
 import type { AuditAttributionSide } from '../../../audit/domain/audit-metadata';
-import { writeAuditEvent } from '../../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../../audit';
 import { mirrorPlanItemIntoOdontogram } from '../../../odontogram/infrastructure/plan-item-mirror';
 import {
   NO_PROCEDURE_RECALLS,

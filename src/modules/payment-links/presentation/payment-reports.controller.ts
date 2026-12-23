@@ -30,11 +30,11 @@ import {
   auditRequestContext,
   requireAuditRequestContext,
   type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
-import { PAYMENT_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { Roles } from '../../auth/presentation/guards/roles.decorator';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
+} from '../../audit';
+import { PAYMENT_ROLES } from '../../../shared/auth/clinic-role-sets';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { Roles } from '../../../shared/auth/roles.decorator';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
 import { SettlePaymentPromises } from '../../collections/application/settle-payment-promises';
 import { DrainAllocationRebalancesInterceptor } from '../../payments/presentation/drain-allocation-rebalances.interceptor';
 import {

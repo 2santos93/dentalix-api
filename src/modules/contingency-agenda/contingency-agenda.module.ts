@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { StorageModule } from '../../shared/storage/storage.module';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { JobQueue } from '../jobs/application/job-queue.service';
@@ -40,7 +39,6 @@ import { ContingencyAgendaController } from './presentation/contingency-agenda.c
     ContingencyAgendaUseCases,
     ContingencyNightlySweep,
     ContingencyAgendaJobs,
-    TokenService,
     TenantContextInterceptor,
     {
       provide: CONTINGENCY_AGENDA_REPOSITORY,

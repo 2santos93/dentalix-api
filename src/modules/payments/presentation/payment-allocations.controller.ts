@@ -20,18 +20,17 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
-import { Roles } from '../../auth/presentation/guards/roles.decorator';
-import { AllowPermissions } from '../../auth/presentation/guards/permissions.decorator';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
+import { Roles } from '../../../shared/auth/roles.decorator';
+import { AllowPermissions } from '../../../shared/auth/permissions.decorator';
 import {
   PAYMENT_ALLOCATION_WRITE_ROLES,
   PAYMENT_ROLES,
-} from '../../auth/presentation/guards/clinic-role-sets';
+} from '../../../shared/auth/clinic-role-sets';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import { requireAuditRequestContext } from '../../audit/presentation/audit-request-context';
+import { requireAuditRequestContext, Audit } from '../../audit';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import { Audit } from '../../audit/presentation/audit.decorator';
 import {
   GetPaymentAllocationsUseCase,
   type PaymentAllocationsView,

@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import {
   FINANCIAL_LOCK_CLOCK,
@@ -27,7 +26,6 @@ import {
     GetFinancialLockUseCase,
     UpdateFinancialLockUseCase,
     GetPeriodLockUseCase,
-    TokenService,
     TenantContextInterceptor,
     {
       provide: FINANCIAL_LOCK_REPOSITORY,

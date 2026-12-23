@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { CancellationPolicyController } from './presentation/cancellation-policy.controller';
 import {
@@ -24,7 +23,6 @@ import { PrismaCancellationPolicyRepository } from './infrastructure/prisma-canc
     GetCancellationPolicyUseCase,
     CreateCancellationPolicyVersionUseCase,
     PreviewReminderEmailUseCase,
-    TokenService,
     TenantContextInterceptor,
     {
       provide: CANCELLATION_POLICY_REPOSITORY,

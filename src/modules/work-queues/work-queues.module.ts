@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../shared/tenancy/tenant-context.service';
 import { ClosingQueueUseCases } from '../closing-queue/application/closing-queue.use-cases';
@@ -67,7 +66,6 @@ import { WorkQueuesController } from './presentation/work-queues.controller';
   controllers: [WorkQueuesController],
   providers: [
     GetWorkQueuesSummaryUseCase,
-    TokenService,
     TenantContextInterceptor,
     { provide: WORK_QUEUES_CLOCK, useValue: () => new Date() },
     // OPS-056: una por réplica (proveedor único del módulo).

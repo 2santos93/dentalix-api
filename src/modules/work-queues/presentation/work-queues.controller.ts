@@ -2,7 +2,6 @@ import {
   Controller,
   Get,
   Query,
-  Req,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
@@ -14,10 +13,10 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
-import { Roles } from '../../auth/presentation/guards/roles.decorator';
-import { APPOINTMENT_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
+import { Roles } from '../../../shared/auth/roles.decorator';
+import { APPOINTMENT_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { GetWorkQueuesSummaryUseCase } from '../application/work-queues-summary.use-case';
 import type { WorkQueuesSummary } from '../domain/work-queues';
@@ -25,7 +24,8 @@ import {
   WorkQueuesSummaryDto,
   WorkQueuesSummaryQueryDto,
 } from './dto/work-queues.dto';
-import type { TenantAuthenticatedRequest } from '../../../shared/auth/authenticated-request';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 
 /**
  * «Mi día» (DX-503): los recuentos de las listas de trabajo del rol. Abierto a
@@ -61,10 +61,10 @@ export class WorkQueuesController {
   @ApiBadRequestResponse({ description: 'Una clave de lista desconocida' })
   get(
     @Query() query: WorkQueuesSummaryQueryDto,
-    @Req() req: TenantAuthenticatedRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<WorkQueuesSummary> {
     return this.summary.execute(
-      { userId: req.user.sub, role: req.user.role },
+      { userId: user.sub, role: user.role },
       query.keys,
     );
   }

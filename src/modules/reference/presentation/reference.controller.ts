@@ -24,7 +24,7 @@ import { Icd10Code } from '../domain/entities/icd10-code.entity';
 import { Currency } from '../domain/entities/currency.entity';
 import { Country } from '../domain/entities/country.entity';
 import { City } from '../domain/entities/city.entity';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
 import { RateLimit } from '../../../shared/security/rate-limit.decorator';
 import { NoStoreHeadersInterceptor } from '../../../shared/http/no-store-headers.interceptor';
 

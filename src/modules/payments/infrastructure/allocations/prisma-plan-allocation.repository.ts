@@ -11,7 +11,7 @@ import {
   TreatmentPlanStatus,
 } from '@prisma/client';
 import { auditDraftFromContext } from '../../../audit/domain/audit-request-context';
-import { writeAuditEvent } from '../../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../../audit';
 import { loadCreditEntries, loadNettingFacts } from './credit-netting-facts';
 import { netCredit } from '../../domain/credit-netting';
 import { PrismaService } from '../../../../shared/prisma/prisma.service';

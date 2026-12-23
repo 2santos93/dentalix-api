@@ -25,23 +25,23 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import type { Request } from 'express';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
 import {
   ROLES_DENIED_DEFAULT_MESSAGE,
   RolesGuard,
-} from '../../auth/presentation/guards/roles.guard';
-import { Roles } from '../../auth/presentation/guards/roles.decorator';
+} from '../../../shared/auth/roles.guard';
+import { Roles } from '../../../shared/auth/roles.decorator';
 import {
   TREATMENT_PLAN_DECISION_ROLES,
   TREATMENT_PLAN_QUOTE_READ_ROLES,
-} from '../../auth/presentation/guards/clinic-role-sets';
+} from '../../../shared/auth/clinic-role-sets';
 import {
   isTenantPayload,
   type JwtPayload,
 } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import { auditRequestContext } from '../../audit/presentation/audit-request-context';
+import { auditRequestContext, Audit } from '../../audit';
 import { DrainAllocationRebalancesInterceptor } from '../../payments/presentation/drain-allocation-rebalances.interceptor';
 import {
   AcceptTreatmentPlanUseCase,
@@ -59,7 +59,6 @@ import {
   AcceptedPlanQuoteDocumentDto,
   PlanQuoteDocumentDto,
 } from './dto/plan-quote.dto';
-import { Audit } from '../../audit/presentation/audit.decorator';
 import { expiredAcceptanceAuditReason } from '../domain/expired-quote-acceptance';
 import { toPreviewDto } from './plan-repricing.controller';
 

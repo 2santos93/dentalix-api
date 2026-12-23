@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { ChairsModule } from '../chairs/chairs.module';
 import { LocationsModule } from '../locations/locations.module';
@@ -44,7 +43,6 @@ import { EquipmentController } from './presentation/equipment.controller';
     RecordMaintenanceUseCase,
     VoidMaintenanceUseCase,
     ListMaintenanceDueUseCase,
-    TokenService,
     TenantContextInterceptor,
     { provide: EQUIPMENT_REPOSITORY, useClass: PrismaEquipmentRepository },
     { provide: EQUIPMENT_CLOCK, useValue: () => new Date() },

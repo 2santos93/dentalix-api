@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { PatientSourcesUseCases } from './application/patient-sources.use-cases';
 import { PATIENT_SOURCE_REPOSITORY } from './domain/patient-source-repository.port';
@@ -22,7 +21,6 @@ import {
   controllers: [PatientSourcesController, PatientAcquisitionController],
   providers: [
     PatientSourcesUseCases,
-    TokenService,
     TenantContextInterceptor,
     {
       provide: PATIENT_SOURCE_REPOSITORY,

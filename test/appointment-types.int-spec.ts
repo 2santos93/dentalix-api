@@ -1,3 +1,4 @@
+import { prismaWaitlistTransitions } from '../src/modules/waitlist/infrastructure/waitlist-transitions';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { ConflictException } from '@nestjs/common';
 import { Prisma, PrismaClient } from '@prisma/client';
@@ -295,7 +296,11 @@ describe('tipos de cita y agenda en columnas (int, DX-121)', () => {
         record: () => Promise.resolve(),
       } as unknown as RecordAuditEventUseCase;
       const uc = new UpdateAppointmentUseCase(
-        new PrismaAppointmentRepository(prisma, tenantContext),
+        new PrismaAppointmentRepository(
+          prisma,
+          tenantContext,
+          prismaWaitlistTransitions,
+        ),
         schedule,
         staff,
         audit,

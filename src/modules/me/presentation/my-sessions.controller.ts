@@ -22,11 +22,11 @@ import {
 } from '@nestjs/swagger';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import type { AuditableRequest } from '../../audit/presentation/audit-request-context';
+import type { AuditableRequest } from '../../audit';
 import { UserSessionsService } from '../../auth/application/user-sessions.service';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
-import { Roles } from '../../auth/presentation/guards/roles.decorator';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
+import { Roles } from '../../../shared/auth/roles.decorator';
 import { sessionActor } from '../../auth/presentation/session-actor';
 import {
   SessionsClosedDto,

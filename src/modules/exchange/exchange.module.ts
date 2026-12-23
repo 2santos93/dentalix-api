@@ -7,7 +7,6 @@ import { PrismaExchangeRateRepository } from './infrastructure/repositories/pris
 import { GetRatesForDateUseCase } from './application/use-cases/get-rates-for-date.use-case';
 import { ConvertAmountUseCase } from './application/use-cases/convert-amount.use-case';
 import { ExchangeController } from './presentation/exchange.controller';
-import { TokenService } from '../../shared/crypto/token.service';
 import { JobsModule } from '../jobs/jobs.module';
 import { ExchangePrefetchJobs } from './application/jobs/exchange-prefetch.jobs';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
@@ -86,7 +85,6 @@ import { ExchangeRefreshController } from './presentation/exchange-refresh.contr
     // (Task 2 note), and the controller also injects it for GET /exchange/rates.
     GetRatesForDateUseCase,
     ConvertAmountUseCase,
-    TokenService,
     TenantContextInterceptor,
     ExchangePrefetchJobs,
     GetExchangeRateSettingsUseCase,

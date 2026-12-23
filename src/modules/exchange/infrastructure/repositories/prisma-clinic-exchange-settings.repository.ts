@@ -6,7 +6,7 @@ import { resolveReferenceLocation } from '../../../../shared/locations/reference
 import { isValidTimeZone } from '../../../../shared/time/civil-day';
 import type { AuditRequestContext } from '../../../audit/domain/audit-request-context';
 import { configAuditEvent } from '../../../audit/domain/config-audit';
-import { writeAuditEvent } from '../../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../../audit';
 import type {
   ClinicExchangeSettings,
   ClinicProviderWindow,

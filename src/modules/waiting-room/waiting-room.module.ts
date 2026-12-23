@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { LocationsModule } from '../locations/locations.module';
 import {
@@ -24,7 +23,6 @@ import { WaitingRoomScreensController } from './presentation/waiting-room-screen
   providers: [
     WaitingRoomScreensUseCases,
     PublicWaitingRoomUseCases,
-    TokenService,
     TenantContextInterceptor,
     { provide: WAITING_ROOM_REPOSITORY, useClass: PrismaWaitingRoomRepository },
     { provide: WAITING_ROOM_CLOCK, useValue: () => new Date() },

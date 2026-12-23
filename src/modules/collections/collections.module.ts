@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { JobsModule } from '../jobs/jobs.module';
 import { PlanBalanceModule } from '../payments/plan-balance.module';
@@ -36,7 +35,6 @@ import { CollectionsController } from './presentation/collections.controller';
     SettlePaymentPromises,
     PatientBalanceFlags,
     CollectionsJobs,
-    TokenService,
     TenantContextInterceptor,
     { provide: COLLECTIONS_REPOSITORY, useClass: PrismaCollectionsRepository },
     { provide: COLLECTIONS_CLOCK, useValue: () => new Date() },

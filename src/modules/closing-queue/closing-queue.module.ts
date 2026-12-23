@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { ClosingQueueUseCases } from './application/closing-queue.use-cases';
 import {
@@ -17,7 +16,6 @@ import { ClosingQueueController } from './presentation/closing-queue.controller'
   controllers: [ClosingQueueController],
   providers: [
     ClosingQueueUseCases,
-    TokenService,
     TenantContextInterceptor,
     {
       provide: CLOSING_QUEUE_REPOSITORY,

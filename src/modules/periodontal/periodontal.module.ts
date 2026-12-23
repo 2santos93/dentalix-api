@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { PatientsModule } from '../patients/patients.module';
 import {
@@ -41,7 +40,6 @@ import {
     ComparePerioExamsUseCase,
     GetPerioSettingsUseCase,
     UpdatePerioSettingsUseCase,
-    TokenService,
     TenantContextInterceptor,
     { provide: PERIO_CLOCK, useValue: () => new Date() },
     { provide: PERIO_EXAM_REPOSITORY, useClass: PrismaPerioExamRepository },

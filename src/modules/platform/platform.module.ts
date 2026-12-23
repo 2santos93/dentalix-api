@@ -6,7 +6,6 @@ import { PlatformAdminGuard } from './presentation/guards/platform-admin.guard';
 import { ListTenantsUseCase } from './application/use-cases/list-tenants.use-case';
 import { PLATFORM_REPOSITORY } from './domain/ports/platform-repository.port';
 import { PrismaPlatformRepository } from './infrastructure/repositories/prisma-platform.repository';
-import { TokenService } from '../../shared/crypto/token.service';
 import { JobsModule } from '../jobs/jobs.module';
 import { PlatformJobsController } from './presentation/platform-jobs.controller';
 import { PlatformMfaController } from './presentation/platform-mfa.controller';
@@ -27,7 +26,6 @@ import { PrismaPlatformMfaRepository } from './infrastructure/repositories/prism
   providers: [
     ListTenantsUseCase,
     PlatformAdminGuard,
-    TokenService,
     { provide: PLATFORM_REPOSITORY, useClass: PrismaPlatformRepository },
     // MFA del superadmin, obligatorio para el break-glass (SEC-008).
     PlatformMfaUseCase,

@@ -1,7 +1,7 @@
 import { seedInitialPaymentMethods } from '../../../payment-methods/infrastructure/prisma-payment-method.repository';
 import { Inject, Injectable } from '@nestjs/common';
 import { NEW_CLINIC_REQUIRES_ADMIN_MFA } from '../../domain/user-mfa';
-import { writeAuditEvent } from '../../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../../audit';
 import { clinicRegisteredAuditEvent } from '../../domain/registration-audit';
 import { ClinicRole, Prisma } from '@prisma/client';
 import { PrismaService } from '../../../../shared/prisma/prisma.service';

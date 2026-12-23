@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { LocationsModule } from '../locations/locations.module';
 import { StaffModule } from '../staff/staff.module';
@@ -31,7 +30,6 @@ import { PrismaChairRepository } from './infrastructure/repositories/prisma-chai
     SetChairActiveUseCase,
     CountChairUpcomingAppointmentsUseCase,
     ReorderChairsUseCase,
-    TokenService,
     TenantContextInterceptor,
     { provide: CHAIR_REPOSITORY, useClass: PrismaChairRepository },
   ],

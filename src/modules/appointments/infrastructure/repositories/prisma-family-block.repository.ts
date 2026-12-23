@@ -8,7 +8,7 @@ import {
   APPOINTMENT_PATIENT_ARCHIVED_MESSAGE,
   lockLivePatientOrConflict,
 } from '../../../../shared/patients/lock-live-patient';
-import { writeAuditEvent } from '../../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../../audit';
 import { leadsOnAppointmentCreatedInTx } from '../../../leads/infrastructure/lead-from-appointment';
 import { recallOnAppointmentBookedInTx } from '../../../recall/infrastructure/recall-from-appointment';
 import {

@@ -7,7 +7,7 @@ import { AppointmentStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../../../shared/prisma/prisma.service';
 import { lockRow } from '../../../../shared/prisma/lock-row';
 import type { AuditRequestContext } from '../../../audit/domain/audit-request-context';
-import { writeAuditEvent } from '../../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../../audit';
 import {
   chairCreatedAuditEvent,
   chairOrderAuditEvent,

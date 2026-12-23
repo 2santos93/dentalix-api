@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { StorageModule } from '../../shared/storage/storage.module';
 import { PublicTenantContextInterceptor } from '../../shared/tenancy/public-tenant-context.interceptor';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
@@ -53,7 +52,6 @@ import {
     PatientCertificatesUseCases,
     CertificateSettingsUseCases,
     TenantContextInterceptor,
-    TokenService,
     PublicTenantContextInterceptor,
     SendCertificateCopyUseCase,
     GetPublicCertificateCopyUseCase,

@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { StorageModule } from '../../shared/storage/storage.module';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import {
@@ -24,7 +23,6 @@ import { ClinicSettingsController } from './presentation/clinic-settings.control
     UpdateClinicSettingsUseCase,
     SetClinicLogoUseCase,
     RemoveClinicLogoUseCase,
-    TokenService,
     TenantContextInterceptor,
     {
       provide: CLINIC_SETTINGS_REPOSITORY,

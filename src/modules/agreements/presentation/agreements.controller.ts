@@ -9,7 +9,6 @@ import {
   Patch,
   Post,
   Query,
-  Req,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
@@ -25,15 +24,15 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
-import { Roles } from '../../auth/presentation/guards/roles.decorator';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
+import { Roles } from '../../../shared/auth/roles.decorator';
 import {
   AGREEMENT_ROLES,
   AGREEMENT_WRITE_ROLES,
-} from '../../auth/presentation/guards/clinic-role-sets';
+} from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import { Audit } from '../../audit/presentation/audit.decorator';
+import { Audit } from '../../audit';
 import {
   CreateAgreementUseCase,
   DeleteAgreementUseCase,
@@ -47,7 +46,8 @@ import {
   ListAgreementsQueryDto,
   UpdateAgreementDto,
 } from './dto/agreement.dto';
-import type { AuthenticatedRequest } from '../../../shared/auth/authenticated-request';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { JwtPayload } from '../../../shared/crypto/token.service';
 
 // Convenios (DX-105). Leerlos: los 4 roles (selector de la ficha y del plan).
 // Crear, editar y retirar: solo ADMIN.
@@ -96,7 +96,7 @@ export class AgreementsController {
   @ApiForbiddenResponse({ description: 'Solo ADMIN' })
   create(
     @Body() dto: CreateAgreementDto,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<Agreement> {
     return this.createAgreement.execute(
       {
@@ -111,7 +111,7 @@ export class AgreementsController {
         validTo: dto.validTo,
         active: dto.active,
       },
-      req.user.sub,
+      user.sub,
     );
   }
 
@@ -133,7 +133,7 @@ export class AgreementsController {
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateAgreementDto,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<Agreement> {
     return this.updateAgreement.execute(
       id,
@@ -149,7 +149,7 @@ export class AgreementsController {
         validTo: dto.validTo,
         active: dto.active,
       },
-      req.user.sub,
+      user.sub,
     );
   }
 
@@ -175,8 +175,8 @@ export class AgreementsController {
   @ApiForbiddenResponse({ description: 'Solo ADMIN' })
   async remove(
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<void> {
-    await this.deleteAgreement.execute(id, req.user.sub);
+    await this.deleteAgreement.execute(id, user.sub);
   }
 }

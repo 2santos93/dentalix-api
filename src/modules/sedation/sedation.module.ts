@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { SedationUseCases } from './application/use-cases/sedation.use-cases';
 import { SEDATION_REPOSITORY } from './domain/ports/sedation-repository.port';
@@ -21,7 +20,6 @@ import { SedationController } from './presentation/sedation.controller';
   controllers: [SedationController],
   providers: [
     SedationUseCases,
-    TokenService,
     TenantContextInterceptor,
     { provide: SEDATION_REPOSITORY, useClass: PrismaSedationRepository },
     {

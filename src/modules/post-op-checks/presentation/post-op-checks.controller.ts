@@ -22,18 +22,17 @@ import {
   ApiParam,
   ApiTags,
 } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
 import {
   Roles,
   RolesDeniedMessage,
-} from '../../auth/presentation/guards/roles.decorator';
+} from '../../../shared/auth/roles.decorator';
 import {
   CLINICAL_ROLES,
   POST_OP_CHECK_LIST_ROLES,
-} from '../../auth/presentation/guards/clinic-role-sets';
-import { Audit } from '../../audit/presentation/audit.decorator';
-import { requireAuditRequestContext } from '../../audit/presentation/audit-request-context';
+} from '../../../shared/auth/clinic-role-sets';
+import { Audit, requireAuditRequestContext } from '../../audit';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import {
@@ -52,6 +51,8 @@ import {
   RecordPostOpAttemptDto,
 } from './dto/post-op-checks.dto';
 import type { TenantAuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 
 const SCOPE =
   'Controles postoperatorios PENDIENTES cuyo día de llamada ya llegó en la zona de su sede (por defecto hoy y los vencidos), de pacientes no archivados, ' +
@@ -94,14 +95,14 @@ export class PostOpChecksController {
   @ApiForbiddenResponse({ description: LOCATION_FORBIDDEN })
   list(
     @Query() dto: PostOpChecksQueryDto,
-    @Req() req: TenantAuthenticatedHttpRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<PostOpCheckList> {
     return this.postOpChecks.list({
       locationId: dto.locationId,
       include: dto.include,
       page: dto.page,
       pageSize: dto.pageSize,
-      role: req.user.role,
+      role: user.role,
     });
   }
 

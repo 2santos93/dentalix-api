@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { StorageModule } from '../../shared/storage/storage.module';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { JobsModule } from '../jobs/jobs.module';
@@ -103,7 +102,6 @@ import { PrismaPatientConsentRepository } from './infrastructure/repositories/pr
     GetPatientConsentUseCase,
     CountersignPatientConsentUseCase,
     ConsentDocumentRenderer,
-    TokenService,
     TenantContextInterceptor,
     { provide: CONSENT_CLOCK, useValue: () => new Date() },
     {

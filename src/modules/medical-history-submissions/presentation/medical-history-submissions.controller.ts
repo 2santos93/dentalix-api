@@ -7,7 +7,6 @@ import {
   ParseUUIDPipe,
   Post,
   Query,
-  Req,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
@@ -22,18 +21,18 @@ import {
 } from '@nestjs/swagger';
 import { MedicalHistorySubmissionStatus } from '@prisma/client';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import { Audit } from '../../audit/presentation/audit.decorator';
+import { Audit } from '../../audit';
 import {
   ANAMNESIS_REQUEST_ROLES,
   ANAMNESIS_REVIEW_DECISION_ROLES,
   CLINICAL_ROLES,
-} from '../../auth/presentation/guards/clinic-role-sets';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
+} from '../../../shared/auth/clinic-role-sets';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
 import {
   Roles,
   RolesDeniedMessage,
-} from '../../auth/presentation/guards/roles.decorator';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
+} from '../../../shared/auth/roles.decorator';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
 import { RevokeAnamnesisRequestUseCase } from '../application/use-cases/anamnesis-requests.use-cases';
 import {
   ANAMNESIS_INBOX_FORBIDDEN_MESSAGE,
@@ -52,7 +51,8 @@ import {
   AnamnesisSubmissionSummaryDto,
   RejectAnamnesisDto,
 } from './dto/anamnesis-requests.dto';
-import type { AuthenticatedRequest } from '../../../shared/auth/authenticated-request';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { JwtPayload } from '../../../shared/crypto/token.service';
 
 const SUBMISSION = { lookup: 'medicalHistorySubmission', param: 'id' } as const;
 
@@ -138,9 +138,9 @@ export class MedicalHistorySubmissionsController {
   accept(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: AcceptAnamnesisDto,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<AnamnesisSubmissionSummaryDto> {
-    return this.acceptSubmission.execute(id, req.user.sub, dto.medicalHistory);
+    return this.acceptSubmission.execute(id, user.sub, dto.medicalHistory);
   }
 
   // El motivo no va a la auditoría (texto libre): queda en el envío.
@@ -163,9 +163,9 @@ export class MedicalHistorySubmissionsController {
   reject(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: RejectAnamnesisDto,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<AnamnesisSubmissionSummaryDto> {
-    return this.rejectSubmission.execute(id, req.user.sub, dto.reason);
+    return this.rejectSubmission.execute(id, user.sub, dto.reason);
   }
 
   @Audit({

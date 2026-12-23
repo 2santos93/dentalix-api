@@ -8,7 +8,7 @@ import {
   DOCUMENT_REGIONAL_SELECT,
   documentRegional,
 } from '../../../shared/locations/document-regional';
-import { writeAuditEvent } from '../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../audit';
 import type { PaymentProofAttachment } from '../../payments/domain/payment-proof';
 import type { AuditRequestContext } from '../../audit/domain/audit-request-context';
 import {

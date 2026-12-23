@@ -34,22 +34,18 @@ import { contentDispositionHeader } from '../../../shared/storage/file-storage.p
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import type { TenantHostRequest } from '../../../shared/tenancy/tenant-host-request';
-import { Audit } from '../../audit/presentation/audit.decorator';
-import {
-  auditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+import { Audit, auditRequestContext, type AuditableRequest } from '../../audit';
 import {
   EXTERNAL_ORDER_CONFIG_READ_ROLES,
   EXTERNAL_ORDER_CONFIG_WRITE_ROLES,
   EXTERNAL_ORDER_ROLES,
-} from '../../auth/presentation/guards/clinic-role-sets';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
+} from '../../../shared/auth/clinic-role-sets';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
 import {
   Roles,
   RolesDeniedMessage,
-} from '../../auth/presentation/guards/roles.decorator';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
+} from '../../../shared/auth/roles.decorator';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
 import { SendExternalOrderCopyUseCase } from '../application/external-order-copies.use-cases';
 import {
   ExternalOrderSettingsUseCases,

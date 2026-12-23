@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { AuditRequestContext } from '../../audit/domain/audit-request-context';
-import { writeAuditEvent } from '../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../audit';
 import type { PlanItemReservedElsewhere } from '../domain/entities/appointment.entity';
 import { PATIENT_FLOW_MESSAGES } from '../domain/patient-flow';
 import { AppointmentStatus, Prisma } from '@prisma/client';

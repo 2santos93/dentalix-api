@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ClinicRole, Prisma, UserTokenPurpose } from '@prisma/client';
 import { PrismaService } from '../../../../shared/prisma/prisma.service';
-import { writeAuditEvent } from '../../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../../audit';
 import type { AuditEventDraft } from '../../../audit/domain/audit-event';
 import type {
   ClinicSessionRecord,

@@ -21,7 +21,6 @@ import { PrismaCatalogNoteTemplateReader } from './infrastructure/prisma-catalog
 import { CATALOG_PATIENT_LANGUAGES_READER } from './domain/ports/catalog-patient-languages-reader.port';
 import { PrismaCatalogPatientLanguagesReader } from './infrastructure/prisma-catalog-patient-languages-reader';
 import { PrismaDentalCatalogRepository } from './infrastructure/repositories/prisma-dental-catalog.repository';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 
 @Module({
@@ -43,7 +42,6 @@ import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.in
       provide: CATALOG_PRICE_CHANGE_REPOSITORY,
       useClass: PrismaCatalogPriceChangeRepository,
     },
-    TokenService,
     // TenantContextInterceptor only depends on the @Global TenantContextService;
     // listing it here makes it resolvable for @UseInterceptors on DentalCatalogController.
     TenantContextInterceptor,

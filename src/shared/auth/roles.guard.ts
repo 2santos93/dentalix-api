@@ -11,9 +11,9 @@ import {
   JwtPayload,
   TenantJwtPayload,
   isTenantPayload,
-} from '../../../../shared/crypto/token.service';
-import { PrismaService } from '../../../../shared/prisma/prisma.service';
-import { effectivePermissions } from '../../domain/extra-permissions';
+} from '../crypto/token.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { effectivePermissions } from './extra-permissions';
 import { ROLES_DENIED_MESSAGE_KEY, ROLES_KEY } from './roles.decorator';
 import { ALLOW_PERMISSIONS_KEY } from './permissions.decorator';
 

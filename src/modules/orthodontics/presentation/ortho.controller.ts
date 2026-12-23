@@ -26,12 +26,12 @@ import {
   ApiParam,
   ApiTags,
 } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
 import {
   Roles,
   RolesDeniedMessage,
-} from '../../auth/presentation/guards/roles.decorator';
+} from '../../../shared/auth/roles.decorator';
 import {
   ORTHO_ACCOUNT_READ_ROLES,
   ORTHO_FOLLOW_UP_ROLES,
@@ -39,14 +39,14 @@ import {
   ORTHO_SETTINGS_READ_ROLES,
   ORTHO_SETTINGS_WRITE_ROLES,
   ORTHO_WRITE_ROLES,
-} from '../../auth/presentation/guards/clinic-role-sets';
+} from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import { Audit } from '../../audit/presentation/audit.decorator';
 import {
+  Audit,
   auditRequestContext,
   requireAuditRequestContext,
-} from '../../audit/presentation/audit-request-context';
+} from '../../audit';
 import {
   OrthoCaseUseCases,
   OrthoFollowUpUseCase,
@@ -84,6 +84,8 @@ import {
   UpdateOrthoSettingsDto,
 } from './dto/ortho.dto';
 import type { TenantAuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 
 export const ORTHO_WRITE_FORBIDDEN_MESSAGE =
   'Solo el odontólogo o la administración abren casos de ortodoncia y registran sus controles.';
@@ -296,7 +298,7 @@ export class PatientOrthoController {
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Param('caseId', ParseUUIDPipe) caseId: string,
     @Body() dto: CreateOrthoAlignerSeriesDto,
-    @Req() req: TenantAuthenticatedHttpRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<OrthoAlignersView> {
     return this.aligners.createSeries(
       patientId,
@@ -308,7 +310,7 @@ export class PatientOrthoController {
         daysPerTray: dto.daysPerTray,
         refinementOfId: dto.refinementOfId,
       },
-      req.user.sub,
+      user.sub,
     );
   }
 
@@ -344,7 +346,7 @@ export class PatientOrthoController {
     @Param('caseId', ParseUUIDPipe) caseId: string,
     @Param('seriesId', ParseUUIDPipe) seriesId: string,
     @Body() dto: AddOrthoAlignerDeliveryDto,
-    @Req() req: TenantAuthenticatedHttpRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<OrthoAlignersView> {
     return this.aligners.addDelivery(
       patientId,
@@ -356,7 +358,7 @@ export class PatientOrthoController {
         deliveredOn: dto.deliveredOn,
         visitId: dto.visitId,
       },
-      req.user.sub,
+      user.sub,
     );
   }
 
@@ -409,7 +411,7 @@ export class PatientOrthoController {
   create(
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Body() dto: CreateOrthoCaseDto,
-    @Req() req: TenantAuthenticatedHttpRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<OrthoCaseView> {
     return this.cases.create(
       patientId,
@@ -425,7 +427,7 @@ export class PatientOrthoController {
         locationId: dto.locationId,
         treatmentPlanId: dto.treatmentPlanId,
       },
-      req.user.sub,
+      user.sub,
     );
   }
 

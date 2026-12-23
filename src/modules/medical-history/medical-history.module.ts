@@ -21,7 +21,6 @@ import { GetMedicalHistoryUseCase } from './application/use-cases/get-medical-hi
 import { SaveMedicalHistoryUseCase } from './application/use-cases/save-medical-history.use-case';
 import { MEDICAL_HISTORY_REPOSITORY } from './domain/ports/medical-history-repository.port';
 import { PrismaMedicalHistoryRepository } from './infrastructure/repositories/prisma-medical-history.repository';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { PatientsModule } from '../patients/patients.module';
 // DX-247: zona de cada sede para evaluar la anamnesis por día civil.
@@ -55,7 +54,6 @@ import { LocationsModule } from '../locations/locations.module';
       provide: MEDICAL_ALERTS_REPOSITORY,
       useClass: PrismaMedicalAlertsRepository,
     },
-    TokenService,
     // TenantContextInterceptor only depends on the @Global TenantContextService;
     // listing it here makes it resolvable for @UseInterceptors on MedicalHistoryController.
     TenantContextInterceptor,

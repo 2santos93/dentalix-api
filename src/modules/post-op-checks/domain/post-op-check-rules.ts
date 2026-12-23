@@ -4,7 +4,7 @@ import {
   addBusinessDays,
   type BusinessCalendar,
 } from '../../../shared/time/business-days';
-import { CLINICAL_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
+import { CLINICAL_ROLES } from '../../../shared/auth/clinic-role-sets';
 
 /**
  * DX-566 · Control postoperatorio: reglas puras (sin BD ni reloj).

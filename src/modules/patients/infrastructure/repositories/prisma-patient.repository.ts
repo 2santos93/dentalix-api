@@ -45,7 +45,7 @@ import {
   PATIENT_ARCHIVED_LINKS_REVOKED_REASON,
   totalLivePublicLinks,
 } from '../../domain/live-public-links';
-import { writeAuditEvent } from '../../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../../audit';
 import { configAuditEvent } from '../../../audit/domain/config-audit';
 import type { AuditRequestContext } from '../../../audit/domain/audit-request-context';
 import {

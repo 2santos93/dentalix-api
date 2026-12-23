@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { CASH_SESSIONS_CLOCK } from './application/cash-sessions-clock';
 import {
@@ -43,7 +42,6 @@ import { CashSessionsController } from './presentation/cash-sessions.controller'
     CloseCashSessionUseCase,
     ReopenCashSessionUseCase,
     AddCashAdjustmentUseCase,
-    TokenService,
     TenantContextInterceptor,
     { provide: CASH_SESSION_REPOSITORY, useClass: PrismaCashSessionRepository },
     { provide: CASH_SESSIONS_CLOCK, useValue: () => new Date() },

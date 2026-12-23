@@ -32,21 +32,17 @@ import type { TenantHostRequest } from '../../../shared/tenancy/tenant-host-requ
 import { contentDispositionHeader } from '../../../shared/storage/file-storage.port';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import { Audit } from '../../audit/presentation/audit.decorator';
-import {
-  auditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+import { Audit, auditRequestContext, type AuditableRequest } from '../../audit';
 import {
   CERTIFICATE_ROLES,
   CLINIC_SETTINGS_WRITE_ROLES,
-} from '../../auth/presentation/guards/clinic-role-sets';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
+} from '../../../shared/auth/clinic-role-sets';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
 import {
   Roles,
   RolesDeniedMessage,
-} from '../../auth/presentation/guards/roles.decorator';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
+} from '../../../shared/auth/roles.decorator';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
 import {
   CertificateSettingsUseCases,
   PatientCertificatesUseCases,

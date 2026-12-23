@@ -20,21 +20,18 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import type { Response } from 'express';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
 import {
   Roles,
   RolesDeniedMessage,
-} from '../../auth/presentation/guards/roles.decorator';
+} from '../../../shared/auth/roles.decorator';
 import {
   CLINIC_SETTINGS_WRITE_ROLES,
   RECEIVABLES_EXPORT_ROLES,
   RECEIVABLES_ROLES,
-} from '../../auth/presentation/guards/clinic-role-sets';
-import {
-  auditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+} from '../../../shared/auth/clinic-role-sets';
+import { auditRequestContext, type AuditableRequest, Audit } from '../../audit';
 import {
   GetBalanceRemindersUseCase,
   UpdateBalanceReminderPolicyUseCase,
@@ -47,7 +44,6 @@ import {
 } from './dto/balance-reminders.dto';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import { Audit } from '../../audit/presentation/audit.decorator';
 import { GetReceivablesAgingUseCase } from '../application/use-cases/get-receivables-aging.use-case';
 import { ListCreditBalancesUseCase } from '../application/use-cases/list-credit-balances.use-case';
 import {

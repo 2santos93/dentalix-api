@@ -23,13 +23,14 @@ import {
   planItemsEditable,
 } from '../../domain/plan-item-reservation';
 import {
+  Inject,
   ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { AppointmentStatus, Prisma } from '@prisma/client';
 import type { AuditRequestContext } from '../../../audit/domain/audit-request-context';
-import { writeAuditEvent } from '../../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../../audit';
 import {
   nextVisitMinimums,
   type VisitMinimumSnapshot,
@@ -37,10 +38,9 @@ import {
 import { PrismaService } from '../../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../../shared/tenancy/tenant-context.service';
 import {
-  enqueueWaitlistFromAppointment,
-  markWaitlistEntryScheduled,
-  resolveWaitlistForReactivated,
-} from '../../../waitlist/infrastructure/waitlist-transitions';
+  WAITLIST_TRANSITIONS,
+  type WaitlistTransitions,
+} from '../../../waitlist/domain/ports/waitlist-transitions.port';
 import {
   hardBlockOver,
   lockAgenda,
@@ -199,6 +199,8 @@ export class PrismaAppointmentRepository implements AppointmentRepository {
   constructor(
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
+    @Inject(WAITLIST_TRANSITIONS)
+    private readonly waitlist: WaitlistTransitions,
   ) {}
 
   resolveWriteLocationId(): Promise<string> {
@@ -281,7 +283,7 @@ export class PrismaAppointmentRepository implements AppointmentRepository {
         // la descartó, el 409 deshace también la cita (misma transacción).
         if (
           input.waitlistEntryId !== undefined &&
-          !(await markWaitlistEntryScheduled(
+          !(await this.waitlist.markScheduled(
             tx,
             input.waitlistEntryId,
             created.id,
@@ -766,7 +768,7 @@ export class PrismaAppointmentRepository implements AppointmentRepository {
     // DX-122: cancelada o no-show → «Pendientes por agendar», en esta misma
     // transacción (si algo falla, ni la cita cambia ni aparece la entrada).
     const enqueued = enqueueWaitlist
-      ? await enqueueWaitlistFromAppointment(
+      ? await this.waitlist.enqueueFromAppointment(
           tx,
           id,
           enqueueWaitlist.createdById,
@@ -774,7 +776,7 @@ export class PrismaAppointmentRepository implements AppointmentRepository {
       : null;
     // DX-122 (revisión H1): reactivada → su entrada sale de la lista.
     const resolvedWaitlistEntryId = resolveWaitlist
-      ? await resolveWaitlistForReactivated(
+      ? await this.waitlist.resolveForReactivated(
           tx,
           id,
           resolveWaitlist.resolvedById,

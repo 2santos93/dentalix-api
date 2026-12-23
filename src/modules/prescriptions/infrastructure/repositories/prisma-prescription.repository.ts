@@ -19,7 +19,7 @@ import { TenantContextService } from '../../../../shared/tenancy/tenant-context.
 import { resolveLocationTimeZones } from '../../../../shared/locations/location-time-zone';
 import { isHourCycle } from '../../../../shared/locations/location-regional';
 import { prismaRuleCode } from '../../../../shared/prisma/prisma-exception.filter';
-import { writeAuditEvent } from '../../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../../audit';
 import type { AllergyMatch } from '../../domain/allergy-match';
 import { generatePrescriptionVerificationCode } from '../../domain/prescription-verification-code';
 import type {

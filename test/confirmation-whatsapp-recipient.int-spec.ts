@@ -1,3 +1,4 @@
+import { prismaWaitlistTransitions } from '../src/modules/waitlist/infrastructure/waitlist-transitions';
 import { randomUUID } from 'node:crypto';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { PrismaService } from '../src/shared/prisma/prisma.service';
@@ -20,7 +21,11 @@ const owner = new PrismaClient<Prisma.PrismaClientOptions>({
 });
 const tenantContext = new TenantContextService();
 const prisma = new PrismaService(tenantContext);
-const repo = new PrismaAppointmentConfirmationRepository(prisma, tenantContext);
+const repo = new PrismaAppointmentConfirmationRepository(
+  prisma,
+  tenantContext,
+  prismaWaitlistTransitions,
+);
 const useCase = new CreateConfirmationLinkUseCase(repo, tenantContext);
 
 const HOUR = 3_600_000;

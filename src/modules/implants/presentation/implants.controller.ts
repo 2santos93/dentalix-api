@@ -7,7 +7,6 @@ import {
   ParseUUIDPipe,
   Post,
   Query,
-  Req,
   Res,
   UseGuards,
   UseInterceptors,
@@ -27,19 +26,19 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import type { Response } from 'express';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
 import {
   Roles,
   RolesDeniedMessage,
-} from '../../auth/presentation/guards/roles.decorator';
+} from '../../../shared/auth/roles.decorator';
 import {
   IMPLANT_LOT_SEARCH_ROLES,
   IMPLANT_READ_ROLES,
   IMPLANT_WRITE_ROLES,
-} from '../../auth/presentation/guards/clinic-role-sets';
+} from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import { Audit } from '../../audit/presentation/audit.decorator';
+import { Audit } from '../../audit';
 import {
   AddImplantMilestoneUseCase,
   GetImplantCardUseCase,
@@ -69,7 +68,8 @@ import {
   RegisterImplantDto,
   VoidImplantDto,
 } from './dto/implant.dto';
-import type { TenantAuthenticatedRequest } from '../../../shared/auth/authenticated-request';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 
 export const IMPLANT_WRITE_FORBIDDEN_MESSAGE =
   'Solo el odontólogo o la administración registran y anulan implantes.';
@@ -146,9 +146,9 @@ export class PatientImplantsController {
   register(
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Body() dto: RegisterImplantDto,
-    @Req() req: TenantAuthenticatedRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<PatientImplant> {
-    return this.registerImplant.execute(patientId, dto, req.user.sub);
+    return this.registerImplant.execute(patientId, dto, user.sub);
   }
 
   @Audit({
@@ -196,9 +196,9 @@ export class PatientImplantsController {
   print(
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Body() dto: PrintImplantCardDto,
-    @Req() req: TenantAuthenticatedRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<ImplantCard> {
-    return this.implantCard.deliver(patientId, dto.date, req.user.sub);
+    return this.implantCard.deliver(patientId, dto.date, user.sub);
   }
 }
 
@@ -313,11 +313,11 @@ export class ImplantsController {
   void(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: VoidImplantDto,
-    @Req() req: TenantAuthenticatedRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<PatientImplant> {
     return this.voidImplant.execute(id, dto.reason, {
-      userId: req.user.sub,
-      role: req.user.role,
+      userId: user.sub,
+      role: user.role,
     });
   }
 
@@ -351,9 +351,9 @@ export class ImplantsController {
   milestone(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: AddImplantMilestoneDto,
-    @Req() req: TenantAuthenticatedRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<PatientImplant> {
-    return this.addMilestone.execute(id, dto, req.user.sub);
+    return this.addMilestone.execute(id, dto, user.sub);
   }
 
   @Audit({
@@ -380,11 +380,11 @@ export class ImplantsController {
     @Param('id', ParseUUIDPipe) id: string,
     @Param('milestoneId', ParseUUIDPipe) milestoneId: string,
     @Body() dto: VoidImplantDto,
-    @Req() req: TenantAuthenticatedRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<PatientImplant> {
     return this.voidMilestone.execute(id, milestoneId, dto.reason, {
-      userId: req.user.sub,
-      role: req.user.role,
+      userId: user.sub,
+      role: user.role,
     });
   }
 }

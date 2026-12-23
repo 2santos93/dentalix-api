@@ -31,18 +31,17 @@ import {
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
 import type { Response } from 'express';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
-import { Roles } from '../../auth/presentation/guards/roles.decorator';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
+import { Roles } from '../../../shared/auth/roles.decorator';
 import {
   EXPENSE_CAPTURE_ROLES,
   EXPENSE_ROLES,
-} from '../../auth/presentation/guards/clinic-role-sets';
+} from '../../../shared/auth/clinic-role-sets';
 import { RateLimit } from '../../../shared/security/rate-limit.decorator';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import { Audit } from '../../audit/presentation/audit.decorator';
-import { auditRequestContext } from '../../audit/presentation/audit-request-context';
+import { Audit, auditRequestContext } from '../../audit';
 import { AddExpensePaymentUseCase } from '../application/use-cases/add-expense-payment.use-case';
 import { AttachExpenseReceiptUseCase } from '../application/use-cases/attach-expense-receipt.use-case';
 import { CreateExpenseUploadUseCase } from '../application/use-cases/create-expense-upload.use-case';
@@ -85,6 +84,8 @@ import {
 } from './dto/expense.dto';
 import { CSV_RESPONSE, sendCsv } from '../../../shared/csv/csv-response';
 import type { TenantAuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 
 const LOCATION_HEADER = {
   name: 'X-Location-Id',
@@ -147,9 +148,9 @@ export class ExpensesController {
   @ApiForbiddenResponse({ description: 'Solo ADMIN y recepción' })
   uploadUrl(
     @Body() dto: CreateExpenseUploadDto,
-    @Req() req: TenantAuthenticatedHttpRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<ExpenseReceiptUploadDto> {
-    return this.createUpload.execute(dto, req.user.sub);
+    return this.createUpload.execute(dto, user.sub);
   }
 
   @Get('suppliers')
@@ -365,9 +366,9 @@ export class ExpensesController {
   void(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: VoidExpenseDto,
-    @Req() req: TenantAuthenticatedHttpRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<ExpenseDetailView> {
-    return this.voidExpense.execute(id, dto.reason, req.user.sub);
+    return this.voidExpense.execute(id, dto.reason, user.sub);
   }
 
   @Audit({
@@ -428,9 +429,9 @@ export class ExpensesController {
     @Param('id', ParseUUIDPipe) id: string,
     @Param('paymentId', ParseUUIDPipe) paymentId: string,
     @Body() dto: VoidExpenseDto,
-    @Req() req: TenantAuthenticatedHttpRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<ExpenseDetailView> {
-    return this.voidPayment.execute(id, paymentId, dto.reason, req.user.sub);
+    return this.voidPayment.execute(id, paymentId, dto.reason, user.sub);
   }
 
   @Audit({
@@ -455,9 +456,9 @@ export class ExpensesController {
   attachment(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: AttachExpenseReceiptDto,
-    @Req() req: TenantAuthenticatedHttpRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<ExpenseDetailView> {
-    return this.attachReceipt.execute(id, dto.uploadId, req.user.sub);
+    return this.attachReceipt.execute(id, dto.uploadId, user.sub);
   }
 
   // Auditada en el caso de uso: VIEW si se abre en el navegador, EXPORT si se

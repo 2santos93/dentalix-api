@@ -13,7 +13,7 @@ import { loadTenantZones } from '../../../shared/locations/reference-location';
 import { isLocationAllowed } from '../../../shared/tenancy/location-access';
 import { loadLedgersOf } from '../../receivables/infrastructure/prisma-receivables.repository';
 import type { PatientLedger } from '../../receivables/domain/entities/receivables.entity';
-import { writeAuditEvent } from '../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../audit';
 import type { CollectionsRepository } from '../domain/ports/collections-repository.port';
 import {
   countsTowardPromise,

@@ -4,7 +4,7 @@ import { TenantContextService } from '../../../shared/tenancy/tenant-context.ser
 import { resolveLocationTimeZones } from '../../../shared/locations/location-time-zone';
 import type { AuditRequestContext } from '../../audit/domain/audit-request-context';
 import { configAuditEvent } from '../../audit/domain/config-audit';
-import { writeAuditEvent } from '../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../audit';
 import type { FinancialLockSettings } from '../domain/financial-lock';
 import type { FinancialLockOverrideView } from '../domain/financial-lock-settings';
 import type { FinancialLockRepository } from '../domain/ports/financial-lock-repository.port';

@@ -33,14 +33,14 @@ import {
   CLINICAL_IDEMPOTENCY_REUSED_DESCRIPTION,
   type IdempotencySignals,
 } from '../../../shared/validation/idempotent-create';
-import { Audit } from '../../audit/presentation/audit.decorator';
-import { CLINICAL_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { Roles } from '../../auth/presentation/guards/roles.decorator';
+import { Audit } from '../../audit';
+import { CLINICAL_ROLES } from '../../../shared/auth/clinic-role-sets';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { Roles } from '../../../shared/auth/roles.decorator';
 import {
   ROLES_DENIED_DEFAULT_MESSAGE,
   RolesGuard,
-} from '../../auth/presentation/guards/roles.guard';
+} from '../../../shared/auth/roles.guard';
 import { DrainAllocationRebalancesInterceptor } from '../../payments/presentation/drain-allocation-rebalances.interceptor';
 import {
   GetPlanWarrantiesUseCase,

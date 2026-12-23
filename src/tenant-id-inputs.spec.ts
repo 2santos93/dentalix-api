@@ -26,9 +26,9 @@ import {
 } from '../test/support/tenant-id-inputs';
 import { uuidInputsOf } from '../test/support/uuid-inputs';
 import { AppModule } from './app.module';
-import { JwtAuthGuard } from './modules/auth/presentation/guards/jwt-auth.guard';
-import { Roles } from './modules/auth/presentation/guards/roles.decorator';
-import { RolesGuard } from './modules/auth/presentation/guards/roles.guard';
+import { JwtAuthGuard } from './shared/auth/jwt-auth.guard';
+import { Roles } from './shared/auth/roles.decorator';
+import { RolesGuard } from './shared/auth/roles.guard';
 import { TenantContextInterceptor } from './shared/tenancy/tenant-context.interceptor';
 
 // Mismo motivo que en auth-matrix.spec.ts: el ConfigModule real valida el

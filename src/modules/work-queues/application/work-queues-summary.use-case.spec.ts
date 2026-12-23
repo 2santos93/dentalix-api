@@ -14,7 +14,7 @@ import {
   RECALL_LIST_ROLES,
   RECEIVABLES_ROLES,
   TREATMENT_PLAN_FOLLOW_UP_ROLES,
-} from '../../auth/presentation/guards/clinic-role-sets';
+} from '../../../shared/auth/clinic-role-sets';
 import {
   WORK_QUEUE_KEYS,
   WORK_QUEUE_ROLES,

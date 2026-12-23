@@ -3,7 +3,6 @@ import {
   Controller,
   Get,
   Put,
-  Req,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
@@ -15,18 +14,18 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
 import {
   Roles,
   RolesDeniedMessage,
-} from '../../auth/presentation/guards/roles.decorator';
+} from '../../../shared/auth/roles.decorator';
 import {
   DISCOUNT_POLICY_READ_ROLES,
   DISCOUNT_POLICY_WRITE_ROLES,
-} from '../../auth/presentation/guards/clinic-role-sets';
+} from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import { Audit } from '../../audit/presentation/audit.decorator';
+import { Audit } from '../../audit';
 import {
   GetDiscountPolicyUseCase,
   UpdateDiscountPolicyUseCase,
@@ -36,7 +35,8 @@ import {
   DiscountPolicyDto,
   UpdateDiscountPolicyDto,
 } from './dto/discount-policy.dto';
-import type { AuthenticatedRequest } from '../../../shared/auth/authenticated-request';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { JwtPayload } from '../../../shared/crypto/token.service';
 
 export const DISCOUNT_POLICY_READ_FORBIDDEN_MESSAGE =
   'Tu rol no edita planes de tratamiento: no necesita la política de descuentos.';
@@ -92,7 +92,7 @@ export class DiscountPolicyController {
   })
   update(
     @Body() dto: UpdateDiscountPolicyDto,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<DiscountPolicyView> {
     return this.updatePolicy.execute(
       {
@@ -104,7 +104,7 @@ export class DiscountPolicyController {
         },
         reasonRequiredAbovePercent: dto.reasonRequiredAbovePercent,
       },
-      req.user.sub,
+      user.sub,
     );
   }
 }

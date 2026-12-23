@@ -19,14 +19,14 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import type { Response } from 'express';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
 import {
   Roles,
   RolesDeniedMessage,
-} from '../../auth/presentation/guards/roles.decorator';
-import { TIMING_REPORT_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
-import { Audit } from '../../audit/presentation/audit.decorator';
+} from '../../../shared/auth/roles.decorator';
+import { TIMING_REPORT_ROLES } from '../../../shared/auth/clinic-role-sets';
+import { Audit } from '../../audit';
 import { CSV_RESPONSE, sendCsv } from '../../../shared/csv/csv-response';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';

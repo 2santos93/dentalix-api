@@ -5,7 +5,7 @@ import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { withClinicLogoUrl } from '../../../shared/storage/clinic-logo-url';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import type { AuditRequestMeta } from '../../audit/domain/audit-request-context';
-import { writeAuditEvent } from '../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../audit';
 import { loadTenantMajorityAge } from '../../patients/infrastructure/notices/notice-context';
 import type { PrescriptionCopyResponsible } from '../../prescriptions/domain/prescription-copy-recipient';
 import {

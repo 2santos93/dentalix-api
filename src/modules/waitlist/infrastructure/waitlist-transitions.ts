@@ -1,16 +1,14 @@
 import { Prisma, WaitlistStatus } from '@prisma/client';
+import type {
+  EnqueuedWaitlistEntry,
+  WaitlistTransitions,
+} from '../domain/ports/waitlist-transitions.port';
 
 /**
  * Pasos de «Pendientes por agendar» (DX-122) que corren DENTRO de la
  * transacción de otro repositorio (citas, confirmaciones): así el cambio de la
  * cita y el de la lista se confirman o se deshacen juntos.
  */
-
-/** Resultado del alta automática: la entrada y si se reabrió en vez de crearse. */
-export interface EnqueuedWaitlistEntry {
-  id: string;
-  reopened: boolean;
-}
 
 /**
  * Alta automática de la cita `appointmentId` (recién CANCELLED o NO_SHOW) en
@@ -138,3 +136,10 @@ export async function lockPatientWaitlist(
 ): Promise<void> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'waitlist-open:' + patientId}, 0))`;
 }
+
+/** El adaptador del puerto que usan citas y confirmaciones (DX-056). */
+export const prismaWaitlistTransitions: WaitlistTransitions = {
+  enqueueFromAppointment: enqueueWaitlistFromAppointment,
+  markScheduled: markWaitlistEntryScheduled,
+  resolveForReactivated: resolveWaitlistForReactivated,
+};

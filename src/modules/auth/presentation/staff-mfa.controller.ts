@@ -30,15 +30,12 @@ import { RateLimit } from '../../../shared/security/rate-limit.decorator';
 import { isTenantPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import {
-  requireAuditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+import { requireAuditRequestContext, type AuditableRequest } from '../../audit';
 import { UserMfaService } from '../application/user-mfa.service';
 import { ResetMemberMfaDto, StaffMfaStatusDto } from './dto/staff-mfa.dto';
-import { JwtAuthGuard } from './guards/jwt-auth.guard';
-import { Roles } from './guards/roles.decorator';
-import { RolesGuard } from './guards/roles.guard';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { Roles } from '../../../shared/auth/roles.decorator';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
 import { lockedOr } from './locked-response';
 
 /**

@@ -36,7 +36,7 @@ import {
   WALK_IN_ROLES,
   walkInRequestFingerprint,
 } from '../../domain/walk-in';
-import { PATIENT_ROLES } from '../../../auth/presentation/guards/clinic-role-sets';
+import { PATIENT_ROLES } from '../../../../shared/auth/clinic-role-sets';
 import { DOC_TAKEN_MESSAGE } from '../../../patients/infrastructure/repositories/prisma-patient.repository';
 
 // DX-470: «Atender sin cita». Martes 10 nov 2026 en la zona de la sede (UTC−4): las

@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { ClinicalNoteTemplatesController } from './presentation/clinical-note-templates.controller';
 import {
@@ -26,7 +25,6 @@ import { PrismaClinicalNoteTemplateRepository } from './infrastructure/repositor
     CreateNoteTemplateUseCase,
     UpdateNoteTemplateUseCase,
     LoadSampleNoteTemplatesUseCase,
-    TokenService,
     TenantContextInterceptor,
     {
       provide: CLINICAL_NOTE_TEMPLATE_REPOSITORY,

@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { PatientImportsModule } from '../patient-imports/patient-imports.module';
 import {
@@ -25,7 +24,6 @@ import { BankReconciliationController } from './presentation/bank-reconciliation
   providers: [
     BankReconciliationService,
     PrismaBankReconciliationRepository,
-    TokenService,
     TenantContextInterceptor,
     ImportUploadSlotGuard,
     ImportReadSlotInterceptor,

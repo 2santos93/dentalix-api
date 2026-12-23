@@ -1,3 +1,4 @@
+import { prismaWaitlistTransitions } from '../src/modules/waitlist/infrastructure/waitlist-transitions';
 import { randomUUID } from 'node:crypto';
 import { ConflictException } from '@nestjs/common';
 import { Prisma, PrismaClient } from '@prisma/client';
@@ -112,7 +113,11 @@ const noAudit = {
 describe('huecos libres → candidatos y ofertas (int, DX-210)', () => {
   let a: Clinic;
   let b: Clinic;
-  const appointments = new PrismaAppointmentRepository(prisma, tenantContext);
+  const appointments = new PrismaAppointmentRepository(
+    prisma,
+    tenantContext,
+    prismaWaitlistTransitions,
+  );
   const blocks = new PrismaScheduleBlockRepository(prisma, tenantContext);
   const waitlist = new PrismaWaitlistRepository(prisma, tenantContext);
 

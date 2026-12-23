@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import {
   GetDiscountPolicyUseCase,
@@ -24,7 +23,6 @@ import { DiscountReportController } from './presentation/discount-report.control
     GetDiscountPolicyUseCase,
     UpdateDiscountPolicyUseCase,
     GetDiscountReportUseCase,
-    TokenService,
     TenantContextInterceptor,
     {
       provide: DISCOUNT_POLICY_REPOSITORY,

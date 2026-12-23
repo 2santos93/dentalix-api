@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { ClinicalEntriesModule } from '../clinical-entries/clinical-entries.module';
 import {
@@ -21,7 +20,6 @@ import { PostOpChecksController } from './presentation/post-op-checks.controller
   controllers: [PostOpChecksController],
   providers: [
     PostOpChecksUseCases,
-    TokenService,
     TenantContextInterceptor,
     {
       provide: POST_OP_CHECK_REPOSITORY,

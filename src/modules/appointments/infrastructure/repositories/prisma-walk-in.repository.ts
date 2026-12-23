@@ -9,7 +9,7 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../../shared/tenancy/tenant-context.service';
-import { writeAuditEvent } from '../../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../../audit';
 import type { AuditRequestContext } from '../../../audit/domain/audit-request-context';
 import {
   DOC_TAKEN_MESSAGE,

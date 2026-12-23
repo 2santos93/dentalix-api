@@ -37,10 +37,10 @@ import {
   UploadSlotGuard,
   UploadSlotInterceptor,
 } from '../../../shared/storage/upload-slots';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
 import {
-  JwtPayload,
-  TenantJwtPayload,
+  type JwtPayload,
+  type TenantJwtPayload,
   isTenantPayload,
 } from '../../../shared/crypto/token.service';
 import { GetMyProfileUseCase } from '../application/use-cases/get-my-profile.use-case';
@@ -66,6 +66,7 @@ import {
 import { GetDeviceDraftKeyUseCase } from '../application/use-cases/get-device-draft-key.use-case';
 import { DraftKeyDto } from './dto/draft-key.dto';
 import type { AuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
 
 /**
  * `/me` describe el perfil DENTRO de una clínica (tenant + rol), y este
@@ -135,8 +136,8 @@ export class MeController {
     description:
       'El servidor no tiene DEVICE_DRAFT_KEY_SECRET (fuera de producción)',
   })
-  draftKey(@Req() req: AuthenticatedHttpRequest): Promise<DraftKeyDto> {
-    return this.getDeviceDraftKey.execute(tenantUserOrThrow(req.user));
+  draftKey(@CurrentUser() user: JwtPayload): Promise<DraftKeyDto> {
+    return this.getDeviceDraftKey.execute(tenantUserOrThrow(user));
   }
 
   /**
@@ -274,14 +275,14 @@ export class MeController {
     }),
   )
   uploadAvatar(
-    @Req() req: AuthenticatedHttpRequest,
+    @CurrentUser() user: JwtPayload,
     @UploadedFile() file: Express.Multer.File | undefined,
   ): Promise<{ avatarUrl: string }> {
     if (!file) {
       throw new BadRequestException('Falta el archivo.');
     }
     return this.setMyAvatar.execute({
-      userId: req.user.sub,
+      userId: user.sub,
       filePath: file.path,
       contentType: file.mimetype,
     });
@@ -289,7 +290,7 @@ export class MeController {
 
   @Delete('avatar')
   @HttpCode(204)
-  removeAvatar(@Req() req: AuthenticatedHttpRequest): Promise<void> {
-    return this.removeMyAvatar.execute({ userId: req.user.sub });
+  removeAvatar(@CurrentUser() user: JwtPayload): Promise<void> {
+    return this.removeMyAvatar.execute({ userId: user.sub });
   }
 }

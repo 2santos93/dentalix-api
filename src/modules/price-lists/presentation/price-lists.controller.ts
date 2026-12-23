@@ -10,7 +10,6 @@ import {
   Post,
   Put,
   Query,
-  Req,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
@@ -26,15 +25,15 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
-import { Roles } from '../../auth/presentation/guards/roles.decorator';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
+import { Roles } from '../../../shared/auth/roles.decorator';
 import {
   PRICE_LIST_READ_ROLES,
   PRICE_LIST_WRITE_ROLES,
-} from '../../auth/presentation/guards/clinic-role-sets';
+} from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import { Audit } from '../../audit/presentation/audit.decorator';
+import { Audit } from '../../audit';
 import {
   CreatePriceListUseCase,
   DeletePriceListUseCase,
@@ -56,7 +55,8 @@ import {
   ReplacePriceListItemsResultDto,
   UpdatePriceListDto,
 } from './dto/price-list.dto';
-import type { AuthenticatedRequest } from '../../../shared/auth/authenticated-request';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { JwtPayload } from '../../../shared/crypto/token.service';
 
 // Listas de precios (DX-105). Leerlas: ADMIN, DENTIST y ASSISTANT (quien arma
 // el plan). Crear, editar, retirar y cargar precios: solo ADMIN.
@@ -107,11 +107,11 @@ export class PriceListsController {
   @ApiForbiddenResponse({ description: 'Solo ADMIN' })
   create(
     @Body() dto: CreatePriceListDto,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<PriceList> {
     return this.createPriceList.execute(
       { name: dto.name, currency: dto.currency, locationId: dto.locationId },
-      req.user.sub,
+      user.sub,
     );
   }
 
@@ -136,7 +136,7 @@ export class PriceListsController {
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdatePriceListDto,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<PriceList> {
     return this.updatePriceList.execute(
       id,
@@ -146,7 +146,7 @@ export class PriceListsController {
         locationId: dto.locationId,
         active: dto.active,
       },
-      req.user.sub,
+      user.sub,
     );
   }
 
@@ -171,9 +171,9 @@ export class PriceListsController {
   @ApiForbiddenResponse({ description: 'Solo ADMIN' })
   async remove(
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<void> {
-    await this.deletePriceList.execute(id, req.user.sub);
+    await this.deletePriceList.execute(id, user.sub);
   }
 
   @Get(':id/items')

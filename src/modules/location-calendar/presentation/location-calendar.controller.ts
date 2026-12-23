@@ -37,13 +37,13 @@ import {
   type ApiBodyOptions,
 } from '@nestjs/swagger';
 import { ClinicRole } from '@prisma/client';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
 import {
   Roles,
   RolesDeniedMessage,
-} from '../../auth/presentation/guards/roles.decorator';
-import { PATIENT_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
+} from '../../../shared/auth/roles.decorator';
+import { PATIENT_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { UPLOAD_TEMP_DIR } from '../../../shared/storage/local-file';
 import {
@@ -51,8 +51,7 @@ import {
   UploadSlotGuard,
   UploadSlotInterceptor,
 } from '../../../shared/storage/upload-slots';
-import { Audit } from '../../audit/presentation/audit.decorator';
-import type { AuditedRequest } from '../../audit/presentation/audit-request';
+import { Audit, type AuditedRequest } from '../../audit';
 import type { AuditHolidaySide } from '../../audit/domain/audit-metadata';
 import {
   CreateHolidayUseCase,

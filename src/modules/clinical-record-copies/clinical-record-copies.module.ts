@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { AnesthesiaModule } from '../anesthesia/anesthesia.module';
 import { ClinicalEntriesModule } from '../clinical-entries/clinical-entries.module';
@@ -37,7 +36,6 @@ import { ClinicalRecordCopiesController } from './presentation/clinical-record-c
   controllers: [ClinicalRecordCopiesController],
   providers: [
     ClinicalRecordCopiesUseCases,
-    TokenService,
     TenantContextInterceptor,
     { provide: CLINICAL_RECORD_COPY_CLOCK, useValue: () => new Date() },
     {

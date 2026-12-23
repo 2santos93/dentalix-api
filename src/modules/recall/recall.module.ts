@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { JobsModule } from '../jobs/jobs.module';
 import { EmailModule } from '../notifications/email/email.module';
@@ -98,7 +97,6 @@ import { RecallNoticeSettingsController } from './presentation/recall-notice-set
     GetRecallFunnelUseCase,
     RecallNoticeSweep,
     RecallNoticeJobs,
-    TokenService,
     TenantContextInterceptor,
     { provide: RECALL_REPOSITORY, useClass: PrismaRecallRepository },
     { provide: RECALL_CLOCK, useValue: () => new Date() },

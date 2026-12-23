@@ -1,5 +1,5 @@
 import { ClinicRole } from '@prisma/client';
-import { CONSENT_PROFESSIONAL_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
+import { CONSENT_PROFESSIONAL_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { isConsentProfessional } from './consent-professional';
 
 describe('isConsentProfessional (DX-421)', () => {

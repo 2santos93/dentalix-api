@@ -4,7 +4,6 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
-  Req,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
@@ -18,12 +17,12 @@ import {
   ApiParam,
   ApiTags,
 } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
-import { Roles } from '../../auth/presentation/guards/roles.decorator';
-import { TREATMENT_PLAN_FOLLOW_UP_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
+import { Roles } from '../../../shared/auth/roles.decorator';
+import { TREATMENT_PLAN_FOLLOW_UP_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import { Audit } from '../../audit/presentation/audit.decorator';
+import { Audit } from '../../audit';
 import {
   FOLLOW_UP_ALREADY_PAUSED_MESSAGE,
   FOLLOW_UP_NOT_OPEN_MESSAGE,
@@ -32,7 +31,8 @@ import {
   SetQuoteFollowUpPausedUseCase,
 } from '../application/quote-follow-up-pause.use-cases';
 import { QuoteFollowUpPauseDto } from './dto/quote-follow-up.dto';
-import type { TenantAuthenticatedRequest } from '../../../shared/auth/authenticated-request';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 
 /** Motivos de la auditoría (UPDATE TREATMENT_PLAN). */
 export const QUOTE_FOLLOW_UP_PAUSED_REASON = 'QUOTE_FOLLOW_UP_PAUSED';
@@ -82,9 +82,9 @@ export class QuoteFollowUpPauseController {
   })
   pauseFollowUp(
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: TenantAuthenticatedRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<QuoteFollowUpPauseDto> {
-    return this.pause.execute(id, true, req.user.sub);
+    return this.pause.execute(id, true, user.sub);
   }
 
   @Audit({
@@ -114,8 +114,8 @@ export class QuoteFollowUpPauseController {
   @ApiConflictResponse({ description: FOLLOW_UP_NOT_PAUSED_MESSAGE })
   resumeFollowUp(
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: TenantAuthenticatedRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<QuoteFollowUpPauseDto> {
-    return this.pause.execute(id, false, req.user.sub);
+    return this.pause.execute(id, false, user.sub);
   }
 }

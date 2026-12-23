@@ -24,7 +24,7 @@ import {
 } from '../../domain/ports/staff-repository.port';
 import { StaffMember } from '../../domain/entities/staff-member.entity';
 import type { AuditRequestContext } from '../../../audit/domain/audit-request-context';
-import { writeAuditEvent } from '../../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../../audit';
 import {
   staffLocationsAuditEvent,
   staffPermissionsAuditEvent,
