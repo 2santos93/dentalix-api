@@ -1,12 +1,15 @@
 import { randomBytes } from 'node:crypto';
 import {
   MessagingProviderError,
+  type InteractiveMessage,
   type TemplateMessage,
 } from '../domain/messaging-provider.port';
 import {
   MetaCloudApiProvider,
+  metaInteractiveBody,
   metaTemplateBody,
 } from './meta-cloud-api.provider';
+import { FakeMessagingProvider } from './fake-messaging.provider';
 import { WhatsappCipher } from './whatsapp-cipher';
 import { loadWhatsappConfig, whatsappEnvProblems } from './whatsapp-config';
 
@@ -181,6 +184,100 @@ describe('adaptador de la Cloud API de Meta (DX-126)', () => {
     expect(metaTemplateBody(MESSAGE)).not.toHaveProperty(
       'biz_opaque_callback_data',
     );
+  });
+});
+
+describe('mensajes del asistente (DX-575)', () => {
+  const REPLY: InteractiveMessage = {
+    to: '+584141234567',
+    body: '¿En qué te ayudo?',
+    footer: 'Asistente automático',
+    listButton: 'Ver opciones',
+    choices: [
+      { id: 'dxa:confirm', title: 'Confirmar mi cita' },
+      { id: 'dxa:reception', title: 'Hablar con recepción' },
+    ],
+    callbackData: 'fila-1',
+  };
+
+  it('hasta tres opciones cortas: botones', () => {
+    expect(metaInteractiveBody(REPLY)).toEqual({
+      messaging_product: 'whatsapp',
+      recipient_type: 'individual',
+      to: '584141234567',
+      type: 'interactive',
+      interactive: {
+        type: 'button',
+        body: { text: '¿En qué te ayudo?' },
+        footer: { text: 'Asistente automático' },
+        action: {
+          buttons: [
+            {
+              type: 'reply',
+              reply: { id: 'dxa:confirm', title: 'Confirmar mi cita' },
+            },
+            {
+              type: 'reply',
+              reply: { id: 'dxa:reception', title: 'Hablar con recepción' },
+            },
+          ],
+        },
+      },
+      biz_opaque_callback_data: 'fila-1',
+    });
+  });
+
+  it('cuatro opciones, un título largo o una descripción: lista', () => {
+    const row = { id: 'x', title: 'Sofía' };
+    for (const choices of [
+      [row, row, row, row],
+      [{ id: 'x', title: 'Un título de 21 letras' }],
+      [{ ...row, description: 'Sede Altamira' }],
+    ]) {
+      expect(metaInteractiveBody({ ...REPLY, choices })).toMatchObject({
+        interactive: {
+          type: 'list',
+          action: { button: 'Ver opciones', sections: [{ rows: choices }] },
+        },
+      });
+    }
+  });
+
+  it('sin opciones: texto con el pie al final', () => {
+    expect(metaInteractiveBody({ ...REPLY, choices: [] })).toMatchObject({
+      type: 'text',
+      text: { body: '¿En qué te ayudo?\n\n_Asistente automático_' },
+    });
+  });
+
+  it('usa el mismo envío, con sus errores, que las plantillas', async () => {
+    const ok = fakeFetch(200, { messages: [{ id: 'wamid.OK' }] });
+    await expect(
+      new MetaCloudApiProvider(
+        'https://g.example',
+        1000,
+        ok.impl,
+      ).sendInteractive(CREDS, REPLY),
+    ).resolves.toEqual({ providerMessageId: 'wamid.OK' });
+    const down = fakeFetch(503, {});
+    await expect(
+      new MetaCloudApiProvider(
+        'https://g.example',
+        1000,
+        down.impl,
+      ).sendInteractive(CREDS, REPLY),
+    ).rejects.toMatchObject({ outcome: 'UNKNOWN' });
+  });
+
+  it('el adaptador falso los guarda aparte de los recordatorios', async () => {
+    const fake = new FakeMessagingProvider('console');
+    await fake.sendInteractive(CREDS, REPLY);
+    expect(fake.sent).toHaveLength(0);
+    expect(fake.interactive[0].message).toEqual(REPLY);
+    fake.failNext(new MessagingProviderError('X', 'x', false));
+    await expect(fake.sendInteractive(CREDS, REPLY)).rejects.toThrow();
+    fake.reset();
+    expect(fake.interactive).toHaveLength(0);
   });
 });
 

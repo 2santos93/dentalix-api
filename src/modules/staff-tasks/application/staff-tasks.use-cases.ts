@@ -67,8 +67,10 @@ export interface StaffTaskView {
   /** DX-171: null en la tarea que abre la encuesta de satisfacción. */
   createdById: string | null;
   createdByName: string | null;
-  /** STAFF = la creó alguien de la clínica; SATISFACTION_SURVEY = un detractor (DX-171). */
-  origin: 'STAFF' | 'SATISFACTION_SURVEY';
+  /** STAFF = la creó alguien de la clínica; SATISFACTION_SURVEY = un detractor (DX-171); WHATSAPP_ASSISTANT = la pasó el asistente (DX-575). */
+  origin: 'STAFF' | 'SATISFACTION_SURVEY' | 'WHATSAPP_ASSISTANT';
+  contactPhone: string | null;
+  contactMessage: string | null;
   createdAt: Date;
   doneAt: Date | null;
   doneById: string | null;
@@ -156,7 +158,13 @@ export function toView(row: StaffTaskRow): StaffTaskView {
     status: row.status,
     createdById: row.createdById,
     createdByName: row.createdByName,
-    origin: row.fromSurvey ? 'SATISFACTION_SURVEY' : 'STAFF',
+    origin: row.fromSurvey
+      ? 'SATISFACTION_SURVEY'
+      : row.fromAssistant
+        ? 'WHATSAPP_ASSISTANT'
+        : 'STAFF',
+    contactPhone: row.contactPhone,
+    contactMessage: row.contactMessage,
     createdAt: row.createdAt,
     doneAt: row.doneAt,
     doneById: row.doneById,

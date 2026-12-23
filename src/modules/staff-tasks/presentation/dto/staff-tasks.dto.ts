@@ -325,17 +325,31 @@ export class StaffTaskDto {
     format: 'uuid',
     nullable: true,
     description:
-      'null = la abrió la encuesta de satisfacción (detractor, DX-171), sin autor.',
+      'null = sin autor: la abrió la encuesta de satisfacción (detractor, DX-171) o el asistente de WhatsApp (DX-575).',
   })
   createdById!: string | null;
   @ApiProperty({ type: String, nullable: true }) createdByName!: string | null;
   @ApiProperty({
-    enum: ['STAFF', 'SATISFACTION_SURVEY'],
+    enum: ['STAFF', 'SATISFACTION_SURVEY', 'WHATSAPP_ASSISTANT'],
     enumName: 'StaffTaskOrigin',
     description:
-      'STAFF = la creó alguien de la clínica; SATISFACTION_SURVEY = un paciente puntuó de 0 a 6 (DX-171).',
+      'STAFF = la creó alguien de la clínica; SATISFACTION_SURVEY = un paciente puntuó de 0 a 6 (DX-171); WHATSAPP_ASSISTANT = el asistente pasó la conversación a recepción (DX-575).',
   })
-  origin!: 'STAFF' | 'SATISFACTION_SURVEY';
+  origin!: 'STAFF' | 'SATISFACTION_SURVEY' | 'WHATSAPP_ASSISTANT';
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'DX-575: número de WhatsApp (E.164) al que contestar; solo en las del asistente.',
+  })
+  contactPhone!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'DX-575: lo que escribió esa persona, una línea por mensaje (hasta 500 caracteres).',
+  })
+  contactMessage!: string | null;
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   doneAt!: string | null;

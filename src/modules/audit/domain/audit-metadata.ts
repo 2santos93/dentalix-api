@@ -694,6 +694,9 @@ export const AUDIT_ORIGINS = [
   // DX-126: el paciente respondió al recordatorio por WhatsApp (botones o
   // texto libre), recibido por el webhook firmado del proveedor.
   'WHATSAPP',
+  // DX-575: el asistente automático de WhatsApp, por lo que el paciente
+  // eligió en su menú.
+  'ASSISTANT',
 ] as const;
 export type AuditOrigin = (typeof AUDIT_ORIGINS)[number];
 

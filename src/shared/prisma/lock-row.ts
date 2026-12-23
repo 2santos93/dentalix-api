@@ -21,6 +21,8 @@ const LOCKABLE_TABLES = [
   'recall_types',
   // DX-559: plantillas de plan (edición con versión optimista).
   'treatment_plan_templates',
+  // DX-575: la conversación del asistente, un mensaje cada vez.
+  'whatsapp_assistant_sessions',
 ] as const;
 
 export type LockableTable = (typeof LOCKABLE_TABLES)[number];

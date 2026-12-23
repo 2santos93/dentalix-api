@@ -137,6 +137,20 @@ describe('cuerpo del webhook de Meta (DX-126)', () => {
             },
           },
           {
+            // DX-575: una fila de una lista del asistente.
+            from: '584141234567',
+            id: 'wamid.L',
+            type: 'interactive',
+            interactive: {
+              type: 'list_reply',
+              list_reply: {
+                id: 'dxa:reception',
+                title: 'Hablar con recepción',
+                description: 'x',
+              },
+            },
+          },
+          {
             from: '584141234567',
             id: 'wamid.T',
             type: 'text',
@@ -155,6 +169,11 @@ describe('cuerpo del webhook de Meta (DX-126)', () => {
       events.map((e) => (e.kind === 'MESSAGE' ? e.content : null)),
     ).toEqual([
       { type: 'BUTTON', payload: 'CALL_ME', text: 'Llamarme' },
+      {
+        type: 'BUTTON',
+        payload: 'dxa:reception',
+        text: 'Hablar con recepción',
+      },
       { type: 'TEXT', text: 'Llego tarde' },
       { type: 'OTHER', messageType: 'image' },
     ]);

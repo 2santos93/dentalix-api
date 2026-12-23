@@ -921,6 +921,10 @@ export const EXPORT_CATALOG: readonly ExportTable[] = [
       // DX-126-bis: la respuesta de texto libre al recordatorio por WhatsApp.
       instant('Respondió por WhatsApp el', 't."whatsappReplyAt"'),
       text('Respuesta por WhatsApp', 't."whatsappReplyText"'),
+      instant(
+        'Gestionada con el asistente de WhatsApp el',
+        't."whatsappAssistantAt"',
+      ),
       text('Serie (id)', 't."seriesId"'),
       text('Bloque familiar (id)', 't."familyBlockId"'),
       instant('Creada el', 't."createdAt"'),
@@ -932,7 +936,7 @@ export const EXPORT_CATALOG: readonly ExportTable[] = [
     // del teléfono ni el payload cifrado: solo el número enmascarado.
     file: 'mensajes-whatsapp.csv',
     description:
-      'Recordatorios por WhatsApp: cita, destinatario (enmascarado), estado, motivo del fallo y coste estimado.',
+      'Mensajes de WhatsApp (recordatorios y respuestas del asistente, estas sin cita): cita, destinatario (enmascarado), estado, motivo del fallo y coste estimado.',
     from: `"outbound_messages" t ${LOCATION_JOIN}
       LEFT JOIN "appointments" ap ON ap."id" = t."appointmentId" AND ap."tenantId" = t."tenantId"
       LEFT JOIN "patients" p ON p."id" = ap."patientId" AND p."tenantId" = t."tenantId"`,

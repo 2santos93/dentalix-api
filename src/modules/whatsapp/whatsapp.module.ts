@@ -17,6 +17,11 @@ import {
 } from './infrastructure/whatsapp-config';
 import { MetaCloudApiProvider } from './infrastructure/meta-cloud-api.provider';
 import { FakeMessagingProvider } from './infrastructure/fake-messaging.provider';
+import { WHATSAPP_ASSISTANT_REPOSITORY } from './domain/ports/whatsapp-assistant-repository.port';
+import { PrismaWhatsappAssistantRepository } from './infrastructure/prisma-whatsapp-assistant.repository';
+import { AnswerWhatsappAssistantUseCase } from './application/answer-whatsapp-assistant.use-case';
+import { WhatsappAssistantSettingsUseCases } from './application/whatsapp-assistant-settings.use-cases';
+import { WhatsappAssistantSettingsController } from './presentation/whatsapp-assistant-settings.controller';
 import { WhatsappClock } from './application/whatsapp-clock';
 import { PlanWhatsappReminders } from './application/plan-whatsapp-reminders';
 import { SendWhatsappReminder } from './application/send-whatsapp-reminder';
@@ -36,6 +41,9 @@ import { GetWhatsappReplyContactUseCase } from './application/get-whatsapp-reply
  * WhatsApp), el enlace de confirmación de DX-005 (los botones lo responden),
  * la baja por mensaje de DX-128 y la auditoría de DX-009 (origen WHATSAPP).
  *
+ * DX-575: con el asistente encendido en una sede, lo que el paciente escribe
+ * fuera de un recordatorio lo contesta un menú fijo (sin IA).
+ *
  * El proveedor va detrás del puerto MessagingProvider: hoy la Cloud API de
  * Meta (`WHATSAPP_TRANSPORT=meta`) o, en desarrollo y tests, el adaptador
  * falso (`console`/`file`). Sin canal configurado en la clínica no sale nada
@@ -51,6 +59,7 @@ import { GetWhatsappReplyContactUseCase } from './application/get-whatsapp-reply
   ],
   controllers: [
     WhatsappSettingsController,
+    WhatsappAssistantSettingsController,
     PublicWhatsappWebhookController,
     WhatsappReplyController,
   ],
@@ -74,7 +83,13 @@ import { GetWhatsappReplyContactUseCase } from './application/get-whatsapp-reply
     },
     whatsappCipherProvider,
     { provide: WHATSAPP_REPOSITORY, useClass: PrismaWhatsappRepository },
+    {
+      provide: WHATSAPP_ASSISTANT_REPOSITORY,
+      useClass: PrismaWhatsappAssistantRepository,
+    },
     WhatsappClock,
+    AnswerWhatsappAssistantUseCase,
+    WhatsappAssistantSettingsUseCases,
     PlanWhatsappReminders,
     SendWhatsappReminder,
     WhatsappJobs,

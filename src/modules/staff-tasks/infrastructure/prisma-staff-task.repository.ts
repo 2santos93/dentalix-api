@@ -49,6 +49,8 @@ function rowColumns(tenantId: string, now: Date): Prisma.Sql {
     t."appointmentId", a."start" AS "appointmentStart",
     t."status"::text AS "status", t."createdById",
     (t."surveyResponseId" IS NOT NULL) AS "fromSurvey",
+    (t."whatsappSessionId" IS NOT NULL) AS "fromAssistant",
+    t."contactPhone", t."contactMessage",
     ${staffDisplayNameSql(Prisma.sql`cu."id"`, Prisma.sql`cu."fullName"`, tenantId)} AS "createdByName",
     t."createdAt", t."doneAt", t."doneById",
     CASE WHEN t."doneById" IS NULL THEN NULL
@@ -117,7 +119,8 @@ const patientRef = (patientId: string | null) =>
 
 /**
  * DX-201 · Supresión parcial del paciente (DX-039): sus tareas pierden el
- * título (queda el aviso) y su hilo de notas. Lo demás (sede, responsable,
+ * título (queda el aviso), el contacto de WhatsApp (DX-575) y su hilo de
+ * notas. Lo demás (sede, responsable,
  * fechas, estado) no es dato del paciente y se conserva. En la transacción de
  * la supresión; la hora la pone la BD (dx_staff_tasks_guard).
  */
@@ -130,6 +133,8 @@ export async function suppressPatientStaffTasksInTx(
   const rows = await tx.$queryRaw<{ id: string }[]>`
     UPDATE "staff_tasks" SET
       "title" = ${title},
+      "contactPhone" = NULL,
+      "contactMessage" = NULL,
       "suppressedAt" = ${NOW},
       "updatedAt" = ${NOW}
      WHERE "tenantId" = ${tenantId}::uuid AND "patientId" = ${patientId}::uuid

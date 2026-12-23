@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import {
   MessagingProviderError,
+  type InteractiveMessage,
   type MessagingCredentials,
   type MessagingProvider,
   type SendResult,
@@ -76,6 +77,54 @@ export function metaTemplateBody(message: TemplateMessage): object {
   };
 }
 
+/** Límites de Meta: tres botones de 20 caracteres; si no caben, una lista. */
+const MAX_BUTTONS = 3;
+const MAX_BUTTON_TITLE = 20;
+
+/**
+ * DX-575: el cuerpo de un mensaje del asistente. Sin opciones, texto (Meta no
+ * admite pie en un texto: va al final); con ellas, botones o lista.
+ */
+export function metaInteractiveBody(message: InteractiveMessage): object {
+  const { body, footer, choices } = message;
+  const asButtons =
+    choices.length <= MAX_BUTTONS &&
+    choices.every(
+      (c) => !c.description && [...c.title].length <= MAX_BUTTON_TITLE,
+    );
+  const content =
+    choices.length === 0
+      ? {
+          type: 'text',
+          text: { body: `${body}\n\n_${footer}_`, preview_url: false },
+        }
+      : {
+          type: 'interactive',
+          interactive: {
+            type: asButtons ? 'button' : 'list',
+            body: { text: body },
+            footer: { text: footer },
+            action: asButtons
+              ? {
+                  buttons: choices.map(({ id, title }) => ({
+                    type: 'reply',
+                    reply: { id, title },
+                  })),
+                }
+              : { button: message.listButton, sections: [{ rows: choices }] },
+          },
+        };
+  return {
+    messaging_product: 'whatsapp',
+    recipient_type: 'individual',
+    to: message.to.replace(/^\+/, ''),
+    ...content,
+    ...(message.callbackData
+      ? { biz_opaque_callback_data: message.callbackData }
+      : {}),
+  };
+}
+
 type FetchLike = (
   url: string,
   init: {
@@ -103,9 +152,23 @@ export class MetaCloudApiProvider implements MessagingProvider {
     private readonly fetchImpl: FetchLike = fetch,
   ) {}
 
-  async sendTemplate(
+  sendTemplate(
     credentials: MessagingCredentials,
     message: TemplateMessage,
+  ): Promise<SendResult> {
+    return this.post(credentials, metaTemplateBody(message));
+  }
+
+  sendInteractive(
+    credentials: MessagingCredentials,
+    message: InteractiveMessage,
+  ): Promise<SendResult> {
+    return this.post(credentials, metaInteractiveBody(message));
+  }
+
+  private async post(
+    credentials: MessagingCredentials,
+    payload: object,
   ): Promise<SendResult> {
     const url = `${this.baseUrl}/${encodeURIComponent(credentials.phoneNumberId)}/messages`;
     let status: number;
@@ -117,7 +180,7 @@ export class MetaCloudApiProvider implements MessagingProvider {
           Authorization: `Bearer ${credentials.accessToken}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(metaTemplateBody(message)),
+        body: JSON.stringify(payload),
         signal: AbortSignal.timeout(this.timeoutMs),
       });
       status = res.status;

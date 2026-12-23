@@ -141,6 +141,15 @@ export class AppointmentDto {
   whatsappReplyText!: string | null;
 
   @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description:
+      'DX-575: última vez que el paciente gestionó esta cita con el asistente de WhatsApp («Asistente de WhatsApp»); null = nunca.',
+  })
+  whatsappAssistantAt!: Date | null;
+
+  @ApiProperty({
     description:
       'DX-210: «Adelantar si hay hueco». Se apaga al moverla a un hueco libre.',
   })
