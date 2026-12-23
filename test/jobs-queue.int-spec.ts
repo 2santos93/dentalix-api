@@ -933,7 +933,12 @@ describe('DX-085 · cola de trabajos en Postgres (int)', () => {
           });
           return row.lastBeatAt > first.lastBeatAt;
         }, 'el latido avanza en cada vuelta');
-        expect(c.worker.liveness.report().alive).toBe(true);
+        // El umbral aquí son 150 ms (3 vueltas de 50): una vuelta lenta de la CI
+        // lo pasa un momento. Un bucle bloqueado no volvería a estar vivo.
+        await waitFor(
+          () => Promise.resolve(c.worker.liveness.report().alive),
+          'el bucle está vivo',
+        );
       } finally {
         await c.worker.stop();
         await c.prisma.onModuleDestroy();
