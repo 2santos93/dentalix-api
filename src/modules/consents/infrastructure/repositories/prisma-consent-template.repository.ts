@@ -68,10 +68,11 @@ function rethrowDuplicateTitle(error: unknown): never {
   throw error;
 }
 
-/** Todos son procedimientos vivos del catálogo de la clínica, o lanza. */
-async function assertProcedures(
+/** Los añade si TODOS son procedimientos vivos del catálogo de la clínica; si no, lanza. */
+async function addProcedures(
   tx: Prisma.TransactionClient,
   tenantId: string,
+  templateId: string,
   ids: readonly string[],
 ): Promise<void> {
   if (ids.length === 0) return;
@@ -84,6 +85,9 @@ async function assertProcedures(
     },
   });
   if (found !== ids.length) throw new UnknownConsentProcedureError();
+  await tx.consentTemplateProcedure.createMany({
+    data: ids.map((catalogItemId) => ({ tenantId, templateId, catalogItemId })),
+  });
 }
 
 @Injectable()
@@ -121,23 +125,21 @@ export class PrismaConsentTemplateRepository implements ConsentTemplateRepositor
     const tenantId = this.tenantContext.requireTenantId();
     return this.prisma
       .runWithTenant(async (tx) => {
-        await assertProcedures(tx, tenantId, input.procedureIds);
+        const { id } = await tx.consentTemplate.create({
+          data: {
+            tenantId,
+            title: input.title,
+            body: input.body,
+            active: input.active,
+            createdById: input.createdById,
+            updatedById: input.createdById,
+          },
+          select: { id: true },
+        });
+        await addProcedures(tx, tenantId, id, input.procedureIds);
         const created = mapToEntity(
-          await tx.consentTemplate.create({
-            data: {
-              tenantId,
-              title: input.title,
-              body: input.body,
-              active: input.active,
-              createdById: input.createdById,
-              updatedById: input.createdById,
-              procedures: {
-                create: input.procedureIds.map((catalogItemId) => ({
-                  tenantId,
-                  catalogItemId,
-                })),
-              },
-            },
+          await tx.consentTemplate.findUniqueOrThrow({
+            where: { id },
             include: WITH_PROCEDURES,
           }),
         );
@@ -180,7 +182,6 @@ export class PrismaConsentTemplateRepository implements ConsentTemplateRepositor
         if (input.procedureIds) {
           const had = new Set(before.procedures.map((p) => p.catalogItemId));
           const added = input.procedureIds.filter((p) => !had.has(p));
-          await assertProcedures(tx, tenantId, added);
           // Configuración, no datos: el conjunto se sustituye (allowlist en
           // no-hard-delete.ts) y el cambio queda en la auditoría.
           // eslint-disable-next-line no-restricted-syntax
@@ -191,13 +192,7 @@ export class PrismaConsentTemplateRepository implements ConsentTemplateRepositor
               catalogItemId: { notIn: input.procedureIds },
             },
           });
-          await tx.consentTemplateProcedure.createMany({
-            data: added.map((catalogItemId) => ({
-              tenantId,
-              templateId: id,
-              catalogItemId,
-            })),
-          });
+          await addProcedures(tx, tenantId, id, added);
         }
         const after = mapToEntity(
           await tx.consentTemplate.update({

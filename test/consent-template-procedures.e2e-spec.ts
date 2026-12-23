@@ -148,7 +148,6 @@ describe('Procedimientos esperados del consentimiento (DX-421-bis, e2e)', () => 
             currency: 'USD',
             items: {
               create: {
-                tenantId: a.tenantId,
                 toothNumber: '11',
                 catalogItemId,
                 price: 100,
