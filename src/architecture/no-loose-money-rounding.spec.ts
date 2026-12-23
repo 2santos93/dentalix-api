@@ -153,6 +153,11 @@ export const ALLOWED: readonly Allowed[] = [
     reason: '% de sitios con sangrado/placa, no un importe',
   },
   {
+    file: 'src/modules/periodontal/domain/perio-diagnosis.ts',
+    text: 'Math.round(ratio * 100) / 100',
+    reason: 'cociente % de pérdida ósea / edad (DX-573), no un importe',
+  },
+  {
     file: 'src/shared/format/whole-percent.ts',
     text: 'Math.round(fraction * 100)',
     reason: 'fracción a porcentaje entero',

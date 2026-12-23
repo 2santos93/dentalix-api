@@ -8,7 +8,7 @@ import type {
   PerioSiteMeasure,
   PerioToothMeasure,
 } from './entities/perio-exam.entity';
-import { calMm } from './perio-measures';
+import { calMm, percent } from './perio-measures';
 
 /**
  * DX-573: sugerencia de estadio, extensión y grado de periodontitis según la
@@ -306,9 +306,9 @@ const TEETH_28 = [1, 2, 3, 4].flatMap((q) =>
 type StageDraft = Omit<PerioStageCriterion, 'decisive'>;
 type GradeDraft = Omit<PerioGradeCriterion, 'decisive'>;
 
-function boneLossStage(percent: number): PerioStage {
-  if (percent < BONE_LOSS_STAGE_II) return 'I';
-  return percent <= BONE_LOSS_STAGE_II_MAX ? 'II' : 'III';
+function boneLossStage(boneLoss: number): PerioStage {
+  if (boneLoss < BONE_LOSS_STAGE_II) return 'I';
+  return boneLoss <= BONE_LOSS_STAGE_II_MAX ? 'II' : 'III';
 }
 
 /** Gravedad de partida [T]: NIC interproximal y, si no hay, pérdida ósea. */
@@ -441,7 +441,7 @@ function extentOf(
     detail: {
       affectedTeeth,
       examinedTeeth,
-      percent: Math.round(ratio * 1000) / 10,
+      percent: percent(affectedTeeth, examinedTeeth),
       thresholdMm,
     },
   };
