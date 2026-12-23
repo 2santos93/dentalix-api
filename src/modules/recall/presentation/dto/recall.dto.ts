@@ -64,6 +64,7 @@ import {
   RECALL_MAX_ATTEMPTS_MAX,
   RECALL_MAX_ATTEMPTS_MIN,
   RECALL_SETTINGS_HIDE_DAYS_MESSAGE,
+  RECALL_BOOKING_GOAL_MESSAGE,
   RECALL_SETTINGS_MAX_ATTEMPTS_MESSAGE,
 } from '../../domain/recall-cycle';
 
@@ -474,6 +475,21 @@ export class UpdateRecallSettingsDto {
     message: RECALL_SETTINGS_MAX_ATTEMPTS_MESSAGE,
   })
   maxAttempts!: number;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    minimum: 1,
+    maximum: 100,
+    example: 70,
+    description:
+      'DX-391: meta del embudo, % de los vencidos con cita. Sin enviarla se conserva la que haya; null la quita.',
+  })
+  @IsOptional()
+  @IsInt({ message: RECALL_BOOKING_GOAL_MESSAGE })
+  @Min(1, { message: RECALL_BOOKING_GOAL_MESSAGE })
+  @Max(100, { message: RECALL_BOOKING_GOAL_MESSAGE })
+  bookingGoalPercent?: number | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -990,6 +1006,14 @@ export class LocationRecallSettingsDto {
     description: `Tope de intentos del ciclo. Sin configurar: ${RECALL_MAX_ATTEMPTS_DEFAULT}.`,
   })
   maxAttempts!: number;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'DX-391: meta del embudo de recall (% de vencidos con cita, 1–100); null = sin meta',
+  })
+  bookingGoalPercent!: number | null;
 
   @ApiProperty({
     type: String,

@@ -431,6 +431,7 @@ class InMemoryRecallRepository implements RecallRepository {
         locationId: NORTE,
         locationName: 'Norte',
         ...this.settings,
+        bookingGoalPercent: null,
         updatedAt: null,
       },
     ]);
@@ -447,6 +448,7 @@ class InMemoryRecallRepository implements RecallRepository {
       locationId,
       locationName: 'Norte',
       ...values,
+      bookingGoalPercent: values.bookingGoalPercent ?? null,
       updatedAt: NOW,
     });
   }

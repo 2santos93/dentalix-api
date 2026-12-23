@@ -6,6 +6,7 @@ import { JobsModule } from '../jobs/jobs.module';
 import { EmailModule } from '../notifications/email/email.module';
 import { RecallNoticeJobs } from './application/recall-notice-jobs';
 import { RecallNoticeSweep } from './application/recall-notice-sweep';
+import { GetRecallFunnelUseCase } from './application/use-cases/get-recall-funnel.use-case';
 import {
   ListRecallNoticeSettingsUseCase,
   UpdateRecallNoticeSettingsUseCase,
@@ -30,6 +31,7 @@ import {
   SetRecallTypeTriggersUseCase,
   UpdateRecallTypeUseCase,
 } from './application/use-cases/recall-types.use-cases';
+import { RECALL_FUNNEL_REPOSITORY } from './domain/ports/recall-funnel-repository.port';
 import {
   RECALL_NOTICE_CLOCK,
   RECALL_NOTICE_REPOSITORY,
@@ -37,6 +39,7 @@ import {
   type RecallNoticeRepository,
 } from './domain/ports/recall-notice-repository.port';
 import { RECALL_REPOSITORY } from './domain/ports/recall-repository.port';
+import { PrismaRecallFunnelRepository } from './infrastructure/prisma-recall-funnel.repository';
 import { PrismaRecallNoticeRepository } from './infrastructure/prisma-recall-notice.repository';
 import { PrismaRecallRepository } from './infrastructure/prisma-recall.repository';
 import {
@@ -46,6 +49,7 @@ import {
   RecallSettingsController,
   RecallTypesController,
 } from './presentation/recall.controller';
+import { RecallFunnelController } from './presentation/recall-funnel.controller';
 import { RecallNoticeSettingsController } from './presentation/recall-notice-settings.controller';
 
 /**
@@ -59,7 +63,8 @@ import { RecallNoticeSettingsController } from './presentation/recall-notice-set
  * deja el estado del ciclo (ocultar N días, «Llamar luego», tope por sede,
  * lote, teléfono por revisar); los escritores de citas cierran el ciclo con
  * `recall-from-appointment.ts`. DX-391: los avisos
- * automáticos por sede (`/recall-notice-settings`) y su barrido horario.
+ * automáticos por sede (`/recall-notice-settings`), su barrido horario y el
+ * embudo (`/recall/funnel`).
  */
 @Module({
   imports: [JwtAuthModule, JobsModule, EmailModule],
@@ -70,6 +75,7 @@ import { RecallNoticeSettingsController } from './presentation/recall-notice-set
     RecallSettingsController,
     PatientPhoneReviewController,
     RecallNoticeSettingsController,
+    RecallFunnelController,
   ],
   providers: [
     ListDueRecallsUseCase,
@@ -89,12 +95,17 @@ import { RecallNoticeSettingsController } from './presentation/recall-notice-set
     SetRecallTypeTriggersUseCase,
     ListRecallNoticeSettingsUseCase,
     UpdateRecallNoticeSettingsUseCase,
+    GetRecallFunnelUseCase,
     RecallNoticeSweep,
     RecallNoticeJobs,
     TokenService,
     TenantContextInterceptor,
     { provide: RECALL_REPOSITORY, useClass: PrismaRecallRepository },
     { provide: RECALL_CLOCK, useValue: () => new Date() },
+    {
+      provide: RECALL_FUNNEL_REPOSITORY,
+      useClass: PrismaRecallFunnelRepository,
+    },
     {
       provide: RECALL_NOTICE_REPOSITORY,
       useClass: PrismaRecallNoticeRepository,

@@ -34,6 +34,12 @@ export const ID_INPUTS_IN_MATRIX: readonly string[] = [
   // DX-015-bis (porción 3): la sede de A en «Sin recall configurado», el tipo
   // de A en «Programar recall» y en el recall de la evolución.
   'GET /recall/unconfigured ?locationId',
+  'GET /recall/funnel ?locationId',
+  'GET /recall/funnel ?typeId',
+  'GET /recall/funnel ?providerId',
+  'GET /recall/funnel.csv ?locationId',
+  'GET /recall/funnel.csv ?typeId',
+  'GET /recall/funnel.csv ?providerId',
   'POST /patients/:id/recalls/default body.recallTypeId',
   'POST /patients/:id/recalls/default body.appointmentId',
   'POST /patients/:patientId/clinical-entries body.recall.recallTypeId',

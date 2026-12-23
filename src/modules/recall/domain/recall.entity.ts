@@ -378,6 +378,8 @@ export interface LocationRecallSettingsView {
   locationName: string;
   hideDays: number;
   maxAttempts: number;
+  /** DX-391: meta del embudo (% de vencidos con cita); null = sin meta. */
+  bookingGoalPercent: number | null;
   /** null = sin configurar (7 días, 3 intentos). */
   updatedAt: Date | null;
 }

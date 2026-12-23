@@ -1515,6 +1515,9 @@ export const ROUTE_ACCESS: Record<string, RouteAccess> = {
   // ajustes de intentos por sede, solo ADMIN (molde DX-561); «Ya está
   // corregido» del teléfono, quien edita al paciente.
   'POST /recall/contacts/batch': BILLING,
+  // DX-391: el embudo de recall y su CSV, como los demás reportes de gestión.
+  'GET /recall/funnel': ADMIN_ONLY,
+  'GET /recall/funnel.csv': ADMIN_ONLY,
   'GET /recall-settings': ADMIN_ONLY,
   'PUT /recall-settings/:locationId': ADMIN_ONLY,
   'POST /patients/:id/phone-review/clear': EVERY_ROLE,

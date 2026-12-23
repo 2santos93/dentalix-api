@@ -149,3 +149,30 @@ describe('DX-391 (B): el enlace de autorreserva', () => {
     );
   });
 });
+
+describe('DX-391 (C): la historia de vencimientos', () => {
+  const HISTORY = '20270224090600_dx391_recall_due_history';
+
+  it('solo añade, con lock_timeout primero; RLS FORCE e inmutable para la app', () => {
+    const sql = code(HISTORY);
+    expect(sql).toMatch(/^SET LOCAL lock_timeout = '5s';/);
+    expect(sql).not.toMatch(
+      /\bDROP\b|\bRENAME\b|SET\s+NOT\s+NULL|^\s*UPDATE\b|^\s*DELETE\b/im,
+    );
+    expect(sql).toContain(
+      'ALTER TABLE "recall_due_history" FORCE ROW LEVEL SECURITY;',
+    );
+    expect(sql).toContain(
+      'REVOKE UPDATE, DELETE, TRUNCATE ON "recall_due_history" FROM dentalix_app;',
+    );
+  });
+
+  it('la lista de la fusión es la anterior + la historia', () => {
+    expect(mergeList(HISTORY)).toEqual(
+      [
+        ...mergeList('20270224090400_dx391_recall_booking_links'),
+        'recall_due_history.patientId',
+      ].sort(),
+    );
+  });
+});

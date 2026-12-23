@@ -375,12 +375,12 @@ export class RecallSettingsController {
   @ApiOperation({
     summary: 'Reemplaza los intentos de recall de una sede',
     description:
-      'Días de ocultación (1–90) y tope de intentos (1–10). Se aplican al instante en la lista (se evalúan al leer). Queda en la auditoría (RECALL_SETTINGS_UPDATED) con el antes y el después, en esa sede; guardar lo mismo no deja evento.',
+      'Días de ocultación (1–90), tope de intentos (1–10) y, si se envía, la meta del embudo de recall (1–100 %; null la quita). Se aplican al instante en la lista (se evalúan al leer). Queda en la auditoría (RECALL_SETTINGS_UPDATED) con el antes y el después, en esa sede; guardar lo mismo no deja evento.',
   })
   @ApiOkResponse({ type: LocationRecallSettingsDto })
   @ApiBadRequestResponse({
     description:
-      'Días de 1 a 90 o tope de 1 a 10 (mensaje en español); identificador de sede no válido',
+      'Días de 1 a 90, tope de 1 a 10 o meta de 1 a 100 (mensaje en español); identificador de sede no válido',
   })
   @ApiForbiddenResponse({ description: RECALL_SETTINGS_FORBIDDEN_MESSAGE })
   @ApiNotFoundResponse({
@@ -400,7 +400,11 @@ export class RecallSettingsController {
   ): Promise<LocationRecallSettingsView> {
     return this.update.execute(
       locationId,
-      { hideDays: dto.hideDays, maxAttempts: dto.maxAttempts },
+      {
+        hideDays: dto.hideDays,
+        maxAttempts: dto.maxAttempts,
+        bookingGoalPercent: dto.bookingGoalPercent,
+      },
       requireAuditRequestContext(req, this.tenantContext),
     );
   }

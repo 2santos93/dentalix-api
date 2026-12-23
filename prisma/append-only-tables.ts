@@ -89,6 +89,8 @@ export const NO_APP_UPDATE_DELETE = [
   'quote_follow_up_messages',
   // DX-391: los avisos automáticos de recall (dx_recall_notices_guard).
   'recall_notices',
+  // DX-391: los vencimientos ya cerrados (dx_recall_due_history_guard).
+  'recall_due_history',
   // DX-137: a qué clínica pertenece una familia de refresh (solo se crea; se
   // va con su familia por la cascada).
   'clinic_sessions',

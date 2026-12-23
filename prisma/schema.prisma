@@ -293,6 +293,7 @@ model Tenant {
   recallNoticeSettings                    LocationRecallNoticeSettings[]
   recallNotices                           RecallNotice[]
   recallBookingLinks                      RecallBookingLink[]
+  recallDueHistory                        RecallDueHistory[]
   quoteFollowUpMessages                   QuoteFollowUpMessage[]
   // DX-171: encuesta de satisfacción (ajustes, envíos y respuestas).
   satisfactionSurveySettings              LocationSatisfactionSurveySettings[]
@@ -799,6 +800,7 @@ model Location {
   quoteFollowUpMessages        QuoteFollowUpMessage[]
   recallNotices                RecallNotice[]
   recallBookingLinks           RecallBookingLink[]
+  recallDueHistory             RecallDueHistory[]
   // DX-171: encuesta de satisfacción de la sede.
   satisfactionSurveySettings   LocationSatisfactionSurveySettings[]
   satisfactionSurveyDispatches SatisfactionSurveyDispatch[]
@@ -1193,6 +1195,7 @@ model Patient {
   quoteFollowUpMessages        QuoteFollowUpMessage[]
   recallNotices                RecallNotice[]
   recallBookingLinks           RecallBookingLink[]
+  recallDueHistory             RecallDueHistory[]
   // DX-016: reserva online (solicitudes y códigos).
   onlineBookingRequests        OnlineBookingRequest[]
   onlineBookingVerifications   OnlineBookingVerification[]
@@ -8666,6 +8669,7 @@ model RecallType {
   appointmentType AppointmentType?    @relation(fields: [tenantId, appointmentTypeId], references: [tenantId, id], onDelete: Restrict, map: "recall_types_appointment_type_fkey")
   triggers        RecallTypeTrigger[]
   recalls         PatientRecall[]
+  dueHistory      RecallDueHistory[]
 
   /// Destino de las FK compuestas.
   @@unique([tenantId, id], map: "recall_types_tenant_id_key")
@@ -10260,14 +10264,17 @@ model LocationQuoteFollowUpSettings {
 /// intentos en el ciclo queda «Intentos agotados» (1–10, CHECK). Se evalúan
 /// al leer: cambiarlos se ve en la lista al instante. Sin DELETE para la app.
 model LocationRecallSettings {
-  id          String   @id @default(uuid()) @db.Uuid
-  tenantId    String   @db.Uuid
-  locationId  String   @db.Uuid
-  hideDays    Int      @default(7)
-  maxAttempts Int      @default(3)
-  updatedById String?  @db.Uuid
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id                 String   @id @default(uuid()) @db.Uuid
+  tenantId           String   @db.Uuid
+  locationId         String   @db.Uuid
+  hideDays           Int      @default(7)
+  maxAttempts        Int      @default(3)
+  /// DX-391: meta del embudo: % de vencidos con cita (1–100, CHECK). NULL = sin
+  /// meta.
+  bookingGoalPercent Int?
+  updatedById        String?  @db.Uuid
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 
   tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   location  Location @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict, map: "location_recall_settings_location_fkey")
@@ -11555,6 +11562,37 @@ model RecallNotice {
   @@index([tenantId, patientId, decidedAt], map: "recall_notices_patient_idx")
   @@index([tenantId, locationId, decidedAt], map: "recall_notices_location_idx")
   @@map("recall_notices")
+}
+
+/// DX-391: un vencimiento ya cerrado: el que tenía el recall cuando se hizo el
+/// control y el reloj avanzó. Lo escribe solo el trigger
+/// patient_recalls_due_history; inmutable (guarda en la BD). Con los vigentes
+/// de `patient_recalls` da los vencidos de un período (GET /recall/funnel).
+model RecallDueHistory {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId     String   @db.Uuid
+  patientId    String   @db.Uuid
+  /// Puntero suave (sin FK): la fusión borra el recall repetido.
+  recallId     String   @db.Uuid
+  recallTypeId String   @db.Uuid
+  /// Sede del paciente al cerrarse.
+  locationId   String   @db.Uuid
+  /// El control del que salía el vencimiento.
+  lastDoneAt   DateTime @db.Date
+  dueAt        DateTime @db.Date
+  closedAt     DateTime @default(dbgenerated("timezone('UTC'::text, now())"))
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  patient    Patient    @relation(fields: [tenantId, patientId], references: [tenantId, id], onDelete: Restrict, map: "recall_due_history_patient_fkey")
+  recallType RecallType @relation(fields: [tenantId, recallTypeId], references: [tenantId, id], onDelete: Restrict, map: "recall_due_history_type_fkey")
+  location   Location   @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict, map: "recall_due_history_location_fkey")
+
+  @@unique([tenantId, recallId, lastDoneAt], map: "recall_due_history_recall_done_key")
+  @@index([tenantId, dueAt], map: "recall_due_history_due_idx")
+  @@index([tenantId, patientId, recallTypeId, lastDoneAt], map: "recall_due_history_patient_idx")
+  @@index([tenantId, recallTypeId], map: "recall_due_history_type_idx")
+  @@index([tenantId, locationId], map: "recall_due_history_location_idx")
+  @@map("recall_due_history")
 }
 
 /// Enlace de autorreserva del aviso de recall (DX-391): 14 días y un uso. Abre
