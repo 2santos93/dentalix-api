@@ -125,8 +125,9 @@ const patientRef = (patientId: string | null) =>
  * (se lee su teléfono); la hora la pone la BD (dx_staff_tasks_guard).
  *
  * DX-575: también las que abrió el asistente sin saber de qué paciente eran
- * (teléfono compartido o aún sin ficha) y llevan su número: lo que escribió
- * puede ser suyo, así que se retira aunque otra ficha comparta el teléfono.
+ * (teléfono compartido o aún sin ficha) y llevan su número o el de un
+ * responsable suyo: lo escrito puede ser sobre él, así que se retira aunque
+ * otra ficha comparta el teléfono.
  */
 export async function suppressPatientStaffTasksInTx(
   tx: Tx,
@@ -146,10 +147,18 @@ export async function suppressPatientStaffTasksInTx(
        AND ("patientId" = ${patientId}::uuid
             OR ("patientId" IS NULL
                 AND "whatsappSessionId" IS NOT NULL
-                AND "contactPhone" = (
+                AND "contactPhone" IN (
                   SELECT p."phoneE164" FROM "patients" p
                    WHERE p."tenantId" = ${tenantId}::uuid
-                     AND p."id" = ${patientId}::uuid)))
+                     AND p."id" = ${patientId}::uuid
+                  UNION ALL
+                  SELECT COALESCE(rp."phoneE164", r."phoneE164")
+                    FROM "patient_responsible_parties" r
+                    LEFT JOIN "patients" rp
+                      ON rp."tenantId" = r."tenantId"
+                     AND rp."id" = r."responsiblePatientId"
+                   WHERE r."tenantId" = ${tenantId}::uuid
+                     AND r."patientId" = ${patientId}::uuid)))
     RETURNING "id"`;
   if (rows.length === 0) return 0;
   // El guardián deja borrar las notas de una tarea ya suprimida.

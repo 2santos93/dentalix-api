@@ -212,6 +212,22 @@ describe('DX-575 · asistente de WhatsApp (int)', () => {
       orderBy: { createdAt: 'asc' },
     });
 
+  function suppress(patientId: string) {
+    const context = moduleRef.get(TenantContextService);
+    const patients = new PrismaPatientRepository(
+      moduleRef.get(PrismaService),
+      context,
+      { platformMinYears: 15 },
+    );
+    return context.run(a.tenantId, () =>
+      patients.partiallySuppress(patientId, {
+        reason: 'Solicitud de la persona sobre sus datos',
+        actorId: a.providerId,
+        assertAllowed: () => undefined,
+      }),
+    );
+  }
+
   const cleanup = async () => {
     await purgeTenantsBySubdomain(owner, SUBDOMAINS);
     await owner.user.deleteMany({ where: { email: { in: EMAILS } } });
@@ -477,20 +493,6 @@ describe('DX-575 · asistente de WhatsApp (int)', () => {
     });
     expect(linked.patientId).toBe(alone);
 
-    const context = moduleRef.get(TenantContextService);
-    const patients = new PrismaPatientRepository(
-      moduleRef.get(PrismaService),
-      context,
-      { platformMinYears: 15 },
-    );
-    const suppress = (id: string) =>
-      context.run(a.tenantId, () =>
-        patients.partiallySuppress(id, {
-          reason: 'Solicitud de la persona sobre sus datos',
-          actorId: a.providerId,
-          assertAllowed: () => undefined,
-        }),
-      );
     await suppress(one.id);
     const read = (id: string) =>
       owner.staffTask.findUniqueOrThrow({ where: { id } });
@@ -504,6 +506,47 @@ describe('DX-575 · asistente de WhatsApp (int)', () => {
     expect(await read(linked.id)).toMatchObject({ contactPhone: other });
     await suppress(alone);
     expect(await read(linked.id)).toMatchObject(erased);
+  });
+
+  it('suprimir a un menor retira la tarea que abrió su responsable sin saberse de qué hijo era', async () => {
+    const mom = newPhone();
+    const child = async () => {
+      const { id } = await owner.patient.create({
+        data: {
+          tenantId: a.tenantId,
+          firstName: 'Sofía',
+          lastName: 'Apellidosecreto',
+          birthDate: new Date('2018-03-01'),
+        },
+      });
+      await owner.patientResponsibleParty.create({
+        data: {
+          tenantId: a.tenantId,
+          patientId: id,
+          fullName: 'María González',
+          phone: mom,
+          phoneE164: mom,
+          relationship: 'MOTHER',
+          isPayer: true,
+        },
+      });
+      return id;
+    };
+    const first = await child();
+    await child();
+    await receive(a, press(mom, 'dxa:confirm'));
+    const [task] = await tasks(a, mom);
+    expect(task).toMatchObject({
+      title: HANDOFF_TITLES.AMBIGUOUS,
+      patientId: null,
+    });
+    await suppress(first);
+    expect(
+      await owner.staffTask.findUniqueOrThrow({ where: { id: task.id } }),
+    ).toMatchObject({
+      contactPhone: null,
+      suppressedAt: expect.any(Date) as Date,
+    });
   });
 
   it('apagado: nadie contesta', async () => {
