@@ -1,5 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { PatientImplantKind } from '@prisma/client';
+import {
+  ImplantLoadingProtocol,
+  ImplantMilestoneKind,
+  ImplantProsthesisType,
+  PatientImplantKind,
+} from '@prisma/client';
 import { Type } from 'class-transformer';
 import { DocumentRegionalDto } from '../../../../shared/locations/document-regional.dto';
 import {
@@ -10,6 +15,11 @@ import {
   IsUUID,
   MaxLength,
 } from 'class-validator';
+import {
+  IMPLANT_STATUSES,
+  MILESTONE_NOTE_MAX,
+  type ImplantStatus,
+} from '../../domain/implant-milestone';
 import {
   INPUT_CODE_MAX,
   INPUT_NOTES_MAX,
@@ -134,6 +144,73 @@ export class RegisterImplantDto {
   @IsOptional()
   @IsUUID('4', { message: 'El ítem del plan no es válido' })
   treatmentPlanItemId?: string;
+
+  @ApiPropertyOptional({
+    example: 35,
+    minimum: 0,
+    maximum: 100,
+    description: 'Torque de inserción en Ncm (0–100). Solo en un IMPLANT.',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber(
+    { maxDecimalPlaces: 1 },
+    {
+      message: 'El torque de inserción debe ser un número con hasta 1 decimal',
+    },
+  )
+  insertionTorqueNcm?: number;
+
+  @ApiPropertyOptional({
+    enum: ImplantLoadingProtocol,
+    description: 'Carga planificada. Solo en un IMPLANT.',
+  })
+  @IsOptional()
+  @IsEnum(ImplantLoadingProtocol, {
+    message: 'El protocolo de carga no es válido',
+  })
+  loadingProtocol?: ImplantLoadingProtocol;
+}
+
+// Sin profesional, sede ni hora: los pone el servidor. Lo obligatorio lo exige
+// el dominio (normalizeMilestone), con un mensaje en español.
+export class AddImplantMilestoneDto {
+  @ApiProperty({ enum: ImplantMilestoneKind })
+  @IsOptional()
+  @IsEnum(ImplantMilestoneKind, { message: 'El tipo de hito no es válido' })
+  kind?: ImplantMilestoneKind;
+
+  @ApiPropertyOptional({
+    format: 'date',
+    example: '2026-10-17',
+    description:
+      'Por defecto hoy en la zona de la sede; ni futuro ni anterior a la colocación.',
+  })
+  @IsOptional()
+  @IsString({ message: 'La fecha del hito debe tener el formato AAAA-MM-DD' })
+  @TextMaxLength(INPUT_CODE_MAX)
+  occurredOn?: string;
+
+  @ApiPropertyOptional({
+    enum: ImplantProsthesisType,
+    description: 'Obligatorio en LOADING; no se admite en los demás.',
+  })
+  @IsOptional()
+  @IsEnum(ImplantProsthesisType, {
+    message: 'El tipo de prótesis no es válido',
+  })
+  prosthesisType?: ImplantProsthesisType;
+
+  @ApiPropertyOptional({
+    maxLength: MILESTONE_NOTE_MAX,
+    description: 'Nota. En REMOVED y FAILED es el motivo, obligatorio.',
+  })
+  @IsOptional()
+  @IsString({ message: 'La nota debe ser un texto' })
+  @MaxLength(MILESTONE_NOTE_MAX, {
+    message: `La nota admite como mucho ${MILESTONE_NOTE_MAX} caracteres`,
+  })
+  note?: string;
 }
 
 export class VoidImplantDto {
@@ -175,6 +252,34 @@ export class ImplantLotQueryDto {
   reference?: string;
 }
 
+export class ImplantMilestoneDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ enum: ImplantMilestoneKind }) kind!: ImplantMilestoneKind;
+  @ApiProperty({ format: 'date' }) occurredOn!: string;
+  @ApiProperty({
+    enum: ImplantProsthesisType,
+    enumName: 'ImplantProsthesisType',
+    nullable: true,
+  })
+  prosthesisType!: ImplantProsthesisType | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'En REMOVED y FAILED, el motivo',
+  })
+  note!: string | null;
+  @ApiProperty({ format: 'uuid' }) locationId!: string;
+  @ApiProperty() locationName!: string;
+  @ApiProperty({ format: 'uuid' }) professionalId!: string;
+  @ApiProperty() professionalName!: string;
+  @ApiProperty() createdAt!: Date;
+  @ApiProperty({ type: Date, nullable: true }) voidedAt!: Date | null;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  voidedById!: string | null;
+  @ApiProperty({ type: String, nullable: true }) voidedByName!: string | null;
+  @ApiProperty({ type: String, nullable: true }) voidReason!: string | null;
+}
+
 export class PatientImplantDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ format: 'uuid' }) patientId!: string;
@@ -204,6 +309,24 @@ export class PatientImplantDto {
   @ApiProperty({ type: String, nullable: true }) voidedByName!: string | null;
   @ApiProperty({ type: String, nullable: true }) voidReason!: string | null;
   @ApiProperty({ type: Date, nullable: true }) cardDeliveredAt!: Date | null;
+  @ApiProperty({ type: Number, nullable: true })
+  insertionTorqueNcm!: number | null;
+  @ApiProperty({
+    enum: ImplantLoadingProtocol,
+    enumName: 'ImplantLoadingProtocol',
+    nullable: true,
+  })
+  loadingProtocol!: ImplantLoadingProtocol | null;
+  @ApiProperty({
+    enum: IMPLANT_STATUSES,
+    description: 'Derivado de los hitos sin anular',
+  })
+  status!: ImplantStatus;
+  @ApiProperty({
+    type: [ImplantMilestoneDto],
+    description: 'Del más antiguo al más reciente; incluye anulados',
+  })
+  milestones!: ImplantMilestoneDto[];
 }
 
 export class ImplantCardLocationDto {
@@ -281,4 +404,13 @@ export class ImplantLotMatchDto {
   @ApiProperty() professionalName!: string;
   @ApiProperty() locationName!: string;
   @ApiProperty() voided!: boolean;
+  @ApiProperty({ enum: IMPLANT_STATUSES }) status!: ImplantStatus;
+  @ApiProperty({
+    type: String,
+    format: 'date',
+    nullable: true,
+    description: 'Día del retiro o fracaso vigente',
+  })
+  endedOn!: string | null;
+  @ApiProperty({ type: String, nullable: true }) endReason!: string | null;
 }

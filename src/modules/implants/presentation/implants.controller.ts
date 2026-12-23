@@ -41,11 +41,13 @@ import {
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import {
+  AddImplantMilestoneUseCase,
   GetImplantCardUseCase,
   ImplantCatalogUseCase,
   ListPatientImplantsUseCase,
   RegisterImplantUseCase,
   SearchImplantsByLotUseCase,
+  VoidImplantMilestoneUseCase,
   VoidImplantUseCase,
 } from '../application/use-cases/implants.use-cases';
 import type {
@@ -56,6 +58,7 @@ import type {
 import type { ImplantCard } from '../domain/implant-card';
 import { toImplantLotCsv } from '../domain/implant-lot-csv';
 import {
+  AddImplantMilestoneDto,
   ImplantCardDto,
   ImplantCardQueryDto,
   ImplantCatalogEntryDto,
@@ -72,6 +75,9 @@ export const IMPLANT_WRITE_FORBIDDEN_MESSAGE =
   'Solo el odontólogo o la administración registran y anulan implantes.';
 export const IMPLANT_LOT_SEARCH_FORBIDDEN_MESSAGE =
   'Solo la administración puede buscar implantes por lote y exportarlos.';
+
+export const MILESTONE_WRITE_FORBIDDEN_MESSAGE =
+  'Solo el odontólogo o la administración registran y anulan hitos de un implante.';
 
 const LOCATION_HEADER = {
   name: 'X-Location-Id',
@@ -208,6 +214,8 @@ export class ImplantsController {
     private readonly catalogUseCase: ImplantCatalogUseCase,
     private readonly voidImplant: VoidImplantUseCase,
     private readonly searchByLot: SearchImplantsByLotUseCase,
+    private readonly addMilestone: AddImplantMilestoneUseCase,
+    private readonly voidMilestone: VoidImplantMilestoneUseCase,
   ) {}
 
   @Get('catalog')
@@ -308,6 +316,73 @@ export class ImplantsController {
     @Req() req: TenantAuthenticatedRequest,
   ): Promise<PatientImplant> {
     return this.voidImplant.execute(id, dto.reason, {
+      userId: req.user.sub,
+      role: req.user.role,
+    });
+  }
+
+  @Audit({
+    action: 'CREATE',
+    resource: 'PATIENT_IMPLANT',
+    resourceId: { param: 'id' },
+    patient: { lookup: 'patientImplant', param: 'id' },
+    reason: 'IMPLANT_MILESTONE',
+  })
+  @Post(':id/milestones')
+  @RolesDeniedMessage(MILESTONE_WRITE_FORBIDDEN_MESSAGE)
+  @ApiHeader(LOCATION_HEADER)
+  @ApiOperation({
+    summary: 'Añade un hito: segunda fase, carga, control, retiro o fracaso',
+    description:
+      'Devuelve el implante con sus hitos y su estado. Un hito no se edita ni se borra: se anula con motivo.',
+  })
+  @ApiCreatedResponse({ type: PatientImplantDto })
+  @ApiBadRequestResponse({
+    description:
+      'Fecha futura, anterior a la colocación o posterior al retiro; carga sin tipo de prótesis; retiro o fracaso sin motivo (mensaje en español)',
+  })
+  @ApiNotFoundResponse({
+    description: 'Implante no encontrado en esta clínica',
+  })
+  @ApiConflictResponse({
+    description: 'El implante está anulado o ya consta retirado o fracasado',
+  })
+  @ApiForbiddenResponse({ description: MILESTONE_WRITE_FORBIDDEN_MESSAGE })
+  milestone(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AddImplantMilestoneDto,
+    @Req() req: TenantAuthenticatedRequest,
+  ): Promise<PatientImplant> {
+    return this.addMilestone.execute(id, dto, req.user.sub);
+  }
+
+  @Audit({
+    action: 'VOID',
+    resource: 'PATIENT_IMPLANT',
+    resourceId: { param: 'id' },
+    patient: { lookup: 'patientImplant', param: 'id' },
+    reason: 'IMPLANT_MILESTONE',
+  })
+  @Post(':id/milestones/:milestoneId/void')
+  @RolesDeniedMessage(MILESTONE_WRITE_FORBIDDEN_MESSAGE)
+  @HttpCode(200)
+  @ApiOkResponse({ type: PatientImplantDto })
+  @ApiBadRequestResponse({ description: 'Motivo vacío o demasiado corto' })
+  @ApiNotFoundResponse({
+    description: 'Hito no encontrado en ese implante de esta clínica',
+  })
+  @ApiConflictResponse({ description: 'El hito ya está anulado' })
+  @ApiForbiddenResponse({
+    description:
+      'Solo quien lo registró o un ADMIN (y nunca asistente ni recepción)',
+  })
+  voidOne(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('milestoneId', ParseUUIDPipe) milestoneId: string,
+    @Body() dto: VoidImplantDto,
+    @Req() req: TenantAuthenticatedRequest,
+  ): Promise<PatientImplant> {
+    return this.voidMilestone.execute(id, milestoneId, dto.reason, {
       userId: req.user.sub,
       role: req.user.role,
     });

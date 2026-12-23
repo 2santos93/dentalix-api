@@ -5446,13 +5446,15 @@ describe('Tenant isolation matrix (e2e, DX-068)', () => {
     {
       spec: 'implants.e2e-spec.ts',
       checks:
-        'B → 404 sobre el paciente y el implante de A (lista, alta, tarjeta, impresión y anulación) y el implante sigue sin anular (DX-191)',
+        'B → 404 sobre el paciente y el implante de A (lista, alta, tarjeta, impresión, anulación e hitos) y el implante y su hito siguen sin anular (DX-191, DX-296)',
       routes: [
         'GET /patients/:patientId/implants',
         'POST /patients/:patientId/implants',
         'GET /patients/:patientId/implant-card',
         'POST /patients/:patientId/implant-card/print',
         'POST /implants/:id/void',
+        'POST /implants/:id/milestones',
+        'POST /implants/:id/milestones/:milestoneId/void',
       ],
     },
     {

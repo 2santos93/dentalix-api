@@ -32,6 +32,10 @@ function implant(over: Partial<PatientImplant>): PatientImplant {
     voidedByName: null,
     voidReason: null,
     cardDeliveredAt: null,
+    insertionTorqueNcm: null,
+    loadingProtocol: null,
+    status: 'PLACED',
+    milestones: [],
     ...over,
   };
 }

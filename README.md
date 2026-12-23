@@ -2393,6 +2393,18 @@ módulo `src/modules/implants`, tabla `patient_implants`.
 - **Retención (DX-039)**: insertar un implante adelanta
   `patients.last_attention_at` (mediodía UTC del día de colocación, con tope
   en hoy), así que el bloqueo de archivo y borrado de la HC cuenta con él.
+- **Seguimiento (DX-296)**: el alta admite torque de inserción (0–100 Ncm) y
+  protocolo de carga (`IMMEDIATE|EARLY|DELAYED`), solo en un `IMPLANT`.
+  `POST /implants/:id/milestones` (DENTIST y ADMIN) añade un hito a la tabla
+  `implant_milestones`: `SECOND_STAGE`, `LOADING` (con tipo de prótesis),
+  `CONTROL`, o el final del componente, `REMOVED`/`FAILED`, con motivo en
+  `note`. Fecha: hoy en la sede por defecto; ni futura, ni anterior a la
+  colocación, ni posterior al final. Un solo final vivo (409). Los hitos no se
+  editan ni se borran (`dx_implant_milestones_guard`): se anulan con motivo en
+  `POST /implants/:id/milestones/:milestoneId/void` (quien lo registró o un
+  ADMIN, una vez). `status` (`PLACED|LOADED|REMOVED|FAILED`) se deriva de los
+  hitos vivos y no se guarda. Un hito también cuenta como atención (DX-039).
+  El próximo control se agenda con el recall, no aquí.
 - **Tarjeta de implante** (los 4 roles: recepción la entrega):
   `GET /patients/:id/implant-card?date=YYYY-MM-DD` compone la intervención del
   día (identidad y documento del paciente, clínica y sede, profesional(es) y
@@ -2402,7 +2414,8 @@ módulo `src/modules/implants`, tabla `patient_implants`.
   en la auditoría. La API no genera PDF (no hay librería de PDF): la web
   imprime la vista A4/carta y el navegador guarda como PDF.
 - **Búsqueda por lote/REF** (solo ADMIN): `GET /implants/search?lot=&reference=`
-  y `GET /implants/search.csv` (UTF-8 con BOM, anti fórmulas), coincidencia
+  y `GET /implants/search.csv` (UTF-8 con BOM, anti fórmulas),
+  con estado, fecha y motivo del retiro o fracaso; coincidencia
   exacta sin mayúsculas ni blancos alrededor (también en el parámetro) sobre
   las columnas generadas `lotKey`/`referenceKey` (`upper(btrim(...))`) y sus
   índices `patient_implants_tenant_lot_key_idx`/`_reference_key_idx`, que

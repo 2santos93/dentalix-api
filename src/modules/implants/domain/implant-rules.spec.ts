@@ -64,6 +64,24 @@ describe('validateImplantInput (DX-191)', () => {
     ]);
   });
 
+  it('torque y protocolo de carga: en rango y solo en un implante (DX-296)', () => {
+    const surgery = {
+      insertionTorqueNcm: 35,
+      loadingProtocol: 'DELAYED' as const,
+    };
+    expect(validateImplantInput({ ...VALID, ...surgery })).toEqual([]);
+    for (const insertionTorqueNcm of [150, -1, NaN]) {
+      expect(validateImplantInput({ ...VALID, insertionTorqueNcm })).toEqual([
+        'el torque de inserción debe estar entre 0 y 100 Ncm',
+      ]);
+    }
+    expect(
+      validateImplantInput({ ...VALID, ...surgery, kind: 'ABUTMENT' }),
+    ).toEqual([
+      'el torque y el protocolo de carga solo se indican en un implante',
+    ]);
+  });
+
   it('rechaza textos demasiado largos', () => {
     expect(
       validateImplantInput({

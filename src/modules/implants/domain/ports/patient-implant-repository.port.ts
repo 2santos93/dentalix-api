@@ -1,6 +1,7 @@
 import type { DocumentRegionalDto } from '../../../../shared/locations/document-regional.dto';
 import type { DocumentTypeNamesBook } from '../../../patients/domain/ports/document-type-names-repository.port';
 import type { NormalizedImplantInput } from '../implant-rules';
+import type { NormalizedMilestone } from '../implant-milestone';
 import type { ImplantCardLocation } from '../implant-card';
 import type {
   ImplantCardPatient,
@@ -23,6 +24,8 @@ export type VoidImplantOutcome =
   | { kind: 'VOIDED'; implant: PatientImplant }
   | { kind: 'NOT_FOUND' }
   | { kind: 'ALREADY_VOIDED' };
+
+export type VoidMilestoneOutcome = VoidImplantOutcome;
 
 export interface ImplantLotQuery {
   lot?: string;
@@ -53,6 +56,21 @@ export interface PatientImplantRepository {
     id: string,
     input: { voidedById: string; voidedAt: Date; reason: string },
   ): Promise<VoidImplantOutcome>;
+  /**
+   * Añade un hito con la fila del implante bloqueada. `assertFits` recibe el
+   * implante leído bajo ese bloqueo y lanza si el hito no cabe. `null` si el
+   * implante no existe en la clínica.
+   */
+  addMilestone(
+    implantId: string,
+    input: NormalizedMilestone & { locationId: string; professionalId: string },
+    assertFits: (implant: PatientImplant) => void,
+  ): Promise<PatientImplant | null>;
+  voidMilestone(
+    implantId: string,
+    milestoneId: string,
+    input: { voidedById: string; voidedAt: Date; reason: string },
+  ): Promise<VoidMilestoneOutcome>;
   /** Marca entregada la tarjeta de los implantes del día que aún no lo estén. */
   markCardDelivered(
     patientId: string,

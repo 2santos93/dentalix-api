@@ -6,12 +6,17 @@ import type {
   ImplantLotMatch,
   PatientImplant,
 } from '../../domain/entities/patient-implant.entity';
+import {
+  deriveImplantStatus,
+  type NormalizedMilestone,
+} from '../../domain/implant-milestone';
 import type { ImplantCardLocation } from '../../domain/implant-card';
 import type {
   CreatePatientImplantRepoInput,
   ImplantLotQuery,
   PatientImplantRepository,
   VoidImplantOutcome,
+  VoidMilestoneOutcome,
 } from '../../domain/ports/patient-implant-repository.port';
 
 /** Repositorio en memoria para los tests de casos de uso (una clínica). */
@@ -50,6 +55,8 @@ export class InMemoryImplantRepository implements PatientImplantRepository {
       voidedByName: null,
       voidReason: null,
       cardDeliveredAt: null,
+      status: 'PLACED',
+      milestones: [],
     };
     this.implants.push(implant);
     return Promise.resolve(implant);
@@ -88,6 +95,50 @@ export class InMemoryImplantRepository implements PatientImplantRepository {
       voidedById: input.voidedById,
       voidReason: input.reason,
     });
+    return Promise.resolve({ kind: 'VOIDED', implant });
+  }
+
+  // async: `assertFits` lanza y debe salir como rechazo, igual que en Prisma.
+  // eslint-disable-next-line @typescript-eslint/require-await
+  async addMilestone(
+    implantId: string,
+    input: NormalizedMilestone & { locationId: string; professionalId: string },
+    assertFits: (implant: PatientImplant) => void,
+  ): Promise<PatientImplant | null> {
+    const implant = this.implants.find((i) => i.id === implantId);
+    if (!implant) return null;
+    assertFits(implant);
+    this.seq += 1;
+    implant.milestones.push({
+      ...input,
+      id: `mile-${this.seq}`,
+      locationName: 'Sede principal',
+      professionalName: 'Dra. Prueba',
+      createdAt: new Date(Date.UTC(2026, 9, 17, 12, this.seq)),
+      voidedAt: null,
+      voidedById: null,
+      voidedByName: null,
+      voidReason: null,
+    });
+    implant.status = deriveImplantStatus(implant.milestones);
+    return implant;
+  }
+
+  voidMilestone(
+    implantId: string,
+    milestoneId: string,
+    input: { voidedById: string; voidedAt: Date; reason: string },
+  ): Promise<VoidMilestoneOutcome> {
+    const implant = this.implants.find((i) => i.id === implantId);
+    const milestone = implant?.milestones.find((m) => m.id === milestoneId);
+    if (!implant || !milestone) return Promise.resolve({ kind: 'NOT_FOUND' });
+    if (milestone.voidedAt) return Promise.resolve({ kind: 'ALREADY_VOIDED' });
+    Object.assign(milestone, {
+      voidedAt: input.voidedAt,
+      voidedById: input.voidedById,
+      voidReason: input.reason,
+    });
+    implant.status = deriveImplantStatus(implant.milestones);
     return Promise.resolve({ kind: 'VOIDED', implant });
   }
 

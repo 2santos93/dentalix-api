@@ -10,14 +10,14 @@ import {
 // inalterabilidad (trigger dx_patient_implants_immutable), CHECKs y retención
 // (DX-039). Cada caso escribe POR LA MISMA RUTA que la app (runWithTenant, rol
 // dentalix_app); `raw` (DIRECT_URL, owner) solo siembra y limpia.
-const raw = new PrismaClient<Prisma.PrismaClientOptions>({
+let raw = new PrismaClient<Prisma.PrismaClientOptions>({
   datasources: { db: { url: process.env.DIRECT_URL } },
 });
 const appRole = new PrismaClient<Prisma.PrismaClientOptions>({
   datasources: { db: { url: process.env.DATABASE_URL } },
 });
 const tenantContext = new TenantContextService();
-const prisma = new PrismaService(tenantContext);
+let prisma = new PrismaService(tenantContext);
 
 // DX-148: como la app, el privilegio (REVOKE) corta antes que el trigger.
 const IMMUTABLE =
@@ -105,6 +105,7 @@ async function cleanup(seeds: Seeded[]): Promise<void> {
   const tenantIds = seeds.map((s) => s.tenantId);
   const where = { tenantId: { in: tenantIds } };
   // Superusuario (owner de test): el trigger le deja borrar (purga).
+  await raw.implantMilestone.deleteMany({ where });
   await raw.patientImplant.deleteMany({ where });
   await raw.treatmentPlanItem.deleteMany({ where });
   await raw.treatmentPlan.deleteMany({ where });
@@ -209,6 +210,16 @@ describe('patient_implants: FK, RLS, inalterabilidad y retención (DX-191, int)'
         'referencia vacía',
         { reference: ' ' },
         /patient_implants_reference_len/,
+      ],
+      [
+        'torque fuera de rango',
+        { insertionTorqueNcm: 150 },
+        /patient_implants_torque_range/,
+      ],
+      [
+        'protocolo de carga en un pilar',
+        { kind: 'ABUTMENT', loadingProtocol: 'EARLY' },
+        /patient_implants_surgery_only_implant/,
       ],
       [
         'anulación sin motivo',
@@ -349,5 +360,200 @@ describe('patient_implants: FK, RLS, inalterabilidad y retención (DX-191, int)'
         asA((tx) => tx.patient.delete({ where: { id: a.patientId } })),
       ).rejects.toThrow();
     });
+  });
+});
+
+describe('implant_milestones: FK, RLS y solo añadir (DX-296, int)', () => {
+  const MILESTONE_GUARD =
+    /un hito solo se anula|un hito no se borra|permission denied for table/;
+  let a: Seeded;
+  let b: Seeded;
+  let implantA: string;
+  let implantB: string;
+  let milestoneA: string;
+
+  const inTenant = <T>(
+    s: Seeded,
+    fn: (tx: Prisma.TransactionClient) => Promise<T>,
+  ) => prisma.runWithTenant(s.tenantId, fn);
+
+  const milestone = (
+    s: Seeded,
+    implantId: string,
+    extra: Partial<Prisma.ImplantMilestoneUncheckedCreateInput> = {},
+  ): Prisma.ImplantMilestoneUncheckedCreateInput => ({
+    tenantId: s.tenantId,
+    implantId,
+    locationId: s.locationId,
+    professionalId: s.userId,
+    kind: 'CONTROL',
+    occurredOn: new Date('2026-10-12T00:00:00.000Z'),
+    ...extra,
+  });
+
+  const placed = (
+    s: Seeded,
+    extra: Partial<Prisma.PatientImplantUncheckedCreateInput> = {},
+  ) =>
+    inTenant(s, (tx) =>
+      tx.patientImplant.create({ data: implantData(s, extra) }),
+    ).then((i) => i.id);
+
+  beforeAll(async () => {
+    raw = new PrismaClient<Prisma.PrismaClientOptions>({
+      datasources: { db: { url: process.env.DIRECT_URL } },
+    });
+    prisma = new PrismaService(tenantContext);
+    await prisma.onModuleInit();
+    a = await seedClinic('mile-int-a');
+    b = await seedClinic('mile-int-b');
+    implantA = await placed(a);
+    implantB = await placed(b);
+    milestoneA = (
+      await inTenant(a, (tx) =>
+        tx.implantMilestone.create({ data: milestone(a, implantA) }),
+      )
+    ).id;
+    await inTenant(b, (tx) =>
+      tx.implantMilestone.create({ data: milestone(b, implantB) }),
+    );
+  });
+
+  afterAll(async () => {
+    await cleanup([a, b]);
+    await raw.$disconnect();
+    await prisma.onModuleDestroy();
+  });
+
+  it('RLS FORCE: A solo ve lo suyo y no escribe con el tenant de B', async () => {
+    const [row] = await raw.$queryRaw<{ rls: boolean; force: boolean }[]>`
+      SELECT relrowsecurity AS rls, relforcerowsecurity AS force
+      FROM pg_class WHERE relname = 'implant_milestones'`;
+    expect(row).toEqual({ rls: true, force: true });
+    const seen = await inTenant(a, (tx) => tx.implantMilestone.findMany());
+    expect(seen.map((m) => m.id)).toEqual([milestoneA]);
+    // El trigger no ve el implante ajeno, o lo corta la política.
+    await expect(
+      inTenant(a, (tx) =>
+        tx.implantMilestone.create({ data: milestone(b, implantB) }),
+      ),
+    ).rejects.toThrow();
+  });
+
+  it('no admite el implante ni la sede de otra clínica', async () => {
+    await expect(
+      inTenant(a, (tx) =>
+        tx.implantMilestone.create({ data: milestone(a, implantB) }),
+      ),
+    ).rejects.toThrow(/implante vigente/);
+    await expect(
+      inTenant(a, (tx) =>
+        tx.implantMilestone.create({
+          data: milestone(a, implantA, { locationId: b.locationId }),
+        }),
+      ),
+    ).rejects.toMatchObject(FK_VIOLATION);
+  });
+
+  it.each([
+    [
+      'antes de la colocación',
+      { occurredOn: new Date('2026-10-09T00:00:00.000Z') },
+      /no precede a su colocación/,
+    ],
+    [
+      'carga sin tipo de prótesis',
+      { kind: 'LOADING' },
+      /implant_milestones_prosthesis_check/,
+    ],
+    [
+      'fracaso sin motivo',
+      { kind: 'FAILED' },
+      /implant_milestones_end_reason_check/,
+    ],
+  ] as const)('rechaza %s', async (_name, extra, error) => {
+    await expect(
+      inTenant(a, (tx) =>
+        tx.implantMilestone.create({ data: milestone(a, implantA, extra) }),
+      ),
+    ).rejects.toThrow(error);
+  });
+
+  it('un implante termina una sola vez; anulado ese final, admite otro', async () => {
+    const implantId = await placed(a, { toothNumber: '46' });
+    const end = (kind: 'REMOVED' | 'FAILED') =>
+      inTenant(a, (tx) =>
+        tx.implantMilestone.create({
+          data: milestone(a, implantId, { kind, note: 'Movilidad' }),
+        }),
+      );
+    const first = await end('REMOVED');
+    await expect(end('FAILED')).rejects.toMatchObject({ code: 'P2002' });
+    await inTenant(a, (tx) =>
+      tx.implantMilestone.update({
+        where: { id: first.id },
+        data: {
+          voidedAt: new Date(),
+          voidedById: a.userId,
+          voidReason: 'No se retiró',
+        },
+      }),
+    );
+    await expect(end('FAILED')).resolves.toMatchObject({ kind: 'FAILED' });
+  });
+
+  it('no se edita ni se borra; se anula con motivo una vez', async () => {
+    const update = (data: Prisma.ImplantMilestoneUncheckedUpdateInput) =>
+      inTenant(a, (tx) =>
+        tx.implantMilestone.update({ where: { id: milestoneA }, data }),
+      );
+    await expect(update({ note: 'Otra nota' })).rejects.toThrow(
+      MILESTONE_GUARD,
+    );
+    await expect(
+      inTenant(
+        a,
+        (tx) =>
+          tx.$executeRaw`DELETE FROM "implant_milestones" WHERE "id" = ${milestoneA}::uuid`,
+      ),
+    ).rejects.toThrow(MILESTONE_GUARD);
+    const annul = {
+      voidedAt: new Date(),
+      voidedById: a.userId,
+      voidReason: 'Fecha equivocada',
+    };
+    await expect(update({ ...annul, note: 'Cambio' })).rejects.toThrow(
+      MILESTONE_GUARD,
+    );
+    await update(annul);
+    await expect(update({ voidReason: 'Otro motivo' })).rejects.toThrow(
+      MILESTONE_GUARD,
+    );
+  });
+
+  it('un implante anulado no admite hitos', async () => {
+    const implantId = await placed(a, { toothNumber: '47' });
+    await inTenant(a, (tx) =>
+      tx.patientImplant.update({
+        where: { id: implantId },
+        data: {
+          voidedAt: new Date(),
+          voidedById: a.userId,
+          voidReason: 'Lote mal transcrito',
+        },
+      }),
+    );
+    await expect(
+      inTenant(a, (tx) =>
+        tx.implantMilestone.create({ data: milestone(a, implantId) }),
+      ),
+    ).rejects.toThrow(/implante vigente/);
+  });
+
+  it('el hito adelanta la última atención del paciente (DX-039)', async () => {
+    const { lastAttentionAt } = await raw.patient.findUniqueOrThrow({
+      where: { id: a.patientId },
+    });
+    expect(lastAttentionAt?.toISOString()).toBe('2026-10-12T12:00:00.000Z');
   });
 });

@@ -19,13 +19,16 @@ describe('toImplantLotCsv (DX-191)', () => {
         professionalName: 'Dra. "Ruiz"',
         locationName: 'Sede\nprincipal',
         voided: true,
+        status: 'FAILED',
+        endedOn: '2026-11-02',
+        endReason: '=Movilidad',
       },
     ]);
     const [header, line, end] = csv.split('\r\n');
     expect(csv.startsWith('\uFEFF')).toBe(true);
     expect(header).toBe(`\uFEFF${IMPLANT_LOT_CSV_HEADER.join(',')}`);
     expect(line).toBe(
-      `"'=HYPERLINK(""x"")","Documento nacional 123","'+58 412",2026-10-10,36,Implante,"Straumann","","021.5310","LOT-1","Dra. ""Ruiz""","Sede principal",Sí`,
+      `"'=HYPERLINK(""x"")","Documento nacional 123","'+58 412",2026-10-10,36,Implante,"Straumann","","021.5310","LOT-1","Dra. ""Ruiz""","Sede principal",Sí,Fracasado,2026-11-02,"'=Movilidad"`,
     );
     expect(end).toBe('');
   });
@@ -46,6 +49,9 @@ describe('toImplantLotCsv (DX-191)', () => {
       professionalName: 'Dra. Ruiz',
       locationName: 'Sede',
       voided: false,
+      status: 'PLACED' as const,
+      endedOn: null,
+      endReason: null,
     };
     const line = toImplantLotCsv([{ ...base, patientName: 'Ana' }]).split(
       '\r\n',

@@ -33,6 +33,8 @@ interface ImplantBody {
   reference: string;
   lot: string;
   professionalId: string;
+  status: string;
+  milestones: { id: string; kind: string; occurredOn: string }[];
   voidedAt: string | null;
   voidReason: string | null;
 }
@@ -571,6 +573,8 @@ describe('Implantes — /patients/:id/implants, /implant-card, /implants (DX-191
     // ISOLATION_COVERS: GET /patients/:patientId/implant-card
     // ISOLATION_COVERS: POST /patients/:patientId/implant-card/print
     // ISOLATION_COVERS: POST /implants/:id/void
+    // ISOLATION_COVERS: POST /implants/:id/milestones
+    // ISOLATION_COVERS: POST /implants/:id/milestones/:milestoneId/void
     it('B no ve ni toca los implantes de A (404)', async () => {
       await call(
         b,
@@ -603,12 +607,206 @@ describe('Implantes — /patients/:id/implants, /implant-card, /implants (DX-191
       await call(b, b.adminToken, 'post', `/implants/${implantId}/void`, {
         reason: 'Intento ajeno',
       }).expect(404);
+      const path = `/implants/${implantId}/milestones`;
+      const own = await call(a, dentist.token, 'post', path, {
+        kind: 'CONTROL',
+      }).expect(201);
+      const [milestone] = (own.body as ImplantBody).milestones;
+      await call(b, b.adminToken, 'post', path, { kind: 'CONTROL' }).expect(
+        404,
+      );
+      await call(b, b.adminToken, 'post', `${path}/${milestone.id}/void`, {
+        reason: 'Intento ajeno',
+      }).expect(404);
       const still = await raw.patientImplant.findUniqueOrThrow({
         where: { id: implantId },
+        include: { milestones: true },
       });
       expect(still.voidedAt).toBeNull();
+      expect(still.milestones.map((m) => [m.id, m.voidedAt])).toEqual([
+        [milestone.id, null],
+      ]);
     });
   });
+
+  describe('seguimiento: torque, hitos y final (DX-296)', () => {
+    const LOT_296 = 'LOT-HITOS-01';
+    const PLACED_ON = '2026-01-10';
+    const message = (res: request.Response) =>
+      (res.body as { message: string }).message;
+    let id: string;
+    let path: string;
+
+    beforeAll(async () => {
+      const res = await call(
+        a,
+        dentist.token,
+        'post',
+        `/patients/${patient2}/implants`,
+        {
+          ...IMPLANT,
+          lot: LOT_296,
+          placedOn: PLACED_ON,
+          insertionTorqueNcm: 35.5,
+          loadingProtocol: 'DELAYED',
+        },
+      ).expect(201);
+      expect(res.body).toMatchObject({
+        insertionTorqueNcm: 35.5,
+        loadingProtocol: 'DELAYED',
+        status: 'PLACED',
+        milestones: [],
+      });
+      ({ id } = res.body as ImplantBody);
+      path = `/implants/${id}/milestones`;
+    });
+
+    it('torque 150 → 400 en español', async () => {
+      const res = await call(
+        a,
+        dentist.token,
+        'post',
+        `/patients/${patient2}/implants`,
+        { ...IMPLANT, insertionTorqueNcm: 150 },
+      ).expect(400);
+      expect(message(res)).toContain(
+        'el torque de inserción debe estar entre 0 y 100 Ncm',
+      );
+    });
+
+    it('un hito anterior a la colocación → 400; sin tipo de hito → 400', async () => {
+      const res = await call(a, dentist.token, 'post', path, {
+        kind: 'CONTROL',
+        occurredOn: '2026-01-09',
+      }).expect(400);
+      expect(message(res)).toBe(
+        'La fecha del hito no puede ser anterior a la colocación',
+      );
+      await call(a, dentist.token, 'post', path, {}).expect(400);
+    });
+
+    it('RECEPTION y ASSISTANT no crean ni anulan hitos (403), pero los ven', async () => {
+      for (const token of [reception, assistant]) {
+        const res = await call(a, token, 'post', path, {
+          kind: 'CONTROL',
+        }).expect(403);
+        expect(message(res)).toBe(
+          'Solo el odontólogo o la administración registran y anulan hitos de un implante.',
+        );
+      }
+    });
+
+    it('segunda fase y carga → «cargado»; anular la carga → «colocado», con auditoría', async () => {
+      await call(a, dentist.token, 'post', path, {
+        kind: 'SECOND_STAGE',
+        occurredOn: '2026-04-10',
+      }).expect(201);
+      const loaded = await call(a, dentist.token, 'post', path, {
+        kind: 'LOADING',
+        occurredOn: '2026-05-10',
+        prosthesisType: 'SCREW_RETAINED',
+      }).expect(201);
+      const body = loaded.body as ImplantBody;
+      expect(body.status).toBe('LOADED');
+      expect(body.milestones.map((m) => [m.kind, m.occurredOn])).toEqual([
+        ['SECOND_STAGE', '2026-04-10'],
+        ['LOADING', '2026-05-10'],
+      ]);
+      const voidPath = `${path}/${body.milestones[1].id}/void`;
+      const reason = { reason: 'Era el 46' };
+      await call(a, reception, 'post', voidPath, reason).expect(403);
+      await call(a, dentist2, 'post', voidPath, reason).expect(403);
+      await call(a, dentist.token, 'post', voidPath, { reason: '' }).expect(
+        400,
+      );
+      const undone = await call(
+        a,
+        dentist.token,
+        'post',
+        voidPath,
+        reason,
+      ).expect(200);
+      expect((undone.body as ImplantBody).status).toBe('PLACED');
+      await call(a, a.adminToken, 'post', voidPath, reason).expect(409);
+
+      const events = await raw.auditEvent.findMany({
+        where: {
+          tenantId: a.tenantId,
+          resourceType: 'PATIENT_IMPLANT',
+          resourceId: id,
+          metadata: { path: ['reason'], equals: 'IMPLANT_MILESTONE' },
+        },
+        orderBy: { occurredAt: 'asc' },
+      });
+      expect(events.map((e) => [e.action, e.patientId])).toEqual([
+        ['CREATE', patient2],
+        ['CREATE', patient2],
+        ['VOID', patient2],
+      ]);
+      const seen = await call(
+        a,
+        reception,
+        'get',
+        `/patients/${patient2}/implants`,
+      ).expect(200);
+      expect(
+        (seen.body as ImplantBody[]).find((i) => i.id === id)?.milestones,
+      ).toHaveLength(2);
+    });
+
+    it('fracaso con motivo: sale en la búsqueda por lote y en el CSV; un segundo final → 409', async () => {
+      await call(a, dentist.token, 'post', path, { kind: 'FAILED' }).expect(
+        400,
+      );
+      const failed = {
+        kind: 'FAILED',
+        occurredOn: '2026-06-01',
+        note: 'Movilidad y dolor',
+      };
+      // Dos a la vez: el bloqueo de la fila deja pasar solo uno.
+      const both = await Promise.all([
+        call(a, dentist.token, 'post', path, failed),
+        call(a, a.adminToken, 'post', path, failed),
+      ]);
+      expect(both.map((r) => r.status).sort()).toEqual([201, 409]);
+      const search = await call(
+        a,
+        a.adminToken,
+        'get',
+        `/implants/search?lot=${LOT_296}`,
+      ).expect(200);
+      expect(search.body).toEqual([
+        expect.objectContaining({
+          implantId: id,
+          status: 'FAILED',
+          endedOn: '2026-06-01',
+          endReason: 'Movilidad y dolor',
+        }),
+      ]);
+      const csv = await call(
+        a,
+        a.adminToken,
+        'get',
+        `/implants/search.csv?lot=${LOT_296}`,
+      ).expect(200);
+      expect(csv.text).toContain('Fracasado,2026-06-01,"Movilidad y dolor"');
+    });
+
+    it('un hito no se edita ni se borra: no hay ruta', async () => {
+      const milestone = await raw.implantMilestone.findFirstOrThrow({
+        where: { implantId: id },
+      });
+      for (const verb of ['patch', 'put', 'delete'] as const) {
+        await request(app.getHttpServer())
+          [verb](`/api/v1${path}/${milestone.id}`)
+          .set('X-Tenant-Host', a.host)
+          .set('Authorization', `Bearer ${a.adminToken}`)
+          .send({ note: 'x' })
+          .expect(404);
+      }
+    });
+  });
+
   describe('revisión: sede activa e ítem del plan', () => {
     async function planItemOf(
       clinic: Clinic,
