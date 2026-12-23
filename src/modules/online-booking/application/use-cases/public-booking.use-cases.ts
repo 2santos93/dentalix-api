@@ -786,7 +786,7 @@ export class CreatePublicBookingUseCase extends PublicBookingBase {
 
     // Quién reserva: la sesión (existente, o reintento de una ficha nueva)
     // o los datos de un paciente nuevo.
-    let patientId: string | null = session?.patientId ?? null;
+    const patientId: string | null = session?.patientId ?? null;
     let patientKind: OnlineBookingPatientKind = session?.patientKind ?? 'NEW';
     let possibleDuplicate = false;
     let contact: { email: string | null; phone: string | null } = {
@@ -820,6 +820,94 @@ export class CreatePublicBookingUseCase extends PublicBookingBase {
         (await this.repo.findDuplicateCandidate(newPatient)) !== null;
     }
 
+    const { appointmentId: _, ...result } = await this.reserve(
+      {
+        settings,
+        catalog,
+        choice,
+        start: input.start,
+        providerId: input.providerId,
+        patientId,
+        patientKind,
+        newPatient,
+        possibleDuplicate,
+        contact,
+        sessionId: session?.verificationId ?? null,
+        now,
+      },
+      meta,
+    );
+    return result;
+  }
+
+  /**
+   * DX-575: la misma reserva para un paciente que ya identificó otro canal
+   * (el asistente de WhatsApp, por su teléfono): sin formulario, código ni
+   * sesión, con las mismas reglas, y auditada con ese origen.
+   */
+  async executeForPatient(
+    input: {
+      patientId: string;
+      locationId: string;
+      appointmentTypeId: string;
+      start: Date;
+      now: Date;
+    },
+    meta: PublicRequestInfo,
+  ): Promise<BookingResult & { appointmentId: string | null }> {
+    const settings = await this.enabledSettings();
+    const { catalog, providers } = await this.offer();
+    const choice = this.slotService.resolve(
+      catalog,
+      providers,
+      input.locationId,
+      input.appointmentTypeId,
+      null,
+    );
+    if (!choice) {
+      throw new NotFoundException(ONLINE_BOOKING_MESSAGES.invalidOption);
+    }
+    return this.reserve(
+      {
+        settings,
+        catalog,
+        choice,
+        start: input.start,
+        providerId: null,
+        patientId: input.patientId,
+        patientKind: 'EXISTING',
+        newPatient: null,
+        possibleDuplicate: false,
+        contact: { email: null, phone: null },
+        sessionId: null,
+        origin: 'ASSISTANT',
+        now: input.now,
+      },
+      meta,
+    );
+  }
+
+  /** Con el paciente ya resuelto: comprueba el hueco y reserva o solicita. */
+  private async reserve(
+    input: {
+      settings: OnlineBookingSettings;
+      catalog: BookableCatalog;
+      choice: ResolvedChoice;
+      start: Date;
+      providerId: string | null;
+      patientId: string | null;
+      patientKind: OnlineBookingPatientKind;
+      newPatient: NewPatientData | null;
+      possibleDuplicate: boolean;
+      contact: { email: string | null; phone: string | null };
+      sessionId: string | null;
+      origin?: 'ASSISTANT';
+      now: Date;
+    },
+    meta: PublicRequestInfo,
+  ): Promise<BookingResult & { appointmentId: string | null }> {
+    const { settings, catalog, choice, newPatient, patientKind, now } = input;
+    let { patientId } = input;
     // El hueco tiene que salir del MISMO cálculo (su día, sus reglas).
     const slot = await this.findSlot(settings, choice, {
       start: input.start,
@@ -846,16 +934,19 @@ export class CreatePublicBookingUseCase extends PublicBookingBase {
       patientKind,
       start: slot.start,
       end: slot.end,
-      possibleDuplicate,
-      contactEmail: contact.email,
-      contactPhone: contact.phone,
-      sessionId: session?.verificationId ?? null,
+      possibleDuplicate: input.possibleDuplicate,
+      contactEmail: input.contact.email,
+      contactPhone: input.contact.phone,
+      sessionId: input.sessionId,
+      origin: input.origin,
     });
     const result = (
       status: BookingResult['status'],
       manageUrl: string | null,
+      appointmentId: string | null,
     ) => ({
       status,
+      appointmentId,
       start: slot.start,
       end: slot.end,
       timeZone: choice.location.timeZone,
@@ -894,7 +985,7 @@ export class CreatePublicBookingUseCase extends PublicBookingBase {
         providerName: provider.fullName,
         manageUrl: null,
       });
-      return result('REQUESTED', null);
+      return result('REQUESTED', null, null);
     }
 
     // Reserva directa. Una ficha nueva se crea antes de la cita: si otro
@@ -956,7 +1047,7 @@ export class CreatePublicBookingUseCase extends PublicBookingBase {
       providerName: provider.fullName,
       manageUrl,
     });
-    return result('BOOKED', manageUrl);
+    return result('BOOKED', manageUrl, appointmentId);
   }
 
   private newPatientInput(p: NewPatientData) {

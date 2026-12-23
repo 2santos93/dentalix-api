@@ -44,6 +44,7 @@ import {
   WHATSAPP_CIPHER,
   WhatsappCipher,
 } from '../infrastructure/whatsapp-cipher';
+import { AssistantBooking } from './assistant-booking';
 import { AssistantReschedule } from './assistant-reschedule';
 import { SENDING_LEASE_MS } from './send-whatsapp-reminder';
 import { WhatsappClock } from './whatsapp-clock';
@@ -53,7 +54,7 @@ const CONTACT_PHONE = /^\+[1-9][0-9]{5,19}$/;
 
 /**
  * DX-575: contesta a quien escribe a la clínica por WhatsApp con un menú fijo
- * (sin IA): confirmar o cambiar su cita, o pasar a recepción. La decisión es pura
+ * (sin IA): confirmar, cambiar o pedir cita, o pasar a recepción. La decisión es pura
  * (`decideAssistant`) y se toma con la conversación bloqueada; confirmar,
  * cambiar y enviar van después, fuera de esa transacción.
  *
@@ -77,6 +78,7 @@ export class AnswerWhatsappAssistantUseCase {
     private readonly createLink: CreateConfirmationLinkUseCase,
     private readonly respond: RespondConfirmationByChannelUseCase,
     private readonly reschedule: AssistantReschedule,
+    private readonly booking: AssistantBooking,
     private readonly clock: WhatsappClock,
   ) {}
 
@@ -148,6 +150,18 @@ export class AnswerWhatsappAssistantUseCase {
         request,
       );
       if (moved) await this.repo.markAppointment(effect.appointmentId, now);
+      reply = answer;
+    } else if (effect.kind === 'OFFER_TYPES') {
+      reply = await this.booking.types(effect);
+    } else if (effect.kind === 'OFFER_BOOK_SLOTS') {
+      reply = await this.booking.times(effect, now);
+    } else if (effect.kind === 'BOOK') {
+      const { appointmentId, ...answer } = await this.booking.book(
+        effect,
+        now,
+        request,
+      );
+      if (appointmentId) await this.repo.markAppointment(appointmentId, now);
       reply = answer;
     }
     this.logger.log({

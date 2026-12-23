@@ -7,11 +7,16 @@ import {
   RATE_WINDOW_MS,
   SESSION_IDLE_MS,
   assistantInput,
+  bookSlotsReply,
+  bookedReply,
   decideAssistant,
   isWithinAttention,
+  leadName,
+  leadReason,
   movedReply,
   nextRateWindow,
   slotsReply,
+  typesReply,
   type AssistantAppointment,
   type AssistantContext,
   type AssistantInput,
@@ -58,6 +63,7 @@ const appointment = (
   patientId: ANA,
   locationId: SEDE,
   status: 'SCHEDULED',
+  start: new Date('2026-10-08T19:00:00.000Z'),
   dateLabel: 'jueves 8 de octubre',
   shortDateLabel: 'jue 8 oct',
   timeLabel: '3:00 p. m.',
@@ -70,6 +76,7 @@ const ctx = (over: Partial<AssistantContext> = {}): AssistantContext => ({
   locations: [location()],
   patients: [{ id: ANA, firstName: 'Ana' }],
   appointments: [appointment()],
+  canCreateLead: false,
   ...over,
 });
 const fresh: AssistantSession = {
@@ -77,6 +84,7 @@ const fresh: AssistantSession = {
   misses: 0,
   lastSeenAt: null,
   pausedUntil: null,
+  awaiting: null,
 };
 const says = (text: string): AssistantInput => ({ kind: 'TEXT', text });
 const taps = (choice: string): AssistantInput => ({
@@ -325,6 +333,237 @@ describe('asistente de WhatsApp (DX-575)', () => {
       expect(slotsReply(CITA, starts, both, true).body).toBe(TEXTS.slotGone);
       expect(slotsReply(CITA, [], both, true).body).toBe(TEXTS.noSlots);
       expect(movedReply(starts[0], both).body).toContain('en Altamira');
+    });
+  });
+
+  describe('pedir', () => {
+    const TIPO = id(31);
+    const sede = location({ options: ['BOOK'] });
+    const sede2 = location({ id: SEDE_2, name: 'Chacao', options: ['BOOK'] });
+    const known = (over: Partial<AssistantContext> = {}) =>
+      ctx({ locations: [sede], appointments: [], ...over });
+    const unknown = (over: Partial<AssistantContext> = {}) =>
+      known({ patients: [], canCreateLead: true, ...over });
+    const choices = (d: ReturnType<typeof decideAssistant>) =>
+      d.reply?.choices.map((c) => c.id);
+
+    it('el menú lo ofrece si alguna sede lo tiene', () => {
+      expect(titles(decideAssistant(fresh, says('Hola'), known()))).toEqual([
+        'Pedir una cita',
+        'Hablar con recepción',
+      ]);
+      const off = decideAssistant(fresh, says('Pedir una cita'), ctx());
+      expect(titles(off)).not.toContain('Pedir una cita');
+      expect(off.effect).toEqual({ kind: 'NONE' });
+    });
+
+    it('un paciente elige tipo, hora y la reserva', () => {
+      const types = decideAssistant(fresh, says('Quiero una cita'), known());
+      expect(types).toMatchObject({
+        reply: null,
+        effect: { kind: 'OFFER_TYPES', patientId: ANA, location: { id: SEDE } },
+      });
+      const [type] = typesReply({ patientId: ANA, location: sede }, [
+        { id: TIPO, name: 'Limpieza' },
+      ]).choices;
+      expect(type.title).toBe('Limpieza');
+      const times = decideAssistant(fresh, taps(type.id), known());
+      expect(times.effect).toMatchObject({
+        kind: 'OFFER_BOOK_SLOTS',
+        typeId: TIPO,
+      });
+      const start = new Date('2026-10-09T13:30:00.000Z');
+      const [slot] = bookSlotsReply(
+        { patientId: ANA, location: sede, typeId: TIPO },
+        [start],
+      ).choices;
+      expect(slot.id.length).toBeLessThanOrEqual(200);
+      expect(decideAssistant(fresh, taps(slot.id), known()).effect).toEqual({
+        kind: 'BOOK',
+        patientId: ANA,
+        location: sede,
+        typeId: TIPO,
+        start,
+      });
+      // Otra vez la misma hora: ya la tiene.
+      const again = decideAssistant(
+        fresh,
+        taps(slot.id),
+        known({ appointments: [appointment({ start })] }),
+      );
+      expect(again.effect).toEqual({ kind: 'NONE' });
+      expect(again.reply?.body).toContain('queda reservada');
+    });
+
+    it('una solicitud no se anuncia como cita reservada', () => {
+      const { body } = bookedReply(NOW, sede, 'REQUESTED');
+      expect(body).toContain('Aún no está reservada');
+      expect(body).not.toContain('Te esperamos');
+    });
+
+    it('teléfono compartido y varias sedes: quién, dónde y solo entonces el tipo', () => {
+      const shared = known({
+        patients: [
+          { id: ANA, firstName: 'Ana' },
+          { id: LUIS, firstName: 'Luis' },
+        ],
+        locations: [sede, sede2],
+      });
+      const who = decideAssistant(fresh, says('pedir cita'), shared);
+      expect(titles(who)).toEqual(['Ana', 'Luis', 'Hablar con recepción']);
+      const where = decideAssistant(fresh, taps(choices(who)![1]), shared);
+      expect(titles(where)).toEqual(['Altamira', 'Chacao']);
+      expect(
+        decideAssistant(fresh, taps(choices(where)![1]), shared).effect,
+      ).toMatchObject({
+        kind: 'OFFER_TYPES',
+        patientId: LUIS,
+        location: { id: SEDE_2 },
+      });
+    });
+
+    it('un paciente que no es de ese teléfono no se reserva', () => {
+      const forged = `dxa:book:p${LUIS}:s${SEDE}:t${TIPO}:m29000000`;
+      expect(
+        decideAssistant(fresh, taps(forged), known()).effect,
+      ).toMatchObject({ kind: 'BOOK', patientId: ANA });
+      expect(decideAssistant(fresh, taps(forged), unknown()).effect.kind).toBe(
+        'NONE',
+      );
+    });
+
+    it('sin tipos o sin horas, propone recepción', () => {
+      const target = { patientId: ANA, location: sede };
+      for (const reply of [
+        typesReply(target, []),
+        bookSlotsReply({ ...target, typeId: TIPO }, []),
+      ]) {
+        expect(reply.choices.map((c) => c.title)).toEqual([
+          'Hablar con recepción',
+          'Volver al menú',
+        ]);
+      }
+    });
+
+    it('como mucho nueve tipos y recepción (tope de Meta)', () => {
+      const many = Array.from({ length: 15 }, (_, i) => ({
+        id: id(100 + i),
+        name: `Tipo de cita con un nombre muy largo ${i}`,
+      }));
+      const reply = typesReply({ patientId: ANA, location: sede }, many);
+      expect(reply.choices).toHaveLength(10);
+      expect(reply.choices[9].title).toBe('Hablar con recepción');
+      for (const c of reply.choices) {
+        expect([...c.title].length).toBeLessThanOrEqual(24);
+      }
+    });
+
+    it('un número desconocido deja nombre y motivo; nada de eso queda en la conversación', () => {
+      const asked = decideAssistant(fresh, says('Pedir una cita'), unknown());
+      expect(asked.reply?.body).toBe(TEXTS.askName);
+      expect(asked.session).toMatchObject({
+        awaiting: 'NAME',
+        locationId: SEDE,
+      });
+      const named = decideAssistant(
+        asked.session,
+        says('Me llamo  María José'),
+        unknown(),
+      );
+      expect(named.effect).toEqual({
+        kind: 'CREATE_LEAD',
+        locationId: SEDE,
+        fullName: 'María José',
+      });
+      expect(named.session.awaiting).toBe('REASON');
+      const done = decideAssistant(
+        named.session,
+        says('Me duele una muela'),
+        unknown({ canCreateLead: false }),
+      );
+      expect(done.effect).toEqual({
+        kind: 'LEAD_REASON',
+        reason: 'Me duele una muela',
+      });
+      expect(done.reply?.body).toBe(TEXTS.leadTaken);
+      expect(done.session.awaiting).toBeNull();
+      expect(JSON.stringify([named.session, done.session])).not.toMatch(
+        /María|muela/,
+      );
+    });
+
+    it('un nombre que no lo parece se repite una vez y luego pasa a recepción', () => {
+      const waiting = { ...fresh, lastSeenAt: NOW, locationId: SEDE };
+      const first = decideAssistant(
+        { ...waiting, awaiting: 'NAME' },
+        says('12345'),
+        unknown(),
+      );
+      expect(first.reply?.body).toBe(TEXTS.nameAgain);
+      expect(first.session).toMatchObject({ awaiting: 'NAME', misses: 1 });
+      expect(
+        decideAssistant(first.session, says('???'), unknown()).effect,
+      ).toMatchObject({ kind: 'HANDOFF', reason: 'BOOK' });
+    });
+
+    it('una foto no vale como motivo', () => {
+      const d = decideAssistant(
+        { ...fresh, lastSeenAt: NOW, locationId: SEDE, awaiting: 'REASON' },
+        assistantInput(
+          { type: 'OTHER', messageType: 'image' },
+          '(Envió una imagen)',
+        ),
+        unknown({ canCreateLead: false }),
+      );
+      expect(d.effect).toEqual({ kind: 'NONE' });
+      expect(d.reply?.body).toBe(TEXTS.reasonAgain);
+    });
+
+    it('la pregunta caduca con la conversación y con cualquier botón', () => {
+      const waiting: AssistantSession = {
+        ...fresh,
+        lastSeenAt: new Date(NOW.getTime() - 31 * 60_000),
+        locationId: SEDE,
+        awaiting: 'NAME',
+      };
+      expect(
+        decideAssistant(waiting, says('María'), unknown()).effect.kind,
+      ).toBe('NONE');
+      expect(
+        decideAssistant(
+          { ...waiting, lastSeenAt: NOW },
+          taps('dxa:menu'),
+          unknown(),
+        ).session.awaiting,
+      ).toBeNull();
+    });
+
+    it('si ya hay un prospecto con ese número, lo atiende recepción', () => {
+      expect(
+        decideAssistant(
+          fresh,
+          says('Pedir una cita'),
+          unknown({ canCreateLead: false }),
+        ).effect,
+      ).toMatchObject({ kind: 'HANDOFF', reason: 'BOOK' });
+    });
+
+    it.each<[string, string | null]>([
+      ['soy Ana-María O’Neill', 'Ana-María O’Neill'],
+      ['  José   Pérez ', 'José Pérez'],
+      ['Soyla Díaz', 'Soyla Díaz'],
+      ['A', null],
+      ['=HYPERLINK("x")', null],
+      ['https://x.test', null],
+      ['a'.repeat(121), null],
+    ])('nombre %j → %j', (written, expected) => {
+      expect(leadName(written)).toBe(expected);
+    });
+
+    it('el motivo va en una línea y cabe en el prospecto', () => {
+      expect(leadReason('Dolor\n de  muela')).toBe('Dolor de muela');
+      expect(leadReason('🙂 12')).toBeNull();
+      expect([...leadReason('ñ'.repeat(200))!]).toHaveLength(60);
     });
   });
 

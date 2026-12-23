@@ -20,7 +20,11 @@ const MAIN = '20270224090700_dx575_whatsapp_assistant';
 const VALIDATE = '20270224090800_dx575_validate';
 const MOVE = '20270224090900_dx575_assistant_move_audit';
 const MOVE_VALIDATE = '20270224091000_dx575_move_audit_validate';
+const BOOK = '20270224091100_dx575_assistant_booking';
+const BOOK_VALIDATE = '20270224091200_dx575_booking_validate';
 const PREVIOUS_ACTOR_CHECK = '20270224090400_dx391_recall_booking_links';
+
+const ALL = [MAIN, VALIDATE, MOVE, MOVE_VALIDATE, BOOK, BOOK_VALIDATE];
 
 function actorCheck(migration: string): string {
   const sql = code(migration);
@@ -29,15 +33,12 @@ function actorCheck(migration: string): string {
 }
 
 describe('DX-575: migraciones aditivas', () => {
-  it.each([MAIN, VALIDATE, MOVE, MOVE_VALIDATE])(
-    '%s fija lock_timeout antes de la primera sentencia',
-    (m) => {
-      expect(code(m)).toMatch(/^SET LOCAL lock_timeout = '5s';/);
-    },
-  );
+  it.each(ALL)('%s fija lock_timeout antes de la primera sentencia', (m) => {
+    expect(code(m)).toMatch(/^SET LOCAL lock_timeout = '5s';/);
+  });
 
   it('ninguna borra, renombra ni recorre filas', () => {
-    for (const m of [MAIN, VALIDATE, MOVE, MOVE_VALIDATE]) {
+    for (const m of ALL) {
       expect(code(m)).not.toMatch(
         /\bDROP\s+(TABLE|COLUMN|TYPE|INDEX)\b|\bRENAME\b|SET\s+NOT\s+NULL|^\s*TRUNCATE\b|^\s*UPDATE\b|^\s*DELETE\b|DISABLE\s+TRIGGER/im,
       );
@@ -94,5 +95,23 @@ describe('DX-575: migraciones aditivas', () => {
     expect(code(MOVE_VALIDATE)).toContain(
       'VALIDATE CONSTRAINT "audit_events_actor_check";',
     );
+  });
+
+  it('pedir cita: el autor solo falta en los prospectos del asistente y todo se valida aparte', () => {
+    const before = actorCheck(MOVE);
+    const after = actorCheck(BOOK);
+    expect(after.startsWith(before)).toBe(true);
+    expect(after.slice(before.length)).toContain("'LEAD_CREATED'");
+    expect(flat(code(BOOK))).toContain(
+      'CHECK (("createdById" IS NULL) = "fromAssistant") NOT VALID;',
+    );
+    const added = [
+      ...code(BOOK).matchAll(/ADD CONSTRAINT "([a-z_]+_check)"[\s\S]*?;/g),
+    ];
+    expect(added).toHaveLength(3);
+    for (const [statement, name] of added) {
+      expect(statement).toMatch(/NOT VALID;$/);
+      expect(code(BOOK_VALIDATE)).toContain(`VALIDATE CONSTRAINT "${name}";`);
+    }
   });
 });

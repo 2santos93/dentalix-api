@@ -10605,7 +10605,9 @@ model Lead {
   convertedById      String?     @db.Uuid
   firstAppointmentId String?     @db.Uuid
   anonymizedAt       DateTime?
-  createdById        String      @db.Uuid
+  /// NULL solo si lo abrió el asistente de WhatsApp (leads_author_check, DX-575).
+  createdById        String?     @db.Uuid
+  fromAssistant      Boolean     @default(false)
   /// La pone el servidor de BD (trigger), en UTC.
   createdAt          DateTime    @default(now())
   updatedAt          DateTime    @updatedAt
@@ -10615,7 +10617,7 @@ model Lead {
   convertedPatient Patient?     @relation(fields: [tenantId, convertedPatientId], references: [tenantId, id], onDelete: Restrict, map: "leads_patient_fkey")
   firstAppointment Appointment? @relation(fields: [tenantId, firstAppointmentId], references: [tenantId, id], onDelete: Restrict, map: "leads_first_appointment_fkey")
   owner            User?        @relation("LeadOwner", fields: [ownerId], references: [id], onDelete: Restrict, map: "leads_owner_fkey")
-  createdBy        User         @relation("LeadCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, map: "leads_created_by_fkey")
+  createdBy        User?        @relation("LeadCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, map: "leads_created_by_fkey")
   convertedBy      User?        @relation("LeadConvertedBy", fields: [convertedById], references: [id], onDelete: Restrict, map: "leads_converted_by_fkey")
   notes            LeadNote[]
 
@@ -11117,6 +11119,8 @@ model WhatsappAssistantSession {
   lastSeenAt      DateTime?
   /// Pasada a recepción: sin respuestas automáticas hasta entonces.
   pausedUntil     DateTime?
+  /// Lo que se preguntó a un número desconocido: NAME o REASON.
+  awaiting        String?
   /// Ventana del límite de mensajes por número.
   windowStartedAt DateTime?
   windowCount     Int       @default(0)
