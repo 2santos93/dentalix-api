@@ -320,6 +320,58 @@ describe('Recall con intentos (DX-465, e2e)', () => {
     }
   });
 
+  it('embudo de recall: solo ADMIN; 400 en español; el CSV se audita sin datos de pacientes (DX-391)', async () => {
+    const { recallId } = await dueRecall('Del Embudo');
+    await attempt(recallId, { channel: 'CALL', outcome: 'NO_ANSWER' }).expect(
+      201,
+    );
+    const range = `from=${addCivilDays(today(), -200)}&to=${today()}`;
+    for (const role of [
+      ClinicRole.RECEPTION,
+      ClinicRole.DENTIST,
+      ClinicRole.ASSISTANT,
+    ]) {
+      const res = await http(role, 'get', `/recall/funnel?${range}`).expect(
+        403,
+      );
+      expect(messageOf(res)).toBe(
+        'Solo la administración ve el embudo de recall.',
+      );
+    }
+    const bad = await http(
+      ClinicRole.ADMIN,
+      'get',
+      `/recall/funnel?from=${today()}&to=2020-01-01`,
+    ).expect(400);
+    expect(messageOf(bad)).toMatch(/^El período no es válido/);
+
+    const { totals } = (
+      await http(ClinicRole.ADMIN, 'get', `/recall/funnel?${range}`).expect(200)
+    ).body as { totals: { due: number; contacted: number } };
+    expect(totals.due).toBeGreaterThan(0);
+    expect(totals.contacted).toBeGreaterThan(0);
+    const csv = await http(
+      ClinicRole.ADMIN,
+      'get',
+      `/recall/funnel.csv?${range}`,
+    ).expect(200);
+    expect(csv.headers['content-type']).toContain('text/csv');
+    expect(csv.headers['cache-control']).toBe('no-store');
+    expect(csv.text).toContain(`"Total","",${totals.due},${totals.contacted},`);
+    expect(csv.text).not.toContain('Del Embudo');
+    const events = await raw.auditEvent.findMany({
+      where: {
+        tenantId: clinic.tenantId,
+        action: 'EXPORT',
+        resourceType: 'PATIENT_RECALL',
+      },
+    });
+    expect(events).toHaveLength(1);
+    expect(events[0].metadata).toMatchObject({
+      reason: 'RECALL_FUNNEL_REPORT',
+    });
+  });
+
   // ISOLATION_COVERS: PUT /recall-settings/:locationId
   it('Ajustes › Recall: solo ADMIN; 400 en español; guardar audita antes y después (sin evento si nada cambia); el tope se aplica al instante', async () => {
     for (const role of [
@@ -413,6 +465,24 @@ describe('Recall con intentos (DX-465, e2e)', () => {
         after: { hideDays: 3, maxAttempts: 2 },
       },
     });
+    // DX-391: la meta del embudo se guarda aparte: sin enviarla se conserva.
+    const goal = async (body: object, status = 200) =>
+      (
+        await http(ClinicRole.ADMIN, 'put', `/recall-settings/${norte}`)
+          .send({ hideDays: 3, maxAttempts: 2, ...body })
+          .expect(status)
+      ).body as { bookingGoalPercent: number | null; message: string[] };
+    expect((await goal({ bookingGoalPercent: 101 }, 400)).message).toEqual([
+      'La meta de reservados va de 1 a 100 %, en enteros.',
+    ]);
+    expect((await goal({ bookingGoalPercent: 70 })).bookingGoalPercent).toBe(
+      70,
+    );
+    expect((await goal({})).bookingGoalPercent).toBe(70);
+    expect((await goal({ bookingGoalPercent: null })).bookingGoalPercent).toBe(
+      null,
+    );
+
     // En Norte, dos intentos agotan: fuera por defecto, en «Intentos agotados».
     const { recallId } = await dueRecall('Agotada', norte);
     for (const outcome of ['NO_ANSWER', 'LEFT_MESSAGE']) {

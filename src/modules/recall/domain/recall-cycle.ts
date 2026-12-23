@@ -45,6 +45,8 @@ export const RECALL_BATCH_MAX = 50;
 export interface RecallSettingsValues {
   hideDays: number;
   maxAttempts: number;
+  /** DX-391: meta del embudo. Sin él, se conserva la que haya; null la quita. */
+  bookingGoalPercent?: number | null;
 }
 
 export const RECALL_SETTINGS_DEFAULTS: RecallSettingsValues = {
@@ -274,6 +276,8 @@ export function callbackOnError(value: string, today: string): string | null {
 }
 
 export const RECALL_SETTINGS_HIDE_DAYS_MESSAGE = `Los días de ocultación van de ${RECALL_HIDE_DAYS_MIN} a ${RECALL_HIDE_DAYS_MAX}.`;
+export const RECALL_BOOKING_GOAL_MESSAGE =
+  'La meta de reservados va de 1 a 100 %, en enteros.';
 export const RECALL_SETTINGS_MAX_ATTEMPTS_MESSAGE = `El tope de intentos va de ${RECALL_MAX_ATTEMPTS_MIN} a ${RECALL_MAX_ATTEMPTS_MAX}.`;
 
 /** Los ajustes de una sede (D2); null si valen. */
@@ -293,6 +297,10 @@ export function recallSettingsError(
     input.maxAttempts > RECALL_MAX_ATTEMPTS_MAX
   ) {
     return RECALL_SETTINGS_MAX_ATTEMPTS_MESSAGE;
+  }
+  const goal = input.bookingGoalPercent ?? null;
+  if (goal !== null && (!Number.isInteger(goal) || goal < 1 || goal > 100)) {
+    return RECALL_BOOKING_GOAL_MESSAGE;
   }
   return null;
 }

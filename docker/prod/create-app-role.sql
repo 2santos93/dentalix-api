@@ -178,7 +178,7 @@ BEGIN
     'commission_settlements', 'commission_settlement_lines',
     'catalog_price_batches', 'catalog_price_history',
     'post_op_check_attempts',
-    'quote_follow_up_messages', 'recall_notices', 'clinic_sessions',
+    'quote_follow_up_messages', 'recall_notices', 'recall_due_history', 'clinic_sessions',
     'appointment_series', 'payment_change_lines',
     'bank_statement_imports', 'bank_movements',
     'sterilization_package_uses'

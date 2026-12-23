@@ -569,6 +569,8 @@ describe('patient_import_batches/rows: RLS, FK, CHECKs, único por documento y d
       // DX-391: el enlace de autorreserva del aviso, igual.
       'recall_booking_links.patientId',
       'recall_contacts.patientId',
+      // DX-391: el vencimiento cerrado nace de un control hecho, igual.
+      'recall_due_history.patientId',
       // DX-391: el aviso automático enviado u omitido, igual.
       'recall_notices.patientId',
       'reminder_opt_out_links.patientId',

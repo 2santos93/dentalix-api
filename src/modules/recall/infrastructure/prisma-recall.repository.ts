@@ -91,6 +91,7 @@ export const PHONE_REVIEW_CLEARED_REASON = 'PHONE_REVIEW_CLEARED';
 const RECALL_SETTINGS_SELECT = {
   hideDays: true,
   maxAttempts: true,
+  bookingGoalPercent: true,
   updatedAt: true,
 } as const;
 
@@ -1688,6 +1689,7 @@ export class PrismaRecallRepository implements RecallRepository {
           locationName: l.name,
           hideDays: row?.hideDays ?? RECALL_SETTINGS_DEFAULTS.hideDays,
           maxAttempts: row?.maxAttempts ?? RECALL_SETTINGS_DEFAULTS.maxAttempts,
+          bookingGoalPercent: row?.bookingGoalPercent ?? null,
           updatedAt: row?.updatedAt ?? null,
         };
       });
@@ -1723,6 +1725,8 @@ export class PrismaRecallRepository implements RecallRepository {
       const data = {
         hideDays: values.hideDays,
         maxAttempts: values.maxAttempts,
+        // undefined = Prisma no la toca.
+        bookingGoalPercent: values.bookingGoalPercent,
         updatedById: audit.actor.userId,
       };
       const saved = await tx.locationRecallSettings.upsert({
@@ -1737,8 +1741,16 @@ export class PrismaRecallRepository implements RecallRepository {
         resourceId: locationId,
         locationId,
         reason: RECALL_SETTINGS_REASON,
-        before: { hideDays: before.hideDays, maxAttempts: before.maxAttempts },
-        after: { hideDays: saved.hideDays, maxAttempts: saved.maxAttempts },
+        before: {
+          hideDays: before.hideDays,
+          maxAttempts: before.maxAttempts,
+          bookingGoalPercent: before.bookingGoalPercent ?? null,
+        },
+        after: {
+          hideDays: saved.hideDays,
+          maxAttempts: saved.maxAttempts,
+          bookingGoalPercent: saved.bookingGoalPercent,
+        },
       });
       if (event) await writeAuditEvent(tx, event);
       return {
@@ -1746,6 +1758,7 @@ export class PrismaRecallRepository implements RecallRepository {
         locationName: location.name,
         hideDays: saved.hideDays,
         maxAttempts: saved.maxAttempts,
+        bookingGoalPercent: saved.bookingGoalPercent,
         updatedAt: saved.updatedAt,
       };
     });

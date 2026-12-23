@@ -8,6 +8,7 @@ import {
   COUNTED_OUTCOMES,
   EMPTY_CYCLE,
   RECALL_SETTINGS_DEFAULTS,
+  RECALL_BOOKING_GOAL_MESSAGE,
   RECALL_SETTINGS_HIDE_DAYS_MESSAGE,
   RECALL_SETTINGS_MAX_ATTEMPTS_MESSAGE,
   callbackOnError,
@@ -269,6 +270,16 @@ describe('recallSettingsError (DX-465, D2)', () => {
     [{ hideDays: 7.5, maxAttempts: 3 }, RECALL_SETTINGS_HIDE_DAYS_MESSAGE],
     [{ hideDays: 7, maxAttempts: 0 }, RECALL_SETTINGS_MAX_ATTEMPTS_MESSAGE],
     [{ hideDays: 7, maxAttempts: 11 }, RECALL_SETTINGS_MAX_ATTEMPTS_MESSAGE],
+    [{ hideDays: 7, maxAttempts: 3, bookingGoalPercent: null }, null],
+    [{ hideDays: 7, maxAttempts: 3, bookingGoalPercent: 100 }, null],
+    [
+      { hideDays: 7, maxAttempts: 3, bookingGoalPercent: 0 },
+      RECALL_BOOKING_GOAL_MESSAGE,
+    ],
+    [
+      { hideDays: 7, maxAttempts: 3, bookingGoalPercent: 101 },
+      RECALL_BOOKING_GOAL_MESSAGE,
+    ],
   ])('%j → %s', (input, expected) => {
     expect(recallSettingsError(input)).toBe(expected);
   });

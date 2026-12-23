@@ -3786,6 +3786,52 @@ describe('Tenant isolation matrix (e2e, DX-068)', () => {
         },
       ];
     }),
+    // DX-391: embudo de recall. Una sede de A es 403 (sin decir si existe);
+    // el tipo o el profesional de A dan un informe vacío.
+    ...(['/recall/funnel', '/recall/funnel.csv'] as const).flatMap(
+      (route): IsolationCase[] => {
+        const range = `from=${day(-30)}&to=${day(0)}&`;
+        const empty = (body: unknown, text: string) => {
+          if (route.endsWith('.csv')) {
+            expect(text.trim().split('\r\n').at(-1)).toBe(
+              '"Total","",0,0,0,0,0,0,,,,',
+            );
+          } else {
+            expect(body).toMatchObject({
+              byType: [],
+              byProvider: [],
+              totals: { due: 0, bookingRate: null },
+            });
+          }
+        };
+        return [
+          {
+            name: `GET ${route} ?locationId de A`,
+            verb: 'get',
+            path: () => `${route}?${range}locationId=${a.locationId}`,
+            queryIds: ['locationId'],
+            status: 403,
+            message: 'No tienes acceso a esta sede.',
+          },
+          {
+            name: `GET ${route} ?typeId de A`,
+            verb: 'get',
+            path: () => `${route}?${range}typeId=${a.recallTypeId}`,
+            queryIds: ['typeId'],
+            status: 200,
+            expectBody: empty,
+          },
+          {
+            name: `GET ${route} ?providerId de A`,
+            verb: 'get',
+            path: () => `${route}?${range}providerId=${a.dentistUserId}`,
+            queryIds: ['providerId'],
+            status: 200,
+            expectBody: empty,
+          },
+        ];
+      },
+    ),
     {
       name: 'GET /cash-sessions/current ?locationId de A',
       verb: 'get',
