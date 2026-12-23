@@ -12,7 +12,7 @@ import {
 } from '../../../shared/staff/staff-display-name';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import { writeAuditEvent } from '../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../audit';
 import { configAuditEvent } from '../../audit/domain/config-audit';
 import type { AuditEventDraft } from '../../audit/domain/audit-event';
 import {

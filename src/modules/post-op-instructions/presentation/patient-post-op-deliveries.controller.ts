@@ -18,7 +18,7 @@ import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
 import { RolesGuard } from '../../../shared/auth/roles.guard';
 import { Roles } from '../../../shared/auth/roles.decorator';
 import { POSTOP_ROLES } from '../../../shared/auth/clinic-role-sets';
-import { Audit } from '../../audit/presentation/audit.decorator';
+import { Audit } from '../../audit';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import {
   GetPatientPostOpDeliveryUseCase,

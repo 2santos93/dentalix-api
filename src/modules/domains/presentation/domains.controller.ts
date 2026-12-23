@@ -28,11 +28,11 @@ import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
 import { RolesGuard } from '../../../shared/auth/roles.guard';
 import { Roles } from '../../../shared/auth/roles.decorator';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import { Audit } from '../../audit/presentation/audit.decorator';
 import {
+  Audit,
   requireAuditRequestContext,
   type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+} from '../../audit';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import { CreateDomainDto } from './dto/create-domain.dto';
 import {

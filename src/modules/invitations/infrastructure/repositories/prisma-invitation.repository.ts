@@ -24,7 +24,7 @@ import type {
   AuditRequestContext,
   AuditRequestMeta,
 } from '../../../audit/domain/audit-request-context';
-import { writeAuditEvent } from '../../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../../audit';
 import {
   invitationAcceptedAuditEvent,
   invitationCreatedAuditEvent,

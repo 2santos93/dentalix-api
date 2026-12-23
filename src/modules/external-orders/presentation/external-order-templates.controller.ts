@@ -24,10 +24,7 @@ import {
 } from '@nestjs/swagger';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import {
-  requireAuditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+import { requireAuditRequestContext, type AuditableRequest } from '../../audit';
 import {
   EXTERNAL_ORDER_CONFIG_READ_ROLES,
   EXTERNAL_ORDER_CONFIG_WRITE_ROLES,

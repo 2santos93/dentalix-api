@@ -15,7 +15,7 @@ import { lockLivePatientOrConflict } from '../../../shared/patients/lock-live-pa
 import { isValidTimeZone } from '../../../shared/time/civil-day';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import { writeAuditEvent } from '../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../audit';
 import {
   insertMedicalHistoryVersionInTx,
   latestMedicalHistoryVersionInTx,

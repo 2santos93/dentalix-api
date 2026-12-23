@@ -29,7 +29,7 @@ import {
   safeLinkHost,
 } from '../../../shared/tenancy/public-link';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import { Audit } from '../../audit/presentation/audit.decorator';
+import { Audit } from '../../audit';
 import { PAYMENT_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
 import { Roles } from '../../../shared/auth/roles.decorator';

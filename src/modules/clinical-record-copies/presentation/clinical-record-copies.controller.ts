@@ -25,11 +25,11 @@ import {
 import type { Response } from 'express';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import { Audit } from '../../audit/presentation/audit.decorator';
 import {
+  Audit,
   requireAuditRequestContext,
   type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+} from '../../audit';
 import { CLINICAL_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
 import {

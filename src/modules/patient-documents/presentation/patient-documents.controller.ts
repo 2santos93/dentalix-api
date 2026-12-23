@@ -38,7 +38,7 @@ import { RolesGuard } from '../../../shared/auth/roles.guard';
 import { Roles } from '../../../shared/auth/roles.decorator';
 import { PATIENT_DOCUMENT_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import { Audit } from '../../audit/presentation/audit.decorator';
+import { Audit } from '../../audit';
 import { RateLimit } from '../../../shared/security/rate-limit.decorator';
 import {
   CompletePatientDocumentUploadUseCase,

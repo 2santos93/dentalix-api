@@ -1,10 +1,7 @@
 import { ForbiddenException } from '@nestjs/common';
 import { isTenantPayload } from '../../../shared/crypto/token.service';
 import type { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import {
-  requireAuditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+import { requireAuditRequestContext, type AuditableRequest } from '../../audit';
 import type { SessionActor } from '../application/user-sessions.service';
 import { SESSION_MESSAGES } from '../domain/user-sessions';
 

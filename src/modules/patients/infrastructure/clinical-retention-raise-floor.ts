@@ -1,5 +1,5 @@
 import type { PrismaClient } from '@prisma/client';
-import { writePlatformAuditEvent } from '../../audit/infrastructure/platform-audit-event.writer';
+import { writePlatformAuditEvent } from '../../audit';
 import {
   MAX_RETENTION_YEARS,
   PLATFORM_FLOOR_YEARS,

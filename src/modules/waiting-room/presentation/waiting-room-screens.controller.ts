@@ -30,7 +30,7 @@ import {
 } from '../../../shared/auth/roles.decorator';
 import { WAITING_ROOM_SCREEN_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import { Audit } from '../../audit/presentation/audit.decorator';
+import { Audit } from '../../audit';
 import {
   WaitingRoomScreensUseCases,
   type CreatedWaitingRoomScreen,

@@ -88,8 +88,11 @@ import { AllowPermissions } from '../../../shared/auth/permissions.decorator';
 import { PAYMENT_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { DrainAllocationRebalancesInterceptor } from './drain-allocation-rebalances.interceptor';
-import { Audit } from '../../audit/presentation/audit.decorator';
-import { auditRequestContext } from '../../audit/presentation/audit-request-context';
+import {
+  Audit,
+  auditRequestContext,
+  requireAuditRequestContext,
+} from '../../audit';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import { SettlePaymentPromises } from '../../collections/application/settle-payment-promises';
 import { SetExternalInvoiceNumberUseCase } from '../application/use-cases/set-external-invoice-number.use-case';
@@ -98,7 +101,6 @@ import {
   ExternalInvoiceNumberDto,
   ExternalInvoiceNumberResultDto,
 } from './dto/receipt-settings.dto';
-import { requireAuditRequestContext } from '../../audit/presentation/audit-request-context';
 import type { TenantAuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
 import { CurrentUser } from '../../../shared/auth/current-user.decorator';
 import type { TenantJwtPayload } from '../../../shared/crypto/token.service';

@@ -41,8 +41,7 @@ import {
 import { RateLimit } from '../../../shared/security/rate-limit.decorator';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import { Audit } from '../../audit/presentation/audit.decorator';
-import { auditRequestContext } from '../../audit/presentation/audit-request-context';
+import { Audit, auditRequestContext } from '../../audit';
 import { AddExpensePaymentUseCase } from '../application/use-cases/add-expense-payment.use-case';
 import { AttachExpenseReceiptUseCase } from '../application/use-cases/attach-expense-receipt.use-case';
 import { CreateExpenseUploadUseCase } from '../application/use-cases/create-expense-upload.use-case';

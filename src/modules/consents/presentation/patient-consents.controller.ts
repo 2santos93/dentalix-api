@@ -67,7 +67,7 @@ import {
   CountersignPatientConsentDto,
   SignPatientConsentDto,
 } from './dto/sign-patient-consent.dto';
-import { Audit } from '../../audit/presentation/audit.decorator';
+import { Audit } from '../../audit';
 import { CurrentUser } from '../../../shared/auth/current-user.decorator';
 
 type AuthenticatedRequest = Request & { user: JwtPayload };

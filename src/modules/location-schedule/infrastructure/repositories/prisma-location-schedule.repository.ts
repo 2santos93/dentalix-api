@@ -11,7 +11,7 @@ import {
 import type { LocationFormatSource } from '../../../../shared/locations/location-regional';
 import { BusinessHours } from '../../application/business-hours';
 import type { AuditRequestContext } from '../../../audit/domain/audit-request-context';
-import { writeAuditEvent } from '../../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../../audit';
 import { locationScheduleAuditEvent } from '../../domain/location-schedule-audit';
 
 /// Los tramos se retiran en blando (ver `LocationScheduleRange` en el esquema),

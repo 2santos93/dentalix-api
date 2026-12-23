@@ -30,7 +30,7 @@ import {
   QUOTE_FUNNEL_CSV_ROLES,
   QUOTE_FUNNEL_REPORT_ROLES,
 } from '../../../shared/auth/clinic-role-sets';
-import { Audit } from '../../audit/presentation/audit.decorator';
+import { Audit } from '../../audit';
 import { CSV_RESPONSE, sendCsv } from '../../../shared/csv/csv-response';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';

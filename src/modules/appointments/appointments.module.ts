@@ -2,6 +2,7 @@ import { SelfCheckInModule } from '../self-check-in/self-check-in.module';
 import { Module } from '@nestjs/common';
 import { OrthodonticsModule } from '../orthodontics/orthodontics.module';
 import { ProviderScheduleModule } from '../provider-schedule/provider-schedule.module';
+import { WaitlistTransitionsModule } from '../waitlist/waitlist-transitions.module';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { AppointmentsController } from './presentation/appointments.controller';
 import { CreateAppointmentUseCase } from './application/use-cases/create-appointment.use-case';
@@ -59,6 +60,7 @@ import { PrismaFamilyBlockRepository } from './infrastructure/repositories/prism
   // clínica; ambos exportan su repositorio para exactamente este caso.
   imports: [
     JwtAuthModule,
+    WaitlistTransitionsModule,
     PatientsModule,
     StaffModule,
     LocationScheduleModule,

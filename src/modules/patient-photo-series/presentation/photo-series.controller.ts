@@ -27,7 +27,7 @@ import {
 } from '@nestjs/swagger';
 import type { TenantAuthenticatedRequest } from '../../../shared/auth/authenticated-request';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import { Audit } from '../../audit/presentation/audit.decorator';
+import { Audit } from '../../audit';
 import {
   PATIENT_DOCUMENT_ROLES,
   PHOTO_SERIES_WRITE_ROLES,

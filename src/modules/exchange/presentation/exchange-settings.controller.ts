@@ -31,11 +31,7 @@ import {
 import { EXCHANGE_RATE_SETTINGS_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import {
-  auditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
-import { Audit } from '../../audit/presentation/audit.decorator';
+import { auditRequestContext, type AuditableRequest, Audit } from '../../audit';
 import {
   GetExchangeRateSettingsUseCase,
   UpdateExchangeRateSettingsUseCase,

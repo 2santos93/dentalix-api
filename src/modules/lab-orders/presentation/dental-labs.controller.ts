@@ -34,7 +34,7 @@ import {
   LAB_CATALOG_READ_ROLES,
   LAB_CATALOG_WRITE_ROLES,
 } from '../../../shared/auth/clinic-role-sets';
-import { requireAuditRequestContext } from '../../audit/presentation/audit-request-context';
+import { requireAuditRequestContext } from '../../audit';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import { LabCatalogUseCases } from '../application/lab-catalog.use-cases';

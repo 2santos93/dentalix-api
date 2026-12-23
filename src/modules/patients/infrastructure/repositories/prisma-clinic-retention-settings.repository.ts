@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { configAuditEvent } from '../../../audit/domain/config-audit';
 import type { AuditRequestContext } from '../../../audit/domain/audit-request-context';
-import { writeAuditEvent } from '../../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../../audit';
 import { PrismaService } from '../../../../shared/prisma/prisma.service';
 import {
   P2028_TIMEOUT_PATTERN,

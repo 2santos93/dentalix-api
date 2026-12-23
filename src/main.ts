@@ -1,4 +1,5 @@
 import { ConfigService } from '@nestjs/config';
+import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { configureApp } from './config/configure-app';
@@ -12,6 +13,7 @@ import {
   initErrorReporting,
   loadErrorReportingConfig,
 } from './shared/observability/error-reporting/error-reporter';
+import { trustProxyWarning } from './shared/security/security-settings';
 
 /**
  * DX-087: servicio de errores con la configuración ya validada (validateEnv
@@ -52,6 +54,8 @@ async function bootstrap(): Promise<void> {
   const config = app.get(ConfigService);
   await startErrorReporting(config);
   configureApp(app);
+  const proxyWarning = trustProxyWarning((key) => config.get<string>(key));
+  if (proxyWarning) new Logger('Security').warn(proxyWarning);
   if (swaggerEnabled((key) => config.get<string>(key))) setupSwagger(app);
   // SIGTERM/SIGINT (DX-083): readiness 503, drenado, cierre del servidor HTTP
   // con las peticiones en vuelo terminadas y, después, app.close(): el

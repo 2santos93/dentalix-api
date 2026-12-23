@@ -1,3 +1,4 @@
+import { prismaWaitlistTransitions } from '../src/modules/waitlist/infrastructure/waitlist-transitions';
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -209,7 +210,11 @@ describe('DX-200 · migración del flujo en la clínica sobre datos existentes (
 describe('DX-200 · panel «En clínica» y «Deshacer llegada» con RLS (int)', () => {
   const tenantContext = new TenantContextService();
   const prisma = new PrismaService(tenantContext);
-  const repo = new PrismaAppointmentRepository(prisma, tenantContext);
+  const repo = new PrismaAppointmentRepository(
+    prisma,
+    tenantContext,
+    prismaWaitlistTransitions,
+  );
   const panel = new ListInClinicUseCase(
     repo,
     new PrismaLocationRepository(prisma, tenantContext),

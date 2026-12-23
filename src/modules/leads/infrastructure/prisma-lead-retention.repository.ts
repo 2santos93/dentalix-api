@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
-import { writeAuditEvent } from '../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../audit';
 import { LEAD_ANONYMIZED_NAME } from '../domain/lead-rules';
 import type { LeadRetentionRepository } from '../domain/lead-repository.port';
 

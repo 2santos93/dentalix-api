@@ -21,8 +21,7 @@ import { Roles } from '../../../shared/auth/roles.decorator';
 import { PATIENT_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { RateLimit } from '../../../shared/security/rate-limit.decorator';
-import { Audit } from '../../audit/presentation/audit.decorator';
-import { requireAuditRequestContext } from '../../audit/presentation/audit-request-context';
+import { Audit, requireAuditRequestContext } from '../../audit';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import {
   CALLER_PHONE_TOO_SHORT_MESSAGE,

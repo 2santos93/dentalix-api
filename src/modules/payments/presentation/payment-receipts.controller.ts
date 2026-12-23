@@ -29,7 +29,7 @@ import {
 import { AllowPermissions } from '../../../shared/auth/permissions.decorator';
 import { PAYMENT_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import { Audit } from '../../audit/presentation/audit.decorator';
+import { Audit } from '../../audit';
 import { GetPaymentReceiptUseCase } from '../application/receipts/get-payment-receipt.use-case';
 import {
   SendPaymentReceiptUseCase,

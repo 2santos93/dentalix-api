@@ -39,7 +39,7 @@ import { ExtraPermission } from '@prisma/client';
 import { PAYMENT_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { type TenantJwtPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import { Audit } from '../../audit/presentation/audit.decorator';
+import { Audit } from '../../audit';
 import { CurrentUser } from '../../../shared/auth/current-user.decorator';
 
 // Estado de cuenta = el mismo dato FINANCIERO que pagos y planes de pago, visto

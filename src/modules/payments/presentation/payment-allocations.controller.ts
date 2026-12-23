@@ -29,9 +29,8 @@ import {
   PAYMENT_ROLES,
 } from '../../../shared/auth/clinic-role-sets';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import { requireAuditRequestContext } from '../../audit/presentation/audit-request-context';
+import { requireAuditRequestContext, Audit } from '../../audit';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import { Audit } from '../../audit/presentation/audit.decorator';
 import {
   GetPaymentAllocationsUseCase,
   type PaymentAllocationsView,

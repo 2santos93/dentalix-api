@@ -89,8 +89,7 @@ import {
 import { isTenantPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { DrainAllocationRebalancesInterceptor } from '../../payments/presentation/drain-allocation-rebalances.interceptor';
-import { Audit } from '../../audit/presentation/audit.decorator';
-import { auditRequestContext } from '../../audit/presentation/audit-request-context';
+import { Audit, auditRequestContext } from '../../audit';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import { QuoteExpiry } from '../application/quote-expiry';
 import type { AuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';

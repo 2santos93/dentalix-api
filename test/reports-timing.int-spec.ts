@@ -1,3 +1,4 @@
+import { prismaWaitlistTransitions } from '../src/modules/waitlist/infrastructure/waitlist-transitions';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import {
   AppointmentStatus,
@@ -743,7 +744,11 @@ describe('«Tiempos» en la BD (DX-275, int)', () => {
   });
 
   it('panel «En clínica»: las completadas del día sin tiempos válidos (listCompletedFlow + la misma regla)', async () => {
-    const appointments = new PrismaAppointmentRepository(prisma, context);
+    const appointments = new PrismaAppointmentRepository(
+      prisma,
+      context,
+      prismaWaitlistTransitions,
+    );
     const rows = await run(a, () =>
       appointments.listCompletedFlow({
         locationId: a.norte,

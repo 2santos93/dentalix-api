@@ -1,9 +1,49 @@
 // @ts-check
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import eslint from '@eslint/js';
 import jestPlugin from 'eslint-plugin-jest';
 import eslintPluginPrettierRecommended from 'eslint-plugin-prettier/recommended';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
+
+// DX-056: un módulo no importa las tripas (`infrastructure/`, `presentation/`)
+// de otro: usa su dominio, su aplicación, un puerto o su `index.ts`. La lista de
+// `eslint-module-boundaries.json` son los ficheros que ya se importaban al
+// nacer la regla: solo puede menguar (src/architecture/module-boundaries.spec.ts).
+const knownCrossings = new Set(
+  JSON.parse(readFileSync(new URL('./eslint-module-boundaries.json', import.meta.url), 'utf8')),
+);
+const moduleOf = (file) => file.match(/(?:^|\/)src\/modules\/([^/]+)\/(.+)$/);
+const moduleBoundaries = {
+  meta: {
+    type: 'problem',
+    schema: [],
+    messages: {
+      crossing:
+        '«{{target}}» es interno de otro módulo. Usa su dominio, su aplicación, un puerto o su index.ts (DX-056). No amplíes eslint-module-boundaries.json.',
+    },
+  },
+  create(context) {
+    const own = moduleOf(context.filename)?.[1];
+    const check = (node) => {
+      const spec = node.source?.value;
+      if (typeof spec !== 'string' || !spec.startsWith('.')) return;
+      const target = moduleOf(path.resolve(path.dirname(context.filename), spec));
+      if (!target || target[1] === own || !/^(infrastructure|presentation)\//.test(target[2])) return;
+      const name = `${target[1]}/${target[2]}`;
+      if (!knownCrossings.has(name)) {
+        context.report({ node, messageId: 'crossing', data: { target: name } });
+      }
+    };
+    return {
+      ImportDeclaration: check,
+      ExportNamedDeclaration: check,
+      ExportAllDeclaration: check,
+      ImportExpression: check,
+    };
+  },
+};
 
 // DX-338: `new PrismaClient({ datasources… })` sin argumento de tipo infiere
 // un `PrismaClient<{ datasources: … }>` propio de cada fichero, y pasarlo donde
@@ -101,5 +141,11 @@ export default tseslint.config(
         },
       ],
     },
+  },
+  {
+    files: ['src/**/*.ts'],
+    ignores: ['src/**/*.spec.ts', 'src/**/__fixtures__/**'],
+    plugins: { dentalix: { rules: { 'module-boundaries': moduleBoundaries } } },
+    rules: { 'dentalix/module-boundaries': 'error' },
   },
 );

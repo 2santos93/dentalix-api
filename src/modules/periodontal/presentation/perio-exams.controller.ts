@@ -39,10 +39,7 @@ import {
   CLINIC_SETTINGS_WRITE_ROLES,
 } from '../../../shared/auth/clinic-role-sets';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import {
-  auditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+import { auditRequestContext, type AuditableRequest, Audit } from '../../audit';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import {
   ComparePerioExamsUseCase,
@@ -75,7 +72,6 @@ import {
   PerioSettingsDto,
   UpdatePerioSettingsDto,
 } from './dto/perio-settings.dto';
-import { Audit } from '../../audit/presentation/audit.decorator';
 import { PERIO_LIST_MAX } from '../domain/perio-measures';
 import { CurrentUser } from '../../../shared/auth/current-user.decorator';
 import type { JwtPayload } from '../../../shared/crypto/token.service';

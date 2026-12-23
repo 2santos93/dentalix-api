@@ -33,10 +33,7 @@ import { Roles } from '../../../shared/auth/roles.decorator';
 import { PATIENT_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import {
-  requireAuditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+import { requireAuditRequestContext, type AuditableRequest } from '../../audit';
 
 /** 409 de la sede sin zona (G1): lo lanzan la lectura y el reemplazo. */
 const TIME_ZONE_CONFLICT =

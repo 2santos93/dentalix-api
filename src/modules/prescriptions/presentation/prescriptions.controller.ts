@@ -46,10 +46,7 @@ import {
 import type { TenantHostRequest } from '../../../shared/tenancy/tenant-host-request';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import {
-  auditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+import { auditRequestContext, type AuditableRequest, Audit } from '../../audit';
 import {
   GetPrescriptionSettingsUseCase,
   UpdatePrescriptionSettingsUseCase,
@@ -81,7 +78,6 @@ import {
   presentPrescription,
   presentPrescriptionDocument,
 } from './prescription.presenter';
-import { Audit } from '../../audit/presentation/audit.decorator';
 import { SendPrescriptionCopyUseCase } from '../application/use-cases/prescription-copies.use-cases';
 import { PRESCRIPTION_COPY_SENT_REASON } from '../domain/prescription-copy-link';
 import {

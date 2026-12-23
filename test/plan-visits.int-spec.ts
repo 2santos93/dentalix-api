@@ -1,3 +1,4 @@
+import { prismaWaitlistTransitions } from '../src/modules/waitlist/infrastructure/waitlist-transitions';
 import { Prisma, PrismaClient } from '@prisma/client';
 const db = new PrismaClient<Prisma.PrismaClientOptions>({
   datasources: { db: { url: process.env.DIRECT_URL } },
@@ -368,7 +369,11 @@ import {
   locationData,
 } from './support/location-fixtures';
 import { purgeTenantsAndMembersBySubdomain } from './support/tenant-purge';
-const appointmentRepo = new PrismaAppointmentRepository(prisma, context);
+const appointmentRepo = new PrismaAppointmentRepository(
+  prisma,
+  context,
+  prismaWaitlistTransitions,
+);
 describe('DX-256 carreras de edición de vínculos', () => {
   let tenantId: string,
     patientId: string,

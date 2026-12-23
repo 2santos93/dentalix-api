@@ -9,7 +9,7 @@ import type {
 } from '../../domain/ports/tenant-domain-repository.port';
 import type { TenantDomainRow } from '../../domain/entities/tenant-domain.entity';
 import type { AuditRequestContext } from '../../../audit/domain/audit-request-context';
-import { writeAuditEvent } from '../../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../../audit';
 import { domainRegisteredAuditEvent } from '../../domain/domain-audit';
 
 const SELECT = {

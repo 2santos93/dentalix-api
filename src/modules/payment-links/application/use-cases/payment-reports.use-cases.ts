@@ -18,7 +18,7 @@ import { rateColumnText } from '../../../../shared/money/rate-conversion';
 import { currentRequestId } from '../../../../shared/observability/request-context';
 import { RecordAuditEventUseCase } from '../../../audit/application/record-audit-event.use-case';
 import type { AuditRequestContext } from '../../../audit/domain/audit-request-context';
-import { writeAuditEvent } from '../../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../../audit';
 import {
   PAYMENT_METHOD_REPOSITORY,
   type PaymentMethodRepository,

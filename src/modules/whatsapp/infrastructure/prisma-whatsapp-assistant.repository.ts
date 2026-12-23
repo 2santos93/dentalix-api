@@ -12,7 +12,7 @@ import type {
   AuditRequestMeta,
 } from '../../audit/domain/audit-request-context';
 import { configAuditEvent } from '../../audit/domain/config-audit';
-import { writeAuditEvent } from '../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../audit';
 import { findCurrentPolicyInTx } from '../../cancellation-policies/infrastructure/current-policy';
 import { computeCancellationNotice } from '../../cancellation-policies/domain/cancellation-policy';
 import { firstNameOnly } from '../../appointment-confirmations/application/confirmation-token';

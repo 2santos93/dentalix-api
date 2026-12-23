@@ -22,7 +22,7 @@ import { RolesGuard } from '../../../shared/auth/roles.guard';
 import { Roles } from '../../../shared/auth/roles.decorator';
 import { TREATMENT_PLAN_FOLLOW_UP_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import { Audit } from '../../audit/presentation/audit.decorator';
+import { Audit } from '../../audit';
 import {
   FOLLOW_UP_ALREADY_PAUSED_MESSAGE,
   FOLLOW_UP_NOT_OPEN_MESSAGE,

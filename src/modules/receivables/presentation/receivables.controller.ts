@@ -31,10 +31,7 @@ import {
   RECEIVABLES_EXPORT_ROLES,
   RECEIVABLES_ROLES,
 } from '../../../shared/auth/clinic-role-sets';
-import {
-  auditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+import { auditRequestContext, type AuditableRequest, Audit } from '../../audit';
 import {
   GetBalanceRemindersUseCase,
   UpdateBalanceReminderPolicyUseCase,
@@ -47,7 +44,6 @@ import {
 } from './dto/balance-reminders.dto';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import { Audit } from '../../audit/presentation/audit.decorator';
 import { GetReceivablesAgingUseCase } from '../application/use-cases/get-receivables-aging.use-case';
 import { ListCreditBalancesUseCase } from '../application/use-cases/list-credit-balances.use-case';
 import {

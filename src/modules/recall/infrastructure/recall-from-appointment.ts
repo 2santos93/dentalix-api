@@ -9,7 +9,7 @@ import {
 } from '../domain/recall-access';
 import type { Prisma, RecallContactChannel } from '@prisma/client';
 import type { AuditRequestContext } from '../../audit/domain/audit-request-context';
-import { writeAuditEvent } from '../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../audit';
 import {
   EMPTY_CYCLE,
   currentCycle,

@@ -32,11 +32,7 @@ import type { TenantHostRequest } from '../../../shared/tenancy/tenant-host-requ
 import { contentDispositionHeader } from '../../../shared/storage/file-storage.port';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import { Audit } from '../../audit/presentation/audit.decorator';
-import {
-  auditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+import { Audit, auditRequestContext, type AuditableRequest } from '../../audit';
 import {
   CERTIFICATE_ROLES,
   CLINIC_SETTINGS_WRITE_ROLES,

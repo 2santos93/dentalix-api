@@ -46,7 +46,7 @@ import {
   CATALOG_WRITE_ROLES,
 } from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import { Audit } from '../../audit/presentation/audit.decorator';
+import { Audit } from '../../audit';
 import { GetCatalogPriceHistoryUseCase } from '../application/use-cases/catalog-price-change.use-cases';
 import { CatalogPriceHistoryEntryDto } from './dto/catalog-price-change.dto';
 import { CurrentUser } from '../../../shared/auth/current-user.decorator';

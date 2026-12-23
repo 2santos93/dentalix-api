@@ -28,7 +28,7 @@ import {
   CLINICAL_ROLES,
 } from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import { Audit } from '../../audit/presentation/audit.decorator';
+import { Audit } from '../../audit';
 import { AnestheticCatalogUseCases } from '../application/use-cases/anesthetic-catalog.use-cases';
 import type { AnestheticProduct } from '../domain/entities';
 import {

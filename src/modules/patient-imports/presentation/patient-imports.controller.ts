@@ -45,7 +45,7 @@ import {
 } from '../../../shared/auth/roles.decorator';
 import { PATIENT_IMPORT_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import { Audit } from '../../audit/presentation/audit.decorator';
+import { Audit } from '../../audit';
 import { RateLimit } from '../../../shared/security/rate-limit.decorator';
 import { UPLOAD_TEMP_DIR } from '../../../shared/storage/local-file';
 import {

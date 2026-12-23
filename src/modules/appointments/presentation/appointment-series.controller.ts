@@ -24,7 +24,7 @@ import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
 import { RolesGuard } from '../../../shared/auth/roles.guard';
 import { Roles } from '../../../shared/auth/roles.decorator';
 import { APPOINTMENT_ROLES } from '../../../shared/auth/clinic-role-sets';
-import { requireAuditRequestContext } from '../../audit/presentation/audit-request-context';
+import { requireAuditRequestContext } from '../../audit';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import { RateLimit } from '../../../shared/security/rate-limit.decorator';

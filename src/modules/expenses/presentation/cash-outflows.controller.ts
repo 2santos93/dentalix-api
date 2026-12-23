@@ -23,7 +23,7 @@ import { RolesGuard } from '../../../shared/auth/roles.guard';
 import { Roles } from '../../../shared/auth/roles.decorator';
 import { EXPENSE_CAPTURE_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import { Audit } from '../../audit/presentation/audit.decorator';
+import { Audit } from '../../audit';
 import type { ExpenseDetailView } from '../application/expense-view';
 import { CreateCashOutflowUseCase } from '../application/use-cases/create-cash-outflow.use-case';
 import { CreateCashOutflowDto } from './dto/expense-requests.dto';

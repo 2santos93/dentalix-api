@@ -7,7 +7,7 @@ import {
 } from '../../../../shared/format/currency-text';
 import type { AuditRequestContext } from '../../../audit/domain/audit-request-context';
 import { configAuditEvent } from '../../../audit/domain/config-audit';
-import { writeAuditEvent } from '../../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../../audit';
 import { currencyTextsForAudit } from '../../domain/clinic-currency-texts';
 import type { ClinicCurrencyTextsRepository } from '../../domain/ports/clinic-currency-texts-repository.port';
 

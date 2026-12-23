@@ -22,7 +22,7 @@ import {
 } from '../domain/reminder-window';
 import type { ReminderSettingsInput } from '../domain/reminder-lead-hours';
 import type { AuditRequestContext } from '../../audit/domain/audit-request-context';
-import { writeAuditEvent } from '../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../audit';
 import { reminderSettingsAuditEvent } from '../domain/reminder-settings-audit';
 import type { ReminderEmailDelivery } from '../domain/reminder-timeline';
 import type { ReminderContact } from '../domain/reminder-eligibility';

@@ -42,11 +42,11 @@ import {
 } from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import { Audit } from '../../audit/presentation/audit.decorator';
 import {
+  Audit,
   auditRequestContext,
   requireAuditRequestContext,
-} from '../../audit/presentation/audit-request-context';
+} from '../../audit';
 import {
   OrthoCaseUseCases,
   OrthoFollowUpUseCase,

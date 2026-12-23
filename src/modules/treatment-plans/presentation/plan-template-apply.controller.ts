@@ -39,7 +39,7 @@ import {
   type CurrencyDigitsCatalog,
 } from '../../../shared/money/currency-digits';
 import { DrainAllocationRebalancesInterceptor } from '../../payments/presentation/drain-allocation-rebalances.interceptor';
-import { requireAuditRequestContext } from '../../audit/presentation/audit-request-context';
+import { requireAuditRequestContext } from '../../audit';
 import {
   ApplyPlanTemplateUseCase,
   type TemplateApplication,

@@ -39,10 +39,7 @@ import {
 } from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import {
-  requireAuditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+import { requireAuditRequestContext, type AuditableRequest } from '../../audit';
 
 // Sin PATCH/PUT/DELETE a propósito: una versión publicada es inmutable (y la
 // BD lo impone con un trigger). Cambiar la política = publicar otra versión.

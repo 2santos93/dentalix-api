@@ -141,3 +141,16 @@ export async function isAllowedOrigin(
   const host = customDomainHostOf(origin, settings);
   return host != null && (await verifiedDomains.isVerified(host));
 }
+
+/**
+ * DX-162/DX-056: en producción la API está detrás de un proxy. Sin
+ * `TRUST_PROXY=true`, `req.ip` es la del proxy: los límites por IP cuentan a
+ * todas las clínicas juntas y la auditoría guarda una IP que no es la del
+ * usuario. Se avisa, no se impide arrancar: puede ser un despliegue sin proxy.
+ */
+export function trustProxyWarning(env: EnvReader): string | null {
+  if (env('NODE_ENV') !== 'production' || env('TRUST_PROXY') === 'true') {
+    return null;
+  }
+  return 'TRUST_PROXY no está activo en producción: si hay un proxy delante, los límites por IP y la auditoría usan la IP del proxy. Pon TRUST_PROXY=true y TRUST_PROXY_HOPS con los saltos reales.';
+}

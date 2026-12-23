@@ -37,11 +37,11 @@ import {
   PATIENT_CREDIT_ROLES,
 } from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import { Audit } from '../../audit/presentation/audit.decorator';
 import {
+  Audit,
   requireAuditRequestContext,
   type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+} from '../../audit';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import {
   CreditPolicyUseCases,

@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import type { AuditRequestContext } from '../../audit/domain/audit-request-context';
-import { writeAuditEvent } from '../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../audit';
 import { loadLocationBusinessCalendar } from '../../../shared/locations/location-business-calendar';
 import { civilDateIn, isValidTimeZone } from '../../../shared/time/civil-day';
 import { postOpCheckDueOn } from '../domain/post-op-check-rules';

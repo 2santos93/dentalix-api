@@ -34,11 +34,7 @@ import { contentDispositionHeader } from '../../../shared/storage/file-storage.p
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import type { TenantHostRequest } from '../../../shared/tenancy/tenant-host-request';
-import { Audit } from '../../audit/presentation/audit.decorator';
-import {
-  auditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+import { Audit, auditRequestContext, type AuditableRequest } from '../../audit';
 import {
   EXTERNAL_ORDER_CONFIG_READ_ROLES,
   EXTERNAL_ORDER_CONFIG_WRITE_ROLES,

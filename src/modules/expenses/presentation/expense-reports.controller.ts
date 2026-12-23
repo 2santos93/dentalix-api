@@ -22,7 +22,7 @@ import { RolesGuard } from '../../../shared/auth/roles.guard';
 import { Roles } from '../../../shared/auth/roles.decorator';
 import { EXPENSE_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import { Audit } from '../../audit/presentation/audit.decorator';
+import { Audit } from '../../audit';
 import { toExpensesCsv } from '../application/expenses-csv';
 import { ListExpensesUseCase } from '../application/use-cases/list-expenses.use-case';
 import { CSV_RESPONSE, sendCsv } from '../../../shared/csv/csv-response';

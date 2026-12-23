@@ -41,10 +41,7 @@ import {
   type TenantJwtPayload,
 } from '../../../shared/crypto/token.service';
 import { RateLimit } from '../../../shared/security/rate-limit.decorator';
-import {
-  requireAuditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+import { requireAuditRequestContext, type AuditableRequest } from '../../audit';
 import type { AuditRequestContext } from '../../audit/domain/audit-request-context';
 import {
   UserMfaService,

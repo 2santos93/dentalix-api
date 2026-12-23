@@ -33,11 +33,11 @@ import {
   PATIENT_ROLES,
   PATIENT_SOURCE_WRITE_ROLES,
 } from '../../../shared/auth/clinic-role-sets';
-import { Audit } from '../../audit/presentation/audit.decorator';
 import {
+  Audit,
   requireAuditRequestContext,
   type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+} from '../../audit';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import { PatientSourcesUseCases } from '../application/patient-sources.use-cases';

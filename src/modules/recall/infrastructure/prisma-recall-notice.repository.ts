@@ -6,7 +6,7 @@ import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import { civilDateIn, isValidTimeZone } from '../../../shared/time/civil-day';
 import type { AuditRequestContext } from '../../audit/domain/audit-request-context';
-import { writeAuditEvent } from '../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../audit';
 import {
   loadMajorityReview,
   loadNoticeResponsibles,

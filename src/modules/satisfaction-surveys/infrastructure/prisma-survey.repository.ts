@@ -9,7 +9,7 @@ import type { AllowedLocations } from '../../../shared/tenancy/location-access';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import { civilDateIn, isValidTimeZone } from '../../../shared/time/civil-day';
 import type { AuditRequestContext } from '../../audit/domain/audit-request-context';
-import { writeAuditEvent } from '../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../audit';
 import type { MessageText } from '../../message-templates/domain/message-catalog';
 import {
   loadMajorityReview,

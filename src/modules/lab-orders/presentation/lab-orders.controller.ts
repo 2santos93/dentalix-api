@@ -43,8 +43,7 @@ import {
   LAB_ORDER_SEND_ROLES,
   LAB_ORDER_WRITE_ROLES,
 } from '../../../shared/auth/clinic-role-sets';
-import { Audit } from '../../audit/presentation/audit.decorator';
-import { requireAuditRequestContext } from '../../audit/presentation/audit-request-context';
+import { Audit, requireAuditRequestContext } from '../../audit';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import { LabOrderUseCases } from '../application/lab-orders.use-cases';

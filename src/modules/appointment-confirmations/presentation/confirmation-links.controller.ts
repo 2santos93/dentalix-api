@@ -30,10 +30,7 @@ import { Roles } from '../../../shared/auth/roles.decorator';
 import { APPOINTMENT_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import {
-  auditRequestContext,
-  requireAuditRequestContext,
-} from '../../audit/presentation/audit-request-context';
+import { auditRequestContext, requireAuditRequestContext } from '../../audit';
 import { AnamnesisReminderLinks } from '../../medical-history-submissions/application/anamnesis-reminder-links';
 import { buildAnamnesisUrl } from '../../medical-history-submissions/domain/anamnesis-token';
 import { MessageTemplateReader } from '../../message-templates/application/message-templates.use-cases';

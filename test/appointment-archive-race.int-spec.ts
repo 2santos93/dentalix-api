@@ -1,3 +1,4 @@
+import { prismaWaitlistTransitions } from '../src/modules/waitlist/infrastructure/waitlist-transitions';
 import { randomUUID } from 'node:crypto';
 import { ConflictException } from '@nestjs/common';
 import {
@@ -74,7 +75,11 @@ describe('DX-511 · dar cita respeta el archivo del paciente (int, Postgres)', (
   const patients = new PrismaPatientRepository(prisma, tenantContext, {
     platformMinYears: 15,
   });
-  const appointments = new PrismaAppointmentRepository(prisma, tenantContext);
+  const appointments = new PrismaAppointmentRepository(
+    prisma,
+    tenantContext,
+    prismaWaitlistTransitions,
+  );
   const series = new PrismaAppointmentSeriesRepository(
     prisma,
     tenantContext,

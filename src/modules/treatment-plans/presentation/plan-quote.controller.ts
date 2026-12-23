@@ -41,7 +41,7 @@ import {
 } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import { auditRequestContext } from '../../audit/presentation/audit-request-context';
+import { auditRequestContext, Audit } from '../../audit';
 import { DrainAllocationRebalancesInterceptor } from '../../payments/presentation/drain-allocation-rebalances.interceptor';
 import {
   AcceptTreatmentPlanUseCase,
@@ -59,7 +59,6 @@ import {
   AcceptedPlanQuoteDocumentDto,
   PlanQuoteDocumentDto,
 } from './dto/plan-quote.dto';
-import { Audit } from '../../audit/presentation/audit.decorator';
 import { expiredAcceptanceAuditReason } from '../domain/expired-quote-acceptance';
 import { toPreviewDto } from './plan-repricing.controller';
 

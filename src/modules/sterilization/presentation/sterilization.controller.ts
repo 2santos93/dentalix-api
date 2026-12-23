@@ -40,8 +40,7 @@ import {
   STERILIZATION_ADMIN_ROLES,
   STERILIZATION_ROLES,
 } from '../../../shared/auth/clinic-role-sets';
-import { Audit } from '../../audit/presentation/audit.decorator';
-import { requireAuditRequestContext } from '../../audit/presentation/audit-request-context';
+import { Audit, requireAuditRequestContext } from '../../audit';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import type { TenantAuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';

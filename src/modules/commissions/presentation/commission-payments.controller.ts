@@ -34,8 +34,7 @@ import {
 } from '../../../shared/tenancy/public-link';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import { Audit } from '../../audit/presentation/audit.decorator';
-import { requireAuditRequestContext } from '../../audit/presentation/audit-request-context';
+import { Audit, requireAuditRequestContext } from '../../audit';
 import { COMMISSION_WRITE_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
 import {

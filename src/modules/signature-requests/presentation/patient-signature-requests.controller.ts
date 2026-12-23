@@ -30,7 +30,7 @@ import {
   safeLinkHost,
 } from '../../../shared/tenancy/public-link';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import { Audit } from '../../audit/presentation/audit.decorator';
+import { Audit } from '../../audit';
 import {
   CONSENT_PROFESSIONAL_ROLES,
   SIGNATURE_REQUEST_ROLES,

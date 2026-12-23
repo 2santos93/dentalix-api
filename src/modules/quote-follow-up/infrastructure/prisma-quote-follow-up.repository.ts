@@ -8,7 +8,7 @@ import type { AllowedLocations } from '../../../shared/tenancy/location-access';
 import { isValidTimeZone } from '../../../shared/time/civil-day';
 import { locationTimeZoneRequired } from '../../../shared/locations/location-time-zone';
 import type { AuditRequestContext } from '../../audit/domain/audit-request-context';
-import { writeAuditEvent } from '../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../audit';
 import { insertFollowUpSignatureRequestsInTx } from '../../signature-requests/infrastructure/prisma-signature-request.repository';
 import { lockPlanGroup } from '../../treatment-plans/infrastructure/repositories/plan-option-group';
 import { uuidV7 } from '../../weekly-digest/domain/uuid-v7';

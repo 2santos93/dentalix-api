@@ -11,7 +11,7 @@ import { amountText } from '../../../shared/money/money';
 import { civilDateIn } from '../../../shared/time/civil-day';
 import type { AuditRequestContext } from '../../audit/domain/audit-request-context';
 import { configAuditEvent } from '../../audit/domain/config-audit';
-import { writeAuditEvent } from '../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../audit';
 import { readFinancialLock } from '../../financial-lock/infrastructure/financial-lock-tx';
 import {
   labCostOf,

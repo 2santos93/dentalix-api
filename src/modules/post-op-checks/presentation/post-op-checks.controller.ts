@@ -32,8 +32,7 @@ import {
   CLINICAL_ROLES,
   POST_OP_CHECK_LIST_ROLES,
 } from '../../../shared/auth/clinic-role-sets';
-import { Audit } from '../../audit/presentation/audit.decorator';
-import { requireAuditRequestContext } from '../../audit/presentation/audit-request-context';
+import { Audit, requireAuditRequestContext } from '../../audit';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import {

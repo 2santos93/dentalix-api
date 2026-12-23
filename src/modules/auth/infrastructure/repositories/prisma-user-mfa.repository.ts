@@ -4,8 +4,7 @@ import { PrismaService } from '../../../../shared/prisma/prisma.service';
 import { otherActiveMemberships } from '../../../../shared/tenancy/other-active-memberships';
 import type { AuditEventDraft } from '../../../audit/domain/audit-event';
 import type { OwnAccountAuditEventDraft } from '../../../audit/domain/platform-audit-event';
-import { writeAuditEvent } from '../../../audit/infrastructure/prisma-audit-event.repository';
-import { writePlatformAuditEvent } from '../../../audit/infrastructure/platform-audit-event.writer';
+import { writeAuditEvent, writePlatformAuditEvent } from '../../../audit';
 import type {
   TrustedDevice,
   UserMfaRepository,

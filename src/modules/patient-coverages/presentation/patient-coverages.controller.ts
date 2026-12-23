@@ -39,9 +39,7 @@ import {
 import { COVERAGE_VERIFY_ADMIN_ONLY_MESSAGE } from '../domain/coverage-rules';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { type TenantJwtPayload } from '../../../shared/crypto/token.service';
-import { Audit } from '../../audit/presentation/audit.decorator';
-import type { AuditOptions } from '../../audit/presentation/audit-options';
-import type { AuditedRequest } from '../../audit/presentation/audit-request';
+import { Audit, type AuditOptions, type AuditedRequest } from '../../audit';
 import {
   CreatePatientCoverageUseCase,
   DeletePatientCoverageUseCase,

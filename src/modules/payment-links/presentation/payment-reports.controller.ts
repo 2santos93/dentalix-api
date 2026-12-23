@@ -30,7 +30,7 @@ import {
   auditRequestContext,
   requireAuditRequestContext,
   type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+} from '../../audit';
 import { PAYMENT_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
 import { Roles } from '../../../shared/auth/roles.decorator';

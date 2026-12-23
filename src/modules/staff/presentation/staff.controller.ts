@@ -32,11 +32,7 @@ import {
   type StaffMemberDetail,
 } from '../application/use-cases/get-staff-detail.use-case';
 import { UnlockStaffLoginUseCase } from '../application/use-cases/unlock-staff-login.use-case';
-import { Audit } from '../../audit/presentation/audit.decorator';
-import {
-  auditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+import { Audit, auditRequestContext, type AuditableRequest } from '../../audit';
 import type { AuditRequestContext } from '../../audit/domain/audit-request-context';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import { ReactivateStaffUseCase } from '../application/use-cases/reactivate-staff.use-case';

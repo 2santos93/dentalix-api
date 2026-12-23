@@ -55,7 +55,8 @@ import {
   auditRequestContext,
   requireAuditRequestContext,
   type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+  Audit,
+} from '../../audit';
 import {
   CreateRecallTypeUseCase,
   RetireRecallTypeUseCase,
@@ -63,7 +64,6 @@ import {
   UpdateRecallTypeUseCase,
 } from '../application/use-cases/recall-types.use-cases';
 import { RECALL_APPOINTMENT_TYPE_INVALID_MESSAGE } from '../domain/recall-type-rules';
-import { Audit } from '../../audit/presentation/audit.decorator';
 import {
   ClearPhoneReviewUseCase,
   CreateDefaultRecallUseCase,

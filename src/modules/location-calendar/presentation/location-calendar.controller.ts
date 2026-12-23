@@ -51,8 +51,7 @@ import {
   UploadSlotGuard,
   UploadSlotInterceptor,
 } from '../../../shared/storage/upload-slots';
-import { Audit } from '../../audit/presentation/audit.decorator';
-import type { AuditedRequest } from '../../audit/presentation/audit-request';
+import { Audit, type AuditedRequest } from '../../audit';
 import type { AuditHolidaySide } from '../../audit/domain/audit-metadata';
 import {
   CreateHolidayUseCase,

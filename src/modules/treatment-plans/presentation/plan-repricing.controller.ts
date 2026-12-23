@@ -34,7 +34,7 @@ import { CLINICAL_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { isTenantPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { DrainAllocationRebalancesInterceptor } from '../../payments/presentation/drain-allocation-rebalances.interceptor';
-import { Audit } from '../../audit/presentation/audit.decorator';
+import { Audit } from '../../audit';
 import { lineCents } from '../../../shared/money/line-rounding';
 import { fromCents, toCents } from '../../../shared/money/money';
 import {

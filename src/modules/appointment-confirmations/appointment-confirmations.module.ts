@@ -1,6 +1,7 @@
 import { MedicalHistorySubmissionsModule } from '../medical-history-submissions/medical-history-submissions.module';
 import { Module } from '@nestjs/common';
 import { MessageTemplatesModule } from '../message-templates/message-templates.module';
+import { WaitlistTransitionsModule } from '../waitlist/waitlist-transitions.module';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { ConfirmationLinksController } from './presentation/confirmation-links.controller';
 import { PublicAppointmentConfirmationsController } from './presentation/public-appointment-confirmations.controller';
@@ -25,6 +26,7 @@ import { PublicTenantContextInterceptor } from '../../shared/tenancy/public-tena
   // DX-290: el enlace de anamnesis que acompaña al de confirmación.
   imports: [
     JwtAuthModule,
+    WaitlistTransitionsModule,
     MedicalHistorySubmissionsModule,
     // DX-565: el texto de la clínica para el wa.me de la confirmación.
     MessageTemplatesModule,

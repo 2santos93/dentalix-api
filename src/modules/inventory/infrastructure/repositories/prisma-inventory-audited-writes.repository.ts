@@ -7,7 +7,7 @@ import { requireLocationTimeZone } from '../../../../shared/locations/location-t
 import { civilDateIn } from '../../../../shared/time/civil-day';
 import type { AuditRequestContext } from '../../../audit/domain/audit-request-context';
 import { configAuditEvent } from '../../../audit/domain/config-audit';
-import { writeAuditEvent } from '../../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../../audit';
 import type { InventoryAuditedWrites } from '../../domain/ports/inventory-audited-writes.port';
 import type {
   CreateInventoryItemRepoInput,

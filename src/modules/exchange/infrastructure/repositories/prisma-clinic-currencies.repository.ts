@@ -4,7 +4,7 @@ import { TenantContextService } from '../../../../shared/tenancy/tenant-context.
 import { resolveReferenceLocation } from '../../../../shared/locations/reference-location';
 import type { AuditRequestContext } from '../../../audit/domain/audit-request-context';
 import { configAuditEvent } from '../../../audit/domain/config-audit';
-import { writeAuditEvent } from '../../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../../audit';
 import type { ClinicCurrencies } from '../../domain/clinic-currencies';
 import type {
   ClinicCurrenciesRepository,

@@ -28,10 +28,7 @@ import {
 } from '../../../shared/auth/roles.decorator';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import {
-  requireAuditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+import { requireAuditRequestContext, type AuditableRequest } from '../../audit';
 import {
   ListQuoteFollowUpSettingsUseCase,
   QUOTE_FOLLOW_UP_LOCATION_NOT_FOUND_MESSAGE,

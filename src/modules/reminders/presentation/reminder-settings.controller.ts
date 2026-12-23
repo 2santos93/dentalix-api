@@ -36,10 +36,7 @@ import {
 } from '../../../shared/auth/roles.decorator';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import {
-  requireAuditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+import { requireAuditRequestContext, type AuditableRequest } from '../../audit';
 
 export const REMINDER_SETTINGS_FORBIDDEN_MESSAGE =
   'Solo un administrador puede ver y cambiar los recordatorios.';

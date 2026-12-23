@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { seedDefaultBusinessHours } from '../../../../shared/locations/default-business-hours';
 import { PrismaService } from '../../../../shared/prisma/prisma.service';
 import type { AuditRequestContext } from '../../../audit/domain/audit-request-context';
-import { writeAuditEvent } from '../../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../../audit';
 import type { Location as LocationRow } from '@prisma/client';
 import {
   DOC_TYPE_NAME_FIELD,

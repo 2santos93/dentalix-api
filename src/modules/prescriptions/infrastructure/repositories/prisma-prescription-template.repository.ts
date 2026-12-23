@@ -13,7 +13,7 @@ import type {
 } from '../../domain/ports/prescription-template-repository.port';
 import type { AuditRequestContext } from '../../../audit/domain/audit-request-context';
 import { configAuditEvent } from '../../../audit/domain/config-audit';
-import { writeAuditEvent } from '../../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../../audit';
 import {
   PRESCRIPTION_TEMPLATE_HIDDEN_FIELDS,
   prescriptionTemplateSnapshot,

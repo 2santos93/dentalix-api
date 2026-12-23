@@ -10,7 +10,7 @@ import {
   configAuditEvent,
   type ConfigSnapshot,
 } from '../../audit/domain/config-audit';
-import { writeAuditEvent } from '../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../audit';
 import type { AffectedWindow } from '../domain/sterilization-rules';
 import type {
   AffectedRow,

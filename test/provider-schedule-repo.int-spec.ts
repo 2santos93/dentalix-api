@@ -1,3 +1,4 @@
+import { prismaWaitlistTransitions } from '../src/modules/waitlist/infrastructure/waitlist-transitions';
 import { randomUUID } from 'node:crypto';
 import { BadRequestException } from '@nestjs/common';
 import { Prisma, PrismaClient } from '@prisma/client';
@@ -32,7 +33,11 @@ const raw = new PrismaClient<Prisma.PrismaClientOptions>({
 const tenantContext = new TenantContextService();
 const prisma = new PrismaService(tenantContext);
 const repo = new PrismaProviderScheduleRepository(prisma, tenantContext);
-const appointments = new PrismaAppointmentRepository(prisma, tenantContext);
+const appointments = new PrismaAppointmentRepository(
+  prisma,
+  tenantContext,
+  prismaWaitlistTransitions,
+);
 
 describe('Repositorio del horario de los profesionales (DX-233, int)', () => {
   let tenantId: string;

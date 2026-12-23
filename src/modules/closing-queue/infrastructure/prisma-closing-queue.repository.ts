@@ -8,7 +8,7 @@ import { staffDisplayNameSql } from '../../../shared/staff/staff-display-name';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import type { AllowedLocations } from '../../../shared/tenancy/location-access';
-import { writeAuditEvent } from '../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../audit';
 import type { AuditRequestContext } from '../../audit/domain/audit-request-context';
 import { inPeriod } from '../../reports/infrastructure/zoned-period-sql';
 import {

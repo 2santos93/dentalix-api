@@ -35,7 +35,7 @@ import {
   isTenantPayload,
   type JwtPayload,
 } from '../../../shared/crypto/token.service';
-import { Audit } from '../../audit/presentation/audit.decorator';
+import { Audit } from '../../audit';
 import {
   ChargeCancellationFeeUseCase,
   GetCancellationFeeUseCase,

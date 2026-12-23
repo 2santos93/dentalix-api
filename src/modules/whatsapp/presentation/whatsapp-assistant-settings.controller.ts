@@ -23,10 +23,7 @@ import {
 import { ClinicRole } from '@prisma/client';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import {
-  requireAuditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+import { requireAuditRequestContext, type AuditableRequest } from '../../audit';
 import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
 import {
   Roles,

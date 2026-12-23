@@ -24,7 +24,7 @@ import type { Response } from 'express';
 import { contentDispositionHeader } from '../../../shared/storage/file-storage.port';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import { Audit } from '../../audit/presentation/audit.decorator';
+import { Audit } from '../../audit';
 import {
   APPOINTMENT_ROLES,
   CONTINGENCY_AGENDA_ROLES,

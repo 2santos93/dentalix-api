@@ -38,7 +38,7 @@ import { Roles } from '../../../shared/auth/roles.decorator';
 import { DATA_CONSENT_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { JwtPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import { Audit } from '../../audit/presentation/audit.decorator';
+import { Audit } from '../../audit';
 
 type AuthenticatedRequest = EvidenceRequest & { user: JwtPayload };
 

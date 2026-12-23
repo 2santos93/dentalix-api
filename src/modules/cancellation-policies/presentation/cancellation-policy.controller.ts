@@ -28,7 +28,7 @@ import {
 } from '../../../shared/auth/roles.decorator';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import type { JwtPayload } from '../../../shared/crypto/token.service';
-import { Audit } from '../../audit/presentation/audit.decorator';
+import { Audit } from '../../audit';
 import {
   CreateCancellationPolicyVersionUseCase,
   GetCancellationPolicyUseCase,

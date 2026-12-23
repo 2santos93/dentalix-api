@@ -28,10 +28,7 @@ import {
 } from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import {
-  requireAuditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+import { requireAuditRequestContext, type AuditableRequest } from '../../audit';
 import { InventorySuppliersUseCase } from '../application/use-cases/inventory-suppliers.use-cases';
 import type { InventorySupplier } from '../domain/entities/inventory-supplier.entity';
 import {

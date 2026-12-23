@@ -1,3 +1,4 @@
+import { prismaWaitlistTransitions } from '../src/modules/waitlist/infrastructure/waitlist-transitions';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { PrismaService } from '../src/shared/prisma/prisma.service';
 import { TenantContextService } from '../src/shared/tenancy/tenant-context.service';
@@ -15,7 +16,11 @@ const raw = new PrismaClient<Prisma.PrismaClientOptions>({
 });
 const tenantContext = new TenantContextService();
 const prisma = new PrismaService(tenantContext);
-const repo = new PrismaAppointmentRepository(prisma, tenantContext);
+const repo = new PrismaAppointmentRepository(
+  prisma,
+  tenantContext,
+  prismaWaitlistTransitions,
+);
 
 const NOW = new Date('2030-03-04T12:00:00.000Z');
 const hours = (h: number) => new Date(NOW.getTime() + h * 3600_000);

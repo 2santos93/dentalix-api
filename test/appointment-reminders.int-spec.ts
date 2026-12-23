@@ -1,3 +1,4 @@
+import { prismaWaitlistTransitions } from '../src/modules/waitlist/infrastructure/waitlist-transitions';
 import { OutboundMessages } from '../src/modules/notifications/outbound/application/outbound-messages.service';
 import { PrismaAppointmentConfirmationRepository } from '../src/modules/appointment-confirmations/infrastructure/repositories/prisma-appointment-confirmation.repository';
 import type { RespondOutcome } from '../src/modules/appointment-confirmations/domain/ports/appointment-confirmation-repository.port';
@@ -1138,6 +1139,7 @@ describe('DX-026 · recordatorios automáticos por email (int)', () => {
           }),
       } as unknown as PrismaService,
       tenant,
+      prismaWaitlistTransitions,
     );
     const response = repository.respond({
       confirmationId: link.id,

@@ -37,7 +37,7 @@ import { invitationStatus } from '../application/invitation-token';
 import { RateLimit } from '../../../shared/security/rate-limit.decorator';
 import { TenantLinkBaseService } from '../../../shared/tenancy/tenant-link-base.service';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import { auditRequestContext } from '../../audit/presentation/audit-request-context';
+import { auditRequestContext } from '../../audit';
 import type { AuditRequestContext } from '../../audit/domain/audit-request-context';
 import type { AuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
 

@@ -95,11 +95,7 @@ import {
   consentEvidenceFrom,
   EvidenceRequest,
 } from '../../data-consents/presentation/consent-evidence';
-import { Audit } from '../../audit/presentation/audit.decorator';
-import {
-  auditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+import { Audit, auditRequestContext, type AuditableRequest } from '../../audit';
 import {
   GetPatientSettingsUseCase,
   UpdatePatientSettingsUseCase,

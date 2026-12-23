@@ -41,10 +41,7 @@ import {
   UploadSlotGuard,
   UploadSlotInterceptor,
 } from '../../../shared/storage/upload-slots';
-import {
-  requireAuditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+import { requireAuditRequestContext, type AuditableRequest } from '../../audit';
 import {
   GetClinicSettingsUseCase,
   RemoveClinicLogoUseCase,

@@ -25,7 +25,7 @@ import {
 } from '../../../shared/auth/roles.decorator';
 import { AllowPermissions } from '../../../shared/auth/permissions.decorator';
 import { UNALLOCATED_PAYMENTS_ROLES } from '../../../shared/auth/clinic-role-sets';
-import { Audit } from '../../audit/presentation/audit.decorator';
+import { Audit } from '../../audit';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import {

@@ -31,7 +31,7 @@ import {
 } from '../../../shared/auth/roles.decorator';
 import { PAYMENT_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import { Audit } from '../../audit/presentation/audit.decorator';
+import { Audit } from '../../audit';
 import { GetPaymentReceiptSummaryUseCase } from '../application/receipts/get-payment-receipt-summary.use-case';
 import {
   SendPaymentReceiptSummaryUseCase,

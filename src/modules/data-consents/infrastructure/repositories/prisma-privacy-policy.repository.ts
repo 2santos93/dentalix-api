@@ -12,7 +12,7 @@ import type {
 } from '../../domain/ports/privacy-policy-repository.port';
 import type { PrivacyPolicyVersion } from '../../domain/entities/privacy-policy.entity';
 import type { AuditRequestContext } from '../../../audit/domain/audit-request-context';
-import { writeAuditEvent } from '../../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../../audit';
 import { privacyPolicyPublishedAuditEvent } from '../../domain/privacy-policy-audit';
 
 function withPublisher(tenantId: string) {

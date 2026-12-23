@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
 import type { AuditRequestContext } from '../../audit/domain/audit-request-context';
-import { writeAuditEvent } from '../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../audit';
 
 /**
  * DX-556: la cita mueve al prospecto. Lo llama el repositorio de citas DENTRO

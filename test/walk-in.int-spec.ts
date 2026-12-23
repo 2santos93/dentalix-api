@@ -1,3 +1,4 @@
+import { prismaWaitlistTransitions } from '../src/modules/waitlist/infrastructure/waitlist-transitions';
 import { randomUUID } from 'node:crypto';
 import { ConflictException } from '@nestjs/common';
 import {
@@ -416,7 +417,11 @@ describe('DX-470 · «Atender sin cita» en la BD (int)', () => {
   // DX-509: lo que la API decide (dejar de ser sobrecupo) lo arbitra la
   // EXCLUDE del profesional, y el trigger lo apaga en cualquier movimiento.
   describe('DX-509 · fin del sobrecupo en la BD', () => {
-    const appointments = new PrismaAppointmentRepository(prisma, tenantContext);
+    const appointments = new PrismaAppointmentRepository(
+      prisma,
+      tenantContext,
+      prismaWaitlistTransitions,
+    );
     const inA = <T>(fn: () => Promise<T>) =>
       tenantContext.run(a.tenantId, a.locationId, fn);
 

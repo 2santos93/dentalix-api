@@ -33,7 +33,7 @@ import {
   CLINICAL_IDEMPOTENCY_REUSED_DESCRIPTION,
   type IdempotencySignals,
 } from '../../../shared/validation/idempotent-create';
-import { Audit } from '../../audit/presentation/audit.decorator';
+import { Audit } from '../../audit';
 import { CLINICAL_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
 import { Roles } from '../../../shared/auth/roles.decorator';

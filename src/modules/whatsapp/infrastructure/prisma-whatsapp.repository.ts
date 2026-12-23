@@ -5,7 +5,7 @@ import { lockRow } from '../../../shared/prisma/lock-row';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import { isHourCycle } from '../../../shared/locations/location-regional';
 import { parsePhone } from '../../../shared/phone/phone-number';
-import { writeAuditEvent } from '../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../audit';
 import { configAuditEvent } from '../../audit/domain/config-audit';
 import {
   auditDraftFromContext,

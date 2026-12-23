@@ -18,10 +18,7 @@ import {
 } from '@nestjs/swagger';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import {
-  requireAuditRequestContext,
-  type AuditableRequest,
-} from '../../audit/presentation/audit-request-context';
+import { requireAuditRequestContext, type AuditableRequest } from '../../audit';
 import { UserMfaService } from '../application/user-mfa.service';
 import { UserSessionsService } from '../application/user-sessions.service';
 import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';

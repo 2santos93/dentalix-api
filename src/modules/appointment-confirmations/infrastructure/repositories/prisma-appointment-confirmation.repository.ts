@@ -3,18 +3,21 @@ import { isHourCycle } from '../../../../shared/locations/location-regional';
 import { DEFAULT_CALENDAR_ALARM_HOURS } from '../../../../shared/calendar/appointment-calendar';
 import { MOVABLE_STATUSES } from '../../../waitlist/domain/opening-candidates';
 import { withClinicLogoUrl } from '../../../../shared/storage/clinic-logo-url';
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import {
   AppointmentConfirmationResponse,
   AppointmentStatus,
   Prisma,
 } from '@prisma/client';
-import { enqueueWaitlistFromAppointment } from '../../../waitlist/infrastructure/waitlist-transitions';
+import {
+  WAITLIST_TRANSITIONS,
+  type WaitlistTransitions,
+} from '../../../waitlist/domain/ports/waitlist-transitions.port';
 import {
   computeCancellationNotice,
   type CancellationNotice,
 } from '../../../cancellation-policies/domain/cancellation-policy';
-import { writeAuditEvent } from '../../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../../audit';
 import {
   confirmationLinkAuditEvent,
   confirmationResponseAuditEvent,
@@ -166,6 +169,8 @@ export class PrismaAppointmentConfirmationRepository implements AppointmentConfi
   constructor(
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
+    @Inject(WAITLIST_TRANSITIONS)
+    private readonly waitlist: WaitlistTransitions,
   ) {}
 
   private async toAppointment(
@@ -580,7 +585,11 @@ export class PrismaAppointmentConfirmationRepository implements AppointmentConfi
         // DX-122: el paciente canceló desde el enlace → «Pendientes por
         // agendar», en esta misma transacción (sin autor: lo hizo el paciente).
         if (input.response === AppointmentConfirmationResponse.CANCEL) {
-          await enqueueWaitlistFromAppointment(tx, input.appointmentId, null);
+          await this.waitlist.enqueueFromAppointment(
+            tx,
+            input.appointmentId,
+            null,
+          );
         }
         return 'OK';
       });

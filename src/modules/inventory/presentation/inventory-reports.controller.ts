@@ -15,7 +15,7 @@ import {
   INVENTORY_READ_ROLES,
 } from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import type { AuditableRequest } from '../../audit/presentation/audit-request-context';
+import type { AuditableRequest } from '../../audit';
 import {
   EXPIRING_DEFAULT_DAYS,
   GetStockValuationUseCase,

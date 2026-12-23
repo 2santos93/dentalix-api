@@ -1,5 +1,5 @@
 import { ClinicRole } from '@prisma/client';
-import type { AuditableRequest } from '../../audit/presentation/audit-request-context';
+import type { AuditableRequest } from '../../audit';
 import { costFor, withoutCost } from './cost-visibility';
 
 const req = (role: ClinicRole): AuditableRequest => ({

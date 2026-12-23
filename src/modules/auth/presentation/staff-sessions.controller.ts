@@ -22,7 +22,7 @@ import {
 } from '@nestjs/swagger';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import type { AuditableRequest } from '../../audit/presentation/audit-request-context';
+import type { AuditableRequest } from '../../audit';
 import { UserSessionsService } from '../application/user-sessions.service';
 import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
 import { RolesGuard } from '../../../shared/auth/roles.guard';

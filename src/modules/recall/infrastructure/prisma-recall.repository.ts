@@ -19,7 +19,7 @@ import { lockRow } from '../../../shared/prisma/lock-row';
 import type { AuditRequestContext } from '../../audit/domain/audit-request-context';
 import { configAuditEvent } from '../../audit/domain/config-audit';
 import { auditDraftFromContext } from '../../audit/domain/audit-request-context';
-import { writeAuditEvent } from '../../audit/infrastructure/prisma-audit-event.repository';
+import { writeAuditEvent } from '../../audit';
 import { recallTypeSnapshot } from '../domain/recall-type-audit';
 import {
   RECALL_HIDE_DAYS_DEFAULT,
