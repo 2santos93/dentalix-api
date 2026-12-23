@@ -452,6 +452,8 @@ model Tenant {
   locationSchedules LocationSchedule[]
   photoSeries       PatientPhotoSeries[]
   photoSeriesItems  PatientPhotoSeriesItem[]
+  // DX-296: hitos de los implantes.
+  implantMilestones ImplantMilestone[]
 
   @@map("tenants")
 }
@@ -636,6 +638,9 @@ model User {
   photoSeriesVoided                 PatientPhotoSeries[]                 @relation("PhotoSeriesVoidedBy")
   photoSeriesItemsLinked            PatientPhotoSeriesItem[]             @relation("PhotoSeriesItemLinkedBy")
   photoSeriesItemsReplaced          PatientPhotoSeriesItem[]             @relation("PhotoSeriesItemReplacedBy")
+  // DX-296: hitos de implantes registrados y anulados.
+  implantMilestonesRecorded         ImplantMilestone[]                   @relation("ImplantMilestoneProfessional")
+  implantMilestonesVoided           ImplantMilestone[]                   @relation("ImplantMilestoneVoidedBy")
 
   @@map("users")
 }
@@ -867,6 +872,7 @@ model Location {
   // DX-016: solicitudes de la reserva online.
   onlineBookingRequests     OnlineBookingRequest[]
   photoSeries               PatientPhotoSeries[]
+  implantMilestones         ImplantMilestone[]
 
   @@unique([tenantId, id], map: "locations_tenant_id_key")
   @@unique([tenantId, receiptPrefix], map: "locations_tenant_receipt_prefix_key")
@@ -6101,42 +6107,46 @@ enum PatientImplantKind {
 /// FK (tenantId, treatmentPlanItemId) -> treatment_plan_items(tenantId, id)
 /// solo en SQL (20261017235400): Prisma no la modela sin relación inversa.
 model PatientImplant {
-  id                   String             @id @default(uuid()) @db.Uuid
-  tenantId             String             @db.Uuid
-  locationId           String             @db.Uuid
-  patientId            String             @db.Uuid
+  id                   String                  @id @default(uuid()) @db.Uuid
+  tenantId             String                  @db.Uuid
+  locationId           String                  @db.Uuid
+  patientId            String                  @db.Uuid
   // Quien lo coloca: sale del token, nunca del cuerpo.
-  professionalId       String             @db.Uuid
+  professionalId       String                  @db.Uuid
   // Día civil de la colocación (zona de la sede); la intervención de la tarjeta.
-  placedOn             DateTime           @db.Date
+  placedOn             DateTime                @db.Date
   toothNumber          String
-  treatmentPlanItemId  String?            @db.Uuid
+  treatmentPlanItemId  String?                 @db.Uuid
   kind                 PatientImplantKind
   manufacturer         String
   system               String?
   reference            String
   lot                  String
   udi                  String?
-  diameterMm           Decimal?           @db.Decimal(4, 2)
-  lengthMm             Decimal?           @db.Decimal(4, 2)
+  diameterMm           Decimal?                @db.Decimal(4, 2)
+  lengthMm             Decimal?                @db.Decimal(4, 2)
   // Registro sanitario o certificación del producto, texto libre.
   sanitaryRegistration String?
   notes                String?
-  createdAt            DateTime           @default(now())
+  createdAt            DateTime                @default(now())
   voidedAt             DateTime?
-  voidedById           String?            @db.Uuid
+  voidedById           String?                 @db.Uuid
   voidReason           String?
   cardDeliveredAt      DateTime?
-  cardDeliveredById    String?            @db.Uuid
-  lotKey               String?            @default(dbgenerated("upper(btrim(lot))")) @ignore
-  referenceKey         String?            @default(dbgenerated("upper(btrim(reference))")) @ignore
+  cardDeliveredById    String?                 @db.Uuid
+  // DX-296: datos de la cirugía, solo en un IMPLANT; inalterables como el resto.
+  insertionTorqueNcm   Decimal?                @db.Decimal(4, 1)
+  loadingProtocol      ImplantLoadingProtocol?
+  lotKey               String?                 @default(dbgenerated("upper(btrim(lot))")) @ignore
+  referenceKey         String?                 @default(dbgenerated("upper(btrim(reference))")) @ignore
 
   // FK COMPUESTAS (SEC-004): paciente y sede del MISMO tenant.
-  patient       Patient  @relation(fields: [tenantId, patientId], references: [tenantId, id], onDelete: Restrict)
-  location      Location @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict)
-  professional  User     @relation("PatientImplantProfessional", fields: [professionalId], references: [id], onDelete: Restrict)
-  voidedBy      User?    @relation("PatientImplantVoidedBy", fields: [voidedById], references: [id], onDelete: Restrict)
-  cardDelivered User?    @relation("PatientImplantCardDeliveredBy", fields: [cardDeliveredById], references: [id], onDelete: Restrict)
+  patient       Patient            @relation(fields: [tenantId, patientId], references: [tenantId, id], onDelete: Restrict)
+  location      Location           @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict)
+  professional  User               @relation("PatientImplantProfessional", fields: [professionalId], references: [id], onDelete: Restrict)
+  voidedBy      User?              @relation("PatientImplantVoidedBy", fields: [voidedById], references: [id], onDelete: Restrict)
+  cardDelivered User?              @relation("PatientImplantCardDeliveredBy", fields: [cardDeliveredById], references: [id], onDelete: Restrict)
+  milestones    ImplantMilestone[]
 
   @@unique([tenantId, id], map: "patient_implants_tenant_id_key")
   @@index([tenantId, patientId, placedOn(sort: Desc), createdAt], map: "patient_implants_patient_placed_idx")
@@ -6147,6 +6157,63 @@ model PatientImplant {
   @@index([voidedById])
   @@index([cardDeliveredById])
   @@map("patient_implants")
+}
+
+/// DX-296: carga planificada al colocar el implante.
+enum ImplantLoadingProtocol {
+  IMMEDIATE
+  EARLY
+  DELAYED
+}
+
+enum ImplantMilestoneKind {
+  SECOND_STAGE
+  LOADING
+  CONTROL
+  REMOVED
+  FAILED
+}
+
+enum ImplantProsthesisType {
+  SCREW_RETAINED
+  CEMENT_RETAINED
+  OVERDENTURE
+}
+
+/// DX-296: hito de un implante. Solo se añade; un error se anula con motivo
+/// (trigger `dx_implant_milestones_guard`). El estado del implante se deriva de
+/// los hitos vivos. Un solo final (REMOVED o FAILED) vivo por implante: único
+/// parcial en SQL. RLS forzada.
+model ImplantMilestone {
+  id             String                 @id @default(uuid()) @db.Uuid
+  tenantId       String                 @db.Uuid
+  implantId      String                 @db.Uuid
+  locationId     String                 @db.Uuid
+  // Quien lo registra: sale del token, nunca del cuerpo.
+  professionalId String                 @db.Uuid
+  kind           ImplantMilestoneKind
+  // Día civil en la zona de la sede; nunca anterior a la colocación.
+  occurredOn     DateTime               @db.Date
+  // Solo en LOADING, y ahí obligatorio (CHECK).
+  prosthesisType ImplantProsthesisType?
+  // En REMOVED y FAILED es el motivo, obligatorio (CHECK).
+  note           String?                @db.VarChar(500)
+  createdAt      DateTime               @default(now())
+  voidedAt       DateTime?
+  voidedById     String?                @db.Uuid
+  voidReason     String?                @db.VarChar(500)
+
+  tenant       Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  implant      PatientImplant @relation(fields: [tenantId, implantId], references: [tenantId, id], onDelete: Restrict, map: "implant_milestones_implant_fkey")
+  location     Location       @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict, map: "implant_milestones_location_fkey")
+  professional User           @relation("ImplantMilestoneProfessional", fields: [professionalId], references: [id], onDelete: Restrict, map: "implant_milestones_professional_fkey")
+  voidedBy     User?          @relation("ImplantMilestoneVoidedBy", fields: [voidedById], references: [id], onDelete: Restrict, map: "implant_milestones_voided_by_fkey")
+
+  @@index([tenantId, implantId, occurredOn], map: "implant_milestones_implant_idx")
+  @@index([tenantId, locationId], map: "implant_milestones_location_idx")
+  @@index([professionalId], map: "implant_milestones_professional_idx")
+  @@index([voidedById], map: "implant_milestones_voided_by_idx")
+  @@map("implant_milestones")
 }
 
 // DX-151: categoría de un documento del paciente.

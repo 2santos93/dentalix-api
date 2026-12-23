@@ -1115,6 +1115,20 @@ const EXPECTED: Record<string, AuditOptions> = {
     resourceId: { param: 'id' },
     patient: { lookup: 'patientImplant', param: 'id' },
   },
+  'POST /implants/:id/milestones': {
+    action: 'CREATE',
+    resource: 'PATIENT_IMPLANT',
+    resourceId: { param: 'id' },
+    patient: { lookup: 'patientImplant', param: 'id' },
+    reason: 'IMPLANT_MILESTONE',
+  },
+  'POST /implants/:id/milestones/:milestoneId/void': {
+    action: 'VOID',
+    resource: 'PATIENT_IMPLANT',
+    resourceId: { param: 'id' },
+    patient: { lookup: 'patientImplant', param: 'id' },
+    reason: 'IMPLANT_MILESTONE',
+  },
 
   // DX-107: lotes de importación de pacientes. `GET /patient-imports/:id`
   // fuera a propósito: la pantalla lo consulta cada pocos segundos mientras

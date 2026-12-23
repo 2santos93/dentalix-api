@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { PatientImplantKind } from '@prisma/client';
+import { ImplantLoadingProtocol, PatientImplantKind } from '@prisma/client';
 import { isValidFdiToothNumber } from '../../odontogram/application/use-cases/add-tooth-record.use-case';
 
 /** Lo que llega del formulario «Registrar implante» (DX-191). */
@@ -15,6 +15,10 @@ export interface ImplantInput {
   lengthMm?: number;
   sanitaryRegistration?: string;
   notes?: string;
+  /** Torque de inserción (Ncm); solo en un IMPLANT (DX-296). */
+  insertionTorqueNcm?: number;
+  /** Protocolo de carga planificado; solo en un IMPLANT (DX-296). */
+  loadingProtocol?: ImplantLoadingProtocol;
 }
 
 /** El mismo contenido ya validado y recortado. */
@@ -30,6 +34,8 @@ export interface NormalizedImplantInput {
   lengthMm: number | null;
   sanitaryRegistration: string | null;
   notes: string | null;
+  insertionTorqueNcm: number | null;
+  loadingProtocol: ImplantLoadingProtocol | null;
 }
 
 const KINDS = new Set<string>(Object.values(PatientImplantKind));
@@ -91,6 +97,18 @@ export function validateImplantInput(input: ImplantInput): string[] {
   if (!inRange(input.lengthMm, 40)) {
     errors.push('la longitud debe estar entre 0,1 y 40 mm');
   }
+  const torque = input.insertionTorqueNcm;
+  if (torque !== undefined && !(torque >= 0 && torque <= 100)) {
+    errors.push('el torque de inserción debe estar entre 0 y 100 Ncm');
+  }
+  if (
+    input.kind !== PatientImplantKind.IMPLANT &&
+    (torque !== undefined || input.loadingProtocol !== undefined)
+  ) {
+    errors.push(
+      'el torque y el protocolo de carga solo se indican en un implante',
+    );
+  }
   for (const key of Object.keys(IMPLANT_TEXT_LIMITS) as Array<
     keyof typeof IMPLANT_TEXT_LIMITS
   >) {
@@ -120,6 +138,8 @@ export function normalizeImplantInput(
     lengthMm: input.lengthMm ?? null,
     sanitaryRegistration: trimmedOrNull(input.sanitaryRegistration),
     notes: trimmedOrNull(input.notes),
+    insertionTorqueNcm: input.insertionTorqueNcm ?? null,
+    loadingProtocol: input.loadingProtocol ?? null,
   };
 }
 

@@ -674,6 +674,34 @@ export const EXPORT_CATALOG: readonly ExportTable[] = [
       instant('Anulado el', 't."voidedAt"'),
       text('Motivo de anulación', 't."voidReason"'),
       instant('Creado el', 't."createdAt"'),
+      decimal('Torque de inserción (Ncm)', 't."insertionTorqueNcm"'),
+      text('Protocolo de carga', 't."loadingProtocol"::text'),
+    ],
+  },
+  {
+    file: 'implantes-hitos.csv',
+    description:
+      'Seguimiento de cada implante: segunda fase, carga, controles, retiro o fracaso.',
+    // La tabla no lleva paciente: sigue al de su implante (DX-296).
+    from: `"implant_milestones" t
+      JOIN "patient_implants" i ON i."id" = t."implantId" AND i."tenantId" = t."tenantId"
+      LEFT JOIN "patients" p ON p."id" = i."patientId" AND p."tenantId" = t."tenantId" ${LOCATION_JOIN}`,
+    zone: LOCATION_ZONE,
+    columns: [
+      text('Id', 't."id"'),
+      text('Implante (id)', 't."implantId"'),
+      text('Paciente (id)', 'i."patientId"'),
+      ...PATIENT_COLUMNS.slice(1),
+      LOCATION_COLUMN,
+      text('Profesional', userName('t."professionalId"')),
+      text('Diente', 'i."toothNumber"'),
+      text('Hito', 't."kind"::text'),
+      date('Fecha', 't."occurredOn"'),
+      text('Tipo de prótesis', 't."prosthesisType"::text'),
+      text('Nota o motivo', 't."note"'),
+      instant('Anulado el', 't."voidedAt"'),
+      text('Motivo de anulación', 't."voidReason"'),
+      instant('Creado el', 't."createdAt"'),
     ],
   },
   {

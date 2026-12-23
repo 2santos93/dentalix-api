@@ -29,6 +29,11 @@ import {
   type ImplantInput,
 } from '../../domain/implant-rules';
 import {
+  assertMilestoneFits,
+  normalizeMilestone,
+  type MilestoneInput,
+} from '../../domain/implant-milestone';
+import {
   PATIENT_IMPLANT_REPOSITORY,
   type ImplantLotQuery,
   type PatientImplantRepository,
@@ -38,6 +43,7 @@ export type ImplantClock = () => Date;
 export const IMPLANT_CLOCK = Symbol('IMPLANT_CLOCK');
 
 export const IMPLANT_NOT_FOUND_MESSAGE = 'Implante no encontrado';
+export const MILESTONE_NOT_FOUND_MESSAGE = 'Hito no encontrado';
 export const PLAN_ITEM_NOT_OF_PATIENT_MESSAGE =
   'El ítem del plan no es de un plan de este paciente';
 
@@ -154,6 +160,84 @@ export class VoidImplantUseCase {
     }
     if (outcome.kind === 'ALREADY_VOIDED') {
       throw new ConflictException('El implante ya está anulado');
+    }
+    return outcome.implant;
+  }
+}
+
+@Injectable()
+export class AddImplantMilestoneUseCase {
+  constructor(
+    @Inject(PATIENT_IMPLANT_REPOSITORY)
+    private readonly repo: PatientImplantRepository,
+    @Inject(IMPLANT_CLOCK) private readonly now: ImplantClock,
+  ) {}
+
+  /**
+   * Añade un hito (DX-296). Profesional (token), sede (request o principal) y
+   * hora de grabación (BD) nunca salen del cuerpo. La sede puede no ser la de
+   * la colocación: el paciente se controla donde le atienden.
+   */
+  async execute(
+    implantId: string,
+    input: MilestoneInput,
+    professionalId: string,
+  ): Promise<PatientImplant> {
+    const location = await this.repo.resolveLocation();
+    const milestone = normalizeMilestone(
+      input,
+      civilDateIn(this.now(), location.timeZone),
+    );
+    const updated = await this.repo.addMilestone(
+      implantId,
+      { ...milestone, locationId: location.id, professionalId },
+      (implant) => assertMilestoneFits(implant, milestone),
+    );
+    if (!updated) throw new NotFoundException(IMPLANT_NOT_FOUND_MESSAGE);
+    return updated;
+  }
+}
+
+@Injectable()
+export class VoidImplantMilestoneUseCase {
+  constructor(
+    @Inject(PATIENT_IMPLANT_REPOSITORY)
+    private readonly repo: PatientImplantRepository,
+    @Inject(IMPLANT_CLOCK) private readonly now: ImplantClock,
+    private readonly tenantContext: TenantContextService,
+  ) {}
+
+  /** Lo anula quien lo registró o un ADMIN, con motivo; una sola vez. */
+  async execute(
+    implantId: string,
+    milestoneId: string,
+    reason: string | undefined,
+    actor: { userId: string; role: ClinicRole },
+  ): Promise<PatientImplant> {
+    const trimmed = validateVoidReason(reason);
+    const implant = await this.repo.findById(implantId);
+    const current = implant?.milestones.find((m) => m.id === milestoneId);
+    if (!current) throw new NotFoundException(MILESTONE_NOT_FOUND_MESSAGE);
+    // SEC-014: se anula solo desde una sede permitida (la del hito).
+    this.tenantContext.assertRecordLocationAllowed(current.locationId);
+    if (
+      actor.role !== ClinicRole.ADMIN &&
+      current.professionalId !== actor.userId
+    ) {
+      throw new ForbiddenException(
+        'Solo quien registró el hito o un administrador puede anularlo',
+      );
+    }
+    const outcome = await this.repo.voidMilestone(implantId, milestoneId, {
+      voidedById: actor.userId,
+      voidedAt: this.now(),
+      reason: trimmed,
+    });
+    if (outcome.kind === 'NOT_FOUND') {
+      throw new NotFoundException(MILESTONE_NOT_FOUND_MESSAGE);
+    }
+    if (outcome.kind === 'ALREADY_VOIDED') {
+      throw new ConflictException('El hito ya está anulado');
     }
     return outcome.implant;
   }

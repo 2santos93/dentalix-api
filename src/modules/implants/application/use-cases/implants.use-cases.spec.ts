@@ -10,10 +10,12 @@ import {
 import { ClinicRole } from '@prisma/client';
 import { InMemoryImplantRepository } from '../__fixtures__/in-memory-implants';
 import {
+  AddImplantMilestoneUseCase,
   GetImplantCardUseCase,
   ListPatientImplantsUseCase,
   RegisterImplantUseCase,
   SearchImplantsByLotUseCase,
+  VoidImplantMilestoneUseCase,
   VoidImplantUseCase,
   type RegisterImplantInput,
 } from './implants.use-cases';
@@ -177,6 +179,92 @@ describe('Implantes (DX-191, casos de uso)', () => {
           [locationId],
         ),
       ).resolves.toMatchObject({ voidedAt: NOW });
+    });
+  });
+
+  describe('hitos (DX-296)', () => {
+    const DENTIST = { userId: 'dr-1', role: ClinicRole.DENTIST };
+    let add: AddImplantMilestoneUseCase;
+    let tenantContext: TenantContextService;
+    let voider: VoidImplantMilestoneUseCase;
+    let id: string;
+
+    beforeEach(async () => {
+      tenantContext = new TenantContextService();
+      add = new AddImplantMilestoneUseCase(repo, clock);
+      voider = new VoidImplantMilestoneUseCase(repo, clock, tenantContext);
+      ({ id } = await register.execute(
+        'p1',
+        { ...IMPLANT, placedOn: '2026-10-01' },
+        'dr-1',
+      ));
+    });
+
+    it('añade con hoy en la sede y deriva el estado; anular la carga lo devuelve a colocado', async () => {
+      const loaded = await add.execute(
+        id,
+        { kind: 'LOADING', prosthesisType: 'SCREW_RETAINED' },
+        'dr-1',
+      );
+      expect(loaded.status).toBe('LOADED');
+      expect(loaded.milestones).toEqual([
+        expect.objectContaining({
+          occurredOn: '2026-10-17',
+          locationId: 'loc-1',
+          professionalId: 'dr-1',
+        }),
+      ]);
+      const milestoneId = loaded.milestones[0].id;
+      const undone = await voider.execute(
+        id,
+        milestoneId,
+        'Era otro diente',
+        DENTIST,
+      );
+      expect(undone).toMatchObject({
+        status: 'PLACED',
+        milestones: [{ voidReason: 'Era otro diente', voidedById: 'dr-1' }],
+      });
+      await expect(
+        voider.execute(id, milestoneId, 'Otra vez', DENTIST),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('404 con un implante o un hito que no existe', async () => {
+      await expect(
+        add.execute('otro', { kind: 'CONTROL' }, 'dr-1'),
+      ).rejects.toThrow(NotFoundException);
+      await expect(
+        voider.execute(id, 'otro', 'Motivo válido', DENTIST),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('anular: motivo, autor o ADMIN, y desde una sede permitida', async () => {
+      const { milestones } = await add.execute(id, { kind: 'CONTROL' }, 'dr-1');
+      const milestoneId = milestones[0].id;
+      await expect(
+        voider.execute(id, milestoneId, ' ', DENTIST),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        voider.execute(id, milestoneId, 'No es mío', {
+          ...DENTIST,
+          userId: 'dr-2',
+        }),
+      ).rejects.toThrow(ForbiddenException);
+      await expect(
+        tenantContext.run(
+          't1',
+          undefined,
+          () => voider.execute(id, milestoneId, 'Otra sede', DENTIST),
+          ['otra-sede'],
+        ),
+      ).rejects.toThrow(LOCATION_NOT_ALLOWED_MESSAGE);
+      await expect(
+        voider.execute(id, milestoneId, 'Lo corrige', {
+          userId: 'admin',
+          role: ClinicRole.ADMIN,
+        }),
+      ).resolves.toMatchObject({ milestones: [{ voidedById: 'admin' }] });
     });
   });
 

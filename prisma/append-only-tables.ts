@@ -210,6 +210,9 @@ export const NO_APP_DELETE = [
   // reemplaza; nunca se borran (dx_patient_photo_series_guard y _items_guard).
   'patient_photo_series',
   'patient_photo_series_items',
+  // DX-296: un hito de implante se anula, nunca se borra
+  // (dx_implant_milestones_guard).
+  'implant_milestones',
 ] as const;
 
 /**

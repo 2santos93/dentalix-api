@@ -1,4 +1,5 @@
 import { IMPLANT_KIND_LABEL } from './implant-card';
+import { IMPLANT_STATUS_LABEL } from './implant-milestone';
 import type { ImplantLotMatch } from './entities/patient-implant.entity';
 
 /*
@@ -22,6 +23,9 @@ export const IMPLANT_LOT_CSV_HEADER = [
   'Profesional',
   'Sede',
   'Anulado',
+  'Estado',
+  'Fecha de retiro o fracaso',
+  'Motivo de retiro o fracaso',
 ] as const;
 
 // Tras espacios en blanco iniciales también: un valor «\n=…» queda « =…» al
@@ -52,6 +56,9 @@ export function toImplantLotCsv(rows: readonly ImplantLotMatch[]): string {
         text(row.professionalName),
         text(row.locationName),
         row.voided ? 'Sí' : 'No',
+        IMPLANT_STATUS_LABEL[row.status],
+        row.endedOn ?? '',
+        text(row.endReason),
       ].join(','),
     );
   }

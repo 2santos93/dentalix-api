@@ -1,4 +1,9 @@
-import type { DocumentType, PatientImplantKind } from '@prisma/client';
+import type {
+  DocumentType,
+  ImplantLoadingProtocol,
+  PatientImplantKind,
+} from '@prisma/client';
+import type { ImplantMilestone, ImplantStatus } from '../implant-milestone';
 
 /** Un componente colocado tal como lo ve la ficha (DX-191). */
 export interface PatientImplant {
@@ -28,6 +33,12 @@ export interface PatientImplant {
   voidedByName: string | null;
   voidReason: string | null;
   cardDeliveredAt: Date | null;
+  insertionTorqueNcm: number | null;
+  loadingProtocol: ImplantLoadingProtocol | null;
+  /** Derivado de los hitos vivos (DX-296). */
+  status: ImplantStatus;
+  /** Del más antiguo al más reciente; incluye anulados. */
+  milestones: ImplantMilestone[];
 }
 
 /** Fila de «¿quién recibió este lote / esta referencia?». */
@@ -47,6 +58,10 @@ export interface ImplantLotMatch {
   professionalName: string;
   locationName: string;
   voided: boolean;
+  status: ImplantStatus;
+  /** Retiro o fracaso vigente: día y motivo (DX-296). */
+  endedOn: string | null;
+  endReason: string | null;
 }
 
 /** Fabricante con los sistemas que la clínica ya usó (autocompletar). */

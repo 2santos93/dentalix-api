@@ -20,6 +20,12 @@ import type {
   ImplantLotMatch,
   PatientImplant,
 } from '../domain/entities/patient-implant.entity';
+import {
+  deriveImplantStatus,
+  type ImplantMilestone,
+  type ImplantStatus,
+  type NormalizedMilestone,
+} from '../domain/implant-milestone';
 import type { ImplantCardLocation } from '../domain/implant-card';
 import {
   documentText,
@@ -31,6 +37,7 @@ import type {
   ImplantLotQuery,
   PatientImplantRepository,
   VoidImplantOutcome,
+  VoidMilestoneOutcome,
 } from '../domain/ports/patient-implant-repository.port';
 
 function implantInclude(tenantId: string) {
@@ -38,6 +45,14 @@ function implantInclude(tenantId: string) {
     location: { select: { name: true } },
     professional: { select: staffNameSelect(tenantId) },
     voidedBy: { select: staffNameSelect(tenantId) },
+    milestones: {
+      orderBy: [{ occurredOn: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+      include: {
+        location: { select: { name: true } },
+        professional: { select: staffNameSelect(tenantId) },
+        voidedBy: { select: staffNameSelect(tenantId) },
+      },
+    },
   } satisfies Prisma.PatientImplantInclude;
 }
 
@@ -57,7 +72,27 @@ function decimal(value: Prisma.Decimal | null): number | null {
   return value === null ? null : value.toNumber();
 }
 
+function mapMilestone(row: Row['milestones'][number]): ImplantMilestone {
+  return {
+    id: row.id,
+    kind: row.kind,
+    occurredOn: toDateOnly(row.occurredOn),
+    prosthesisType: row.prosthesisType,
+    note: row.note,
+    locationId: row.locationId,
+    locationName: row.location.name,
+    professionalId: row.professionalId,
+    professionalName: staffDisplayName(row.professional),
+    createdAt: row.createdAt,
+    voidedAt: row.voidedAt,
+    voidedById: row.voidedById,
+    voidedByName: staffDisplayName(row.voidedBy),
+    voidReason: row.voidReason,
+  };
+}
+
 function mapRow(row: Row): PatientImplant {
+  const milestones = row.milestones.map(mapMilestone);
   return {
     id: row.id,
     patientId: row.patientId,
@@ -84,6 +119,10 @@ function mapRow(row: Row): PatientImplant {
     voidedByName: staffDisplayName(row.voidedBy),
     voidReason: row.voidReason,
     cardDeliveredAt: row.cardDeliveredAt,
+    insertionTorqueNcm: decimal(row.insertionTorqueNcm),
+    loadingProtocol: row.loadingProtocol,
+    status: deriveImplantStatus(milestones),
+    milestones,
   };
 }
 
@@ -107,6 +146,9 @@ interface LotRow {
   locationId: string;
   locationName: string;
   voided: boolean;
+  status: ImplantStatus;
+  endedOn: Date | null;
+  endReason: string | null;
 }
 
 /** Tope de filas de la búsqueda por lote (un lote real no llega a tanto). */
@@ -143,11 +185,21 @@ export function implantLotSearchSql(
            i."system", i."reference", i."lot",
            ${staffDisplayNameSql(Prisma.sql`u."id"`, Prisma.sql`u."fullName"`, Prisma.sql`i."tenantId"`)} AS "professionalName",
            i."locationId", l."name" AS "locationName",
-           (i."voidedAt" IS NOT NULL) AS "voided"
+           (i."voidedAt" IS NOT NULL) AS "voided",
+           -- Mismo criterio que deriveImplantStatus (DX-296).
+           COALESCE(e."kind"::text, CASE WHEN EXISTS (
+             SELECT 1 FROM "implant_milestones" m
+             WHERE m."tenantId" = i."tenantId" AND m."implantId" = i."id"
+               AND m."voidedAt" IS NULL AND m."kind" = 'LOADING'
+           ) THEN 'LOADED' ELSE 'PLACED' END) AS "status",
+           e."occurredOn" AS "endedOn", e."note" AS "endReason"
     FROM "patient_implants" i
     JOIN "patients" p ON p."tenantId" = i."tenantId" AND p."id" = i."patientId"
     JOIN "locations" l ON l."tenantId" = i."tenantId" AND l."id" = i."locationId"
     JOIN "users" u ON u."id" = i."professionalId"
+    LEFT JOIN "implant_milestones" e
+      ON e."tenantId" = i."tenantId" AND e."implantId" = i."id"
+     AND e."voidedAt" IS NULL AND e."kind" IN ('REMOVED', 'FAILED')
     WHERE ${Prisma.join(conditions, ' AND ')}
     ORDER BY i."placedOn" DESC, p."lastName", p."firstName", i."id"
     LIMIT ${IMPLANT_LOT_SEARCH_LIMIT}`;
@@ -157,7 +209,8 @@ export function implantLotSearchSql(
  * Todo bajo `runWithTenant` (RLS FORCE). `users` y `tenants` son globales: se
  * leen por el id de la fila o del contexto. El repositorio NUNCA actualiza el
  * contenido de un implante: solo inserta, anula y marca la entrega (lo único
- * que admite el trigger `dx_patient_implants_immutable`).
+ * que admite el trigger `dx_patient_implants_immutable`); los hitos, igual:
+ * solo inserta y anula (`dx_implant_milestones_guard`).
  */
 @Injectable()
 export class PrismaPatientImplantRepository implements PatientImplantRepository {
@@ -287,6 +340,67 @@ export class PrismaPatientImplantRepository implements PatientImplantRepository 
     });
   }
 
+  /**
+   * La fila del implante se bloquea antes de leer sus hitos: dos altas a la
+   * vez se validan una detrás de otra, y no se cuela un hito en un implante
+   * que se está anulando.
+   */
+  addMilestone(
+    implantId: string,
+    input: NormalizedMilestone & { locationId: string; professionalId: string },
+    assertFits: (implant: PatientImplant) => void,
+  ): Promise<PatientImplant | null> {
+    const tenantId = this.tenantContext.requireTenantId();
+    return this.prisma.runWithTenant(async (tx) => {
+      await tx.$queryRaw`
+        SELECT 1 FROM "patient_implants"
+        WHERE "tenantId" = ${tenantId}::uuid AND "id" = ${implantId}::uuid
+        FOR UPDATE`;
+      const query = {
+        where: { id: implantId },
+        include: implantInclude(tenantId),
+      };
+      const current = await tx.patientImplant.findFirst(query);
+      if (!current) return null;
+      assertFits(mapRow(current));
+      const { occurredOn, ...rest } = input;
+      await tx.implantMilestone.create({
+        data: {
+          ...rest,
+          tenantId,
+          implantId,
+          occurredOn: fromDateOnly(occurredOn),
+        },
+      });
+      return mapRow(await tx.patientImplant.findFirstOrThrow(query));
+    });
+  }
+
+  /** Como `void`: el WHERE descarta una segunda anulación concurrente. */
+  voidMilestone(
+    implantId: string,
+    milestoneId: string,
+    input: { voidedById: string; voidedAt: Date; reason: string },
+  ): Promise<VoidMilestoneOutcome> {
+    return this.prisma.runWithTenant(async (tx) => {
+      const { count } = await tx.implantMilestone.updateMany({
+        where: { id: milestoneId, implantId, voidedAt: null },
+        data: {
+          voidedAt: input.voidedAt,
+          voidedById: input.voidedById,
+          voidReason: input.reason,
+        },
+      });
+      const row = await tx.patientImplant.findFirst({
+        where: { id: implantId, milestones: { some: { id: milestoneId } } },
+        include: implantInclude(this.tenantContext.requireTenantId()),
+      });
+      if (!row) return { kind: 'NOT_FOUND' };
+      if (count === 0) return { kind: 'ALREADY_VOIDED' };
+      return { kind: 'VOIDED', implant: mapRow(row) };
+    });
+  }
+
   async markCardDelivered(
     patientId: string,
     placedOn: string,
@@ -394,6 +508,9 @@ export class PrismaPatientImplantRepository implements PatientImplantRepository 
       professionalName: r.professionalName,
       locationName: r.locationName,
       voided: r.voided,
+      status: r.status,
+      endedOn: r.endedOn ? toDateOnly(r.endedOn) : null,
+      endReason: r.endReason,
     }));
   }
 }

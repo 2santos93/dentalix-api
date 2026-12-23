@@ -1297,6 +1297,30 @@ describe('Personal restringido a sedes (DX-089)', () => {
           })
         ).voidedAt,
       ).toBeNull();
+      // DX-296: el hito se añade desde la sede propia (se controla donde se
+      // atiende), pero uno de otra sede no se anula.
+      const added = await as(d)
+        .post(`/implants/${other.id}/milestones`, { kind: 'CONTROL' })
+        .expect(201);
+      expect(
+        (added.body as { milestones: { locationId: string }[] }).milestones,
+      ).toEqual([expect.objectContaining({ locationId: a1 })]);
+      const { id: foreign } = await raw.implantMilestone.create({
+        data: {
+          tenantId: other.tenantId,
+          implantId: other.id,
+          locationId: a2,
+          professionalId: other.professionalId,
+          kind: 'CONTROL',
+          occurredOn: other.placedOn,
+        },
+      });
+      expectNotAllowed(
+        await as(d).post(
+          `/implants/${other.id}/milestones/${foreign}/void`,
+          reason,
+        ),
+      );
       const mine = await seedImplant(a1);
       await as(d).post(`/implants/${mine.id}/void`, reason).expect(200);
     });
