@@ -13,8 +13,8 @@ import {
 } from '@nestjs/common/constants';
 import { Reflector } from '@nestjs/core';
 import { ClinicRole, ExtraPermission } from '@prisma/client';
-import { ROLES_KEY } from '../../src/modules/auth/presentation/guards/roles.decorator';
-import { ALLOW_PERMISSIONS_KEY } from '../../src/modules/auth/presentation/guards/permissions.decorator';
+import { ROLES_KEY } from '../../src/shared/auth/roles.decorator';
+import { ALLOW_PERMISSIONS_KEY } from '../../src/shared/auth/permissions.decorator';
 
 /**
  * Recorrido estático de las rutas de un módulo raíz a partir de los

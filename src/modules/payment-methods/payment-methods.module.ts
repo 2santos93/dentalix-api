@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import {
   CreatePaymentAdjustmentUseCase,
@@ -39,7 +38,6 @@ import { PrismaPaymentMethodInstructionRepository } from './infrastructure/prism
     ListPaymentMethodInstructionsUseCase,
     SavePaymentMethodInstructionsUseCase,
     RemovePaymentMethodInstructionsUseCase,
-    TokenService,
     TenantContextInterceptor,
     {
       provide: PAYMENT_METHOD_REPOSITORY,

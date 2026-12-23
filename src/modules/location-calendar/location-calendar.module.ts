@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { StorageModule } from '../../shared/storage/storage.module';
 import { ImportHolidaysUseCase } from './application/import-holidays.use-case';
@@ -28,7 +27,6 @@ import { LocationCalendarController } from './presentation/location-calendar.con
     UpdateHolidayUseCase,
     RetireHolidayUseCase,
     ImportHolidaysUseCase,
-    TokenService,
     TenantContextInterceptor,
     {
       provide: LOCATION_CALENDAR_REPOSITORY,

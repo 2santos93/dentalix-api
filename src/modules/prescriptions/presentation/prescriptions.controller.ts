@@ -32,17 +32,17 @@ import {
   CLINICAL_IDEMPOTENCY_REUSED_DESCRIPTION,
   type IdempotencySignals,
 } from '../../../shared/validation/idempotent-create';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
 import {
   Roles,
   RolesDeniedMessage,
-} from '../../auth/presentation/guards/roles.decorator';
+} from '../../../shared/auth/roles.decorator';
 import {
   CLINIC_SETTINGS_WRITE_ROLES,
   CLINICAL_ROLES,
   PRESCRIPTION_ISSUE_ROLES,
-} from '../../auth/presentation/guards/clinic-role-sets';
+} from '../../../shared/auth/clinic-role-sets';
 import type { TenantHostRequest } from '../../../shared/tenancy/tenant-host-request';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
@@ -89,6 +89,8 @@ import {
   SendPrescriptionCopyDto,
 } from './dto/prescription-copy.dto';
 import type { TenantAuthenticatedRequest } from '../../../shared/auth/authenticated-request';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 
 export const PRESCRIPTION_SETTINGS_FORBIDDEN_MESSAGE =
   'Solo un administrador puede cambiar los ajustes de la receta.';
@@ -167,9 +169,9 @@ export class PatientPrescriptionsController {
   safetyCheck(
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Body() dto: PrescriptionSafetyCheckDto,
-    @Req() req: TenantAuthenticatedRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<PrescriptionSafetyPreview> {
-    return this.checkSafety.execute(patientId, dto.items, req.user.sub);
+    return this.checkSafety.execute(patientId, dto.items, user.sub);
   }
 
   @Audit({
@@ -255,9 +257,9 @@ export class PrescriptionsController {
       'Sede desde la que se emitiría, registro y especialidad del usuario, y los ajustes de receta de la clínica',
   })
   async issuer(
-    @Req() req: TenantAuthenticatedRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<PrescriptionIssuerDto> {
-    return this.getIssuer.execute(req.user.sub);
+    return this.getIssuer.execute(user.sub);
   }
 
   // También antes de `:id`: si no, `settings` se leería como el id de una
@@ -339,11 +341,11 @@ export class PrescriptionsController {
   async void(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: VoidPrescriptionDto,
-    @Req() req: TenantAuthenticatedRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<PrescriptionDto> {
     const voided = await this.voidPrescription.execute(id, dto.reason, {
-      userId: req.user.sub,
-      role: req.user.role,
+      userId: user.sub,
+      role: user.role,
     });
     return presentPrescription(voided);
   }

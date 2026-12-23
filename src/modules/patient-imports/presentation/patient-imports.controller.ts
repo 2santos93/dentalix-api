@@ -10,7 +10,6 @@ import {
   ParseUUIDPipe,
   Post,
   Query,
-  Req,
   Res,
   UploadedFile,
   UseFilters,
@@ -38,13 +37,13 @@ import {
 } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { readFile } from 'node:fs/promises';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
 import {
   Roles,
   RolesDeniedMessage,
-} from '../../auth/presentation/guards/roles.decorator';
-import { PATIENT_IMPORT_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
+} from '../../../shared/auth/roles.decorator';
+import { PATIENT_IMPORT_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import { RateLimit } from '../../../shared/security/rate-limit.decorator';
@@ -90,7 +89,8 @@ import {
   ImportReadSlotInterceptor,
   ImportUploadSlotGuard,
 } from './import-read-slots';
-import type { TenantAuthenticatedRequest } from '../../../shared/auth/authenticated-request';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 
 export const PATIENT_IMPORT_FORBIDDEN_MESSAGE =
   'Solo un administrador de la clínica puede importar pacientes.';
@@ -332,7 +332,7 @@ export class PatientImportsController {
   async create(
     @UploadedFile() file: Express.Multer.File | undefined,
     @Body() dto: CreatePatientImportDto,
-    @Req() req: TenantAuthenticatedRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<BatchDetail> {
     return this.imports.dryRun(
       await loadUpload(file),
@@ -342,7 +342,7 @@ export class PatientImportsController {
         // (400 por el archivo que falta), nunca como un tipo por resolver.
         defaultDocType: dto.defaultDocType ?? undefined,
       },
-      req.user.sub,
+      user.sub,
     );
   }
 
@@ -528,9 +528,9 @@ export class PatientImportsController {
   })
   undoBalances(
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: TenantAuthenticatedRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<BatchDetail> {
-    return this.imports.undoBalances(id, req.user.sub);
+    return this.imports.undoBalances(id, user.sub);
   }
 
   @Audit({
@@ -674,9 +674,9 @@ export class PatientImportsController {
   @ApiConflictResponse({ description: 'El lote no está terminado' })
   enableAppointmentReminders(
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: TenantAuthenticatedRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<BatchDetail> {
-    return this.imports.enableAppointmentReminders(id, req.user.sub);
+    return this.imports.enableAppointmentReminders(id, user.sub);
   }
 
   @Audit({
@@ -701,9 +701,9 @@ export class PatientImportsController {
   confirm(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ConfirmPatientImportDto,
-    @Req() req: TenantAuthenticatedRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<BatchDetail> {
-    return this.imports.confirm(id, dto.duplicateMode, req.user.sub);
+    return this.imports.confirm(id, dto.duplicateMode, user.sub);
   }
 
   @Audit({
@@ -727,8 +727,8 @@ export class PatientImportsController {
   })
   undo(
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: TenantAuthenticatedRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<BatchDetail> {
-    return this.imports.undo(id, req.user.sub);
+    return this.imports.undo(id, user.sub);
   }
 }

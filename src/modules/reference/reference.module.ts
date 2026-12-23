@@ -10,7 +10,6 @@ import {
   PublicReferenceController,
   ReferenceController,
 } from './presentation/reference.controller';
-import { TokenService } from '../../shared/crypto/token.service';
 
 @Module({
   // JwtAuthModule mirrors ExchangeModule/PatientsModule/StaffModule:
@@ -23,7 +22,6 @@ import { TokenService } from '../../shared/crypto/token.service';
     ListCountriesUseCase,
     SearchCitiesUseCase,
     SearchIcd10UseCase,
-    TokenService,
     { provide: REFERENCE_REPOSITORY, useClass: PrismaReferenceRepository },
   ],
 })

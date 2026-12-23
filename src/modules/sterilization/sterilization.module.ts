@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import {
   STERILIZATION_CLOCK,
@@ -24,7 +23,6 @@ import { SterilizationController } from './presentation/sterilization.controller
   controllers: [SterilizationController],
   providers: [
     SterilizationUseCases,
-    TokenService,
     TenantContextInterceptor,
     {
       provide: STERILIZATION_REPOSITORY,

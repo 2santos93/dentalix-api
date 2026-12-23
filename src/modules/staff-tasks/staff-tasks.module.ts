@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import {
   STAFF_TASKS_CLOCK,
@@ -19,7 +18,6 @@ import { StaffTasksController } from './presentation/staff-tasks.controller';
   controllers: [StaffTasksController],
   providers: [
     StaffTasksUseCases,
-    TokenService,
     TenantContextInterceptor,
     { provide: STAFF_TASK_REPOSITORY, useClass: PrismaStaffTaskRepository },
     { provide: STAFF_TASKS_CLOCK, useValue: () => new Date() },

@@ -9,7 +9,6 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
-  Req,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
@@ -25,12 +24,12 @@ import {
   ApiTags,
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
-import { Roles } from '../../auth/presentation/guards/roles.decorator';
-import { PATIENT_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
+import { Roles } from '../../../shared/auth/roles.decorator';
+import { PATIENT_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import { TenantJwtPayload } from '../../../shared/crypto/token.service';
+import { type TenantJwtPayload } from '../../../shared/crypto/token.service';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import {
   CreateResponsiblePartyUseCase,
@@ -57,6 +56,7 @@ import {
   responsiblePartyForRole,
 } from './responsible-party-doc-number.presenter';
 import type { ResponsiblePartyView } from '../domain/ports/responsible-party-repository.port';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
 
 const uuidPipe = (what: string) =>
   new ParseUUIDPipe({
@@ -153,7 +153,7 @@ export class PatientResponsiblePartiesController {
   @ApiNotFoundResponse({ description: 'Paciente no encontrado' })
   async list(
     @Param('patientId', uuidPipe('del paciente')) patientId: string,
-    @Req() req: { user: TenantJwtPayload },
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<
     Omit<PatientResponsiblesView, 'parties'> & {
       parties: ResponsiblePartyWithPhoneOutput[];
@@ -164,7 +164,7 @@ export class PatientResponsiblePartiesController {
     return {
       ...view,
       parties: view.parties.map((party) =>
-        responsiblePartyForRole(present(party), req.user.role),
+        responsiblePartyForRole(present(party), user.role),
       ),
     };
   }
@@ -189,17 +189,17 @@ export class PatientResponsiblePartiesController {
   async create(
     @Param('patientId', uuidPipe('del paciente')) patientId: string,
     @Body() dto: CreateResponsiblePartyDto,
-    @Req() req: { user: TenantJwtPayload },
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<ResponsiblePartyWithPhoneOutput> {
     return responsiblePartyForRole(
       await this.present(
         await this.createParty.execute(
           patientId,
-          this.withoutDocNumberForRole(dto, req.user.role),
-          req.user.sub,
+          this.withoutDocNumberForRole(dto, user.role),
+          user.sub,
         ),
       ),
-      req.user.role,
+      user.role,
     );
   }
 
@@ -214,17 +214,17 @@ export class PatientResponsiblePartiesController {
     @Param('patientId', uuidPipe('del paciente')) patientId: string,
     @Param('partyId', uuidPipe('del responsable')) partyId: string,
     @Body() dto: UpdateResponsiblePartyDto,
-    @Req() req: { user: TenantJwtPayload },
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<ResponsiblePartyWithPhoneOutput> {
     // SEC-044: quien no ve el documento tampoco lo escribe: se ignora lo que
     // mande (poner, vaciar o espacios), así no hay borrado ni sobrescritura a ciegas.
-    const input = this.withoutDocNumberForRole(dto, req.user.role);
+    const input = this.withoutDocNumberForRole(dto, user.role);
     // También la respuesta: editar no es un modo de leer el documento.
     return responsiblePartyForRole(
       await this.present(
         await this.updateParty.execute(patientId, partyId, input),
       ),
-      req.user.role,
+      user.role,
     );
   }
 

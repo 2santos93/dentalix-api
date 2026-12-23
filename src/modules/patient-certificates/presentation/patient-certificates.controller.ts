@@ -40,13 +40,13 @@ import {
 import {
   CERTIFICATE_ROLES,
   CLINIC_SETTINGS_WRITE_ROLES,
-} from '../../auth/presentation/guards/clinic-role-sets';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
+} from '../../../shared/auth/clinic-role-sets';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
 import {
   Roles,
   RolesDeniedMessage,
-} from '../../auth/presentation/guards/roles.decorator';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
+} from '../../../shared/auth/roles.decorator';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
 import {
   CertificateSettingsUseCases,
   PatientCertificatesUseCases,

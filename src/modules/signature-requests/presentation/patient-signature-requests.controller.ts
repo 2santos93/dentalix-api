@@ -35,10 +35,10 @@ import {
   CONSENT_PROFESSIONAL_ROLES,
   SIGNATURE_REQUEST_ROLES,
   TREATMENT_PLAN_DECISION_ROLES,
-} from '../../auth/presentation/guards/clinic-role-sets';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { Roles } from '../../auth/presentation/guards/roles.decorator';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
+} from '../../../shared/auth/clinic-role-sets';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { Roles } from '../../../shared/auth/roles.decorator';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
 import {
   CreateSignatureRequestUseCase,
   GetSignatureRequestOptionsUseCase,
@@ -53,6 +53,8 @@ import {
   SignatureRequestOptionsDto,
 } from './dto/signature-request.dto';
 import type { AuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { JwtPayload } from '../../../shared/crypto/token.service';
 
 function actorOf(req: AuthenticatedHttpRequest): SignatureActor {
   return {
@@ -193,8 +195,8 @@ export class PatientSignatureRequestsController {
   revoke(
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: AuthenticatedHttpRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<SignatureRequestDto> {
-    return this.revokeRequest.execute(patientId, id, req.user.sub);
+    return this.revokeRequest.execute(patientId, id, user.sub);
   }
 }

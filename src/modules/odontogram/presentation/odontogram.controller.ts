@@ -6,7 +6,6 @@ import {
   Param,
   Post,
   Query,
-  Req,
   UseGuards,
   UseInterceptors,
   ParseUUIDPipe,
@@ -51,13 +50,14 @@ import {
   RecordDentitionEventsDto,
 } from './dto/dentition.dto';
 import { OdontogramGroupDto } from './dto/odontogram-group.dto';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
-import { Roles } from '../../auth/presentation/guards/roles.decorator';
-import { CLINICAL_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
+import { Roles } from '../../../shared/auth/roles.decorator';
+import { CLINICAL_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
-import type { TenantAuthenticatedRequest } from '../../../shared/auth/authenticated-request';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 
 // NOTE: deliberately NO @Patch/@Delete route on this controller — ToothRecord
 // is an immutable clinical event; a correction is always a brand-new record,
@@ -101,7 +101,7 @@ export class OdontogramController {
   create(
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Body() dto: CreateToothRecordDto,
-    @Req() req: TenantAuthenticatedRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<ToothRecord> {
     return this.addToothRecord.execute(
       patientId,
@@ -115,7 +115,7 @@ export class OdontogramController {
         clinicalEntryId: dto.clinicalEntryId,
         origin: dto.origin,
       },
-      req.user.sub,
+      user.sub,
     );
   }
 
@@ -149,11 +149,11 @@ export class OdontogramController {
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Param('recordId', ParseUUIDPipe) recordId: string,
     @Body() dto: VoidToothRecordDto,
-    @Req() req: TenantAuthenticatedRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<ToothRecord> {
     return this.voidToothRecord.execute(patientId, recordId, dto.reason, {
-      userId: req.user.sub,
-      role: req.user.role,
+      userId: user.sub,
+      role: user.role,
     });
   }
 
@@ -209,7 +209,7 @@ export class OdontogramController {
   recordDentition(
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Body() dto: RecordDentitionEventsDto,
-    @Req() req: TenantAuthenticatedRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<DentitionEvent[]> {
     return this.recordDentitionEvents.execute(
       patientId,
@@ -218,7 +218,7 @@ export class OdontogramController {
         dentition: dto.dentition,
         reason: dto.reason,
       },
-      req.user.sub,
+      user.sub,
     );
   }
 

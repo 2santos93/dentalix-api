@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { PublicTenantContextInterceptor } from '../../shared/tenancy/public-tenant-context.interceptor';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { MEDICAL_HISTORY_REPOSITORY } from '../medical-history/domain/ports/medical-history-repository.port';
@@ -66,7 +65,6 @@ import { PublicMedicalHistoryController } from './presentation/public-medical-hi
       provide: MEDICAL_HISTORY_REPOSITORY,
       useClass: PrismaMedicalHistoryRepository,
     },
-    TokenService,
     TenantContextInterceptor,
     PublicTenantContextInterceptor,
   ],

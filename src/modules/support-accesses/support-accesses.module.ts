@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { SupportAccessesController } from './presentation/support-accesses.controller';
 import { ListSupportAccessesUseCase } from './application/list-support-accesses.use-case';
@@ -17,7 +16,6 @@ import { PrismaSupportAccessRepository } from './infrastructure/prisma-support-a
   controllers: [SupportAccessesController],
   providers: [
     ListSupportAccessesUseCase,
-    TokenService,
     TenantContextInterceptor,
     {
       provide: SUPPORT_ACCESS_REPOSITORY,

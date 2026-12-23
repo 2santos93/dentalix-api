@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import {
   DismissOnboardingUseCase,
@@ -17,7 +16,6 @@ import { OnboardingController } from './presentation/onboarding.controller';
   providers: [
     GetOnboardingStatusUseCase,
     DismissOnboardingUseCase,
-    TokenService,
     TenantContextInterceptor,
     { provide: ONBOARDING_REPOSITORY, useClass: PrismaOnboardingRepository },
   ],

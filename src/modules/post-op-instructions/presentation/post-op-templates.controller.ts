@@ -7,7 +7,6 @@ import {
   Patch,
   Post,
   Query,
-  Req,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
@@ -22,13 +21,13 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
-import { Roles } from '../../auth/presentation/guards/roles.decorator';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
+import { Roles } from '../../../shared/auth/roles.decorator';
 import {
   POSTOP_ROLES,
   POSTOP_TEMPLATE_WRITE_ROLES,
-} from '../../auth/presentation/guards/clinic-role-sets';
+} from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import {
@@ -44,7 +43,8 @@ import {
   toPostOpTemplateDto,
   UpdatePostOpTemplateDto,
 } from './dto/post-op-template.dto';
-import type { AuthenticatedRequest } from '../../../shared/auth/authenticated-request';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { JwtPayload } from '../../../shared/crypto/token.service';
 
 // Plantillas de indicaciones postoperatorias (DX-222). Leerlas: los cuatro
 // roles (recepción también las entrega en el mostrador). Crear, editar,
@@ -97,7 +97,7 @@ export class PostOpTemplatesController {
   @ApiForbiddenResponse({ description: 'Solo ADMIN' })
   async create(
     @Body() dto: CreatePostOpTemplateDto,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<PostOpTemplateDto> {
     const created = await this.createTemplate.execute(
       {
@@ -107,7 +107,7 @@ export class PostOpTemplatesController {
         catalogItemIds: dto.catalogItemIds,
         appointmentTypeIds: dto.appointmentTypeIds,
       },
-      req.user.sub,
+      user.sub,
     );
     return toPostOpTemplateDto(created);
   }
@@ -126,10 +126,8 @@ export class PostOpTemplatesController {
   })
   @ApiCreatedResponse({ type: [PostOpTemplateDto] })
   @ApiForbiddenResponse({ description: 'Solo ADMIN' })
-  async samples(
-    @Req() req: AuthenticatedRequest,
-  ): Promise<PostOpTemplateDto[]> {
-    const created = await this.loadSamples.execute(req.user.sub);
+  async samples(@CurrentUser() user: JwtPayload): Promise<PostOpTemplateDto[]> {
+    const created = await this.loadSamples.execute(user.sub);
     return created.map(toPostOpTemplateDto);
   }
 
@@ -157,7 +155,7 @@ export class PostOpTemplatesController {
   async update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdatePostOpTemplateDto,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<PostOpTemplateDto> {
     const updated = await this.updateTemplate.execute(
       id,
@@ -168,7 +166,7 @@ export class PostOpTemplatesController {
         catalogItemIds: dto.catalogItemIds,
         appointmentTypeIds: dto.appointmentTypeIds,
       },
-      req.user.sub,
+      user.sub,
     );
     return toPostOpTemplateDto(updated);
   }

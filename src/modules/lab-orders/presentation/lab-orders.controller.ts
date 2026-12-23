@@ -27,12 +27,12 @@ import {
   ApiTags,
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
 import {
   Roles,
   RolesDeniedMessage,
-} from '../../auth/presentation/guards/roles.decorator';
+} from '../../../shared/auth/roles.decorator';
 import {
   LAB_ORDER_CHECK_ROLES,
   LAB_ORDER_COST_ROLES,
@@ -42,7 +42,7 @@ import {
   LAB_ORDER_RECEIVE_ROLES,
   LAB_ORDER_SEND_ROLES,
   LAB_ORDER_WRITE_ROLES,
-} from '../../auth/presentation/guards/clinic-role-sets';
+} from '../../../shared/auth/clinic-role-sets';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import { requireAuditRequestContext } from '../../audit/presentation/audit-request-context';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
@@ -69,6 +69,8 @@ import {
   UpdateLabOrderDto,
 } from './dto/lab-order.dto';
 import type { TenantAuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 
 export const LAB_ORDER_WRITE_FORBIDDEN_MESSAGE =
   'Solo el odontólogo o la administración crean, cambian y anulan órdenes de laboratorio.';
@@ -121,12 +123,12 @@ export class PatientLabOrdersController {
   list(
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Query() query: PatientLabOrdersQueryDto,
-    @Req() req: TenantAuthenticatedHttpRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<LabOrderPage> {
     return this.orders.listForPatient(
       patientId,
       { page: query.page, pageSize: query.pageSize },
-      req.user.role,
+      user.role,
     );
   }
 
@@ -218,7 +220,7 @@ export class LabOrdersController {
   })
   list(
     @Query() query: LabOrdersQueryDto,
-    @Req() req: TenantAuthenticatedHttpRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<LabOrderPage> {
     return this.orders.list(
       {
@@ -231,7 +233,7 @@ export class LabOrdersController {
         page: query.page,
         pageSize: query.pageSize,
       },
-      req.user.role,
+      user.role,
     );
   }
 
@@ -268,9 +270,9 @@ export class LabOrdersController {
   @ApiNotFoundResponse({ description: 'Orden de otra clínica o inexistente' })
   get(
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: TenantAuthenticatedHttpRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<LabOrderView> {
-    return this.orders.get(id, req.user.role);
+    return this.orders.get(id, user.role);
   }
 
   // Auditado en el caso de uso (UPDATE con los campos y la fecha prometida).

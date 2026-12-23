@@ -13,7 +13,6 @@ import { PrismaStatementFamilyRepository } from './infrastructure/repositories/p
 import { ACCOUNT_STATEMENT_REPOSITORY } from './domain/ports/account-statement-repository.port';
 import { PrismaAccountStatementRepository } from './infrastructure/repositories/prisma-account-statement.repository';
 import { AccountStatementController } from './presentation/account-statement.controller';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { PaymentsModule } from '../payments/payments.module';
 
@@ -43,7 +42,6 @@ import { PaymentsModule } from '../payments/payments.module';
       provide: STATEMENT_FAMILY_REPOSITORY,
       useClass: PrismaStatementFamilyRepository,
     },
-    TokenService,
     TenantContextInterceptor,
     {
       provide: ACCOUNT_STATEMENT_REPOSITORY,

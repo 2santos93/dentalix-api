@@ -7,7 +7,6 @@ import {
   Patch,
   Post,
   Query,
-  Req,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
@@ -21,13 +20,13 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
-import { Roles } from '../../auth/presentation/guards/roles.decorator';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
+import { Roles } from '../../../shared/auth/roles.decorator';
 import {
   ANESTHETIC_CATALOG_WRITE_ROLES,
   CLINICAL_ROLES,
-} from '../../auth/presentation/guards/clinic-role-sets';
+} from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import { AnestheticCatalogUseCases } from '../application/use-cases/anesthetic-catalog.use-cases';
@@ -38,7 +37,8 @@ import {
   ListAnestheticsQueryDto,
   UpdateAnestheticProductDto,
 } from './dto/anesthesia.dto';
-import type { AuthenticatedRequest } from '../../../shared/auth/authenticated-request';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { JwtPayload } from '../../../shared/crypto/token.service';
 
 // Catálogo de anestésicos locales de la clínica (DX-307). Leerlo: quien
 // registra la evolución; crear, editar, desactivar y cargar los sugeridos:
@@ -76,7 +76,7 @@ export class AnestheticsController {
   @ApiConflictResponse({ description: 'Ya hay uno con ese nombre' })
   create(
     @Body() dto: CreateAnestheticProductDto,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<AnestheticProduct> {
     return this.catalog.create(
       {
@@ -91,7 +91,7 @@ export class AnestheticsController {
         minAgeYears: dto.minAgeYears,
         epinephrineMgPerCarpule: dto.epinephrineMgPerCarpule,
       },
-      req.user.sub,
+      user.sub,
     );
   }
 
@@ -108,8 +108,8 @@ export class AnestheticsController {
       'Crea los 5 anestésicos de ejemplo (lidocaína, articaína, mepivacaína, prilocaína y bupivacaína, con dosis máximas de referencia editables) que la clínica aún no tiene, y devuelve los creados. Repetirlo no duplica nada.',
   })
   @ApiCreatedResponse({ type: [AnestheticProductDto] })
-  loadSamples(@Req() req: AuthenticatedRequest): Promise<AnestheticProduct[]> {
-    return this.catalog.loadSamples(req.user.sub);
+  loadSamples(@CurrentUser() user: JwtPayload): Promise<AnestheticProduct[]> {
+    return this.catalog.loadSamples(user.sub);
   }
 
   @Audit({
@@ -130,7 +130,7 @@ export class AnestheticsController {
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateAnestheticProductDto,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<AnestheticProduct> {
     return this.catalog.update(
       id,
@@ -147,7 +147,7 @@ export class AnestheticsController {
         epinephrineMgPerCarpule: dto.epinephrineMgPerCarpule,
         active: dto.active,
       },
-      req.user.sub,
+      user.sub,
     );
   }
 }

@@ -8,7 +8,7 @@ import { hostFor } from './support/tenant-host';
 import { registerVerified } from './support/register-verified';
 import { isNoStoreExempt } from './support/public-no-store';
 import { MAILER } from '../src/modules/notifications/email/domain/ports/mailer.port';
-import { JwtAuthGuard } from '../src/modules/auth/presentation/guards/jwt-auth.guard';
+import { JwtAuthGuard } from '../src/shared/auth/jwt-auth.guard';
 import { ModulesContainer } from '@nestjs/core';
 import { Controller, discoverRoutes } from './support/route-discovery';
 import {

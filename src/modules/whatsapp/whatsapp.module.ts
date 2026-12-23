@@ -2,7 +2,6 @@ import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
-import { TokenService } from '../../shared/crypto/token.service';
 import { JobsModule } from '../jobs/jobs.module';
 import { AppointmentConfirmationsModule } from '../appointment-confirmations/appointment-confirmations.module';
 import { AppointmentsModule } from '../appointments/appointments.module';
@@ -107,7 +106,6 @@ import { GetWhatsappReplyContactUseCase } from './application/get-whatsapp-reply
     ResolveWhatsappReplyUseCase,
     GetWhatsappReplyContactUseCase,
     TenantContextInterceptor,
-    TokenService,
   ],
 })
 export class WhatsappModule {}

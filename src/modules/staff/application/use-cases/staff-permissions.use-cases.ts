@@ -10,7 +10,7 @@ import type { AuditRequestContext } from '../../../audit/domain/audit-request-co
 import {
   effectivePermissions,
   normalizeExtraPermissions,
-} from '../../../auth/domain/extra-permissions';
+} from '../../../../shared/auth/extra-permissions';
 import { STAFF_REPOSITORY } from '../../domain/ports/staff-repository.port';
 import type { StaffRepository } from '../../domain/ports/staff-repository.port';
 import { STAFF_MEMBER_NOT_FOUND_MESSAGE } from './staff-locations.use-cases';

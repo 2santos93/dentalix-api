@@ -106,15 +106,15 @@ import {
   FindOpeningsUseCase,
   type OpeningsView,
 } from '../application/use-cases/find-openings.use-case';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
 import {
   Roles,
   RolesDeniedMessage,
-} from '../../auth/presentation/guards/roles.decorator';
+} from '../../../shared/auth/roles.decorator';
 import { ClinicRole, ExtraPermission } from '@prisma/client';
-import { AllowPermissions } from '../../auth/presentation/guards/permissions.decorator';
-import type { PermissionAwareRequest } from '../../auth/presentation/guards/roles.guard';
+import { AllowPermissions } from '../../../shared/auth/permissions.decorator';
+import type { PermissionAwareRequest } from '../../../shared/auth/roles.guard';
 import { MoveToOpeningDto } from './dto/move-to-opening.dto';
 import {
   WANTS_EARLIER_FORBIDDEN_MESSAGE,
@@ -125,12 +125,12 @@ import { RecordAuditEventUseCase } from '../../audit/application/record-audit-ev
 import {
   APPOINTMENT_ROLES,
   PAYMENT_ROLES,
-} from '../../auth/presentation/guards/clinic-role-sets';
+} from '../../../shared/auth/clinic-role-sets';
 import { GetCheckoutChecklistUseCase } from '../application/use-cases/get-checkout-checklist.use-case';
 import { CheckoutChecklistDto } from './dto/checkout-checklist.dto';
 import {
   isTenantPayload,
-  JwtPayload,
+  type JwtPayload,
 } from '../../../shared/crypto/token.service';
 import { auditRequestContext } from '../../audit/presentation/audit-request-context';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
@@ -141,6 +141,7 @@ import {
   type ReservedOverrideRepository,
 } from '../domain/ports/reserved-override-repository.port';
 import type { AuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
 
 // Agenda de citas (Fase 3): los 5 roles, INCLUYENDO recepción — a diferencia
 // de los datos clínicos, la agenda es trabajo de recepción (ver
@@ -340,7 +341,7 @@ export class AppointmentsController {
   })
   async list(
     @Query() query: ListAppointmentsQueryDto,
-    @Req() req: { user: JwtPayload },
+    @CurrentUser() user: JwtPayload,
   ): Promise<
     (Omit<
       Appointment,
@@ -363,7 +364,7 @@ export class AppointmentsController {
     });
     const flags = await this.balanceFlags.forPatients(
       appointments.map((a) => a.patientId),
-      isTenantPayload(req.user) ? req.user.role : null,
+      isTenantPayload(user) ? user.role : null,
     );
     const patientIds = appointments.map((a) => a.patientId);
     const coverage = await this.coverageFlags.forPatients(patientIds);
@@ -498,7 +499,7 @@ export class AppointmentsController {
   })
   async inClinic(
     @Query() query: InClinicQueryDto,
-    @Req() req: { user: JwtPayload },
+    @CurrentUser() user: JwtPayload,
   ): Promise<
     InClinicView<
       InClinicItem & {
@@ -511,8 +512,8 @@ export class AppointmentsController {
     const view = await this.listInClinic.execute({
       locationId: this.tenantContext.getLocationId(),
       date: query.date,
-      role: isTenantPayload(req.user) ? req.user.role : null,
-      userId: req.user.sub,
+      role: isTenantPayload(user) ? user.role : null,
+      userId: user.sub,
     });
     // DX-247: la misma alerta que la agenda, en una sola lectura por lote,
     // evaluada el día del panel en la zona de la sede.

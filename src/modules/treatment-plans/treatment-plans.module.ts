@@ -65,7 +65,6 @@ import { PrismaTreatmentPlanRepository } from './infrastructure/repositories/pri
 import { CurrencyWhitelistModule } from './currency-whitelist.module';
 import { PLAN_CURRENCY_SOURCE } from './domain/ports/plan-currency-source.port';
 import { PrismaPlanCurrencySource } from './infrastructure/adapters/prisma-plan-currency-source.adapter';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { PatientsModule } from '../patients/patients.module';
 import { DocumentTypeNamesModule } from '../document-type-names/document-type-names.module';
@@ -202,7 +201,6 @@ import { PlanTemplateApplyController } from './presentation/plan-template-apply.
         loadPlanQuoteComposition((key) => config.get<string>(key)),
     },
     { provide: PLAN_QUOTE_REPOSITORY, useClass: PrismaPlanQuoteRepository },
-    TokenService,
     // TenantContextInterceptor only depends on the @Global TenantContextService;
     // listing it here makes it resolvable for @UseInterceptors on TreatmentPlansController.
     TenantContextInterceptor,

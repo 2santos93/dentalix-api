@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import {
   DismissDuplicatePairUseCase,
@@ -30,7 +29,6 @@ import { PatientDuplicatesController } from './presentation/patient-duplicates.c
     MergePatientsUseCase,
     ListMergeLeftoversUseCase,
     MoveMergeLeftoversUseCase,
-    TokenService,
     TenantContextInterceptor,
     { provide: PATIENT_MERGE_CLOCK, useValue: () => new Date() },
     {

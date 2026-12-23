@@ -14,7 +14,6 @@ import { PrismaPaymentPlanRepository } from './infrastructure/repositories/prism
 import { PaymentPlansController } from './presentation/payment-plans.controller';
 import { PaymentsModule } from '../payments/payments.module';
 import { TreatmentPlansModule } from '../treatment-plans/treatment-plans.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 
 // Imports PaymentsModule (para GetPlanBalanceUseCase, ahora exportado) y
@@ -29,7 +28,6 @@ import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.in
     CancelPaymentPlanUseCase,
     ListCancelledPaymentPlansUseCase,
     SimulateInstallmentsUseCase,
-    TokenService,
     TenantContextInterceptor,
     { provide: PAYMENT_PLAN_REPOSITORY, useClass: PrismaPaymentPlanRepository },
     // Real clock in production; specs inject a fixed one directly.

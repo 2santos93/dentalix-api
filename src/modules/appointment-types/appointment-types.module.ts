@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { AppointmentTypesController } from './presentation/appointment-types.controller';
 import {
@@ -27,7 +26,6 @@ import { PrismaAppointmentTypeRepository } from './infrastructure/repositories/p
     CreateAppointmentTypeUseCase,
     UpdateAppointmentTypeUseCase,
     DeleteAppointmentTypeUseCase,
-    TokenService,
     TenantContextInterceptor,
     {
       provide: APPOINTMENT_TYPE_REPOSITORY,

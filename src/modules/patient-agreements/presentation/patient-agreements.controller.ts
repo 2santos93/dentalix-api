@@ -9,7 +9,6 @@ import {
   ParseUUIDPipe,
   Put,
   Query,
-  Req,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
@@ -24,12 +23,12 @@ import {
   ApiTags,
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
-import { Roles } from '../../auth/presentation/guards/roles.decorator';
-import { PATIENT_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
+import { Roles } from '../../../shared/auth/roles.decorator';
+import { PATIENT_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import { TenantJwtPayload } from '../../../shared/crypto/token.service';
+import { type TenantJwtPayload } from '../../../shared/crypto/token.service';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import {
   AssignPatientAgreementUseCase,
@@ -44,6 +43,7 @@ import {
   PatientAgreementDto,
   PatientAgreementResponseDto,
 } from './dto/patient-agreement.dto';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
 
 const patientIdPipe = new ParseUUIDPipe({
   exceptionFactory: () =>
@@ -120,11 +120,11 @@ export class PatientAgreementsController {
   put(
     @Param('patientId', patientIdPipe) patientId: string,
     @Body() dto: AssignPatientAgreementDto,
-    @Req() req: { user: TenantJwtPayload },
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<PatientAgreementView> {
     return this.assignAgreement.execute(patientId, dto, {
-      userId: req.user.sub,
-      role: req.user.role,
+      userId: user.sub,
+      role: user.role,
     });
   }
 
@@ -140,8 +140,8 @@ export class PatientAgreementsController {
   })
   async remove(
     @Param('patientId', patientIdPipe) patientId: string,
-    @Req() req: { user: TenantJwtPayload },
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<void> {
-    await this.removeAgreement.execute(patientId, req.user.sub);
+    await this.removeAgreement.execute(patientId, user.sub);
   }
 }

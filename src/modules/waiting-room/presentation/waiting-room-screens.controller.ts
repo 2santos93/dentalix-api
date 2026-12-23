@@ -8,7 +8,6 @@ import {
   Patch,
   Post,
   Query,
-  Req,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
@@ -23,13 +22,13 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
 import {
   Roles,
   RolesDeniedMessage,
-} from '../../auth/presentation/guards/roles.decorator';
-import { WAITING_ROOM_SCREEN_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
+} from '../../../shared/auth/roles.decorator';
+import { WAITING_ROOM_SCREEN_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import {
@@ -45,7 +44,8 @@ import {
   UpdateWaitingRoomScreenDto,
   WaitingRoomScreenDto,
 } from './dto/waiting-room.dto';
-import type { AuthenticatedRequest } from '../../../shared/auth/authenticated-request';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { JwtPayload } from '../../../shared/crypto/token.service';
 
 const FORBIDDEN = `${WAITING_ROOM_WRITE_FORBIDDEN_MESSAGE} (o sede no permitida)`;
 
@@ -94,7 +94,7 @@ export class WaitingRoomScreensController {
   @ApiNotFoundResponse({ description: 'Sede no encontrada o retirada' })
   create(
     @Body() dto: CreateWaitingRoomScreenDto,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<CreatedWaitingRoomScreen> {
     return this.screens.create(
       {
@@ -104,7 +104,7 @@ export class WaitingRoomScreensController {
         messages: dto.messages,
         soundEnabled: dto.soundEnabled,
       },
-      req.user.sub,
+      user.sub,
     );
   }
 
@@ -124,7 +124,7 @@ export class WaitingRoomScreensController {
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateWaitingRoomScreenDto,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<WaitingRoomScreen> {
     return this.screens.update(
       id,
@@ -134,7 +134,7 @@ export class WaitingRoomScreensController {
         messages: dto.messages,
         soundEnabled: dto.soundEnabled,
       },
-      req.user.sub,
+      user.sub,
     );
   }
 
@@ -157,8 +157,8 @@ export class WaitingRoomScreensController {
   })
   revoke(
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<WaitingRoomScreen> {
-    return this.screens.revoke(id, req.user.sub);
+    return this.screens.revoke(id, user.sub);
   }
 }

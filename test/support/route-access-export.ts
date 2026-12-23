@@ -2,7 +2,7 @@ import { ClinicRole, ExtraPermission } from '@prisma/client';
 import {
   EXTRA_PERMISSIONS,
   roleBasePermissions,
-} from '../../src/modules/auth/domain/extra-permissions';
+} from '../../src/shared/auth/extra-permissions';
 import {
   ALL_CLINIC_ROLES,
   ROUTE_ACCESS,

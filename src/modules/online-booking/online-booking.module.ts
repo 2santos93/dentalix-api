@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { PublicTenantContextInterceptor } from '../../shared/tenancy/public-tenant-context.interceptor';
 import { AppointmentsModule } from '../appointments/appointments.module';
@@ -58,7 +57,6 @@ import { OnlineBookingController } from './presentation/online-booking.controlle
   ],
   controllers: [PublicBookingController, OnlineBookingController],
   providers: [
-    TokenService,
     TenantContextInterceptor,
     PublicTenantContextInterceptor,
     {

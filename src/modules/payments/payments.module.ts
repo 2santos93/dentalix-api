@@ -58,7 +58,6 @@ import { CollectionsModule } from '../collections/collections.module';
 import { EmailModule } from '../notifications/email/email.module';
 import { ExchangeModule } from '../exchange/exchange.module';
 import { TreatmentPlansModule } from '../treatment-plans/treatment-plans.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { PaymentAllocationsModule } from './payment-allocations.module';
 import { PaymentAllocationsController } from './presentation/payment-allocations.controller';
@@ -179,7 +178,6 @@ import { PrismaExternalInvoiceRepository } from './infrastructure/repositories/p
       provide: EXTERNAL_INVOICE_REPOSITORY,
       useClass: PrismaExternalInvoiceRepository,
     },
-    TokenService,
     // TenantContextInterceptor only depends on the @Global TenantContextService;
     // listing it here makes it resolvable for @UseInterceptors on PaymentsController.
     TenantContextInterceptor,

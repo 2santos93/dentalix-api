@@ -1,5 +1,5 @@
 import { ClinicRole } from '@prisma/client';
-import { RECALL_LIST_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
+import { RECALL_LIST_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { RECALL_LIST_FORBIDDEN_MESSAGE as CONTROLLER_MESSAGE } from '../presentation/recall.controller';
 import {
   RECALL_LIST_FORBIDDEN_MESSAGE,

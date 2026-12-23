@@ -4,7 +4,6 @@ import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { JobsModule } from '../jobs/jobs.module';
 import { DocumentTypeNamesModule } from '../document-type-names/document-type-names.module';
 import { AppointmentsModule } from '../appointments/appointments.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { StorageModule } from '../../shared/storage/storage.module';
 import {
@@ -49,7 +48,6 @@ import { PrismaPatientImportRepository } from './infrastructure/prisma-patient-i
     PatientImportsService,
     PatientImportJobs,
     PrismaPatientImportRepository,
-    TokenService,
     TenantContextInterceptor,
     {
       // SEC-046: lecturas de ficheros de importación a la vez (réplica y

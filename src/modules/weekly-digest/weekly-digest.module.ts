@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { PublicTenantContextInterceptor } from '../../shared/tenancy/public-tenant-context.interceptor';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { JobQueue } from '../jobs/application/job-queue.service';
@@ -59,7 +58,6 @@ import { WeeklyDigestSettingsController } from './presentation/weekly-digest-set
     WeeklyDigestSender,
     WeeklyDigestSweep,
     WeeklyDigestJobs,
-    TokenService,
     TenantContextInterceptor,
     PublicTenantContextInterceptor,
     {

@@ -81,11 +81,11 @@ import {
   ListCashPaymentsOutput,
 } from '../application/use-cases/list-cash-payments.use-case';
 import { Payment } from '../domain/entities/payment.entity';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
-import { Roles } from '../../auth/presentation/guards/roles.decorator';
-import { AllowPermissions } from '../../auth/presentation/guards/permissions.decorator';
-import { PAYMENT_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
+import { Roles } from '../../../shared/auth/roles.decorator';
+import { AllowPermissions } from '../../../shared/auth/permissions.decorator';
+import { PAYMENT_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { DrainAllocationRebalancesInterceptor } from './drain-allocation-rebalances.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
@@ -100,6 +100,8 @@ import {
 } from './dto/receipt-settings.dto';
 import { requireAuditRequestContext } from '../../audit/presentation/audit-request-context';
 import type { TenantAuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 
 /** DX-091: quién registra (del token) y su motivo para un período cerrado. */
 function lockActorOf(
@@ -178,9 +180,9 @@ export class PaymentsController {
   @ApiForbiddenResponse({ description: 'Solo ADMIN y recepción' })
   proofUploadUrl(
     @Body() dto: CreatePaymentProofUploadDto,
-    @Req() req: TenantAuthenticatedHttpRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<PaymentProofUploadDto> {
-    return this.createProofUpload.execute(dto, req.user.sub);
+    return this.createProofUpload.execute(dto, user.sub);
   }
 
   // Auditada en el caso de uso: VIEW si se abre en el navegador, EXPORT si se
@@ -234,7 +236,7 @@ export class PaymentsController {
   @ApiForbiddenResponse({ description: 'Rol sin acceso a pagos' })
   listCash(
     @Query() query: ListCashPaymentsQueryDto,
-    @Req() req: TenantAuthenticatedHttpRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<ListCashPaymentsOutput> {
     return this.listCashPayments.execute(
       {
@@ -247,7 +249,7 @@ export class PaymentsController {
         pageSize: query.pageSize,
       },
       // `canVoid` de cada fila se calcula para quien consulta (del token).
-      { userId: req.user.sub, role: req.user.role },
+      { userId: user.sub, role: user.role },
     );
   }
 
@@ -288,7 +290,7 @@ export class PaymentsController {
   @ApiForbiddenResponse({ description: 'Rol sin acceso a pagos' })
   async listCashCsv(
     @Query() query: ExportCashPaymentsQueryDto,
-    @Req() req: TenantAuthenticatedHttpRequest,
+    @CurrentUser() user: TenantJwtPayload,
     @Res({ passthrough: true }) res: Response,
   ): Promise<string> {
     const { items, from, to } = await this.listCashPayments.exportAll(
@@ -299,7 +301,7 @@ export class PaymentsController {
         paymentMethodId: query.paymentMethodId,
         externalInvoice: query.externalInvoice,
       },
-      { userId: req.user.sub, role: req.user.role },
+      { userId: user.sub, role: user.role },
     );
     sendCsv(res, `caja-${from}-${to}.csv`);
     return toCashPaymentsCsv(items);

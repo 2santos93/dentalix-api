@@ -5,7 +5,6 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
-  Req,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
@@ -18,13 +17,12 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import type { AuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
-import { APPOINTMENT_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { Roles } from '../../auth/presentation/guards/roles.decorator';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
+import { APPOINTMENT_ROLES } from '../../../shared/auth/clinic-role-sets';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { Roles } from '../../../shared/auth/roles.decorator';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
 import {
   APPOINTMENT_NOT_FOUND_MESSAGE,
   GetAppointmentSurveyUseCase,
@@ -35,6 +33,8 @@ import {
   SURVEY_OPTED_OUT_MESSAGE,
 } from '../application/appointment-survey.use-cases';
 import { AppointmentSurveyDto, SurveyWhatsAppLinkDto } from './dto/survey.dto';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { JwtPayload } from '../../../shared/crypto/token.service';
 
 /**
  * La encuesta de satisfacción de una cita (DX-171), para su ficha en la
@@ -86,8 +86,8 @@ export class AppointmentSurveyController {
   })
   whatsapp(
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: AuthenticatedHttpRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<SurveyWhatsAppLinkDto> {
-    return this.sendWhatsApp.execute(id, req.user.sub);
+    return this.sendWhatsApp.execute(id, user.sub);
   }
 }

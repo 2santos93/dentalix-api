@@ -11,7 +11,6 @@ import { RemoveMyAvatarUseCase } from './application/use-cases/remove-my-avatar.
 import { USER_PROFILE_REPOSITORY } from './domain/ports/user-profile-repository.port';
 import { PrismaUserProfileRepository } from './infrastructure/repositories/prisma-user-profile.repository';
 import { PasswordService } from '../../shared/crypto/password.service';
-import { TokenService } from '../../shared/crypto/token.service';
 import { StorageModule } from '../../shared/storage/storage.module';
 import { AuthModule } from '../auth/auth.module';
 import { GetDeviceDraftKeyUseCase } from './application/use-cases/get-device-draft-key.use-case';
@@ -34,7 +33,6 @@ import { SharpLogoImageCodec } from '../clinic-settings/infrastructure/sharp-log
     SetMyAvatarUseCase,
     RemoveMyAvatarUseCase,
     PasswordService,
-    TokenService,
     { provide: USER_PROFILE_REPOSITORY, useClass: PrismaUserProfileRepository },
     // DX-574: clave de los borradores cifrados en el dispositivo.
     GetDeviceDraftKeyUseCase,

@@ -1,5 +1,5 @@
 import type { ClinicRole } from '@prisma/client';
-import { CONSENT_PROFESSIONAL_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
+import { CONSENT_PROFESSIONAL_ROLES } from '../../../shared/auth/clinic-role-sets';
 
 /**
  * DX-421: quién puede figurar como profesional de un consentimiento (el texto

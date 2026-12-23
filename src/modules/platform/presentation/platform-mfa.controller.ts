@@ -18,7 +18,7 @@ import {
   ApiTags,
   ApiTooManyRequestsResponse,
 } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
 import { PlatformAdminGuard } from './guards/platform-admin.guard';
 import { RateLimit } from '../../../shared/security/rate-limit.decorator';
 import type { PlatformJwtPayload } from '../../../shared/crypto/token.service';

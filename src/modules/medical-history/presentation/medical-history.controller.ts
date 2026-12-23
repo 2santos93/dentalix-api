@@ -36,10 +36,10 @@ import { MedicalHistoryDto } from './dto/medical-history.dto';
 import { AnamnesisConfirmationDto } from './dto/medical-alerts.dto';
 import { ConfirmAnamnesisNoChangesUseCase } from '../application/use-cases/medical-alerts.use-cases';
 import type { AnamnesisConfirmation } from '../domain/ports/medical-alerts-repository.port';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
-import { Roles } from '../../auth/presentation/guards/roles.decorator';
-import { CLINICAL_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
+import { Roles } from '../../../shared/auth/roles.decorator';
+import { CLINICAL_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import {
@@ -48,6 +48,8 @@ import {
   type IdempotencySignals,
 } from '../../../shared/validation/idempotent-create';
 import type { AuthenticatedRequest } from '../../../shared/auth/authenticated-request';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { JwtPayload } from '../../../shared/crypto/token.service';
 
 @ApiTags('medical-history')
 @ApiBearerAuth()
@@ -159,8 +161,8 @@ export class MedicalHistoryController {
   })
   confirm(
     @Param('patientId', ParseUUIDPipe) patientId: string,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<AnamnesisConfirmation> {
-    return this.confirmNoChanges.execute(patientId, req.user.sub);
+    return this.confirmNoChanges.execute(patientId, user.sub);
   }
 }

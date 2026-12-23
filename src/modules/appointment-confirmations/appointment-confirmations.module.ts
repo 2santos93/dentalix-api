@@ -12,7 +12,6 @@ import { SetWantsEarlierFromLinkUseCase } from './application/use-cases/set-want
 import { GetConfirmationCalendarUseCase } from './application/use-cases/get-confirmation-calendar.use-case';
 import { APPOINTMENT_CONFIRMATION_REPOSITORY } from './domain/ports/appointment-confirmation-repository.port';
 import { PrismaAppointmentConfirmationRepository } from './infrastructure/repositories/prisma-appointment-confirmation.repository';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { PublicTenantContextInterceptor } from '../../shared/tenancy/public-tenant-context.interceptor';
 
@@ -41,7 +40,6 @@ import { PublicTenantContextInterceptor } from '../../shared/tenancy/public-tena
     RespondConfirmationByChannelUseCase,
     SetWantsEarlierFromLinkUseCase,
     GetConfirmationCalendarUseCase,
-    TokenService,
     TenantContextInterceptor,
     PublicTenantContextInterceptor,
     {

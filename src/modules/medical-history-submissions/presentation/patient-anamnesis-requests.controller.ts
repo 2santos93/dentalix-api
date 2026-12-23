@@ -32,10 +32,10 @@ import { Audit } from '../../audit/presentation/audit.decorator';
 import {
   ANAMNESIS_REQUEST_ROLES,
   CLINICAL_ROLES,
-} from '../../auth/presentation/guards/clinic-role-sets';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { Roles } from '../../auth/presentation/guards/roles.decorator';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
+} from '../../../shared/auth/clinic-role-sets';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { Roles } from '../../../shared/auth/roles.decorator';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
 import {
   CreateAnamnesisRequestUseCase,
   ListPatientAnamnesisRequestsUseCase,
@@ -46,6 +46,8 @@ import {
   CreateAnamnesisRequestDto,
 } from './dto/anamnesis-requests.dto';
 import type { AuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { JwtPayload } from '../../../shared/crypto/token.service';
 
 // Anamnesis por enlace desde la ficha y la cita (DX-099). Los cuatro roles:
 // recepción manda el enlace. La lista de la ficha no lleva respuestas, solo
@@ -117,10 +119,10 @@ export class PatientAnamnesisRequestsController {
   @ApiOkResponse({ type: [AnamnesisSubmissionSummaryDto] })
   list(
     @Param('patientId', ParseUUIDPipe) patientId: string,
-    @Req() req: AuthenticatedHttpRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<AnamnesisSubmissionSummaryDto[]> {
     const clinical =
-      isTenantPayload(req.user) && CLINICAL_ROLES.includes(req.user.role);
+      isTenantPayload(user) && CLINICAL_ROLES.includes(user.role);
     return this.listRequests.execute(patientId, { clinical });
   }
 }

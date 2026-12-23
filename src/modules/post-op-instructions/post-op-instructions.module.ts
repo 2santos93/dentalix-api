@@ -2,7 +2,6 @@ import { Module } from '@nestjs/common';
 import { MessageTemplatesModule } from '../message-templates/message-templates.module';
 import { ConfigService } from '@nestjs/config';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { PublicTenantContextInterceptor } from '../../shared/tenancy/public-tenant-context.interceptor';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { EmailModule } from '../notifications/email/email.module';
@@ -67,7 +66,6 @@ import { PublicPostOpInstructionsController } from './presentation/public-post-o
     GetPatientPostOpDeliveryUseCase,
     GetPublicPostOpUseCase,
     MarkPublicPostOpOpenedUseCase,
-    TokenService,
     TenantContextInterceptor,
     PublicTenantContextInterceptor,
     { provide: POSTOP_CLOCK, useValue: () => new Date() },

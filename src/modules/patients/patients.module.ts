@@ -71,7 +71,6 @@ import { PrismaPatientPublicLinksRepository } from './infrastructure/repositorie
 import { PrismaPatientRepository } from './infrastructure/repositories/prisma-patient.repository';
 import { REFERENCE_LOOKUP } from './domain/ports/reference-lookup.port';
 import { PrismaReferenceLookup } from './infrastructure/adapters/prisma-reference-lookup.adapter';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 
 import { JobsModule } from '../jobs/jobs.module';
@@ -171,7 +170,6 @@ import { PatientAgreementsModule } from '../patient-agreements/patient-agreement
       useExisting: PATIENT_COMMUNICATION_REPOSITORY,
     },
     PatientPhoneE164Jobs,
-    TokenService,
     // TenantContextInterceptor only depends on the @Global TenantContextService;
     // listing it here makes it resolvable for @UseInterceptors on PatientsController.
     TenantContextInterceptor,

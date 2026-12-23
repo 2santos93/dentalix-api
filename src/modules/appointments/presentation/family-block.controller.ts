@@ -25,10 +25,10 @@ import { RateLimit } from '../../../shared/security/rate-limit.decorator';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import { requireAuditRequestContext } from '../../audit/presentation/audit-request-context';
-import { APPOINTMENT_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { Roles } from '../../auth/presentation/guards/roles.decorator';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
+import { APPOINTMENT_ROLES } from '../../../shared/auth/clinic-role-sets';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { Roles } from '../../../shared/auth/roles.decorator';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
 import {
   FamilyBlockUseCase,
   type CreatedFamilyBlock,

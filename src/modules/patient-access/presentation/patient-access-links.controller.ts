@@ -33,10 +33,10 @@ import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context
 import { Audit } from '../../audit/presentation/audit.decorator';
 import { requireAuditRequestContext } from '../../audit/presentation/audit-request-context';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
-import { PAYMENT_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { Roles } from '../../auth/presentation/guards/roles.decorator';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
+import { PAYMENT_ROLES } from '../../../shared/auth/clinic-role-sets';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { Roles } from '../../../shared/auth/roles.decorator';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
 import {
   CreateAccessLinkUseCase,
   ListAccessLinksUseCase,

@@ -24,7 +24,6 @@ import {
   loadDomainsConfig,
   type DomainsConfig,
 } from './infrastructure/domains-config';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 
 /**
@@ -45,7 +44,6 @@ import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.in
     DomainRecheckSweep,
     RecheckDomain,
     DomainsJobs,
-    TokenService,
     TenantContextInterceptor,
     {
       provide: TENANT_DOMAIN_REPOSITORY,

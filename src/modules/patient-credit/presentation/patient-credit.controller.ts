@@ -25,17 +25,17 @@ import {
   ApiTags,
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
 import { DrainAllocationRebalancesInterceptor } from '../../payments/presentation/drain-allocation-rebalances.interceptor';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
 import {
   Roles,
   RolesDeniedMessage,
-} from '../../auth/presentation/guards/roles.decorator';
+} from '../../../shared/auth/roles.decorator';
 import {
   PATIENT_CREDIT_POLICY_WRITE_ROLES,
   PATIENT_CREDIT_ROLES,
-} from '../../auth/presentation/guards/clinic-role-sets';
+} from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import {
@@ -69,7 +69,8 @@ import {
   TransferCreditDto,
   UpdateCreditPolicyDto,
 } from './dto/patient-credit.dto';
-import type { TenantAuthenticatedRequest } from '../../../shared/auth/authenticated-request';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 
 const IDEMPOTENCY_HEADER = {
   name: 'Idempotency-Key',
@@ -189,12 +190,12 @@ export class PatientCreditController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: TransferCreditDto,
     @Headers('idempotency-key') key: string | undefined,
-    @Req() req: TenantAuthenticatedRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<CreditTransferResultDto> {
     const result = await this.transferCredit.execute(
       id,
       dto,
-      { userId: req.user.sub, role: req.user.role },
+      { userId: user.sub, role: user.role },
       key,
     );
     return {
@@ -237,13 +238,13 @@ export class PatientCreditController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: RefundCreditDto,
     @Headers('idempotency-key') key: string | undefined,
-    @Req() req: TenantAuthenticatedRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<CreditRefundDto> {
     return publicRefund(
       await this.refundCredit.execute(
         id,
         dto,
-        { userId: req.user.sub, role: req.user.role },
+        { userId: user.sub, role: user.role },
         key,
       ),
     );

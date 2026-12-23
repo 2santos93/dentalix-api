@@ -7,7 +7,6 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
-  Req,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
@@ -23,13 +22,13 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
-import { Roles } from '../../auth/presentation/guards/roles.decorator';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
+import { Roles } from '../../../shared/auth/roles.decorator';
 import {
   EXPENSE_CAPTURE_ROLES,
   EXPENSE_ROLES,
-} from '../../auth/presentation/guards/clinic-role-sets';
+} from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import {
@@ -40,7 +39,8 @@ import {
 } from '../application/use-cases/expense-categories.use-cases';
 import { CreateExpenseCategoryDto } from './dto/expense-requests.dto';
 import { ExpenseCategoryDto } from './dto/expense.dto';
-import type { TenantAuthenticatedRequest } from '../../../shared/auth/authenticated-request';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 
 // Categorías de gastos (DX-274). Leerlas para el selector: ADMIN y recepción
 // (la salida de caja las usa). Crear y retirar las propias: solo ADMIN, auditado
@@ -85,9 +85,9 @@ export class ExpenseCategoriesController {
   @ApiForbiddenResponse({ description: 'Solo ADMIN' })
   create(
     @Body() dto: CreateExpenseCategoryDto,
-    @Req() req: TenantAuthenticatedRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<ExpenseCategoryView> {
-    return this.createCategory.execute(dto.name, req.user.sub);
+    return this.createCategory.execute(dto.name, user.sub);
   }
 
   @Audit({

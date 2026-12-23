@@ -26,13 +26,13 @@ import {
   requireAuditRequestContext,
   type AuditableRequest,
 } from '../../audit/presentation/audit-request-context';
-import { RECALL_NOTICE_SETTINGS_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
+import { RECALL_NOTICE_SETTINGS_ROLES } from '../../../shared/auth/clinic-role-sets';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
 import {
   Roles,
   RolesDeniedMessage,
-} from '../../auth/presentation/guards/roles.decorator';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
+} from '../../../shared/auth/roles.decorator';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
 import {
   ListRecallNoticeSettingsUseCase,
   RECALL_NOTICE_LOCATION_NOT_FOUND_MESSAGE,

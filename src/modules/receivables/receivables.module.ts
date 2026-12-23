@@ -15,7 +15,6 @@ import { CREDIT_BALANCES_REPOSITORY } from './domain/ports/credit-balances-repos
 import { RECEIVABLES_REPOSITORY } from './domain/ports/receivables-repository.port';
 import { PrismaReceivablesRepository } from './infrastructure/prisma-receivables.repository';
 import { ReceivablesController } from './presentation/receivables.controller';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { PlanBalanceModule } from '../payments/plan-balance.module';
 
@@ -40,7 +39,6 @@ import { PlanBalanceModule } from '../payments/plan-balance.module';
       provide: BALANCE_REMINDERS_REPOSITORY,
       useClass: PrismaBalanceRemindersRepository,
     },
-    TokenService,
     TenantContextInterceptor,
     {
       provide: RECEIVABLES_REPOSITORY,

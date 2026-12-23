@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { PaymentAllocationsModule } from '../payments/payment-allocations.module';
 import {
@@ -28,7 +27,6 @@ import { PatientCreditController } from './presentation/patient-credit.controlle
     GetCreditRefundUseCase,
     ListPatientCreditUseCase,
     CreditPolicyUseCases,
-    TokenService,
     TenantContextInterceptor,
     { provide: PATIENT_CREDIT_CLOCK, useValue: () => new Date() },
     {

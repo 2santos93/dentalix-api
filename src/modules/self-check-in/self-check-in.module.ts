@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { LocationsModule } from '../locations/locations.module';
 import { MedicalHistoryModule } from '../medical-history/medical-history.module';
@@ -22,7 +21,6 @@ import { CheckInSettingsController } from './presentation/check-in-settings.cont
   providers: [
     CheckInSettingsUseCases,
     CheckInPendingService,
-    TokenService,
     TenantContextInterceptor,
     { provide: CHECK_IN_REPOSITORY, useClass: PrismaCheckInRepository },
   ],

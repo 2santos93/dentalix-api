@@ -6,7 +6,6 @@ import { PaymentsModule } from '../payments/payments.module';
 import { InventoryModule } from '../inventory/inventory.module';
 import { AppointmentsModule } from '../appointments/appointments.module';
 import { PatientsModule } from '../patients/patients.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 
 @Module({
@@ -27,7 +26,6 @@ import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.in
   controllers: [DashboardController],
   providers: [
     GetDoctorDashboardUseCase,
-    TokenService,
     // TenantContextInterceptor only depends on the @Global TenantContextService;
     // listing it here makes it resolvable for @UseInterceptors on DashboardController.
     TenantContextInterceptor,

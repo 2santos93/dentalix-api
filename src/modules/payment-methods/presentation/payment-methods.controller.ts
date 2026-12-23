@@ -27,17 +27,17 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
 import {
   Roles,
   RolesDeniedMessage,
-} from '../../auth/presentation/guards/roles.decorator';
-import { AllowPermissions } from '../../auth/presentation/guards/permissions.decorator';
+} from '../../../shared/auth/roles.decorator';
+import { AllowPermissions } from '../../../shared/auth/permissions.decorator';
 import {
   PAYMENT_METHOD_WRITE_ROLES,
   PAYMENT_ROLES,
-} from '../../auth/presentation/guards/clinic-role-sets';
+} from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
@@ -78,7 +78,8 @@ import {
   UpdatePaymentAdjustmentDto,
   UpdatePaymentMethodDto,
 } from './dto/payment-method.dto';
-import type { TenantAuthenticatedRequest } from '../../../shared/auth/authenticated-request';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 
 // Medios de pago de la clínica (DX-377). Leerlos: quien cobra (PAYMENT_ROLES,
 // el selector del modal de abono). Crear y editar (también desactivar): solo
@@ -127,7 +128,7 @@ export class PaymentMethodsController {
   @ApiForbiddenResponse({ description: 'Solo ADMIN' })
   create(
     @Body() dto: CreatePaymentMethodDto,
-    @Req() req: TenantAuthenticatedRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<ClinicPaymentMethodEntity> {
     return this.createMethod.execute(
       {
@@ -138,7 +139,7 @@ export class PaymentMethodsController {
         proofPolicy: dto.proofPolicy,
         allowInPaymentLink: dto.allowInPaymentLink,
       },
-      req.user.sub,
+      user.sub,
     );
   }
 
@@ -161,7 +162,7 @@ export class PaymentMethodsController {
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdatePaymentMethodDto,
-    @Req() req: TenantAuthenticatedRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<ClinicPaymentMethodEntity> {
     return this.updateMethod.execute(
       id,
@@ -173,7 +174,7 @@ export class PaymentMethodsController {
         proofPolicy: dto.proofPolicy,
         allowInPaymentLink: dto.allowInPaymentLink,
       },
-      req.user.sub,
+      user.sub,
     );
   }
 

@@ -16,7 +16,6 @@ import { PrismaReservedOverrideRepository } from './infrastructure/repositories/
 import { WALK_IN_REPOSITORY } from './domain/ports/walk-in-repository.port';
 import { PrismaWalkInRepository } from './infrastructure/repositories/prisma-walk-in.repository';
 import { CreateWalkInUseCase } from './application/use-cases/create-walk-in.use-case';
-import { TokenService } from '../../shared/crypto/token.service';
 import { PatientsModule } from '../patients/patients.module';
 import { StaffModule } from '../staff/staff.module';
 import { LocationScheduleModule } from '../location-schedule/location-schedule.module';
@@ -106,7 +105,6 @@ import { PrismaFamilyBlockRepository } from './infrastructure/repositories/prism
     GetCheckoutChecklistUseCase,
     // DX-211: sillón de la cita al agendar o mover.
     ChairAssignmentService,
-    TokenService,
     // TenantContextInterceptor only depends on the @Global TenantContextService;
     // listing it here makes it resolvable for @UseInterceptors on AppointmentsController.
     TenantContextInterceptor,

@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { EmailModule } from '../notifications/email/email.module';
 import {
@@ -28,7 +27,6 @@ import { MessageTemplatesController } from './presentation/message-templates.con
     PreviewMessageTemplateUseCase,
     SendMessageTemplateTestUseCase,
     MessageTemplateReader,
-    TokenService,
     TenantContextInterceptor,
     {
       provide: MESSAGE_TEMPLATE_REPOSITORY,

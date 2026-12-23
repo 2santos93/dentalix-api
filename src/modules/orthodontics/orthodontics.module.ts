@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { ClinicalEntriesModule } from '../clinical-entries/clinical-entries.module';
 import { PatientsModule } from '../patients/patients.module';
@@ -49,7 +48,6 @@ import {
     OrthoBillingUseCases,
     OrthoAlignerUseCases,
     OrthoBalanceFlags,
-    TokenService,
     TenantContextInterceptor,
     { provide: ORTHO_CLOCK, useValue: () => new Date() },
     { provide: ORTHO_REPOSITORY, useClass: PrismaOrthoRepository },

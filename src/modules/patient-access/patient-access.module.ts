@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { AccountStatementModule } from '../account-statement/account-statement.module';
 import { AppointmentConfirmationsModule } from '../appointment-confirmations/appointment-confirmations.module';
@@ -79,7 +78,6 @@ import { PublicPatientAccessController } from './presentation/public-patient-acc
     UnknownTokenAttempts,
     PatientAccessSessionGuard,
     PatientAccessHeadersInterceptor,
-    TokenService,
     TenantContextInterceptor,
     {
       provide: PATIENT_ACCESS_REPOSITORY,

@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { CollectionsModule } from '../collections/collections.module';
 import { MedicalHistoryModule } from '../medical-history/medical-history.module';
@@ -28,7 +27,6 @@ import { CallerLookupController } from './presentation/caller-lookup.controller'
   controllers: [CallerLookupController],
   providers: [
     CallerLookupUseCase,
-    TokenService,
     TenantContextInterceptor,
     { provide: CALLER_LOOKUP_CLOCK, useValue: () => new Date() },
     {

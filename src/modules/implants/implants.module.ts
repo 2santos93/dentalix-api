@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { DocumentTypeNamesModule } from '../document-type-names/document-type-names.module';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import {
   AddImplantMilestoneUseCase,
@@ -38,7 +37,6 @@ import {
     GetImplantCardUseCase,
     ImplantCatalogUseCase,
     SearchImplantsByLotUseCase,
-    TokenService,
     TenantContextInterceptor,
     { provide: IMPLANT_CLOCK, useValue: () => new Date() },
     {

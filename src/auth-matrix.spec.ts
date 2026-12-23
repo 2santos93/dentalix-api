@@ -14,8 +14,8 @@ import {
   discoverRoutes,
 } from '../test/support/route-discovery';
 import { AppModule } from './app.module';
-import { JwtAuthGuard } from './modules/auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from './modules/auth/presentation/guards/roles.guard';
+import { JwtAuthGuard } from './shared/auth/jwt-auth.guard';
+import { RolesGuard } from './shared/auth/roles.guard';
 import { PlatformAdminGuard } from './modules/platform/presentation/guards/platform-admin.guard';
 import { PublicTenantContextInterceptor } from './shared/tenancy/public-tenant-context.interceptor';
 import { TenantContextInterceptor } from './shared/tenancy/tenant-context.interceptor';

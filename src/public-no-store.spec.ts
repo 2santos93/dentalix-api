@@ -8,7 +8,7 @@ import {
   isNoStoreExempt,
 } from '../test/support/public-no-store';
 import { NoStoreHeadersInterceptor } from './shared/http/no-store-headers.interceptor';
-import { JwtAuthGuard } from './modules/auth/presentation/guards/jwt-auth.guard';
+import { JwtAuthGuard } from './shared/auth/jwt-auth.guard';
 
 // Igual que auth-matrix.spec.ts: el ConfigModule real valida el entorno al
 // importarse y no declara controladores.

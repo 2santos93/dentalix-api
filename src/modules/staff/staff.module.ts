@@ -10,7 +10,6 @@ import { UpdateStaffUseCase } from './application/use-cases/update-staff.use-cas
 import { DeactivateStaffUseCase } from './application/use-cases/deactivate-staff.use-case';
 import { STAFF_REPOSITORY } from './domain/ports/staff-repository.port';
 import { PrismaStaffRepository } from './infrastructure/repositories/prisma-staff.repository';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import {
   GetStaffLocationsUseCase,
@@ -40,7 +39,6 @@ import { LoginLockoutService } from '../auth/application/login-lockout.service';
     ReplaceStaffLocationsUseCase,
     ReplaceStaffPermissionsUseCase,
     { provide: STAFF_LOGIN_LOCKS, useExisting: LoginLockoutService },
-    TokenService,
     // TenantContextInterceptor only depends on the @Global TenantContextService;
     // listing it here makes it resolvable for @UseInterceptors on StaffController.
     TenantContextInterceptor,

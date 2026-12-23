@@ -4,7 +4,7 @@ import { ClinicRole, ExtraPermission } from '@prisma/client';
 import { ROLES_DENIED_DEFAULT_MESSAGE, RolesGuard } from './roles.guard';
 import { ROLES_DENIED_MESSAGE_KEY, ROLES_KEY } from './roles.decorator';
 import { ALLOW_PERMISSIONS_KEY } from './permissions.decorator';
-import type { PrismaService } from '../../../../shared/prisma/prisma.service';
+import type { PrismaService } from '../prisma/prisma.service';
 
 function makeCtx(
   role: ClinicRole,

@@ -8,7 +8,6 @@ import {
   Patch,
   Post,
   Query,
-  Req,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
@@ -24,13 +23,13 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
 import {
   Roles,
   RolesDeniedMessage,
-} from '../../auth/presentation/guards/roles.decorator';
-import { EQUIPMENT_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
+} from '../../../shared/auth/roles.decorator';
+import { EQUIPMENT_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import {
@@ -66,7 +65,8 @@ import {
   UpdateEquipmentDto,
   VoidMaintenanceDto,
 } from './dto/equipment.dto';
-import type { AuthenticatedRequest } from '../../../shared/auth/authenticated-request';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { JwtPayload } from '../../../shared/crypto/token.service';
 
 /** 403 en español para quien no es ADMIN (la web lo enseña tal cual). */
 export const EQUIPMENT_FORBIDDEN_MESSAGE =
@@ -170,7 +170,7 @@ export class EquipmentController {
   @ApiForbiddenResponse({ description: FORBIDDEN })
   create(
     @Body() dto: CreateEquipmentDto,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<EquipmentView> {
     return this.createEquipment.execute(
       {
@@ -187,7 +187,7 @@ export class EquipmentController {
         maintenanceIntervalMonths: dto.maintenanceIntervalMonths,
         notes: dto.notes,
       },
-      req.user.sub,
+      user.sub,
     );
   }
 
@@ -210,7 +210,7 @@ export class EquipmentController {
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateEquipmentDto,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<EquipmentView> {
     return this.updateEquipment.execute(
       id,
@@ -228,7 +228,7 @@ export class EquipmentController {
         maintenanceIntervalMonths: dto.maintenanceIntervalMonths,
         notes: dto.notes,
       },
-      req.user.sub,
+      user.sub,
     );
   }
 
@@ -252,12 +252,12 @@ export class EquipmentController {
   retire(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: RetireEquipmentDto,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<EquipmentView> {
     return this.retireEquipment.execute(
       id,
       { retiredOn: dto.retiredOn, reason: dto.reason },
-      req.user.sub,
+      user.sub,
     );
   }
 
@@ -282,7 +282,7 @@ export class EquipmentController {
   addMaintenance(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: RecordMaintenanceDto,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<EquipmentMaintenance> {
     return this.recordMaintenance.execute(
       id,
@@ -296,7 +296,7 @@ export class EquipmentController {
         currency: dto.currency,
         nextDueOn: dto.nextDueOn,
       },
-      req.user.sub,
+      user.sub,
     );
   }
 
@@ -322,13 +322,13 @@ export class EquipmentController {
     @Param('id', ParseUUIDPipe) id: string,
     @Param('maintenanceId', ParseUUIDPipe) maintenanceId: string,
     @Body() dto: VoidMaintenanceDto,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<EquipmentMaintenance> {
     return this.voidMaintenance.execute(
       id,
       maintenanceId,
       dto.reason,
-      req.user.sub,
+      user.sub,
     );
   }
 }

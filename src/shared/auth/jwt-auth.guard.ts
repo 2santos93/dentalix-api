@@ -4,7 +4,7 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-import { TokenService } from '../../../../shared/crypto/token.service';
+import { TokenService } from '../crypto/token.service';
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {

@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { StorageModule } from '../../shared/storage/storage.module';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { CurrencyWhitelistModule } from '../treatment-plans/currency-whitelist.module';
@@ -90,7 +89,6 @@ import { ExpensesController } from './presentation/expenses.controller';
     DeleteExpenseCategoryUseCase,
     ExpenseCategoryResolver,
     ExpenseReceiptUploads,
-    TokenService,
     TenantContextInterceptor,
     { provide: EXPENSE_CLOCK, useValue: () => new Date() },
     { provide: EXPENSE_RECEIPT_URL_TTL, useValue: RECEIPT_URL_TTL_SECONDS },

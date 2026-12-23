@@ -10,7 +10,6 @@ import {
   Patch,
   Post,
   Put,
-  Req,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
@@ -26,13 +25,13 @@ import {
   ApiParam,
   ApiTags,
 } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
-import { Roles } from '../../auth/presentation/guards/roles.decorator';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
+import { Roles } from '../../../shared/auth/roles.decorator';
 import {
   ANESTHESIA_WRITE_ROLES,
   CLINICAL_ROLES,
-} from '../../auth/presentation/guards/clinic-role-sets';
+} from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import {
@@ -50,7 +49,8 @@ import {
   RecordAnesthesiaDto,
   RecordedAnesthesiaDto,
 } from './dto/anesthesia.dto';
-import type { AuthenticatedRequest } from '../../../shared/auth/authenticated-request';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { JwtPayload } from '../../../shared/crypto/token.service';
 
 /** Respuesta a cualquier intento de editar o borrar una anestesia (DX-038). */
 export const ANESTHESIA_IMMUTABLE_MESSAGE =
@@ -175,7 +175,7 @@ export class AnesthesiaController {
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Param('entryId', ParseUUIDPipe) entryId: string,
     @Body() dto: RecordAnesthesiaDto,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<RecordedAnesthesia> {
     return this.anesthesia.record(
       patientId,
@@ -192,7 +192,7 @@ export class AnesthesiaController {
           : undefined,
         overrideReason: dto.overrideReason,
       },
-      req.user.sub,
+      user.sub,
     );
   }
 

@@ -5,7 +5,6 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
-  Req,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
@@ -21,13 +20,13 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
 import {
   Roles,
   RolesDeniedMessage,
-} from '../../auth/presentation/guards/roles.decorator';
-import { COLLECTION_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
+} from '../../../shared/auth/roles.decorator';
+import { COLLECTION_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import {
@@ -51,7 +50,8 @@ import {
   PatientCollectionsDto,
   PaymentPromiseDto,
 } from './dto/collections.dto';
-import type { TenantAuthenticatedRequest } from '../../../shared/auth/authenticated-request';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 
 export const COLLECTIONS_FORBIDDEN_MESSAGE =
   'Tu rol no gestiona la cobranza: es para administración y recepción.';
@@ -110,12 +110,12 @@ export class CollectionsController {
   balanceReminder(
     @Param('id', ParseUUIDPipe) patientId: string,
     @Body() dto: MarkBalanceReminderDto,
-    @Req() req: TenantAuthenticatedRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<CollectionNoteView> {
     return this.markReminder.execute(
       patientId,
       { channel: dto.channel ?? 'WHATSAPP_LINK', text: dto.text },
-      req.user.sub,
+      user.sub,
     );
   }
 
@@ -143,12 +143,12 @@ export class CollectionsController {
   note(
     @Param('id', ParseUUIDPipe) patientId: string,
     @Body() dto: CreateCollectionNoteDto,
-    @Req() req: TenantAuthenticatedRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<CollectionNoteView> {
     return this.createNote.execute(
       patientId,
       { channel: dto.channel, outcome: dto.outcome, text: dto.text },
-      req.user.sub,
+      user.sub,
     );
   }
 
@@ -178,7 +178,7 @@ export class CollectionsController {
   promise(
     @Param('id', ParseUUIDPipe) patientId: string,
     @Body() dto: CreatePaymentPromiseDto,
-    @Req() req: TenantAuthenticatedRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<PaymentPromiseView> {
     return this.createPromise.execute(
       patientId,
@@ -188,7 +188,7 @@ export class CollectionsController {
         dueDate: dto.dueDate,
         locationId: dto.locationId,
       },
-      req.user.sub,
+      user.sub,
     );
   }
 

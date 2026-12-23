@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { AgreementsModule } from '../agreements/agreements.module';
 import { PatientCoveragesModule } from '../patient-coverages/patient-coverages.module';
@@ -29,7 +28,6 @@ import { PatientAgreementsController } from './presentation/patient-agreements.c
     AssignPatientAgreementUseCase,
     RemovePatientAgreementUseCase,
     PatientAgreementFlags,
-    TokenService,
     TenantContextInterceptor,
     { provide: PATIENT_AGREEMENTS_CLOCK, useValue: () => new Date() },
     {

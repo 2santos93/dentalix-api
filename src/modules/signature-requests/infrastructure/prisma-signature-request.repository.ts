@@ -15,7 +15,7 @@ import {
   staffDisplayName,
   staffNameSelect,
 } from '../../../shared/staff/staff-display-name';
-import { CONSENT_PROFESSIONAL_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
+import { CONSENT_PROFESSIONAL_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { summarizePlanOption } from '../domain/plan-option-summary';
 import { lockLivePatientOrConflict } from '../../../shared/patients/lock-live-patient';
 import { PrismaService } from '../../../shared/prisma/prisma.service';

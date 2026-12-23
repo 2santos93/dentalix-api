@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { DocumentTypeNamesModule } from '../document-type-names/document-type-names.module';
 import { PatientsModule } from '../patients/patients.module';
@@ -31,7 +30,6 @@ import {
   providers: [
     LabCatalogUseCases,
     LabOrderUseCases,
-    TokenService,
     TenantContextInterceptor,
     { provide: LAB_CLOCK, useValue: () => new Date() },
     { provide: LAB_REPOSITORY, useClass: PrismaLabRepository },

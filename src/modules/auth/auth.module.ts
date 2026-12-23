@@ -19,7 +19,6 @@ import {
 import { clinicalRetentionConfigProvider } from '../patients/domain/retention/clinical-retention-config';
 import { PrismaAuthRepository } from './infrastructure/repositories/prisma-auth.repository';
 import { PasswordService } from '../../shared/crypto/password.service';
-import { TokenService } from '../../shared/crypto/token.service';
 import { EmailModule } from '../notifications/email/email.module';
 import { PasswordResetController } from './presentation/password-reset.controller';
 import { RequestPasswordResetUseCase } from './application/use-cases/request-password-reset.use-case';
@@ -108,7 +107,6 @@ import { CurrencyWhitelistModule } from '../treatment-plans/currency-whitelist.m
     SessionClaimsService,
     SessionCookieService,
     PasswordService,
-    TokenService,
     // DX-330: el mínimo de plataforma del plazo de la HC, que el alta escribe.
     clinicalRetentionConfigProvider,
     { provide: AUTH_REPOSITORY, useClass: PrismaAuthRepository },

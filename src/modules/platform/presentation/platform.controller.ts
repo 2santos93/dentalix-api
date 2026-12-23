@@ -1,6 +1,6 @@
 import { Controller, Get, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
 import { PlatformAdminGuard } from './guards/platform-admin.guard';
 import { PlatformTenantDto } from './dto/platform-tenant.dto';
 import { ListTenantsUseCase } from '../application/use-cases/list-tenants.use-case';

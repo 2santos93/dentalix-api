@@ -29,13 +29,13 @@ import {
   requireAuditRequestContext,
   type AuditableRequest,
 } from '../../audit/presentation/audit-request-context';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
 import {
   Roles,
   RolesDeniedMessage,
-} from '../../auth/presentation/guards/roles.decorator';
-import { CLINIC_EXPORT_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
+} from '../../../shared/auth/roles.decorator';
+import { CLINIC_EXPORT_ROLES } from '../../../shared/auth/clinic-role-sets';
 import {
   ClinicExportsUseCases,
   type ClinicExportActor,

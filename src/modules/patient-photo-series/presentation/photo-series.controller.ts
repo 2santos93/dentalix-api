@@ -31,10 +31,10 @@ import { Audit } from '../../audit/presentation/audit.decorator';
 import {
   PATIENT_DOCUMENT_ROLES,
   PHOTO_SERIES_WRITE_ROLES,
-} from '../../auth/presentation/guards/clinic-role-sets';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { Roles } from '../../auth/presentation/guards/roles.decorator';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
+} from '../../../shared/auth/clinic-role-sets';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { Roles } from '../../../shared/auth/roles.decorator';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
 import {
   PhotoSeriesService,
   type PhotoSeriesView,
@@ -45,6 +45,8 @@ import {
   PhotoSeriesDto,
   VoidPhotoSeriesDto,
 } from './dto/photo-series.dto';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 
 const P = { param: 'patientId' } as const;
 const NOT_FOUND = 'Paciente, serie, toma o documento no encontrado';
@@ -96,9 +98,9 @@ export class PhotoSeriesController {
   create(
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Body() dto: CreatePhotoSeriesDto,
-    @Req() req: TenantAuthenticatedRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<PhotoSeriesView> {
-    return this.series.create(patientId, dto, req.user.sub);
+    return this.series.create(patientId, dto, user.sub);
   }
 
   @Audit({
@@ -159,11 +161,11 @@ export class PhotoSeriesController {
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: VoidPhotoSeriesDto,
-    @Req() req: TenantAuthenticatedRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<PhotoSeriesView> {
     return this.series.void(patientId, id, dto.reason, {
-      userId: req.user.sub,
-      role: req.user.role,
+      userId: user.sub,
+      role: user.role,
     });
   }
 }

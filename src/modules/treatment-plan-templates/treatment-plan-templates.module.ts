@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { TreatmentPlanTemplatesController } from './presentation/treatment-plan-templates.controller';
 import {
@@ -25,7 +24,6 @@ import { PrismaTreatmentPlanTemplateRepository } from './infrastructure/reposito
     GetPlanTemplateUseCase,
     CreatePlanTemplateUseCase,
     UpdatePlanTemplateUseCase,
-    TokenService,
     TenantContextInterceptor,
     {
       provide: TREATMENT_PLAN_TEMPLATE_REPOSITORY,

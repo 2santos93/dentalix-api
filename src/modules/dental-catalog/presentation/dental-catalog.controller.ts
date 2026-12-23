@@ -7,7 +7,6 @@ import {
   Patch,
   Post,
   Query,
-  Req,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
@@ -39,18 +38,19 @@ import {
 import { UpdateCatalogItemUseCase } from '../application/use-cases/update-catalog-item.use-case';
 import { DentalCatalogItem } from '../domain/entities/dental-catalog-item.entity';
 import { DentalCatalogItemDto } from './dto/dental-catalog-item.dto';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
-import { Roles } from '../../auth/presentation/guards/roles.decorator';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
+import { Roles } from '../../../shared/auth/roles.decorator';
 import {
   CATALOG_READ_ROLES,
   CATALOG_WRITE_ROLES,
-} from '../../auth/presentation/guards/clinic-role-sets';
+} from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import { GetCatalogPriceHistoryUseCase } from '../application/use-cases/catalog-price-change.use-cases';
 import { CatalogPriceHistoryEntryDto } from './dto/catalog-price-change.dto';
-import type { AuthenticatedRequest } from '../../../shared/auth/authenticated-request';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { JwtPayload } from '../../../shared/crypto/token.service';
 
 @ApiTags('catalog')
 @ApiBearerAuth()
@@ -128,10 +128,10 @@ export class DentalCatalogController {
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateCatalogItemDto,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<DentalCatalogItem> {
     // DX-205: quien edita queda como autor en el historial de precios.
-    return this.updateCatalogItem.execute(id, dto, req.user.sub);
+    return this.updateCatalogItem.execute(id, dto, user.sub);
   }
 
   // DX-205: «Historial de precios» del ítem. Solo ADMIN, como «Actualizar

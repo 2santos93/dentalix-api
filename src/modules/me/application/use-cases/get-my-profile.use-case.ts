@@ -6,7 +6,7 @@ import type { MyProfile } from '../../domain/entities/my-profile.entity';
 import type { FileStoragePort } from '../../../../shared/storage/file-storage.port';
 import { FILE_STORAGE } from '../../../../shared/storage/file-storage.port';
 import { avatarPublicUrl } from '../avatar-url.util';
-import { effectivePermissions } from '../../../auth/domain/extra-permissions';
+import { effectivePermissions } from '../../../../shared/auth/extra-permissions';
 
 export interface GetMyProfileInput {
   userId: string;

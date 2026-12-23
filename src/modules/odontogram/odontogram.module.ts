@@ -14,7 +14,6 @@ import { TOOTH_RECORD_REPOSITORY } from './domain/ports/tooth-record-repository.
 import { DENTITION_EVENT_REPOSITORY } from './domain/ports/dentition-event-repository.port';
 import { PrismaToothRecordRepository } from './infrastructure/repositories/prisma-tooth-record.repository';
 import { PrismaDentitionEventRepository } from './infrastructure/repositories/prisma-dentition-event.repository';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { PatientsModule } from '../patients/patients.module';
 
@@ -33,7 +32,6 @@ import { PatientsModule } from '../patients/patients.module';
     GetDentitionUseCase,
     RecordDentitionEventsUseCase,
     VoidToothRecordUseCase,
-    TokenService,
     // TenantContextInterceptor only depends on the @Global TenantContextService;
     // listing it here makes it resolvable for @UseInterceptors on OdontogramController.
     TenantContextInterceptor,

@@ -7,7 +7,6 @@ import {
   Patch,
   Post,
   Query,
-  Req,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
@@ -22,13 +21,13 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
-import { Roles } from '../../auth/presentation/guards/roles.decorator';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
+import { Roles } from '../../../shared/auth/roles.decorator';
 import {
   CLINICAL_NOTE_TEMPLATE_WRITE_ROLES,
   CLINICAL_ROLES,
-} from '../../auth/presentation/guards/clinic-role-sets';
+} from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import {
@@ -44,7 +43,8 @@ import {
   ListClinicalNoteTemplatesQueryDto,
   UpdateClinicalNoteTemplateDto,
 } from './dto/clinical-note-template.dto';
-import type { AuthenticatedRequest } from '../../../shared/auth/authenticated-request';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { JwtPayload } from '../../../shared/crypto/token.service';
 
 // Plantillas de evolución (DX-170). Leerlas: quien documenta evoluciones
 // (CLINICAL_ROLES, sin recepción). Crear, editar, desactivar y cargar las de
@@ -96,7 +96,7 @@ export class ClinicalNoteTemplatesController {
   @ApiForbiddenResponse({ description: 'Solo ADMIN' })
   create(
     @Body() dto: CreateClinicalNoteTemplateDto,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<ClinicalNoteTemplate> {
     return this.createTemplate.execute(
       {
@@ -107,7 +107,7 @@ export class ClinicalNoteTemplatesController {
         active: dto.active,
         shortcut: dto.shortcut,
       },
-      req.user.sub,
+      user.sub,
     );
   }
 
@@ -125,8 +125,8 @@ export class ClinicalNoteTemplatesController {
   })
   @ApiCreatedResponse({ type: [ClinicalNoteTemplateDto] })
   @ApiForbiddenResponse({ description: 'Solo ADMIN' })
-  samples(@Req() req: AuthenticatedRequest): Promise<ClinicalNoteTemplate[]> {
-    return this.loadSamples.execute(req.user.sub);
+  samples(@CurrentUser() user: JwtPayload): Promise<ClinicalNoteTemplate[]> {
+    return this.loadSamples.execute(user.sub);
   }
 
   @Audit({
@@ -154,7 +154,7 @@ export class ClinicalNoteTemplatesController {
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateClinicalNoteTemplateDto,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<ClinicalNoteTemplate> {
     return this.updateTemplate.execute(
       id,
@@ -167,7 +167,7 @@ export class ClinicalNoteTemplatesController {
         shortcut: dto.shortcut,
         version: dto.version,
       },
-      req.user.sub,
+      user.sub,
     );
   }
 }

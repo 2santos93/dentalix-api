@@ -24,10 +24,10 @@ import {
   ApiParam,
   ApiTags,
 } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
-import { Roles } from '../../auth/presentation/guards/roles.decorator';
-import { STAFF_TASK_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
+import { Roles } from '../../../shared/auth/roles.decorator';
+import { STAFF_TASK_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import { requireAuditRequestContext } from '../../audit/presentation/audit-request-context';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
@@ -60,6 +60,8 @@ import {
   StaffTaskScopeQueryDto,
   UpdateStaffTaskDto,
 } from './dto/staff-tasks.dto';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 
 const SCOPE =
   'Solo las sedes del usuario (DX-089: la pedida, la de la cabecera o las permitidas) y, si la tarea es de un paciente, con el paciente vivo (la regla de la ficha).';
@@ -97,9 +99,9 @@ export class StaffTasksController {
   @ApiForbiddenResponse({ description: LOCATION_FORBIDDEN })
   list(
     @Query() dto: StaffTaskListQueryDto,
-    @Req() req: TenantAuthenticatedHttpRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<StaffTaskList> {
-    return this.tasks.list(dto, { userId: req.user.sub, role: req.user.role });
+    return this.tasks.list(dto, { userId: user.sub, role: user.role });
   }
 
   @Get('count')
@@ -111,11 +113,11 @@ export class StaffTasksController {
   @ApiForbiddenResponse({ description: LOCATION_FORBIDDEN })
   count(
     @Query() dto: StaffTaskScopeQueryDto,
-    @Req() req: TenantAuthenticatedHttpRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<StaffTaskCount> {
     return this.tasks.countMine(dto, {
-      userId: req.user.sub,
-      role: req.user.role,
+      userId: user.sub,
+      role: user.role,
     });
   }
 

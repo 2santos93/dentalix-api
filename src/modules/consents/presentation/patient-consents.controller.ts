@@ -26,17 +26,17 @@ import {
   ApiTooManyRequestsResponse,
 } from '@nestjs/swagger';
 import type { Request } from 'express';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
-import { Roles } from '../../auth/presentation/guards/roles.decorator';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
+import { Roles } from '../../../shared/auth/roles.decorator';
 import {
   CLINICAL_ROLES,
   SIGNATURE_REQUEST_ROLES,
-} from '../../auth/presentation/guards/clinic-role-sets';
+} from '../../../shared/auth/clinic-role-sets';
 import { RetrySignedConsentPdfUseCase } from '../application/signed-consent-pdf.service';
 import { ResendSignedPdfCopyUseCase } from '../application/signed-pdf-copy.service';
 import type { TenantHostRequest } from '../../../shared/tenancy/tenant-host-request';
-import { JwtPayload } from '../../../shared/crypto/token.service';
+import { type JwtPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import {
   CountersignPatientConsentUseCase,
@@ -68,6 +68,7 @@ import {
   SignPatientConsentDto,
 } from './dto/sign-patient-consent.dto';
 import { Audit } from '../../audit/presentation/audit.decorator';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
 
 type AuthenticatedRequest = Request & { user: JwtPayload };
 
@@ -146,12 +147,12 @@ export class PatientConsentsController {
   preview(
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Query() query: PreviewPatientConsentQueryDto,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<ConsentPreview> {
     return this.previewConsent.execute(
       patientId,
       { templateId: query.templateId, treatmentPlanId: query.treatmentPlanId },
-      req.user.sub,
+      user.sub,
     );
   }
 
@@ -178,7 +179,7 @@ export class PatientConsentsController {
   previewWithSigner(
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Body() dto: PreviewPatientConsentBodyDto,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: JwtPayload,
   ): Promise<ConsentPreview> {
     return this.previewConsent.execute(
       patientId,
@@ -190,7 +191,7 @@ export class PatientConsentsController {
         guardianDocument: dto.guardianDocument,
         guardianRelationship: dto.guardianRelationship,
       },
-      req.user.sub,
+      user.sub,
     );
   }
 

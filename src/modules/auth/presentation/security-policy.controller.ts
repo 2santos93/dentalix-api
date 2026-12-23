@@ -24,9 +24,12 @@ import {
 } from '../../audit/presentation/audit-request-context';
 import { UserMfaService } from '../application/user-mfa.service';
 import { UserSessionsService } from '../application/user-sessions.service';
-import { JwtAuthGuard } from './guards/jwt-auth.guard';
-import { RolesGuard } from './guards/roles.guard';
-import { Roles, RolesDeniedMessage } from './guards/roles.decorator';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
+import {
+  Roles,
+  RolesDeniedMessage,
+} from '../../../shared/auth/roles.decorator';
 import { SecurityPolicyDto } from './dto/security-policy.dto';
 
 export const SECURITY_POLICY_FORBIDDEN_MESSAGE =

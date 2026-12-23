@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { PatientsModule } from '../patients/patients.module';
 import {
@@ -17,7 +16,6 @@ import { PhotoSeriesController } from './presentation/photo-series.controller';
   controllers: [PhotoSeriesController],
   providers: [
     PhotoSeriesService,
-    TokenService,
     TenantContextInterceptor,
     { provide: PHOTO_SERIES_CLOCK, useValue: () => new Date() },
     { provide: PHOTO_SERIES_REPOSITORY, useClass: PrismaPhotoSeriesRepository },

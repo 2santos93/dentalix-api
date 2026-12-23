@@ -59,18 +59,18 @@ import {
   type UpdatePatientSignals,
 } from '../application/use-cases/update-patient.use-case';
 import { Patient } from '../domain/entities/patient.entity';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
 import {
   Roles,
   RolesDeniedMessage,
-} from '../../auth/presentation/guards/roles.decorator';
+} from '../../../shared/auth/roles.decorator';
 import {
   CLINICAL_ROLES,
   CLINIC_SETTINGS_WRITE_ROLES,
   PATIENT_RETENTION_ROLES,
   PATIENT_ROLES,
-} from '../../auth/presentation/guards/clinic-role-sets';
+} from '../../../shared/auth/clinic-role-sets';
 import {
   ClinicalRecordRetentionErrorDto,
   ListRetentionExpiringQueryDto,
@@ -88,7 +88,7 @@ import {
   RETENTION_EXPIRING_MAX_PAGE_SIZE,
   SetRetentionExtensionUseCase,
 } from '../application/use-cases/retention.use-cases';
-import { TenantJwtPayload } from '../../../shared/crypto/token.service';
+import { type TenantJwtPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import {
@@ -153,6 +153,7 @@ import {
   withPhoneInternational,
   type WithPhoneInternational,
 } from '../../../shared/phone/with-phone-international';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
 
 export const CLINIC_SETTINGS_FORBIDDEN_MESSAGE =
   'Solo un administrador puede cambiar la mayoría de edad.';
@@ -545,7 +546,7 @@ export class PatientsController {
   @ApiParam({ name: 'id', format: 'uuid' })
   async get(
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<
     PatientOutput & {
       balance: OverdueBalance;
@@ -554,10 +555,7 @@ export class PatientsController {
     }
   > {
     const patient = await this.presentOne(await this.getPatient.execute(id));
-    const balance = await this.balanceFlags.forPatient(
-      patient.id,
-      req.user.role,
-    );
+    const balance = await this.balanceFlags.forPatient(patient.id, user.role);
     const coverage = await this.coverageFlags.forPatient(patient.id);
     const agreement = await this.agreementFlags.forPatient(patient.id);
     return { ...patient, balance, coverage, agreement };
@@ -732,13 +730,13 @@ export class PatientsController {
   async changeRetention(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: SetRetentionExtensionDto,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<PatientOutput> {
     return this.presentOne(
       await this.setRetention.execute(id, {
         value: dto.retentionExtended,
         reason: dto.reason,
-        actorId: req.user.sub,
+        actorId: user.sub,
       }),
     );
   }
@@ -770,12 +768,12 @@ export class PatientsController {
   async suppress(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: PartialSuppressionDto,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<PatientOutput> {
     return this.presentOne(
       await this.partiallySuppress.execute(id, {
         reason: dto.reason,
-        actorId: req.user.sub,
+        actorId: user.sub,
       }),
     );
   }

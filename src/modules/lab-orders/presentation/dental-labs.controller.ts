@@ -24,16 +24,16 @@ import {
   ApiTags,
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
 import {
   Roles,
   RolesDeniedMessage,
-} from '../../auth/presentation/guards/roles.decorator';
+} from '../../../shared/auth/roles.decorator';
 import {
   LAB_CATALOG_READ_ROLES,
   LAB_CATALOG_WRITE_ROLES,
-} from '../../auth/presentation/guards/clinic-role-sets';
+} from '../../../shared/auth/clinic-role-sets';
 import { requireAuditRequestContext } from '../../audit/presentation/audit-request-context';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
@@ -49,6 +49,8 @@ import {
   UpdateDentalLabServiceDto,
 } from './dto/lab-catalog.dto';
 import type { TenantAuthenticatedHttpRequest } from '../../../shared/auth/authenticated-request';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 
 export const LAB_CATALOG_FORBIDDEN_MESSAGE =
   'Solo un administrador da de alta y cambia los laboratorios dentales y sus servicios.';
@@ -77,9 +79,9 @@ export class DentalLabsController {
   @ApiOkResponse({ type: [DentalLabDto] })
   list(
     @Query() query: ListDentalLabsQueryDto,
-    @Req() req: TenantAuthenticatedHttpRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<DentalLabView[]> {
-    return this.catalog.list(query.includeInactive === true, req.user.role);
+    return this.catalog.list(query.includeInactive === true, user.role);
   }
 
   // Auditado en el caso de uso (CREATE DENTAL_LAB, DENTAL_LAB_CREATED).

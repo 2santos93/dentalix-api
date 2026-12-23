@@ -4,7 +4,6 @@ import {
   Param,
   ParseUUIDPipe,
   Query,
-  Req,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
@@ -32,15 +31,16 @@ import {
   FamilyAccountStatement,
 } from '../domain/entities/account-statement.entity';
 import { BillablePlan } from '../domain/entities/billable-plan.entity';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
-import { Roles } from '../../auth/presentation/guards/roles.decorator';
-import { AllowPermissions } from '../../auth/presentation/guards/permissions.decorator';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
+import { Roles } from '../../../shared/auth/roles.decorator';
+import { AllowPermissions } from '../../../shared/auth/permissions.decorator';
 import { ExtraPermission } from '@prisma/client';
-import { PAYMENT_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
-import { TenantJwtPayload } from '../../../shared/crypto/token.service';
+import { PAYMENT_ROLES } from '../../../shared/auth/clinic-role-sets';
+import { type TenantJwtPayload } from '../../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
 
 // Estado de cuenta = el mismo dato FINANCIERO que pagos y planes de pago, visto
 // por paciente -> exactamente PAYMENT_ROLES (ADMIN + RECEPTION), como
@@ -84,13 +84,13 @@ export class AccountStatementController {
   get(
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Query() query: AccountStatementQueryDto,
-    @Req() req: { user: TenantJwtPayload },
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<AccountStatement> {
     return this.getAccountStatement.execute(
       patientId,
       { from: query.from, to: query.to },
       // `canVoid` de cada movimiento se calcula para quien consulta (token).
-      { userId: req.user.sub, role: req.user.role },
+      { userId: user.sub, role: user.role },
     );
   }
 

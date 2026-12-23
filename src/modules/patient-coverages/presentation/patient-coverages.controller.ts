@@ -26,19 +26,19 @@ import {
   ApiTags,
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
 import {
   Roles,
   RolesDeniedMessage,
-} from '../../auth/presentation/guards/roles.decorator';
+} from '../../../shared/auth/roles.decorator';
 import {
   COVERAGE_VERIFY_ROLES,
   PATIENT_ROLES,
-} from '../../auth/presentation/guards/clinic-role-sets';
+} from '../../../shared/auth/clinic-role-sets';
 import { COVERAGE_VERIFY_ADMIN_ONLY_MESSAGE } from '../domain/coverage-rules';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
-import { TenantJwtPayload } from '../../../shared/crypto/token.service';
+import { type TenantJwtPayload } from '../../../shared/crypto/token.service';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import type { AuditOptions } from '../../audit/presentation/audit-options';
 import type { AuditedRequest } from '../../audit/presentation/audit-request';
@@ -56,6 +56,7 @@ import {
   UpdatePatientCoverageDto,
   VerifyPatientCoverageDto,
 } from './dto/patient-coverage.dto';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
 
 const uuidPipe = (what: string) =>
   new ParseUUIDPipe({
@@ -131,9 +132,9 @@ export class PatientCoveragesController {
   create(
     @Param('patientId', uuidPipe('del paciente')) patientId: string,
     @Body() dto: CreatePatientCoverageDto,
-    @Req() req: { user: TenantJwtPayload },
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<PatientCoverageView> {
-    return this.createCoverage.execute(patientId, dto, req.user.sub);
+    return this.createCoverage.execute(patientId, dto, user.sub);
   }
 
   @Audit(audit('COVERAGE_CHANGED', true))
@@ -196,13 +197,13 @@ export class PatientCoveragesController {
     @Param('patientId', uuidPipe('del paciente')) patientId: string,
     @Param('coverageId', uuidPipe('de la cobertura')) coverageId: string,
     @Body() dto: VerifyPatientCoverageDto,
-    @Req() req: { user: TenantJwtPayload },
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<PatientCoverageView> {
     return this.verifyCoverage.execute(
       patientId,
       coverageId,
       dto.checkedMemberNumber,
-      req.user.sub,
+      user.sub,
     );
   }
 
@@ -218,8 +219,8 @@ export class PatientCoveragesController {
   async remove(
     @Param('patientId', uuidPipe('del paciente')) patientId: string,
     @Param('coverageId', uuidPipe('de la cobertura')) coverageId: string,
-    @Req() req: { user: TenantJwtPayload },
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<void> {
-    await this.deleteCoverage.execute(patientId, coverageId, req.user.sub);
+    await this.deleteCoverage.execute(patientId, coverageId, user.sub);
   }
 }

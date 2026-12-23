@@ -10,7 +10,6 @@ import {
   Patch,
   Post,
   Query,
-  Req,
   UploadedFile,
   UseFilters,
   UseGuards,
@@ -33,13 +32,13 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { readFile } from 'node:fs/promises';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
 import {
   Roles,
   RolesDeniedMessage,
-} from '../../auth/presentation/guards/roles.decorator';
-import { BANK_RECONCILIATION_ROLES } from '../../auth/presentation/guards/clinic-role-sets';
+} from '../../../shared/auth/roles.decorator';
+import { BANK_RECONCILIATION_ROLES } from '../../../shared/auth/clinic-role-sets';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import { RateLimit } from '../../../shared/security/rate-limit.decorator';
@@ -84,7 +83,8 @@ import {
   ReconciliationSummaryDto,
   UpdateBankAccountDto,
 } from './dto/bank-reconciliation.dto';
-import type { TenantAuthenticatedRequest } from '../../../shared/auth/authenticated-request';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 
 export const BANK_RECONCILIATION_FORBIDDEN_MESSAGE =
   'Solo un administrador de la clínica puede conciliar con el extracto del banco.';
@@ -185,7 +185,7 @@ export class BankReconciliationController {
   })
   createAccount(
     @Body() dto: CreateBankAccountDto,
-    @Req() req: TenantAuthenticatedRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ) {
     return this.service.createAccount(
       {
@@ -194,7 +194,7 @@ export class BankReconciliationController {
         amountTolerance: dto.amountTolerance ?? 0,
         paymentMethodIds: dto.paymentMethodIds,
       },
-      req.user.sub,
+      user.sub,
     );
   }
 
@@ -357,14 +357,14 @@ export class BankReconciliationController {
     @Param('id', ParseUUIDPipe) id: string,
     @UploadedFile() file: Express.Multer.File | undefined,
     @Body() dto: ConfirmStatementDto,
-    @Req() req: TenantAuthenticatedRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ) {
     return this.service.confirm(
       id,
       await loadUpload(file),
       parseMappingJson(dto.mapping),
       dto.fileSha256,
-      req.user.sub,
+      user.sub,
     );
   }
 
@@ -427,9 +427,9 @@ export class BankReconciliationController {
   autoMatch(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: AutoMatchDto,
-    @Req() req: TenantAuthenticatedRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ) {
-    return this.service.autoMatch(id, dto.from, dto.to, req.user.sub);
+    return this.service.autoMatch(id, dto.from, dto.to, user.sub);
   }
 
   @Audit({
@@ -466,9 +466,9 @@ export class BankReconciliationController {
   })
   match(
     @Body() dto: CreateBankMatchDto,
-    @Req() req: TenantAuthenticatedRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ) {
-    return this.service.match(dto.movementId, dto.paymentId, req.user.sub);
+    return this.service.match(dto.movementId, dto.paymentId, user.sub);
   }
 
   @Audit({
@@ -487,8 +487,8 @@ export class BankReconciliationController {
   @ApiConflictResponse({ description: 'BANK_MATCH_ALREADY_ENDED' })
   unmatch(
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: TenantAuthenticatedRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ) {
-    return this.service.unmatch(id, req.user.sub);
+    return this.service.unmatch(id, user.sub);
   }
 }

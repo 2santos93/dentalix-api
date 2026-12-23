@@ -8,7 +8,6 @@ import {
   ParseUUIDPipe,
   Post,
   Query,
-  Req,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
@@ -24,13 +23,13 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../../auth/presentation/guards/jwt-auth.guard';
-import { RolesGuard } from '../../auth/presentation/guards/roles.guard';
-import { Roles } from '../../auth/presentation/guards/roles.decorator';
+import { JwtAuthGuard } from '../../../shared/auth/jwt-auth.guard';
+import { RolesGuard } from '../../../shared/auth/roles.guard';
+import { Roles } from '../../../shared/auth/roles.decorator';
 import {
   LEAD_ADMIN_ROLES,
   LEAD_ROLES,
-} from '../../auth/presentation/guards/clinic-role-sets';
+} from '../../../shared/auth/clinic-role-sets';
 import { Audit } from '../../audit/presentation/audit.decorator';
 import { TenantContextInterceptor } from '../../../shared/tenancy/tenant-context.interceptor';
 import { LeadsUseCases } from '../application/leads.use-cases';
@@ -40,7 +39,8 @@ import {
   LeadReasonDto,
   LeadReasonsQueryDto,
 } from './dto/leads.dto';
-import type { TenantAuthenticatedRequest } from '../../../shared/auth/authenticated-request';
+import { CurrentUser } from '../../../shared/auth/current-user.decorator';
+import type { TenantJwtPayload } from '../../../shared/crypto/token.service';
 
 // Motivos de prospectos (DX-556): de interés y de pérdida. Leerlos (para los
 // selectores): ADMIN y recepción. Crear y retirar los propios: solo ADMIN,
@@ -83,18 +83,14 @@ export class LeadReasonsController {
   @ApiForbiddenResponse({ description: 'Solo ADMIN' })
   async create(
     @Body() dto: CreateLeadReasonDto,
-    @Req() req: TenantAuthenticatedRequest,
+    @CurrentUser() user: TenantJwtPayload,
   ): Promise<{
     id: string | null;
     kind: LeadReasonKindCode;
     name: string;
     predefined: boolean;
   }> {
-    const created = await this.leads.createReason(
-      dto.kind,
-      dto.name,
-      req.user.sub,
-    );
+    const created = await this.leads.createReason(dto.kind, dto.name, user.sub);
     return { ...created, predefined: false };
   }
 

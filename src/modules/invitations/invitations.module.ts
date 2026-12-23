@@ -15,7 +15,6 @@ import { GetInvitationUseCase } from './application/use-cases/get-invitation.use
 import { AcceptInvitationUseCase } from './application/use-cases/accept-invitation.use-case';
 import { INVITATION_REPOSITORY } from './domain/ports/invitation-repository.port';
 import { PrismaInvitationRepository } from './infrastructure/repositories/prisma-invitation.repository';
-import { TokenService } from '../../shared/crypto/token.service';
 import { PasswordService } from '../../shared/crypto/password.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { PublicTenantContextInterceptor } from '../../shared/tenancy/public-tenant-context.interceptor';
@@ -41,7 +40,6 @@ import { EmailInvitationNotifier } from './infrastructure/email-invitation-notif
     GetInvitationUseCase,
     AcceptInvitationUseCase,
     PasswordService,
-    TokenService,
     // Both interceptors only depend on the @Global TenantContextService;
     // listing them here makes them resolvable for @UseInterceptors on their
     // respective controllers (same convention as StaffModule/

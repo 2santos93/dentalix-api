@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
-import { TokenService } from '../../shared/crypto/token.service';
 import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.interceptor';
 import { PayersController } from './presentation/payers.controller';
 import {
@@ -25,7 +24,6 @@ import { PrismaPayerRepository } from './infrastructure/repositories/prisma-paye
     CreatePayerUseCase,
     UpdatePayerUseCase,
     DeletePayerUseCase,
-    TokenService,
     TenantContextInterceptor,
     { provide: PAYER_REPOSITORY, useClass: PrismaPayerRepository },
   ],
