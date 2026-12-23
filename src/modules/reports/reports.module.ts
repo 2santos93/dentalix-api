@@ -51,6 +51,14 @@ import { GetAcquisitionUseCase } from './application/use-cases/get-acquisition.u
 import { ACQUISITION_REPOSITORY } from './domain/ports/acquisition-repository.port';
 import { PrismaAcquisitionRepository } from './infrastructure/prisma-acquisition.repository';
 import { AcquisitionController } from './presentation/acquisition.controller';
+import {
+  ACQUISITION_RETURN_CLOCK,
+  GetAcquisitionReturnUseCase,
+} from './application/use-cases/get-acquisition-return.use-case';
+import { ACQUISITION_RETURN_REPOSITORY } from './domain/ports/acquisition-return-repository.port';
+import { PrismaAcquisitionReturnRepository } from './infrastructure/prisma-acquisition-return.repository';
+import { AcquisitionReturnController } from './presentation/acquisition-return.controller';
+import { CurrencyWhitelistModule } from '../treatment-plans/currency-whitelist.module';
 import { GetProfessionalProductivityUseCase } from './application/use-cases/get-professional-productivity.use-case';
 import { GetNoShowsUseCase } from './application/use-cases/get-no-shows.use-case';
 import { PROFESSIONAL_REPORTS_REPOSITORY } from './domain/ports/professional-reports-repository.port';
@@ -88,7 +96,7 @@ import { PrismaCatalogCurrencyReader } from '../dental-catalog/infrastructure/pr
 // ExchangeModule: `GetRatesForDateUseCase.stored`); las siguientes se añaden
 // como controladores bajo el mismo prefijo `reports`.
 @Module({
-  imports: [JwtAuthModule, ExchangeModule],
+  imports: [JwtAuthModule, ExchangeModule, CurrencyWhitelistModule],
   controllers: [
     LocationsComparisonController,
     ProductionByProcedureController,
@@ -101,6 +109,8 @@ import { PrismaCatalogCurrencyReader } from '../dental-catalog/infrastructure/pr
     ScheduledProductionController,
     // DX-172: «Captación» (pacientes nuevos y lo cobrado por fuente).
     AcquisitionController,
+    // DX-557: lo invertido en cada fuente y su retorno.
+    AcquisitionReturnController,
     // DX-304: «Profesionales» e «Inasistencias».
     ProfessionalReportsController,
     // DX-260: «Retención» por sede y profesional.
@@ -123,6 +133,12 @@ import { PrismaCatalogCurrencyReader } from '../dental-catalog/infrastructure/pr
     GetQuoteFunnelUseCase,
     GetScheduledProductionUseCase,
     GetAcquisitionUseCase,
+    GetAcquisitionReturnUseCase,
+    {
+      provide: ACQUISITION_RETURN_REPOSITORY,
+      useClass: PrismaAcquisitionReturnRepository,
+    },
+    { provide: ACQUISITION_RETURN_CLOCK, useValue: () => new Date() },
     GetProfessionalProductivityUseCase,
     GetNoShowsUseCase,
     GetRetentionUseCase,

@@ -327,6 +327,23 @@ export const EXPORT_CATALOG: readonly ExportTable[] = [
     ],
   },
   {
+    file: 'inversion-captacion.csv',
+    description:
+      'Lo invertido cada mes en cada fuente de captación (sin sede: toda la clínica).',
+    from: `"acquisition_spends" t ${LOCATION_JOIN}
+      LEFT JOIN "patient_sources" src ON src."id" = t."sourceId" AND src."tenantId" = t."tenantId"`,
+    columns: [
+      text('Id', 't."id"'),
+      LOCATION_COLUMN,
+      text('Fuente', 'src."name"'),
+      date('Mes (primer día)', 't."month"'),
+      amount('Importe', 't."amount"', 't."currency"'),
+      text('Moneda', 't."currency"'),
+      instant('Anotada el', 't."createdAt"'),
+      instant('Cambiada el', 't."updatedAt"'),
+    ],
+  },
+  {
     file: 'prospectos.csv',
     description:
       'Prospectos (personas interesadas aún no pacientes) y su embudo.',

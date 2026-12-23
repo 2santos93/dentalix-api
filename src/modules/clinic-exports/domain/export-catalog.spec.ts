@@ -22,6 +22,8 @@ describe('Catálogo de la exportación (DX-053)', () => {
       // DX-556 y DX-172 (fuente, referente y profesional externo).
       'prospectos.csv',
       'fuentes.csv',
+      // DX-557.
+      'inversion-captacion.csv',
     ]) {
       expect(files).toContain(file);
     }
