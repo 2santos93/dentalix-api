@@ -63,6 +63,7 @@ import { LocationsModule } from '../locations/locations.module';
     },
   ],
   // DX-247: la agenda y el panel «En clínica» piden las banderas por lote.
-  exports: [PatientMedicalAlertFlags],
+  // DX-573: el diagnóstico periodontal lee tabaco y diabetes de la vigente.
+  exports: [PatientMedicalAlertFlags, MEDICAL_HISTORY_REPOSITORY],
 })
 export class MedicalHistoryModule {}

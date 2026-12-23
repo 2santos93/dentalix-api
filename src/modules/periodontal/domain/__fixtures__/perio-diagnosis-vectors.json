@@ -1,0 +1,611 @@
+{
+  "comment": "DX-573. Los artículos dan umbrales, no la ficha entera: las medidas por diente son una reconstrucción que cumple lo publicado de cada caso (NIC, sondaje, furca, % de dientes, pérdida ósea/edad). «Sin fuente de caso» para I, II y A: se usan los límites de las tablas. Medidas: [sondaje, recesión] en los cuatro sitios interproximales; el resto de los 28 dientes, 2 mm con el margen 2 mm coronal a la UAC (NIC 0).",
+  "examDate": "2026-10-01",
+  "vectors": [
+    {
+      "id": "ravida-1",
+      "source": "Ravidà et al. 2021, doi:10.1002/JPER.20-0825, tablas 1 y 2, caso 1",
+      "ageYears": 56,
+      "exam": {
+        "interdental": {
+          "17": [6, 0],
+          "16": [6, 0],
+          "15": [6, 0],
+          "14": [6, 0],
+          "24": [6, 0],
+          "25": [6, 0],
+          "26": [6, 0],
+          "27": [6, 0],
+          "36": [6, 0],
+          "37": [6, 0]
+        },
+        "furcation": {
+          "16": 2
+        }
+      },
+      "inputs": {
+        "boneLossPercent": 40,
+        "teethLostPerio": null,
+        "verticalBoneLoss": true,
+        "complexRehabilitation": false,
+        "smoking": "NON_SMOKER",
+        "diabetes": "NO_DIABETES"
+      },
+      "expected": {
+        "outcome": "SUGGESTED",
+        "stage": "III",
+        "extent": "GENERALIZED",
+        "grade": "B",
+        "decisiveStage": [
+          "CAL_INTERDENTAL",
+          "PROBING_DEPTH",
+          "FURCATION",
+          "VERTICAL_BONE_LOSS"
+        ],
+        "decisiveGrade": ["BONE_LOSS_BY_AGE"]
+      }
+    },
+    {
+      "id": "ravida-2",
+      "source": "Ravidà et al. 2021, doi:10.1002/JPER.20-0825, tablas 1 y 2, caso 2",
+      "ageYears": 68,
+      "exam": {
+        "interdental": {
+          "17": [6, 0],
+          "16": [6, 0],
+          "15": [6, 0],
+          "14": [6, 0],
+          "24": [6, 0],
+          "25": [6, 0],
+          "26": [6, 0],
+          "27": [6, 0],
+          "36": [6, 0],
+          "37": [6, 0]
+        },
+        "furcation": {
+          "16": 3,
+          "36": 2
+        }
+      },
+      "inputs": {
+        "boneLossPercent": 70,
+        "teethLostPerio": null,
+        "verticalBoneLoss": false,
+        "complexRehabilitation": false,
+        "smoking": "NON_SMOKER",
+        "diabetes": "NO_DIABETES"
+      },
+      "expected": {
+        "outcome": "SUGGESTED",
+        "stage": "III",
+        "extent": "GENERALIZED",
+        "grade": "C",
+        "decisiveStage": ["CAL_INTERDENTAL", "PROBING_DEPTH", "FURCATION"],
+        "decisiveGrade": ["BONE_LOSS_BY_AGE"]
+      }
+    },
+    {
+      "id": "ravida-3",
+      "source": "Ravidà et al. 2021, doi:10.1002/JPER.20-0825, tablas 1 y 2, caso 3",
+      "ageYears": 59,
+      "exam": {
+        "interdental": {
+          "17": [6, 0],
+          "16": [6, 0],
+          "15": [6, 0],
+          "14": [6, 0],
+          "24": [6, 0],
+          "25": [6, 0],
+          "26": [6, 0],
+          "27": [6, 0],
+          "36": [6, 0],
+          "37": [6, 0]
+        },
+        "furcation": {
+          "26": 2
+        }
+      },
+      "inputs": {
+        "boneLossPercent": 40,
+        "teethLostPerio": null,
+        "verticalBoneLoss": false,
+        "complexRehabilitation": false,
+        "smoking": "NON_SMOKER",
+        "diabetes": "NO_DIABETES"
+      },
+      "expected": {
+        "outcome": "SUGGESTED",
+        "stage": "III",
+        "extent": "GENERALIZED",
+        "grade": "B",
+        "decisiveStage": ["CAL_INTERDENTAL", "PROBING_DEPTH", "FURCATION"],
+        "decisiveGrade": ["BONE_LOSS_BY_AGE"]
+      }
+    },
+    {
+      "id": "ravida-4",
+      "source": "Ravidà et al. 2021, doi:10.1002/JPER.20-0825, tablas 1 y 2, caso 4 (sin % ni edad exactos: 40 % y 59 años)",
+      "ageYears": 59,
+      "exam": {
+        "interdental": {
+          "13": [4, 2],
+          "12": [4, 2],
+          "11": [4, 2],
+          "21": [4, 2],
+          "22": [4, 2],
+          "23": [4, 2],
+          "14": [4, 2],
+          "24": [4, 2]
+        },
+        "skipped": [17, 16, 15, 25, 26, 27, 47, 46, 45, 35, 36, 37]
+      },
+      "inputs": {
+        "boneLossPercent": 40,
+        "teethLostPerio": null,
+        "verticalBoneLoss": false,
+        "complexRehabilitation": true,
+        "smoking": "TEN_OR_MORE",
+        "diabetes": "NO_DIABETES"
+      },
+      "expected": {
+        "outcome": "SUGGESTED",
+        "stage": "IV",
+        "extent": "GENERALIZED",
+        "grade": "C",
+        "decisiveStage": ["FEW_TEETH", "COMPLEX_REHABILITATION"],
+        "decisiveGrade": ["SMOKING"]
+      }
+    },
+    {
+      "id": "ravida-5",
+      "source": "Ravidà et al. 2021, doi:10.1002/JPER.20-0825, tablas 1 y 2, caso 5",
+      "ageYears": 45,
+      "exam": {
+        "interdental": {
+          "17": [6, 0],
+          "16": [6, 0],
+          "26": [6, 0],
+          "36": [6, 0]
+        }
+      },
+      "inputs": {
+        "boneLossPercent": 46,
+        "teethLostPerio": null,
+        "verticalBoneLoss": true,
+        "complexRehabilitation": false,
+        "smoking": "NON_SMOKER",
+        "diabetes": "HBA1C_7_OR_MORE"
+      },
+      "expected": {
+        "outcome": "SUGGESTED",
+        "stage": "III",
+        "extent": "LOCALIZED",
+        "grade": "C",
+        "decisiveStage": [
+          "CAL_INTERDENTAL",
+          "PROBING_DEPTH",
+          "VERTICAL_BONE_LOSS"
+        ],
+        "decisiveGrade": ["BONE_LOSS_BY_AGE", "DIABETES"]
+      }
+    },
+    {
+      "id": "ravida-6",
+      "source": "Ravidà et al. 2021, doi:10.1002/JPER.20-0825, tablas 1 y 2, caso 6: el panel lo dejó en II porque atribuyó ese NIC a coronas vecinas; el 71 % de los evaluadores dijo III. Aquí el profesional cambia la propuesta",
+      "ageYears": 52,
+      "exam": {
+        "interdental": {
+          "17": [4, 1],
+          "16": [4, 1],
+          "15": [4, 1],
+          "14": [4, 1],
+          "24": [4, 1],
+          "25": [4, 1],
+          "26": [4, 1],
+          "27": [4, 1],
+          "36": [4, 1],
+          "37": [4, 1]
+        }
+      },
+      "inputs": {
+        "boneLossPercent": 14,
+        "teethLostPerio": null,
+        "verticalBoneLoss": false,
+        "complexRehabilitation": false,
+        "smoking": "NON_SMOKER",
+        "diabetes": "NO_DIABETES"
+      },
+      "expected": {
+        "outcome": "SUGGESTED",
+        "stage": "III",
+        "extent": "GENERALIZED",
+        "grade": "B",
+        "decisiveStage": ["CAL_INTERDENTAL"],
+        "decisiveGrade": ["BONE_LOSS_BY_AGE"]
+      }
+    },
+    {
+      "id": "ravida-7",
+      "source": "Ravidà et al. 2021, doi:10.1002/JPER.20-0825, tablas 1 y 2, caso 7",
+      "ageYears": 35,
+      "exam": {
+        "interdental": {
+          "17": [6, 0],
+          "16": [6, 0],
+          "15": [6, 0],
+          "14": [6, 0],
+          "24": [6, 0],
+          "25": [6, 0],
+          "26": [6, 0],
+          "27": [6, 0],
+          "36": [6, 0],
+          "37": [6, 0]
+        },
+        "furcation": {
+          "16": 2
+        }
+      },
+      "inputs": {
+        "boneLossPercent": 36,
+        "teethLostPerio": null,
+        "verticalBoneLoss": false,
+        "complexRehabilitation": false,
+        "smoking": "NON_SMOKER",
+        "diabetes": "NO_DIABETES"
+      },
+      "expected": {
+        "outcome": "SUGGESTED",
+        "stage": "III",
+        "extent": "GENERALIZED",
+        "grade": "C",
+        "decisiveStage": ["CAL_INTERDENTAL", "PROBING_DEPTH", "FURCATION"],
+        "decisiveGrade": ["BONE_LOSS_BY_AGE"]
+      }
+    },
+    {
+      "id": "ravida-9",
+      "source": "Ravidà et al. 2021, doi:10.1002/JPER.20-0825, tablas 1 y 2, caso 9",
+      "ageYears": 27,
+      "exam": {
+        "interdental": {
+          "17": [6, 0],
+          "16": [6, 0],
+          "15": [6, 0],
+          "14": [6, 0],
+          "24": [6, 0],
+          "25": [6, 0],
+          "26": [6, 0],
+          "27": [6, 0],
+          "36": [6, 0],
+          "37": [6, 0]
+        },
+        "mobility": {
+          "31": 2,
+          "41": 2
+        }
+      },
+      "inputs": {
+        "boneLossPercent": 40,
+        "teethLostPerio": null,
+        "verticalBoneLoss": false,
+        "complexRehabilitation": false,
+        "smoking": "NON_SMOKER",
+        "diabetes": "NO_DIABETES"
+      },
+      "expected": {
+        "outcome": "SUGGESTED",
+        "stage": "IV",
+        "extent": "GENERALIZED",
+        "grade": "C",
+        "decisiveStage": ["MOBILITY"],
+        "decisiveGrade": ["BONE_LOSS_BY_AGE"]
+      }
+    },
+    {
+      "id": "ravida-10",
+      "source": "Ravidà et al. 2021, doi:10.1002/JPER.20-0825, tablas 1 y 2, caso 10",
+      "ageYears": 47,
+      "exam": {
+        "interdental": {
+          "17": [6, 0],
+          "16": [6, 0],
+          "15": [6, 0],
+          "14": [6, 0],
+          "24": [6, 0],
+          "25": [6, 0],
+          "26": [6, 0],
+          "27": [6, 0],
+          "36": [6, 0],
+          "37": [6, 0]
+        },
+        "mobility": {
+          "31": 3
+        }
+      },
+      "inputs": {
+        "boneLossPercent": 48,
+        "teethLostPerio": null,
+        "verticalBoneLoss": false,
+        "complexRehabilitation": true,
+        "smoking": "TEN_OR_MORE",
+        "diabetes": "NO_DIABETES"
+      },
+      "expected": {
+        "outcome": "SUGGESTED",
+        "stage": "IV",
+        "extent": "GENERALIZED",
+        "grade": "C",
+        "decisiveStage": ["MOBILITY", "COMPLEX_REHABILITATION"],
+        "decisiveGrade": ["BONE_LOSS_BY_AGE", "SMOKING"]
+      }
+    },
+    {
+      "id": "tabla-estadio-I",
+      "source": "Tonetti et al. 2018, doi:10.1111/jcpe.12945, tablas 3 y 4 (límites de I y A)",
+      "ageYears": 60,
+      "exam": {
+        "interdental": {
+          "17": [3, -1],
+          "15": [3, -2],
+          "26": [3, -1]
+        }
+      },
+      "inputs": {
+        "boneLossPercent": 10,
+        "teethLostPerio": 0,
+        "verticalBoneLoss": false,
+        "complexRehabilitation": false,
+        "smoking": "NON_SMOKER",
+        "diabetes": "NO_DIABETES"
+      },
+      "expected": {
+        "outcome": "SUGGESTED",
+        "stage": "I",
+        "extent": "LOCALIZED",
+        "grade": "A",
+        "decisiveStage": ["CAL_INTERDENTAL"],
+        "decisiveGrade": ["BONE_LOSS_BY_AGE"]
+      }
+    },
+    {
+      "id": "tabla-estadio-II",
+      "source": "Tonetti et al. 2018, doi:10.1111/jcpe.12945, tablas 3 y 4 (límites de II y B)",
+      "ageYears": 40,
+      "exam": {
+        "interdental": {
+          "17": [4, 0],
+          "15": [5, -1],
+          "26": [3, 0]
+        }
+      },
+      "inputs": {
+        "boneLossPercent": 25,
+        "teethLostPerio": 0,
+        "verticalBoneLoss": false,
+        "complexRehabilitation": false,
+        "smoking": "LESS_THAN_10",
+        "diabetes": "HBA1C_BELOW_7"
+      },
+      "expected": {
+        "outcome": "SUGGESTED",
+        "stage": "II",
+        "extent": "LOCALIZED",
+        "grade": "B",
+        "decisiveStage": ["CAL_INTERDENTAL", "PROBING_DEPTH"],
+        "decisiveGrade": ["BONE_LOSS_BY_AGE", "SMOKING", "DIABETES"]
+      }
+    },
+    {
+      "id": "ticket-dx573",
+      "source": "Criterio de aceptación de DX-573 y nota de la tabla 3 de Tonetti et al. 2018",
+      "ageYears": 50,
+      "exam": {
+        "interdental": {
+          "16": [4, 1],
+          "26": [3, 0]
+        },
+        "furcation": {
+          "16": 2
+        }
+      },
+      "inputs": {
+        "boneLossPercent": null,
+        "teethLostPerio": null,
+        "verticalBoneLoss": null,
+        "complexRehabilitation": null,
+        "smoking": null,
+        "diabetes": null
+      },
+      "expected": {
+        "outcome": "SUGGESTED",
+        "stage": "III",
+        "extent": "LOCALIZED",
+        "grade": "B",
+        "decisiveStage": ["CAL_INTERDENTAL", "FURCATION"],
+        "decisiveGrade": ["ASSUMED_B"]
+      }
+    },
+    {
+      "id": "tabla-furca-sube",
+      "source": "Tonetti et al. 2018, doi:10.1111/jcpe.12945, nota de la tabla 3: la furca II sube a III sea cual sea el NIC",
+      "ageYears": 50,
+      "exam": {
+        "interdental": {
+          "16": [3, 0],
+          "26": [3, 0]
+        },
+        "furcation": {
+          "16": 2
+        }
+      },
+      "inputs": {
+        "boneLossPercent": null,
+        "teethLostPerio": 0,
+        "verticalBoneLoss": false,
+        "complexRehabilitation": false,
+        "smoking": "NON_SMOKER",
+        "diabetes": "NO_DIABETES"
+      },
+      "expected": {
+        "outcome": "SUGGESTED",
+        "stage": "III",
+        "extent": "LOCALIZED",
+        "grade": "B",
+        "decisiveStage": ["FURCATION"],
+        "decisiveGrade": ["ASSUMED_B"]
+      }
+    },
+    {
+      "id": "tabla-estadio-IV-dientes",
+      "source": "Tonetti et al. 2018, doi:10.1111/jcpe.12945, tabla 3: 5 dientes o más perdidos por periodontitis",
+      "ageYears": 70,
+      "exam": {
+        "interdental": {
+          "17": [6, 0],
+          "16": [6, 0],
+          "26": [6, 0],
+          "36": [6, 0]
+        }
+      },
+      "inputs": {
+        "boneLossPercent": null,
+        "teethLostPerio": 5,
+        "verticalBoneLoss": false,
+        "complexRehabilitation": false,
+        "smoking": "NON_SMOKER",
+        "diabetes": "NO_DIABETES"
+      },
+      "expected": {
+        "outcome": "SUGGESTED",
+        "stage": "IV",
+        "extent": "LOCALIZED",
+        "grade": "B",
+        "decisiveStage": ["TEETH_LOST"],
+        "decisiveGrade": ["ASSUMED_B"]
+      }
+    },
+    {
+      "id": "tabla-grado-C-progresion",
+      "source": "Tonetti et al. 2018, doi:10.1111/jcpe.12945, tabla 4: 2 mm o más en 5 años",
+      "ageYears": 50,
+      "exam": {
+        "interdental": {
+          "17": [4, 0],
+          "26": [4, 0]
+        }
+      },
+      "inputs": {
+        "boneLossPercent": 10,
+        "teethLostPerio": 0,
+        "verticalBoneLoss": false,
+        "complexRehabilitation": false,
+        "smoking": "NON_SMOKER",
+        "diabetes": "NO_DIABETES"
+      },
+      "previousExams": [
+        {
+          "examDate": "2024-06-01",
+          "interdental": {
+            "17": [2, 0],
+            "26": [4, 0]
+          }
+        }
+      ],
+      "expected": {
+        "outcome": "SUGGESTED",
+        "stage": "II",
+        "extent": "LOCALIZED",
+        "grade": "C",
+        "decisiveStage": ["CAL_INTERDENTAL"],
+        "decisiveGrade": ["PROGRESSION"]
+      }
+    },
+    {
+      "id": "tabla-grado-A-estable",
+      "source": "Tonetti et al. 2018, doi:10.1111/jcpe.12945, tabla 4: sin pérdida en 5 años (manda sobre %/edad)",
+      "ageYears": 50,
+      "exam": {
+        "interdental": {
+          "17": [4, 0],
+          "26": [4, 0]
+        }
+      },
+      "inputs": {
+        "boneLossPercent": 30,
+        "teethLostPerio": 0,
+        "verticalBoneLoss": false,
+        "complexRehabilitation": false,
+        "smoking": "NON_SMOKER",
+        "diabetes": "NO_DIABETES"
+      },
+      "previousExams": [
+        {
+          "examDate": "2021-10-01",
+          "interdental": {
+            "17": [4, 0],
+            "26": [4, 0]
+          }
+        }
+      ],
+      "expected": {
+        "outcome": "SUGGESTED",
+        "stage": "II",
+        "extent": "LOCALIZED",
+        "grade": "A",
+        "decisiveStage": ["CAL_INTERDENTAL"],
+        "decisiveGrade": ["PROGRESSION"]
+      }
+    },
+    {
+      "id": "caso-vecinos",
+      "source": "Papapanou et al. 2018, doi:10.1111/jcpe.12946, definición de caso: solo dos dientes vecinos no bastan",
+      "ageYears": 50,
+      "exam": {
+        "interdental": {
+          "16": [4, 0],
+          "15": [4, 0]
+        }
+      },
+      "inputs": {
+        "boneLossPercent": null,
+        "teethLostPerio": 0,
+        "verticalBoneLoss": false,
+        "complexRehabilitation": false,
+        "smoking": "NON_SMOKER",
+        "diabetes": "NO_DIABETES"
+      },
+      "expected": {
+        "outcome": "NO_CASE",
+        "stage": null,
+        "extent": null,
+        "grade": null,
+        "decisiveStage": [],
+        "decisiveGrade": []
+      }
+    },
+    {
+      "id": "caso-sano",
+      "source": "Papapanou et al. 2018, doi:10.1111/jcpe.12946, definición de caso",
+      "ageYears": 30,
+      "exam": {
+        "interdental": {}
+      },
+      "inputs": {
+        "boneLossPercent": null,
+        "teethLostPerio": 0,
+        "verticalBoneLoss": false,
+        "complexRehabilitation": false,
+        "smoking": "NON_SMOKER",
+        "diabetes": "NO_DIABETES"
+      },
+      "expected": {
+        "outcome": "NO_CASE",
+        "stage": null,
+        "extent": null,
+        "grade": null,
+        "decisiveStage": [],
+        "decisiveGrade": []
+      }
+    }
+  ]
+}

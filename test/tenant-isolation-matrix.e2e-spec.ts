@@ -5335,6 +5335,16 @@ describe('Tenant isolation matrix (e2e, DX-068)', () => {
       ],
     },
     {
+      spec: 'perio-diagnosis.e2e-spec.ts',
+      checks:
+        'B → 404 al ver, recalcular y confirmar el diagnóstico de un examen de A, y no se guarda ninguno (DX-573)',
+      routes: [
+        'GET /patients/:patientId/perio-exams/:id/diagnosis',
+        'POST /patients/:patientId/perio-exams/:id/diagnosis/suggestion',
+        'POST /patients/:patientId/perio-exams/:id/diagnosis',
+      ],
+    },
+    {
       spec: 'patient-consents.e2e-spec.ts',
       checks:
         'B → 404 al listar, leer, previsualizar y firmar consentimientos del paciente de A, y B no guarda ninguno',

@@ -527,6 +527,24 @@ export const EXPORT_CATALOG: readonly ExportTable[] = [
     ],
   },
   {
+    file: 'periodontograma-diagnosticos.csv',
+    description:
+      'Diagnósticos periodontales confirmados y sus adendas (vale la última versión de cada examen).',
+    from: '"perio_diagnoses" t',
+    columns: [
+      text('Id', 't."id"'),
+      text('Periodontograma (id)', 't."examId"'),
+      int('Versión', 't."version"'),
+      text('Diagnóstico', 't."condition"::text'),
+      text('Estadio', 't."stage"::text'),
+      text('Extensión', 't."extent"::text'),
+      text('Grado', 't."grade"::text'),
+      text('Motivo de la adenda', 't."reason"'),
+      text('Profesional', userName('t."authorId"')),
+      instant('Creado el', 't."createdAt"'),
+    ],
+  },
+  {
     file: 'consentimientos.csv',
     description:
       'Consentimientos informados firmados: texto, firmante y fecha (las imágenes de las firmas no se incluyen).',

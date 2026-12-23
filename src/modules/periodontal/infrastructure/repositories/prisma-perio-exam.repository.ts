@@ -23,7 +23,7 @@ import type {
   SavePerioMeasuresRepoInput,
 } from '../../domain/ports/perio-exam-repository.port';
 
-function examInclude(tenantId: string) {
+export function examInclude(tenantId: string) {
   return {
     provider: { select: staffNameSelect(tenantId) },
     siteMeasures: true,
@@ -40,7 +40,7 @@ function toDateOnly(value: Date): string {
   return value.toISOString().slice(0, 10);
 }
 
-function fromDateOnly(value: string): Date {
+export function fromDateOnly(value: string): Date {
   return new Date(`${value}T00:00:00.000Z`);
 }
 
@@ -66,7 +66,7 @@ interface SummarySqlRow {
   sitesSevereOrMore: number;
 }
 
-function mapRow(row: ExamRow): PerioExamRecord {
+export function mapRow(row: ExamRow): PerioExamRecord {
   return {
     id: row.id,
     tenantId: row.tenantId,

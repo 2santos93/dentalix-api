@@ -1,0 +1,1021 @@
+{
+ "ravida-1": {
+  "rulesVersion": "AAP_EFP_2018_1",
+  "outcome": "SUGGESTED",
+  "stage": "III",
+  "extent": "GENERALIZED",
+  "grade": "B",
+  "stageCriteria": [
+   {
+    "code": "CAL_INTERDENTAL",
+    "stage": "III",
+    "value": 6,
+    "teeth": [
+     14,
+     15,
+     16,
+     17,
+     24,
+     25,
+     26,
+     27,
+     36,
+     37
+    ],
+    "decisive": true
+   },
+   {
+    "code": "PROBING_DEPTH",
+    "stage": "III",
+    "value": 6,
+    "teeth": [
+     14,
+     15,
+     16,
+     17,
+     24,
+     25,
+     26,
+     27,
+     36,
+     37
+    ],
+    "decisive": true
+   },
+   {
+    "code": "FURCATION",
+    "stage": "III",
+    "value": 2,
+    "teeth": [
+     16
+    ],
+    "decisive": true
+   },
+   {
+    "code": "VERTICAL_BONE_LOSS",
+    "stage": "III",
+    "value": null,
+    "teeth": [],
+    "decisive": true
+   }
+  ],
+  "gradeCriteria": [
+   {
+    "code": "BONE_LOSS_BY_AGE",
+    "grade": "B",
+    "value": 0.71,
+    "teeth": [],
+    "baselineExamDate": null,
+    "decisive": true
+   }
+  ],
+  "extentDetail": {
+   "affectedTeeth": 10,
+   "examinedTeeth": 28,
+   "percent": 35.7,
+   "thresholdMm": 5
+  },
+  "missing": [
+   "TEETH_LOST"
+  ],
+  "cautions": []
+ },
+ "ravida-2": {
+  "rulesVersion": "AAP_EFP_2018_1",
+  "outcome": "SUGGESTED",
+  "stage": "III",
+  "extent": "GENERALIZED",
+  "grade": "C",
+  "stageCriteria": [
+   {
+    "code": "CAL_INTERDENTAL",
+    "stage": "III",
+    "value": 6,
+    "teeth": [
+     14,
+     15,
+     16,
+     17,
+     24,
+     25,
+     26,
+     27,
+     36,
+     37
+    ],
+    "decisive": true
+   },
+   {
+    "code": "PROBING_DEPTH",
+    "stage": "III",
+    "value": 6,
+    "teeth": [
+     14,
+     15,
+     16,
+     17,
+     24,
+     25,
+     26,
+     27,
+     36,
+     37
+    ],
+    "decisive": true
+   },
+   {
+    "code": "FURCATION",
+    "stage": "III",
+    "value": 3,
+    "teeth": [
+     16,
+     36
+    ],
+    "decisive": true
+   }
+  ],
+  "gradeCriteria": [
+   {
+    "code": "BONE_LOSS_BY_AGE",
+    "grade": "C",
+    "value": 1.03,
+    "teeth": [],
+    "baselineExamDate": null,
+    "decisive": true
+   }
+  ],
+  "extentDetail": {
+   "affectedTeeth": 10,
+   "examinedTeeth": 28,
+   "percent": 35.7,
+   "thresholdMm": 5
+  },
+  "missing": [
+   "TEETH_LOST"
+  ],
+  "cautions": []
+ },
+ "ravida-3": {
+  "rulesVersion": "AAP_EFP_2018_1",
+  "outcome": "SUGGESTED",
+  "stage": "III",
+  "extent": "GENERALIZED",
+  "grade": "B",
+  "stageCriteria": [
+   {
+    "code": "CAL_INTERDENTAL",
+    "stage": "III",
+    "value": 6,
+    "teeth": [
+     14,
+     15,
+     16,
+     17,
+     24,
+     25,
+     26,
+     27,
+     36,
+     37
+    ],
+    "decisive": true
+   },
+   {
+    "code": "PROBING_DEPTH",
+    "stage": "III",
+    "value": 6,
+    "teeth": [
+     14,
+     15,
+     16,
+     17,
+     24,
+     25,
+     26,
+     27,
+     36,
+     37
+    ],
+    "decisive": true
+   },
+   {
+    "code": "FURCATION",
+    "stage": "III",
+    "value": 2,
+    "teeth": [
+     26
+    ],
+    "decisive": true
+   }
+  ],
+  "gradeCriteria": [
+   {
+    "code": "BONE_LOSS_BY_AGE",
+    "grade": "B",
+    "value": 0.68,
+    "teeth": [],
+    "baselineExamDate": null,
+    "decisive": true
+   }
+  ],
+  "extentDetail": {
+   "affectedTeeth": 10,
+   "examinedTeeth": 28,
+   "percent": 35.7,
+   "thresholdMm": 5
+  },
+  "missing": [
+   "TEETH_LOST"
+  ],
+  "cautions": []
+ },
+ "ravida-4": {
+  "rulesVersion": "AAP_EFP_2018_1",
+  "outcome": "SUGGESTED",
+  "stage": "IV",
+  "extent": "GENERALIZED",
+  "grade": "C",
+  "stageCriteria": [
+   {
+    "code": "CAL_INTERDENTAL",
+    "stage": "III",
+    "value": 6,
+    "teeth": [
+     11,
+     12,
+     13,
+     14,
+     21,
+     22,
+     23,
+     24
+    ],
+    "decisive": false
+   },
+   {
+    "code": "FEW_TEETH",
+    "stage": "IV",
+    "value": 16,
+    "teeth": [],
+    "decisive": true
+   },
+   {
+    "code": "COMPLEX_REHABILITATION",
+    "stage": "IV",
+    "value": null,
+    "teeth": [],
+    "decisive": true
+   }
+  ],
+  "gradeCriteria": [
+   {
+    "code": "BONE_LOSS_BY_AGE",
+    "grade": "B",
+    "value": 0.68,
+    "teeth": [],
+    "baselineExamDate": null,
+    "decisive": false
+   },
+   {
+    "code": "SMOKING",
+    "grade": "C",
+    "value": null,
+    "teeth": [],
+    "baselineExamDate": null,
+    "decisive": true
+   }
+  ],
+  "extentDetail": {
+   "affectedTeeth": 8,
+   "examinedTeeth": 16,
+   "percent": 50,
+   "thresholdMm": 5
+  },
+  "missing": [
+   "TEETH_LOST"
+  ],
+  "cautions": [
+   "FEW_TEETH_CAUSE"
+  ]
+ },
+ "ravida-5": {
+  "rulesVersion": "AAP_EFP_2018_1",
+  "outcome": "SUGGESTED",
+  "stage": "III",
+  "extent": "LOCALIZED",
+  "grade": "C",
+  "stageCriteria": [
+   {
+    "code": "CAL_INTERDENTAL",
+    "stage": "III",
+    "value": 6,
+    "teeth": [
+     16,
+     17,
+     26,
+     36
+    ],
+    "decisive": true
+   },
+   {
+    "code": "PROBING_DEPTH",
+    "stage": "III",
+    "value": 6,
+    "teeth": [
+     16,
+     17,
+     26,
+     36
+    ],
+    "decisive": true
+   },
+   {
+    "code": "VERTICAL_BONE_LOSS",
+    "stage": "III",
+    "value": null,
+    "teeth": [],
+    "decisive": true
+   }
+  ],
+  "gradeCriteria": [
+   {
+    "code": "BONE_LOSS_BY_AGE",
+    "grade": "C",
+    "value": 1.02,
+    "teeth": [],
+    "baselineExamDate": null,
+    "decisive": true
+   },
+   {
+    "code": "DIABETES",
+    "grade": "C",
+    "value": null,
+    "teeth": [],
+    "baselineExamDate": null,
+    "decisive": true
+   }
+  ],
+  "extentDetail": {
+   "affectedTeeth": 4,
+   "examinedTeeth": 28,
+   "percent": 14.3,
+   "thresholdMm": 5
+  },
+  "missing": [
+   "TEETH_LOST"
+  ],
+  "cautions": []
+ },
+ "ravida-6": {
+  "rulesVersion": "AAP_EFP_2018_1",
+  "outcome": "SUGGESTED",
+  "stage": "III",
+  "extent": "GENERALIZED",
+  "grade": "B",
+  "stageCriteria": [
+   {
+    "code": "CAL_INTERDENTAL",
+    "stage": "III",
+    "value": 5,
+    "teeth": [
+     14,
+     15,
+     16,
+     17,
+     24,
+     25,
+     26,
+     27,
+     36,
+     37
+    ],
+    "decisive": true
+   }
+  ],
+  "gradeCriteria": [
+   {
+    "code": "BONE_LOSS_BY_AGE",
+    "grade": "B",
+    "value": 0.27,
+    "teeth": [],
+    "baselineExamDate": null,
+    "decisive": true
+   }
+  ],
+  "extentDetail": {
+   "affectedTeeth": 10,
+   "examinedTeeth": 28,
+   "percent": 35.7,
+   "thresholdMm": 5
+  },
+  "missing": [
+   "TEETH_LOST"
+  ],
+  "cautions": []
+ },
+ "ravida-7": {
+  "rulesVersion": "AAP_EFP_2018_1",
+  "outcome": "SUGGESTED",
+  "stage": "III",
+  "extent": "GENERALIZED",
+  "grade": "C",
+  "stageCriteria": [
+   {
+    "code": "CAL_INTERDENTAL",
+    "stage": "III",
+    "value": 6,
+    "teeth": [
+     14,
+     15,
+     16,
+     17,
+     24,
+     25,
+     26,
+     27,
+     36,
+     37
+    ],
+    "decisive": true
+   },
+   {
+    "code": "PROBING_DEPTH",
+    "stage": "III",
+    "value": 6,
+    "teeth": [
+     14,
+     15,
+     16,
+     17,
+     24,
+     25,
+     26,
+     27,
+     36,
+     37
+    ],
+    "decisive": true
+   },
+   {
+    "code": "FURCATION",
+    "stage": "III",
+    "value": 2,
+    "teeth": [
+     16
+    ],
+    "decisive": true
+   }
+  ],
+  "gradeCriteria": [
+   {
+    "code": "BONE_LOSS_BY_AGE",
+    "grade": "C",
+    "value": 1.03,
+    "teeth": [],
+    "baselineExamDate": null,
+    "decisive": true
+   }
+  ],
+  "extentDetail": {
+   "affectedTeeth": 10,
+   "examinedTeeth": 28,
+   "percent": 35.7,
+   "thresholdMm": 5
+  },
+  "missing": [
+   "TEETH_LOST"
+  ],
+  "cautions": []
+ },
+ "ravida-9": {
+  "rulesVersion": "AAP_EFP_2018_1",
+  "outcome": "SUGGESTED",
+  "stage": "IV",
+  "extent": "GENERALIZED",
+  "grade": "C",
+  "stageCriteria": [
+   {
+    "code": "CAL_INTERDENTAL",
+    "stage": "III",
+    "value": 6,
+    "teeth": [
+     14,
+     15,
+     16,
+     17,
+     24,
+     25,
+     26,
+     27,
+     36,
+     37
+    ],
+    "decisive": false
+   },
+   {
+    "code": "PROBING_DEPTH",
+    "stage": "III",
+    "value": 6,
+    "teeth": [
+     14,
+     15,
+     16,
+     17,
+     24,
+     25,
+     26,
+     27,
+     36,
+     37
+    ],
+    "decisive": false
+   },
+   {
+    "code": "MOBILITY",
+    "stage": "IV",
+    "value": 2,
+    "teeth": [
+     31,
+     41
+    ],
+    "decisive": true
+   }
+  ],
+  "gradeCriteria": [
+   {
+    "code": "BONE_LOSS_BY_AGE",
+    "grade": "C",
+    "value": 1.48,
+    "teeth": [],
+    "baselineExamDate": null,
+    "decisive": true
+   }
+  ],
+  "extentDetail": {
+   "affectedTeeth": 10,
+   "examinedTeeth": 28,
+   "percent": 35.7,
+   "thresholdMm": 5
+  },
+  "missing": [
+   "TEETH_LOST"
+  ],
+  "cautions": []
+ },
+ "ravida-10": {
+  "rulesVersion": "AAP_EFP_2018_1",
+  "outcome": "SUGGESTED",
+  "stage": "IV",
+  "extent": "GENERALIZED",
+  "grade": "C",
+  "stageCriteria": [
+   {
+    "code": "CAL_INTERDENTAL",
+    "stage": "III",
+    "value": 6,
+    "teeth": [
+     14,
+     15,
+     16,
+     17,
+     24,
+     25,
+     26,
+     27,
+     36,
+     37
+    ],
+    "decisive": false
+   },
+   {
+    "code": "PROBING_DEPTH",
+    "stage": "III",
+    "value": 6,
+    "teeth": [
+     14,
+     15,
+     16,
+     17,
+     24,
+     25,
+     26,
+     27,
+     36,
+     37
+    ],
+    "decisive": false
+   },
+   {
+    "code": "MOBILITY",
+    "stage": "IV",
+    "value": 3,
+    "teeth": [
+     31
+    ],
+    "decisive": true
+   },
+   {
+    "code": "COMPLEX_REHABILITATION",
+    "stage": "IV",
+    "value": null,
+    "teeth": [],
+    "decisive": true
+   }
+  ],
+  "gradeCriteria": [
+   {
+    "code": "BONE_LOSS_BY_AGE",
+    "grade": "C",
+    "value": 1.02,
+    "teeth": [],
+    "baselineExamDate": null,
+    "decisive": true
+   },
+   {
+    "code": "SMOKING",
+    "grade": "C",
+    "value": null,
+    "teeth": [],
+    "baselineExamDate": null,
+    "decisive": true
+   }
+  ],
+  "extentDetail": {
+   "affectedTeeth": 10,
+   "examinedTeeth": 28,
+   "percent": 35.7,
+   "thresholdMm": 5
+  },
+  "missing": [
+   "TEETH_LOST"
+  ],
+  "cautions": []
+ },
+ "tabla-estadio-I": {
+  "rulesVersion": "AAP_EFP_2018_1",
+  "outcome": "SUGGESTED",
+  "stage": "I",
+  "extent": "LOCALIZED",
+  "grade": "A",
+  "stageCriteria": [
+   {
+    "code": "CAL_INTERDENTAL",
+    "stage": "I",
+    "value": 2,
+    "teeth": [
+     17,
+     26
+    ],
+    "decisive": true
+   }
+  ],
+  "gradeCriteria": [
+   {
+    "code": "BONE_LOSS_BY_AGE",
+    "grade": "A",
+    "value": 0.17,
+    "teeth": [],
+    "baselineExamDate": null,
+    "decisive": true
+   }
+  ],
+  "extentDetail": {
+   "affectedTeeth": 3,
+   "examinedTeeth": 28,
+   "percent": 10.7,
+   "thresholdMm": 1
+  },
+  "missing": [],
+  "cautions": [
+   "SHALLOW_POCKETS"
+  ]
+ },
+ "tabla-estadio-II": {
+  "rulesVersion": "AAP_EFP_2018_1",
+  "outcome": "SUGGESTED",
+  "stage": "II",
+  "extent": "LOCALIZED",
+  "grade": "B",
+  "stageCriteria": [
+   {
+    "code": "CAL_INTERDENTAL",
+    "stage": "II",
+    "value": 4,
+    "teeth": [
+     15,
+     17
+    ],
+    "decisive": true
+   },
+   {
+    "code": "PROBING_DEPTH",
+    "stage": "II",
+    "value": 5,
+    "teeth": [
+     15
+    ],
+    "decisive": true
+   }
+  ],
+  "gradeCriteria": [
+   {
+    "code": "BONE_LOSS_BY_AGE",
+    "grade": "B",
+    "value": 0.63,
+    "teeth": [],
+    "baselineExamDate": null,
+    "decisive": true
+   },
+   {
+    "code": "SMOKING",
+    "grade": "B",
+    "value": null,
+    "teeth": [],
+    "baselineExamDate": null,
+    "decisive": true
+   },
+   {
+    "code": "DIABETES",
+    "grade": "B",
+    "value": null,
+    "teeth": [],
+    "baselineExamDate": null,
+    "decisive": true
+   }
+  ],
+  "extentDetail": {
+   "affectedTeeth": 3,
+   "examinedTeeth": 28,
+   "percent": 10.7,
+   "thresholdMm": 3
+  },
+  "missing": [],
+  "cautions": []
+ },
+ "ticket-dx573": {
+  "rulesVersion": "AAP_EFP_2018_1",
+  "outcome": "SUGGESTED",
+  "stage": "III",
+  "extent": "LOCALIZED",
+  "grade": "B",
+  "stageCriteria": [
+   {
+    "code": "CAL_INTERDENTAL",
+    "stage": "III",
+    "value": 5,
+    "teeth": [
+     16
+    ],
+    "decisive": true
+   },
+   {
+    "code": "FURCATION",
+    "stage": "III",
+    "value": 2,
+    "teeth": [
+     16
+    ],
+    "decisive": true
+   }
+  ],
+  "gradeCriteria": [
+   {
+    "code": "ASSUMED_B",
+    "grade": "B",
+    "value": null,
+    "teeth": [],
+    "baselineExamDate": null,
+    "decisive": true
+   }
+  ],
+  "extentDetail": {
+   "affectedTeeth": 1,
+   "examinedTeeth": 28,
+   "percent": 3.6,
+   "thresholdMm": 5
+  },
+  "missing": [
+   "BONE_LOSS",
+   "TEETH_LOST",
+   "VERTICAL_BONE_LOSS",
+   "COMPLEX_REHABILITATION",
+   "SMOKING",
+   "DIABETES"
+  ],
+  "cautions": []
+ },
+ "tabla-furca-sube": {
+  "rulesVersion": "AAP_EFP_2018_1",
+  "outcome": "SUGGESTED",
+  "stage": "III",
+  "extent": "LOCALIZED",
+  "grade": "B",
+  "stageCriteria": [
+   {
+    "code": "CAL_INTERDENTAL",
+    "stage": "II",
+    "value": 3,
+    "teeth": [
+     16,
+     26
+    ],
+    "decisive": false
+   },
+   {
+    "code": "FURCATION",
+    "stage": "III",
+    "value": 2,
+    "teeth": [
+     16
+    ],
+    "decisive": true
+   }
+  ],
+  "gradeCriteria": [
+   {
+    "code": "ASSUMED_B",
+    "grade": "B",
+    "value": null,
+    "teeth": [],
+    "baselineExamDate": null,
+    "decisive": true
+   }
+  ],
+  "extentDetail": {
+   "affectedTeeth": 2,
+   "examinedTeeth": 28,
+   "percent": 7.1,
+   "thresholdMm": 3
+  },
+  "missing": [
+   "BONE_LOSS"
+  ],
+  "cautions": [
+   "SHALLOW_POCKETS"
+  ]
+ },
+ "tabla-estadio-IV-dientes": {
+  "rulesVersion": "AAP_EFP_2018_1",
+  "outcome": "SUGGESTED",
+  "stage": "IV",
+  "extent": "LOCALIZED",
+  "grade": "B",
+  "stageCriteria": [
+   {
+    "code": "CAL_INTERDENTAL",
+    "stage": "III",
+    "value": 6,
+    "teeth": [
+     16,
+     17,
+     26,
+     36
+    ],
+    "decisive": false
+   },
+   {
+    "code": "TEETH_LOST",
+    "stage": "IV",
+    "value": 5,
+    "teeth": [],
+    "decisive": true
+   },
+   {
+    "code": "PROBING_DEPTH",
+    "stage": "III",
+    "value": 6,
+    "teeth": [
+     16,
+     17,
+     26,
+     36
+    ],
+    "decisive": false
+   }
+  ],
+  "gradeCriteria": [
+   {
+    "code": "ASSUMED_B",
+    "grade": "B",
+    "value": null,
+    "teeth": [],
+    "baselineExamDate": null,
+    "decisive": true
+   }
+  ],
+  "extentDetail": {
+   "affectedTeeth": 4,
+   "examinedTeeth": 28,
+   "percent": 14.3,
+   "thresholdMm": 5
+  },
+  "missing": [
+   "BONE_LOSS"
+  ],
+  "cautions": []
+ },
+ "tabla-grado-C-progresion": {
+  "rulesVersion": "AAP_EFP_2018_1",
+  "outcome": "SUGGESTED",
+  "stage": "II",
+  "extent": "LOCALIZED",
+  "grade": "C",
+  "stageCriteria": [
+   {
+    "code": "CAL_INTERDENTAL",
+    "stage": "II",
+    "value": 4,
+    "teeth": [
+     17,
+     26
+    ],
+    "decisive": true
+   }
+  ],
+  "gradeCriteria": [
+   {
+    "code": "PROGRESSION",
+    "grade": "C",
+    "value": 2,
+    "teeth": [
+     17
+    ],
+    "baselineExamDate": "2024-06-01",
+    "decisive": true
+   }
+  ],
+  "extentDetail": {
+   "affectedTeeth": 2,
+   "examinedTeeth": 28,
+   "percent": 7.1,
+   "thresholdMm": 3
+  },
+  "missing": [],
+  "cautions": []
+ },
+ "tabla-grado-A-estable": {
+  "rulesVersion": "AAP_EFP_2018_1",
+  "outcome": "SUGGESTED",
+  "stage": "II",
+  "extent": "LOCALIZED",
+  "grade": "A",
+  "stageCriteria": [
+   {
+    "code": "CAL_INTERDENTAL",
+    "stage": "II",
+    "value": 4,
+    "teeth": [
+     17,
+     26
+    ],
+    "decisive": true
+   }
+  ],
+  "gradeCriteria": [
+   {
+    "code": "PROGRESSION",
+    "grade": "A",
+    "value": 0,
+    "teeth": [],
+    "baselineExamDate": "2021-10-01",
+    "decisive": true
+   }
+  ],
+  "extentDetail": {
+   "affectedTeeth": 2,
+   "examinedTeeth": 28,
+   "percent": 7.1,
+   "thresholdMm": 3
+  },
+  "missing": [],
+  "cautions": []
+ },
+ "caso-vecinos": {
+  "rulesVersion": "AAP_EFP_2018_1",
+  "outcome": "NO_CASE",
+  "stage": null,
+  "extent": null,
+  "grade": null,
+  "stageCriteria": [],
+  "gradeCriteria": [],
+  "extentDetail": null,
+  "missing": [
+   "BONE_LOSS"
+  ],
+  "cautions": []
+ },
+ "caso-sano": {
+  "rulesVersion": "AAP_EFP_2018_1",
+  "outcome": "NO_CASE",
+  "stage": null,
+  "extent": null,
+  "grade": null,
+  "stageCriteria": [],
+  "gradeCriteria": [],
+  "extentDetail": null,
+  "missing": [
+   "BONE_LOSS"
+  ],
+  "cautions": []
+ }
+}

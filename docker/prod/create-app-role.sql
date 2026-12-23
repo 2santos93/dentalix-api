@@ -181,7 +181,7 @@ BEGIN
     'quote_follow_up_messages', 'recall_notices', 'recall_due_history', 'clinic_sessions',
     'appointment_series', 'payment_change_lines',
     'bank_statement_imports', 'bank_movements',
-    'sterilization_package_uses'
+    'sterilization_package_uses', 'perio_diagnoses'
   ] LOOP
     IF pg_catalog.to_regclass('public.' || t) IS NOT NULL THEN
       EXECUTE pg_catalog.format('REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public.%I FROM dentalix_app', t);
