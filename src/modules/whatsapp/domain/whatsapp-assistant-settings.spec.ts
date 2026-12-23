@@ -1,3 +1,4 @@
+import type { AssistantOption } from './whatsapp-assistant';
 import {
   ASSISTANT_SETTINGS_MESSAGES as M,
   DEFAULT_ASSISTANT_SETTINGS,
@@ -44,7 +45,7 @@ describe('ajustes del asistente de WhatsApp (DX-575)', () => {
       { welcomeText: 'a'.repeat(WELCOME_TEXT_MAX + 1) },
       M.welcomeTooLong,
     ],
-    ['opción que aún no existe', { options: ['BOOK'] }, M.options],
+    ['opción inventada', { options: ['OTRA' as AssistantOption] }, M.options],
     ['sin días', { attentionDays: [] }, M.days],
     ['día inventado', { attentionDays: [7] }, M.days],
     [

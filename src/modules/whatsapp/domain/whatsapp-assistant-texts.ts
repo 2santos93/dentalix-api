@@ -30,6 +30,7 @@ export const HANDOFF_TITLES = {
   NOT_UNDERSTOOD: 'Contestar por WhatsApp: el asistente no entendió su mensaje',
   LATE_CHANGE: 'Contestar por WhatsApp: quiere cambiar su cita con poco aviso',
   AMBIGUOUS: 'Contestar por WhatsApp: el asistente no pudo saber quién escribe',
+  BOOK: 'Contestar por WhatsApp: quiere pedir una cita',
 } as const;
 export type HandoffReason = keyof typeof HANDOFF_TITLES;
 
@@ -51,6 +52,20 @@ export const TEXTS = {
   lateChange:
     'Falta poco para tu cita y desde aquí ya no se puede cambiar. Tu cita sigue como estaba.',
   pickLocation: '¿Con qué sede quieres hablar?',
+  pickBookLocation: '¿En qué sede quieres la cita?',
+  pickType: '¿Qué tipo de cita necesitas?',
+  noTypes:
+    'Ahora mismo no puedo darte cita desde aquí. Recepción puede ayudarte.',
+  noBookSlots:
+    'Ahora mismo no encuentro horas libres para esa cita. Recepción puede ayudarte.',
+  askName:
+    'Para pedir tu cita, escríbeme tu nombre y apellido. Se los pasaré a recepción.',
+  nameAgain: 'No he entendido el nombre. Escríbeme solo tu nombre y apellido.',
+  askReason:
+    'Gracias. ¿Cuál es el motivo de la cita? Escríbelo en pocas palabras.',
+  reasonAgain: 'Escríbeme en pocas palabras el motivo de la cita.',
+  leadTaken:
+    'Listo, ya tenemos tu solicitud. Recepción te escribirá por WhatsApp para darte cita.',
   notConfirmed:
     'No he podido confirmar tu cita porque acaba de cambiar. Recepción puede ayudarte.',
   handoff:
@@ -90,6 +105,11 @@ export const alreadyConfirmedText = (a: Parameters<typeof when>[0]): string =>
 
 export const movedText = (a: Parameters<typeof when>[0]): string =>
   `Listo, tu cita queda cambiada: ${when(a)}. ¡Te esperamos!`;
+
+export const bookedText = (a: Parameters<typeof when>[0]): string =>
+  `Listo, tu cita queda reservada: ${when(a)}. ¡Te esperamos!`;
+export const requestedText = (a: Parameters<typeof when>[0]): string =>
+  `Listo, hemos recibido tu solicitud de cita: ${when(a)}. Aún no está reservada: recepción te la confirmará.`;
 
 /** Horario de atención de recepción: días 0 (domingo) a 6, minutos de pared. */
 export interface AttentionHours {

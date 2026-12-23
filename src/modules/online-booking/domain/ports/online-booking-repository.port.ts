@@ -108,6 +108,8 @@ export interface RequestRowInput {
   contactPhone: string | null;
   /** La sesión que la crea (queda gastada en la misma transacción). */
   sessionId: string | null;
+  /** Por dónde se pidió, si no fue en la página (auditoría, DX-575). */
+  origin?: 'ASSISTANT';
 }
 
 /** Una fila de la bandeja «Solicitudes online». */
@@ -249,6 +251,12 @@ export interface OnlineBookingRepository {
     input: RequestRowInput,
     meta: AuditRequestMeta,
   ): Promise<string>;
+  /** ¿Ya pidió esa hora y sigue sin resolver? (DX-575). */
+  hasPendingRequest(
+    patientId: string,
+    locationId: string,
+    start: Date,
+  ): Promise<boolean>;
   /** Nombre de pila, email e idioma (DX-565-ter) del paciente (para el acuse). */
   patientContact(patientId: string): Promise<{
     firstName: string;

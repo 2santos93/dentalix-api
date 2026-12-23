@@ -81,7 +81,12 @@ import { OnlineBookingController } from './presentation/online-booking.controlle
     OnlineBookingTypesUseCases,
     OnlineBookingRequestsUseCases,
   ],
-  // DX-575: el asistente de WhatsApp ofrece horas con el mismo cálculo.
-  exports: [ONLINE_BOOKING_REPOSITORY, OnlineSlotService, OnlineChairService],
+  // DX-575: el asistente de WhatsApp ofrece horas y reserva por el mismo camino.
+  exports: [
+    ONLINE_BOOKING_REPOSITORY,
+    OnlineSlotService,
+    OnlineChairService,
+    CreatePublicBookingUseCase,
+  ],
 })
 export class OnlineBookingModule {}

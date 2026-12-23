@@ -42,7 +42,7 @@ export class UpdateWhatsappAssistantSettingsDto {
     enumName: 'WhatsappAssistantOption',
     isArray: true,
     description:
-      'Opciones del menú. «Hablar con recepción» se ofrece siempre. BOOK aún no está disponible (400).',
+      'Opciones del menú. «Hablar con recepción» se ofrece siempre. BOOK ofrece lo mismo que la reserva online de la clínica y necesita que esté encendida.',
   })
   @IsArray({ message: M.options })
   @ArrayMaxSize(ASSISTANT_OPTIONS.length, { message: M.options })

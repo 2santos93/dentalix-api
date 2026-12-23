@@ -1,4 +1,4 @@
-import type { AssistantOption } from './whatsapp-assistant';
+import { ASSISTANT_OPTIONS, type AssistantOption } from './whatsapp-assistant';
 
 /** DX-575: el asistente de una sede. */
 export interface AssistantSettingsInput {
@@ -14,12 +14,6 @@ export interface AssistantSettingsInput {
 }
 
 export const WELCOME_TEXT_MAX = 500;
-
-/** Las opciones que hoy sabe atender (BOOK llega en otra entrega). */
-export const AVAILABLE_ASSISTANT_OPTIONS = [
-  'CONFIRM',
-  'RESCHEDULE',
-] as const satisfies readonly AssistantOption[];
 
 export const DEFAULT_ASSISTANT_SETTINGS: Readonly<AssistantSettingsInput> = {
   enabled: false,
@@ -63,8 +57,9 @@ export function assistantSettingsError(
   if ([...(input.welcomeText ?? '')].length > WELCOME_TEXT_MAX) {
     return m.welcomeTooLong;
   }
-  const available: readonly AssistantOption[] = AVAILABLE_ASSISTANT_OPTIONS;
-  if (input.options.some((o) => !available.includes(o))) return m.options;
+  if (input.options.some((o) => !ASSISTANT_OPTIONS.includes(o))) {
+    return m.options;
+  }
   const days = input.attentionDays;
   if (
     days.length === 0 ||
