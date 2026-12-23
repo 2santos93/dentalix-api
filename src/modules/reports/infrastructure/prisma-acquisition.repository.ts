@@ -3,14 +3,6 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { TenantContextService } from '../../../shared/tenancy/tenant-context.service';
 import type { AllowedLocations } from '../../../shared/tenancy/location-access';
-import {
-  firstLocationWithRows,
-  loadPeriodLocationZones,
-} from '../../../shared/locations/location-time-zone';
-import {
-  civilPeriodByZone,
-  civilRangeInZone,
-} from '../../../shared/time/civil-day';
 import type { CivilPeriod } from '../domain/comparison-period';
 import type {
   AcquisitionAggregate,
@@ -18,7 +10,8 @@ import type {
   AcquisitionRepository,
   AcquisitionScope,
 } from '../domain/ports/acquisition-repository.port';
-import { inPeriod, utcTimestamp } from './zoned-period-sql';
+import { loadAcquisitionCohort } from './acquisition-cohort-sql';
+import { inPeriod } from './zoned-period-sql';
 
 interface Row {
   kind: 'SOURCE' | 'SOURCE_AMOUNT' | 'REFERRER' | 'REFERRER_AMOUNT';
@@ -38,15 +31,8 @@ const count = (value: bigint | null): number => Number(value ?? 0);
  * N+1: nada se consulta por paciente ni por fuente desde la aplicación.
  *
  * La consulta (CTE):
- *  1. `cand`: pacientes vivos con `createdAt` en la ventana del período, una
- *     búsqueda por fuente del catálogo en `patients_tenant_source_created_idx`
- *     ("tenantId", "sourceId", "createdAt") y otra para los sin fuente
- *     (`sourceId IS NULL`, el mismo índice).
- *  2. `placed`: su sede de captación = la de su PRIMERA cita viva (cualquier
- *     estado), por `appointments_tenant_patient_id_key`/(tenantId, patientId);
- *     sin citas, NULL.
- *  3. `newp`: los del alcance cuyo día civil de alta (en la zona de su sede
- *     de captación; sin sede, la de la sede principal) cae en el período.
+ *  1-3. `cand`, `placed` y `newp`: los pacientes nuevos del período y del
+ *     alcance (`loadAcquisitionCohort`).
  *  4. `paid`: sus abonos vivos (`deletedAt` NULL: los anulados no cuentan)
  *     con `paidAt` en el período (día civil de la sede del abono) y en las
  *     sedes del alcance, por paciente y moneda (`payments` (tenantId,
@@ -117,99 +103,18 @@ export class PrismaAcquisitionRepository implements AcquisitionRepository {
           referrerAmounts: [],
         };
 
-        // Las zonas de las sedes del alcance (DX-097): una sede sin zona y
-        // sin abonos se ignora; con abonos, 409 (G1).
-        const zones = await loadPeriodLocationZones(
+        const cohort = await loadAcquisitionCohort(
           tx,
           tenantId,
-          scope.locationIds,
-          firstLocationWithRows(tx.payment, tenantId),
+          period,
+          scope,
+          catalog.map((c) => c.id),
         );
-        const branches = civilPeriodByZone(
-          period.from,
-          period.to,
-          zones.configured,
-        );
-        // Los pacientes sin sede de captación: el día civil de la principal
-        // (R6, la activa más antigua). Sin ella (o sin zona), no entran.
-        const principal = scope.includeWithoutLocation
-          ? await tx.location.findFirst({
-              where: { tenantId, deletedAt: null, isActive: true },
-              orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-              select: { id: true, timeZone: true },
-            })
-          : null;
-        const principalZone =
-          principal?.timeZone && zones.configured.has(principal.id)
-            ? principal.timeZone
-            : null;
-        const withoutLocation = principalZone
-          ? civilRangeInZone(period.from, period.to, principalZone)
-          : null;
-        if (branches.length === 0 && !withoutLocation) return empty;
-
-        // La ventana que acota el índice: del primer inicio al último fin.
-        const windows = [
-          ...branches,
-          ...(withoutLocation ? [withoutLocation] : []),
-        ];
-        const window = {
-          start: new Date(Math.min(...windows.map((w) => w.start.getTime()))),
-          end: new Date(Math.max(...windows.map((w) => w.end.getTime()))),
-        };
-        const sourceIds = catalog.map((s) => s.id);
-        const inCreatedWindow = Prisma.sql`p."createdAt" >= ${utcTimestamp(window.start)}
-                 AND p."createdAt" < ${utcTimestamp(window.end)}`;
-        const placedInScope = Prisma.sql`(${inPeriod(
-          Prisma.sql`pl."acqLocationId"`,
-          Prisma.sql`pl."createdAt"`,
-          branches,
-        )}${
-          withoutLocation
-            ? Prisma.sql` OR (pl."acqLocationId" IS NULL
-                AND pl."createdAt" >= ${utcTimestamp(withoutLocation.start)}
-                AND pl."createdAt" < ${utcTimestamp(withoutLocation.end)})`
-            : Prisma.empty
-        })`;
+        if (!cohort) return empty;
+        const { branches } = cohort;
 
         const rows = await tx.$queryRaw<Row[]>`
-          WITH cand AS (
-            SELECT p."id", p."sourceId", p."referredByPatientId", p."createdAt"
-              FROM unnest(${sourceIds}::uuid[]) AS s("id")
-              JOIN LATERAL (
-                SELECT p."id", p."sourceId", p."referredByPatientId", p."createdAt"
-                  FROM "patients" p
-                 WHERE p."tenantId" = ${tenantId}::uuid
-                   AND p."sourceId" = s."id"
-                   AND p."deletedAt" IS NULL
-                   AND ${inCreatedWindow}
-              ) p ON TRUE
-            UNION ALL
-            SELECT p."id", p."sourceId", p."referredByPatientId", p."createdAt"
-              FROM "patients" p
-             WHERE p."tenantId" = ${tenantId}::uuid
-               AND p."sourceId" IS NULL
-               AND p."deletedAt" IS NULL
-               AND ${inCreatedWindow}
-          ),
-          placed AS (
-            SELECT c.*, fa."locationId" AS "acqLocationId"
-              FROM cand c
-              LEFT JOIN LATERAL (
-                SELECT a."locationId"
-                  FROM "appointments" a
-                 WHERE a."tenantId" = ${tenantId}::uuid
-                   AND a."patientId" = c."id"
-                   AND a."deletedAt" IS NULL
-                 ORDER BY a."start", a."id"
-                 LIMIT 1
-              ) fa ON TRUE
-          ),
-          newp AS (
-            SELECT pl."id", pl."sourceId", pl."referredByPatientId"
-              FROM placed pl
-             WHERE ${placedInScope}
-          ),
+          WITH ${cohort.ctes},
           paid AS (
             SELECT pay."patientId", pay."currency", sum(pay."amount") AS "amount"
               FROM newp n

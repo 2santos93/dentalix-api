@@ -740,6 +740,9 @@ export const STERILIZATION_ADMIN_ROLES: ClinicRole[] = [ClinicRole.ADMIN];
 export const PATIENT_SOURCE_WRITE_ROLES: ClinicRole[] = [ClinicRole.ADMIN];
 export const ACQUISITION_REPORT_ROLES: ClinicRole[] = [ClinicRole.ADMIN];
 export const ACQUISITION_CSV_ROLES: ClinicRole[] = [ClinicRole.ADMIN];
+// DX-557: lo invertido en captación y su retorno. Solo ADMIN, sin permiso
+// extra que lo abra.
+export const ACQUISITION_SPEND_ROLES: ClinicRole[] = [ClinicRole.ADMIN];
 
 // «Profesionales» e «Inasistencias» (DX-304): ADMIN o quien tenga
 // FINANCIAL_REPORTS_VIEW (DX-090, `@AllowPermissions` en cada ruta) ve toda la

@@ -290,6 +290,7 @@ model Tenant {
   leadReasons                             LeadReason[]
   // DX-172: catálogo «¿Cómo nos conoció?» de la clínica.
   patientSources                          PatientSource[]
+  acquisitionSpends                       AcquisitionSpend[]
   patientAccessLinks                      PatientAccessLink[]
   // DX-561: seguimiento automático de presupuestos (ajustes y avisos).
   quoteFollowUpSettings                   LocationQuoteFollowUpSettings[]
@@ -769,6 +770,8 @@ model Location {
   dentalLabOrders              DentalLabOrder[]
   // DX-566: controles postoperatorios de la sede.
   postOpChecks                 PostOpCheck[]
+  // DX-557: inversión en captación de la sede.
+  acquisitionSpends            AcquisitionSpend[]
   // DX-556: prospectos de la sede.
   leads                        Lead[]
   // DX-201: tareas internas de la sede.
@@ -3312,6 +3315,8 @@ model Currency {
   // FK de `currency` (DX-042, 20261016131000_currency_fks).
   treatmentPlans              TreatmentPlan[]
   payments                    Payment[]
+  // DX-557: inversión en captación en esa moneda.
+  acquisitionSpends           AcquisitionSpend[]
   // DX-375: abonos cuya tasa congelada convierte a esta moneda.
   paymentsExchangeRate        Payment[]                   @relation("PaymentExchangeRateCurrency")
   // DX-516: ajustes por medio de pago fijos en esa moneda, y los congelados.
@@ -10704,8 +10709,10 @@ model PatientSource {
   createdAt DateTime          @default(now())
   updatedAt DateTime          @updatedAt
 
-  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant   Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   patients Patient[]
+  // DX-557: lo invertido cada mes en la fuente.
+  spends   AcquisitionSpend[]
 
   // Destino de la FK compuesta de patients (SEC-004).
   @@unique([tenantId, id], map: "patient_sources_tenant_id_key")
@@ -10713,6 +10720,39 @@ model PatientSource {
   // POR EXPRESIÓN, no declarable en Prisma:
   //   patient_sources_tenant_name_key UNIQUE ("tenantId", lower(name))
   @@map("patient_sources")
+}
+
+/// DX-557: lo que la clínica invierte en una fuente de captación un mes, en
+/// una sede o (sin sede) en toda la clínica. Se edita en su sitio; importe 0 =
+/// sin inversión. La app no la borra.
+model AcquisitionSpend {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String   @db.Uuid
+  sourceId    String   @db.Uuid
+  /// NULL = toda la clínica.
+  locationId  String?  @db.Uuid
+  /// El primer día del mes.
+  month       DateTime @db.Date
+  amount      Decimal  @db.Decimal(14, 2)
+  currency    String
+  /// Punteros suaves a users.
+  createdById String   @db.Uuid
+  updatedById String   @db.Uuid
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant      Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  source      PatientSource @relation(fields: [tenantId, sourceId], references: [tenantId, id], onDelete: Restrict, map: "acquisition_spends_source_fkey")
+  location    Location?     @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict, map: "acquisition_spends_location_fkey")
+  currencyRef Currency      @relation(fields: [currency], references: [code], onDelete: Restrict, map: "acquisition_spends_currency_fkey")
+
+  // NULLS NOT DISTINCT en la BD (no declarable en Prisma): una sola fila de
+  // «toda la clínica» por fuente y mes.
+  @@unique([tenantId, sourceId, month, locationId], map: "acquisition_spends_source_month_key")
+  @@index([tenantId, month], map: "acquisition_spends_month_idx")
+  @@index([tenantId, locationId], map: "acquisition_spends_location_idx")
+  @@index([currency], map: "acquisition_spends_currency_idx")
+  @@map("acquisition_spends")
 }
 
 // ---------------------------------------------------------------------------

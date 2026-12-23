@@ -281,6 +281,7 @@ BEGIN
     'recall_booking_links=SELECT,INSERT,UPDATE',
     'patient_access_links=SELECT,INSERT,UPDATE',
     'patient_sources=SELECT,INSERT,UPDATE',
+    'acquisition_spends=SELECT,INSERT,UPDATE',
     'bank_account_payment_methods=SELECT,INSERT,DELETE',
     'bcv_rate_snapshots=SELECT,INSERT,UPDATE',
     'inventory_suppliers=SELECT,INSERT,UPDATE',
