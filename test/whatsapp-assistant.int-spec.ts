@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { Test, TestingModule } from '@nestjs/testing';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { AppModule } from '../src/app.module';
+import { PrismaPatientRepository } from '../src/modules/patients/infrastructure/repositories/prisma-patient.repository';
+import { PrismaService } from '../src/shared/prisma/prisma.service';
 import { TenantContextService } from '../src/shared/tenancy/tenant-context.service';
 import { HandleWhatsappWebhookUseCase } from '../src/modules/whatsapp/application/handle-whatsapp-webhook.use-case';
 import { RATE_LIMIT } from '../src/modules/whatsapp/domain/whatsapp-assistant';
@@ -348,7 +350,8 @@ describe('DX-575 · asistente de WhatsApp (int)', () => {
       origin: 'ASSISTANT',
       reason: 'WHATSAPP_ASSISTANT_HANDOFF',
     });
-    expect(JSON.stringify(events[0])).not.toMatch(/Qué hago|58414/);
+    expect(JSON.stringify(events[0])).not.toContain('Qué hago');
+    expect(JSON.stringify(events[0])).not.toContain(phone);
 
     // Pasadas las 24 h vuelve a contestar.
     await owner.whatsappAssistantSession.updateMany({
@@ -453,6 +456,54 @@ describe('DX-575 · asistente de WhatsApp (int)', () => {
       .get(TenantContextService)
       .run(b.tenantId, () => repo.activeLocationIds());
     expect(active).toEqual([b.locationId]);
+  });
+
+  it('suprimir a un paciente borra el contacto de sus tareas, también de las que quedaron sin paciente', async () => {
+    const phone = newPhone();
+    const other = newPhone();
+    const one = await patient(a, phone, 'Ana');
+    // Mismo nombre de pila: el asistente no sabe quién escribe.
+    await patient(a, phone, 'Ana');
+    const { id: alone } = await patient(a, other);
+    await receive(a, press(phone, 'dxa:confirm'));
+    await receive(a, text(phone, 'Soy Ana, me duele'));
+    await receive(a, press(other, 'dxa:reception'));
+    const [ambiguous] = await tasks(a, phone);
+    const [linked] = await tasks(a, other);
+    expect(ambiguous).toMatchObject({
+      title: HANDOFF_TITLES.AMBIGUOUS,
+      patientId: null,
+      contactMessage: 'Soy Ana, me duele',
+    });
+    expect(linked.patientId).toBe(alone);
+
+    const context = moduleRef.get(TenantContextService);
+    const patients = new PrismaPatientRepository(
+      moduleRef.get(PrismaService),
+      context,
+      { platformMinYears: 15 },
+    );
+    const suppress = (id: string) =>
+      context.run(a.tenantId, () =>
+        patients.partiallySuppress(id, {
+          reason: 'Solicitud de la persona sobre sus datos',
+          actorId: a.providerId,
+          assertAllowed: () => undefined,
+        }),
+      );
+    await suppress(one.id);
+    const read = (id: string) =>
+      owner.staffTask.findUniqueOrThrow({ where: { id } });
+    const erased = {
+      contactPhone: null,
+      contactMessage: null,
+      suppressedAt: expect.any(Date) as Date,
+    };
+    expect(await read(ambiguous.id)).toMatchObject(erased);
+    // La de otro número, intacta hasta que se suprime a su paciente.
+    expect(await read(linked.id)).toMatchObject({ contactPhone: other });
+    await suppress(alone);
+    expect(await read(linked.id)).toMatchObject(erased);
   });
 
   it('apagado: nadie contesta', async () => {

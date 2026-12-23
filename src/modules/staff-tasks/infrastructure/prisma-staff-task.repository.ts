@@ -120,9 +120,13 @@ const patientRef = (patientId: string | null) =>
 /**
  * DX-201 · Supresión parcial del paciente (DX-039): sus tareas pierden el
  * título (queda el aviso), el contacto de WhatsApp (DX-575) y su hilo de
- * notas. Lo demás (sede, responsable,
- * fechas, estado) no es dato del paciente y se conserva. En la transacción de
- * la supresión; la hora la pone la BD (dx_staff_tasks_guard).
+ * notas. Lo demás (sede, responsable, fechas, estado) no es dato del paciente
+ * y se conserva. En la transacción de la supresión y ANTES de tocar su ficha
+ * (se lee su teléfono); la hora la pone la BD (dx_staff_tasks_guard).
+ *
+ * DX-575: también las que abrió el asistente sin saber de qué paciente eran
+ * (teléfono compartido o aún sin ficha) y llevan su número: lo que escribió
+ * puede ser suyo, así que se retira aunque otra ficha comparta el teléfono.
  */
 export async function suppressPatientStaffTasksInTx(
   tx: Tx,
@@ -137,8 +141,15 @@ export async function suppressPatientStaffTasksInTx(
       "contactMessage" = NULL,
       "suppressedAt" = ${NOW},
       "updatedAt" = ${NOW}
-     WHERE "tenantId" = ${tenantId}::uuid AND "patientId" = ${patientId}::uuid
+     WHERE "tenantId" = ${tenantId}::uuid
        AND "suppressedAt" IS NULL
+       AND ("patientId" = ${patientId}::uuid
+            OR ("patientId" IS NULL
+                AND "whatsappSessionId" IS NOT NULL
+                AND "contactPhone" = (
+                  SELECT p."phoneE164" FROM "patients" p
+                   WHERE p."tenantId" = ${tenantId}::uuid
+                     AND p."id" = ${patientId}::uuid)))
     RETURNING "id"`;
   if (rows.length === 0) return 0;
   // El guardián deja borrar las notas de una tarea ya suprimida.
