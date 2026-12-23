@@ -253,6 +253,30 @@ describe('DX-391 · enlace de autorreserva del recall (int)', () => {
       'locationId',
       'sessionToken',
     ]);
+    // Cada apertura queda auditada: solo ids, el motivo y la sede.
+    expect(
+      await raw.auditEvent.findMany({
+        where: { patientId: l.patientId },
+        select: {
+          action: true,
+          resourceType: true,
+          actorUserId: true,
+          locationId: true,
+          metadata: true,
+        },
+      }),
+    ).toEqual(
+      Array(2).fill({
+        action: 'UPDATE',
+        resourceType: 'ONLINE_BOOKING',
+        actorUserId: null,
+        locationId: location,
+        metadata: {
+          origin: 'ONLINE_BOOKING',
+          reason: 'ONLINE_BOOKING_RECALL_LINK_OPENED',
+        },
+      }),
+    );
     const [start] = await starts(session.sessionToken);
     const res = await book(session.sessionToken, start, await formToken());
     expect(res.status).toBe(201);
@@ -286,7 +310,7 @@ describe('DX-391 · enlace de autorreserva del recall (int)', () => {
       book(s1.sessionToken, free[0], form),
       book(s2.sessionToken, free[2], form),
     ]);
-    expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect(results.map((r) => r.status).sort()).toEqual([201, 404]);
     expect(
       await raw.appointment.count({ where: { patientId: l.patientId } }),
     ).toBe(1);
@@ -366,6 +390,115 @@ describe('DX-391 · enlace de autorreserva del recall (int)', () => {
       });
     }
     await opened(mine.token);
+  });
+
+  it('con la sesión ya abierta, reservar vuelve a comprobar el recall', async () => {
+    const denied = async (l: Seeded, change: () => Promise<unknown>) => {
+      const { sessionToken } = await opened(l.token);
+      const [start] = await starts(sessionToken);
+      await change();
+      const before = await raw.appointment.count({
+        where: { patientId: l.patientId },
+      });
+      const res = await book(sessionToken, start, await formToken());
+      expect(res.status).toBe(404);
+      expect(res.body).toMatchObject({ code: 'RECALL_LINK_INVALID' });
+      // Ni cita, ni enlace gastado.
+      expect(
+        await raw.appointment.count({ where: { patientId: l.patientId } }),
+      ).toBe(before);
+      expect(
+        await raw.recallBookingLink.findUniqueOrThrow({
+          where: { id: l.linkId },
+        }),
+      ).toMatchObject({ usedAt: null });
+    };
+    const off = await link();
+    await denied(off, () =>
+      raw.patientRecall.update({
+        where: { id: off.recallId },
+        data: { active: false },
+      }),
+    );
+    const booked = await link();
+    const start = new Date(Date.now() + 40 * DAY_MS);
+    const end = new Date(start.getTime() + 30 * 60_000);
+    const visit = {
+      tenantId: a.tenantId,
+      locationId: location,
+      patientId: booked.patientId,
+      appointmentTypeId: cleaning,
+      start,
+      end,
+    };
+    await denied(booked, () =>
+      raw.appointment.create({ data: { ...visit, providerId: randomUUID() } }),
+    );
+    // Una solicitud pendiente de recepción cuenta como la cita.
+    const asked = await link();
+    await denied(asked, () =>
+      raw.onlineBookingRequest.create({
+        data: {
+          ...visit,
+          patientId: asked.patientId,
+          providerId: a.adminUserId,
+          patientKind: 'EXISTING',
+          mode: 'REQUEST',
+          status: 'PENDING',
+        },
+      }),
+    );
+    await open(asked.token).expect(404);
+  });
+
+  it('reservar con un enlace anula los otros del paciente para ese tipo', async () => {
+    const first = await link();
+    const second = await link({
+      patientId: first.patientId,
+      recallId: first.recallId,
+    });
+    const s1 = await opened(first.token);
+    const s2 = await opened(second.token);
+    const free = await starts(s1.sessionToken);
+    const form = await formToken();
+    const results = await Promise.all([
+      book(s1.sessionToken, free[0], form),
+      book(s2.sessionToken, free[2], form),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual([201, 404]);
+    const rows = await raw.recallBookingLink.findMany({
+      where: { id: { in: [first.linkId, second.linkId] } },
+    });
+    expect(rows.filter((r) => r.usedAt !== null)).toHaveLength(1);
+    expect(rows.filter((r) => r.revokedAt !== null)).toHaveLength(1);
+  });
+
+  it('archivar al paciente anula el enlace y desarchivarlo no lo revive', async () => {
+    const l = await link();
+    const { sessionToken } = await opened(l.token);
+    const [start] = await starts(sessionToken);
+    const admin = (method: 'get' | 'post' | 'delete', path: string) =>
+      request(app.getHttpServer())
+        [method](`/api/v1/patients/${l.patientId}${path}`)
+        .set('X-Tenant-Host', a.host)
+        .set('Authorization', `Bearer ${a.adminToken}`);
+    expect(
+      (await admin('get', '/live-public-links').expect(200)).body,
+    ).toMatchObject({ recallBookingLinks: 1, total: 1 });
+    const archived = await admin('delete', '');
+    expect(archived.status).toBeLessThan(300);
+    await open(l.token).expect(404);
+    // Desarchivado (el recall sigue activo): ni el enlace ni su sesión.
+    await raw.patient.update({
+      where: { id: l.patientId },
+      data: { deletedAt: null },
+    });
+    await raw.patientRecall.update({
+      where: { id: l.recallId },
+      data: { active: true },
+    });
+    await open(l.token).expect(404);
+    await book(sessionToken, start, await formToken()).expect(404);
   });
 
   it('RLS forzada: otra clínica ni lo ve ni lo crea, y la app no lo borra', async () => {

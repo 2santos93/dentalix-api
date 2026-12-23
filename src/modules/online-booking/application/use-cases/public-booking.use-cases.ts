@@ -441,7 +441,10 @@ export class OpenRecallBookingLinkUseCase extends PublicBookingBase {
     super(repo, tenantContext, slotService, clock, challenge, config);
   }
 
-  async execute(token: unknown): Promise<{
+  async execute(
+    token: unknown,
+    meta: AuditRequestMeta,
+  ): Promise<{
     sessionToken: string;
     expiresAt: Date;
     locationId: string;
@@ -469,6 +472,7 @@ export class OpenRecallBookingLinkUseCase extends PublicBookingBase {
       link,
       { tokenHash: hashSessionToken(sessionToken), expiresAt },
       now,
+      meta,
     );
     return {
       sessionToken,

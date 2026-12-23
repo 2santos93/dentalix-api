@@ -219,11 +219,12 @@ export interface OnlineBookingRepository {
     tokenHash: string,
     now: Date,
   ): Promise<RecallBookingLinkView | null>;
-  /** Sesión de paciente existente abierta por un enlace de recall. */
+  /** Sesión de paciente existente abierta por un enlace de recall + auditoría. */
   createRecallLinkSession(
-    link: Pick<RecallBookingLinkView, 'id' | 'patientId'>,
+    link: Pick<RecallBookingLinkView, 'id' | 'patientId' | 'locationId'>,
     session: { tokenHash: string; expiresAt: Date },
     now: Date,
+    meta: AuditRequestMeta,
   ): Promise<void>;
   /** Ficha nueva + consentimiento + auditoría; `then` va en la misma tx. */
   createNewPatient(

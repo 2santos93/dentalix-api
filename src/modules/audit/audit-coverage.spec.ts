@@ -2716,6 +2716,8 @@ const AUDITED_IN_USE_CASE: Record<string, string> = {
   // DX-016: la reserva online se audita en el repositorio, en su transacción.
   'POST /public/booking/verification': 'online-booking.e2e-spec.ts',
   'POST /public/booking/verification/:id/verify': 'online-booking.e2e-spec.ts',
+  // DX-391: abrir el enlace del aviso de recall abre una sesión de paciente.
+  'POST /public/booking/recall-link': 'recall-booking-link.int-spec.ts',
   'POST /public/booking': 'online-booking.e2e-spec.ts',
   'PUT /online-booking/settings': 'online-booking.e2e-spec.ts',
   'PUT /online-booking/types/:appointmentTypeId': 'online-booking.e2e-spec.ts',

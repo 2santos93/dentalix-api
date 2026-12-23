@@ -1175,6 +1175,8 @@ const LINK_KINDS_ADDED_LATER: readonly string[] = [
   'externalOrderCopies',
   // DX-101: el enlace de acceso del paciente.
   'patientAccessLinks',
+  // DX-391: el enlace de autorreserva del aviso de recall.
+  'recallBookingLinks',
 ];
 
 /** Exactamente los tipos de enlace, cada uno un natural acotado, o nada (DX-461). */

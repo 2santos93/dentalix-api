@@ -23,6 +23,7 @@ import {
 import { insertPatientRowInTx } from '../../patients/infrastructure/repositories/prisma-patient.repository';
 import {
   OutdatedPolicyError,
+  RecallLinkInvalidError,
   SessionAlreadyUsedError,
 } from '../domain/online-booking-errors';
 import {
@@ -49,6 +50,7 @@ export const ONLINE_BOOKING_AUDIT_REASONS = {
   CODE_SENT: 'ONLINE_BOOKING_CODE_SENT',
   CODE_VERIFIED: 'ONLINE_BOOKING_CODE_VERIFIED',
   CODE_LOCKED: 'ONLINE_BOOKING_CODE_LOCKED',
+  RECALL_LINK_OPENED: 'ONLINE_BOOKING_RECALL_LINK_OPENED',
   REQUESTED: 'ONLINE_BOOKING_REQUESTED',
   BOOKED: 'ONLINE_BOOKING_BOOKED',
   PATIENT_CREATED: 'ONLINE_BOOKING_PATIENT_CREATED',
@@ -58,6 +60,44 @@ export const ONLINE_BOOKING_AUDIT_REASONS = {
   SETTINGS: 'ONLINE_BOOKING_SETTINGS',
   TYPE: 'ONLINE_BOOKING_TYPE',
 } as const;
+
+/**
+ * DX-391: el recall del enlace `l` sigue pidiendo cita: activo, con su tipo y
+ * su paciente vivos, y sin cita futura ni solicitud pendiente de ese tipo.
+ * `except` es la cita que se está creando en esta misma transacción.
+ */
+const recallLinkOpen = (now: Date, except: string | null = null) => Prisma.sql`
+  (EXISTS (
+     SELECT 1
+       FROM "patient_recalls" pr
+       JOIN "recall_types" ty
+         ON ty."tenantId" = pr."tenantId"
+        AND ty."id" = pr."recallTypeId"
+        AND ty."deletedAt" IS NULL
+       JOIN "patients" pa
+         ON pa."tenantId" = pr."tenantId"
+        AND pa."id" = pr."patientId"
+        AND pa."deletedAt" IS NULL
+      WHERE pr."tenantId" = l."tenantId"
+        AND pr."id" = l."recallId"
+        AND pr."patientId" = l."patientId"
+        AND pr."active")
+   AND NOT EXISTS (
+     SELECT 1 FROM "appointments" a
+      WHERE a."tenantId" = l."tenantId"
+        AND a."patientId" = l."patientId"
+        AND a."deletedAt" IS NULL
+        AND a."status" IN ('SCHEDULED', 'CONFIRMED')
+        AND a."start" > ${now}
+        AND a."appointmentTypeId" = l."appointmentTypeId"
+        AND a."id" IS DISTINCT FROM ${except}::uuid)
+   AND NOT EXISTS (
+     SELECT 1 FROM "online_booking_requests" r
+      WHERE r."tenantId" = l."tenantId"
+        AND r."patientId" = l."patientId"
+        AND r."status" = 'PENDING'
+        AND r."start" > ${now}
+        AND r."appointmentTypeId" = l."appointmentTypeId"))`;
 
 const SETTINGS_SELECT = {
   enabled: true,
@@ -640,32 +680,9 @@ export class PrismaOnlineBookingRepository implements OnlineBookingRepository {
     const rows = await this.prisma.runWithTenant(
       (tx) => tx.$queryRaw<RecallBookingLinkView[]>`
         SELECT l."id", l."patientId", l."locationId", l."appointmentTypeId",
-               l."expiresAt", l."usedAt",
+               l."expiresAt", COALESCE(l."usedAt", l."revokedAt") AS "usedAt",
                lo."phone", lo."defaultPhoneRegion",
-               (EXISTS (
-                  SELECT 1
-                    FROM "patient_recalls" pr
-                    JOIN "recall_types" ty
-                      ON ty."tenantId" = pr."tenantId"
-                     AND ty."id" = pr."recallTypeId"
-                     AND ty."deletedAt" IS NULL
-                    JOIN "patients" pa
-                      ON pa."tenantId" = pr."tenantId"
-                     AND pa."id" = pr."patientId"
-                     AND pa."deletedAt" IS NULL
-                   WHERE pr."tenantId" = l."tenantId"
-                     AND pr."id" = l."recallId"
-                     AND pr."patientId" = l."patientId"
-                     AND pr."active")
-                AND NOT EXISTS (
-                  SELECT 1 FROM "appointments" a
-                   WHERE a."tenantId" = l."tenantId"
-                     AND a."patientId" = l."patientId"
-                     AND a."deletedAt" IS NULL
-                     AND a."status" IN ('SCHEDULED', 'CONFIRMED')
-                     AND a."start" > ${now}
-                     AND a."appointmentTypeId" = l."appointmentTypeId")
-               ) AS "recallOpen"
+               ${recallLinkOpen(now)} AS "recallOpen"
           FROM "recall_booking_links" l
           JOIN "locations" lo
             ON lo."tenantId" = l."tenantId" AND lo."id" = l."locationId"
@@ -676,13 +693,14 @@ export class PrismaOnlineBookingRepository implements OnlineBookingRepository {
   }
 
   async createRecallLinkSession(
-    link: Pick<RecallBookingLinkView, 'id' | 'patientId'>,
+    link: Pick<RecallBookingLinkView, 'id' | 'patientId' | 'locationId'>,
     session: { tokenHash: string; expiresAt: Date },
     now: Date,
+    meta: AuditRequestMeta,
   ): Promise<void> {
     const tenantId = this.tenantId();
-    await this.prisma.runWithTenant((tx) =>
-      tx.onlineBookingVerification.create({
+    await this.prisma.runWithTenant(async (tx) => {
+      const { id } = await tx.onlineBookingVerification.create({
         data: {
           tenantId,
           patientId: link.patientId,
@@ -693,8 +711,18 @@ export class PrismaOnlineBookingRepository implements OnlineBookingRepository {
           recallBookingLinkId: link.id,
         },
         select: { id: true },
-      }),
-    );
+      });
+      await writeAuditEvent(
+        tx,
+        this.publicEvent(link.patientId, meta, {
+          action: 'UPDATE',
+          resourceType: 'ONLINE_BOOKING',
+          resourceId: id,
+          locationId: link.locationId,
+          reason: ONLINE_BOOKING_AUDIT_REASONS.RECALL_LINK_OPENED,
+        }),
+      );
+    });
   }
 
   async createNewPatient(
@@ -764,6 +792,7 @@ export class PrismaOnlineBookingRepository implements OnlineBookingRepository {
   private async consumeSession(
     tx: Prisma.TransactionClient,
     sessionId: string | null,
+    appointmentId: string | null = null,
   ): Promise<void> {
     if (!sessionId) return;
     const { count } = await tx.onlineBookingVerification.updateMany({
@@ -772,18 +801,62 @@ export class PrismaOnlineBookingRepository implements OnlineBookingRepository {
     });
     // Dos reservas con la misma sesión a la vez: solo una la gasta.
     if (count === 0) throw new SessionAlreadyUsedError();
-    // DX-391: el enlace de recall se gasta al reservar. Dos sesiones abiertas
-    // con el mismo enlace: solo la primera reserva.
     const session = await tx.onlineBookingVerification.findFirst({
       where: { id: sessionId },
       select: { recallBookingLinkId: true },
     });
-    if (!session?.recallBookingLinkId) return;
-    const link = await tx.recallBookingLink.updateMany({
-      where: { id: session.recallBookingLinkId, usedAt: null },
-      data: { usedAt: new Date() },
+    if (session?.recallBookingLinkId) {
+      await this.spendRecallLink(
+        tx,
+        session.recallBookingLinkId,
+        appointmentId,
+      );
+    }
+  }
+
+  /**
+   * DX-391: el enlace de recall se gasta al reservar, y con él los demás que
+   * el paciente tenga para ese tipo de cita. Se bloquean todos (en orden)
+   * antes de volver a comprobar: dos reservas a la vez, o reservar mientras
+   * se archiva al paciente, van una detrás de otra.
+   */
+  private async spendRecallLink(
+    tx: Prisma.TransactionClient,
+    linkId: string,
+    appointmentId: string | null,
+  ): Promise<void> {
+    const tenantId = this.tenantId();
+    const now = new Date();
+    const live = await tx.$queryRaw<{ id: string }[]>`
+      SELECT l."id"
+        FROM "recall_booking_links" l
+        JOIN "recall_booking_links" mine
+          ON mine."tenantId" = l."tenantId"
+         AND mine."patientId" = l."patientId"
+         AND mine."appointmentTypeId" = l."appointmentTypeId"
+       WHERE l."tenantId" = ${tenantId}::uuid
+         AND mine."id" = ${linkId}::uuid
+         AND l."usedAt" IS NULL AND l."revokedAt" IS NULL
+       ORDER BY l."id"
+         FOR UPDATE OF l`;
+    if (!live.some((l) => l.id === linkId)) {
+      throw new RecallLinkInvalidError(null);
+    }
+    const [state] = await tx.$queryRaw<{ open: boolean }[]>`
+      SELECT ${recallLinkOpen(now, appointmentId)} AS "open"
+        FROM "recall_booking_links" l
+       WHERE l."tenantId" = ${tenantId}::uuid AND l."id" = ${linkId}::uuid`;
+    if (!state?.open) throw new RecallLinkInvalidError(null);
+    await tx.recallBookingLink.updateMany({
+      where: { id: linkId },
+      data: { usedAt: now },
     });
-    if (link.count === 0) throw new SessionAlreadyUsedError();
+    await tx.recallBookingLink.updateMany({
+      where: {
+        id: { in: live.map((l) => l.id).filter((id) => id !== linkId) },
+      },
+      data: { revokedAt: now },
+    });
   }
 
   async insertRequestInTx(
@@ -818,7 +891,7 @@ export class PrismaOnlineBookingRepository implements OnlineBookingRepository {
     input: RequestRowInput & { appointmentId: string },
     meta: AuditRequestMeta,
   ): Promise<string> {
-    await this.consumeSession(tx, input.sessionId);
+    await this.consumeSession(tx, input.sessionId, input.appointmentId);
     const row = await tx.onlineBookingRequest.create({
       data: {
         ...this.requestData(input),

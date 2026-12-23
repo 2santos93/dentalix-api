@@ -4,3 +4,5 @@ SET LOCAL lock_timeout = '5s';
 
 ALTER TABLE "online_booking_verifications"
   VALIDATE CONSTRAINT "online_booking_verifications_recall_link_fkey";
+
+ALTER TABLE "audit_events" VALIDATE CONSTRAINT "audit_events_actor_check";

@@ -104,7 +104,10 @@ describe('DX-391 (B): el enlace de autorreserva', () => {
   it('solo añade, con lock_timeout primero', () => {
     for (const m of [LINKS, LINKS_VALIDATE]) {
       expect(code(m)).toMatch(/^SET LOCAL lock_timeout = '5s';/);
-      expect(code(m)).not.toMatch(
+      // Lo único que se sustituye: el CHECK de actor, por su unión.
+      expect(
+        code(m).replace('DROP CONSTRAINT "audit_events_actor_check"', ''),
+      ).not.toMatch(
         /\bDROP\b|\bRENAME\b|SET\s+NOT\s+NULL|^\s*UPDATE\b|^\s*DELETE\b/im,
       );
     }
@@ -123,6 +126,20 @@ describe('DX-391 (B): el enlace de autorreserva', () => {
     );
     expect(code(LINKS_VALIDATE)).toContain(
       'VALIDATE CONSTRAINT "online_booking_verifications_recall_link_fkey";',
+    );
+  });
+
+  it('el CHECK de actor es el de DX-126 + abrir el enlace, validado aparte', () => {
+    const check = (m: string) =>
+      /ADD CONSTRAINT "audit_events_actor_check"[\s\S]*?NOT VALID;/
+        .exec(code(m))![0]
+        .replace(/\s+/g, ' ');
+    expect(
+      check(LINKS).replace(", 'ONLINE_BOOKING_RECALL_LINK_OPENED'", ''),
+    ).toBe(check('20270214100100_dx126_whatsapp_reminders'));
+    expect(check(LINKS)).toContain('ONLINE_BOOKING_RECALL_LINK_OPENED');
+    expect(code(LINKS_VALIDATE)).toContain(
+      'VALIDATE CONSTRAINT "audit_events_actor_check";',
     );
   });
 

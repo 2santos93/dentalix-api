@@ -11572,6 +11572,8 @@ model RecallBookingLink {
   expiresAt         DateTime
   /// Reservó con él: no vale para otra.
   usedAt            DateTime?
+  /// Archivar o fusionar al paciente, o reservar con otro enlace suyo.
+  revokedAt         DateTime?
   createdAt         DateTime  @default(now())
 
   tenant          Tenant                      @relation(fields: [tenantId], references: [id], onDelete: Restrict)

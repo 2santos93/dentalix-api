@@ -154,8 +154,9 @@ export class PublicBookingController {
   })
   recallLink(
     @Body() dto: OpenRecallBookingLinkDto,
+    @Req() req: PublicRequest,
   ): Promise<RecallBookingSessionDto> {
-    return this.openRecallLink.execute(dto.token);
+    return this.openRecallLink.execute(dto.token, infoOf(req));
   }
 
   @Post('verification')

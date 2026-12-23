@@ -17,6 +17,7 @@ describe('enlaces públicos vivos de un paciente (DX-461)', () => {
       'paymentLinks',
       'externalOrderCopies',
       'patientAccessLinks',
+      'recallBookingLinks',
     ]);
   });
 
@@ -34,7 +35,8 @@ describe('enlaces públicos vivos de un paciente (DX-461)', () => {
         paymentLinks: 8,
         externalOrderCopies: 9,
         patientAccessLinks: 10,
+        recallBookingLinks: 11,
       }),
-    ).toBe(55);
+    ).toBe(66);
   });
 });
