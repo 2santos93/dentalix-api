@@ -8,6 +8,7 @@ import type {
   PerioSiteMeasure,
   PerioToothMeasure,
 } from './entities/perio-exam.entity';
+import { wholePercent } from '../../../shared/format/whole-percent';
 import { calMm, percent } from './perio-measures';
 
 /**
@@ -538,7 +539,7 @@ function gradeOf(
     evidence = {
       code: 'BONE_LOSS_BY_AGE',
       grade: ratio < RATIO_B_FROM ? 'A' : ratio <= RATIO_B_TO ? 'B' : 'C',
-      value: Math.round(ratio * 100) / 100,
+      value: wholePercent(ratio) / 100,
       ...plain,
     };
   }
