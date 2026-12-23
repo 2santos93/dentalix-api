@@ -7178,6 +7178,23 @@ y `docker-compose.yml` (`minio/minio` ya no se puede descargar de Docker Hub);
 si la imagen no se descarga, el paso queda en rojo con un error que lo dice y
 el resto de la suite sigue corriendo.
 
+**E2E de la web (DX-130).** Cada push a `main` corre la suite Playwright de
+`dentalix-web@main` contra ese commit de la API (`.github/workflows/e2e-web.yml`,
+que llama al `e2e.yml` de la web como workflow reutilizable, sin secretos). No es
+un check obligatorio ni corre en los PR, por su coste: 4 shards de ~40 min. Si tu
+cambio puede afectar a la web, lánzala antes sobre tu rama; el resultado sale como
+check de su último commit:
+
+```bash
+gh workflow run e2e-web.yml --repo 2santos93/dentalix-api --ref <rama>
+# con una rama de la web que va junto al cambio
+gh workflow run e2e-web.yml --repo 2santos93/dentalix-api --ref <rama> -f web_ref=<rama-web>
+```
+
+Un rojo en «Esquema de la API al día» dice que el contrato cambió y la web aún no
+regeneró `schema.d.ts`: se arregla en la web. Un rojo en «Playwright» dice que el
+commit rompe algo que la web usa.
+
 ## Imagen de producción y apagado ordenado (DX-083)
 
 Runbook completo (orden backup → `migrate deploy` → API gradual → web →

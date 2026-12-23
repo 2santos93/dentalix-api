@@ -1,0 +1,79 @@
+name: E2E de la web
+
+# DX-130 (TST-014): la suite Playwright de dentalix-web contra ESTE commit de la
+# API. Sin esto, un merge que rompe lo que usa la web no se veía hasta el
+# siguiente push de la web.
+#
+# Llama al workflow reutilizable de la web (`e2e.yml`, `workflow_call`): los
+# jobs corren dentro de esta run y su resultado es un check de este commit. No
+# hace falta ningún token ni secreto, porque los dos repos son públicos.
+#
+# Cuándo corre: en cada push a main y a mano. NO en cada PR: son 4 shards de
+# ~40 min cada uno, y un PR que cambia el contrato sale en rojo a propósito
+# hasta que la web regenera su esquema (API → esquema → web). Para probar una
+# rama antes de fusionarla (README, «E2E de la web»):
+#   gh workflow run e2e-web.yml --ref <rama> [-f web_ref=<rama de la web>]
+#
+# No es un check obligatorio. Un rojo en «Esquema de la API al día» dice que el
+# contrato cambió y falta regenerarlo en la web; en «Playwright», que el commit
+# rompe algo que la web usa.
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**/*.md'
+      - docs/**
+  workflow_dispatch:
+    inputs:
+      web_ref:
+        description: Rama o commit (sha completo) de dentalix-web a probar
+        required: false
+        default: main
+
+# Cada merge tiene su run completa, como en «CI» (DX-251).
+concurrency:
+  group: e2e-web-suite-${{ github.run_id }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # Un solo sha para todos los shards: si la web recibe un push a mitad de la
+  # run, todos siguen probando el mismo commit.
+  web-ref:
+    name: Commit de la web
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.resolve.outputs.sha }}
+    steps:
+      - name: Resolver el sha de dentalix-web
+        id: resolve
+        env:
+          WEB_REF: ${{ inputs.web_ref || 'main' }}
+        run: |
+          if [[ "${WEB_REF}" =~ ^[0-9a-f]{40}$ ]]; then
+            sha="${WEB_REF}"
+          else
+            sha="$(git ls-remote https://github.com/2santos93/dentalix-web.git "refs/heads/${WEB_REF}" | cut -f1)"
+          fi
+          if ! [[ "${sha}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error title=Commit de la web::web_ref no es una rama de dentalix-web ni un sha completo"
+            exit 1
+          fi
+          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+          echo "dentalix-web@${sha} contra dentalix-api@${GITHUB_SHA}" >> "$GITHUB_STEP_SUMMARY"
+
+  e2e:
+    name: E2E de la web
+    needs: web-ref
+    # `actions: read` lo declara el workflow llamado: sin concederlo aquí, la
+    # run no arranca.
+    permissions:
+      contents: read
+      actions: read
+    uses: 2santos93/dentalix-web/.github/workflows/e2e.yml@main
+    with:
+      api_ref: ${{ github.sha }}
+      web_sha: ${{ needs.web-ref.outputs.sha }}
