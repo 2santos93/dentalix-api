@@ -1026,6 +1026,7 @@ export const EXPORT_CATALOG: readonly ExportTable[] = [
       text('Realizado por', userName('t."performedById"')),
       text('Sede de realización', 'loc."name"'),
       instant('Completado el', 't."completedAt"'),
+      instant('Completado por primera vez el', 't."warrantyFrom"'),
       text('Retratamiento del ítem (id)', 't."redoOfItemId"'),
       text('Motivo del retratamiento', 't."redoReason"::text'),
       text('Nota del retratamiento', 't."redoReasonNote"'),

@@ -185,7 +185,7 @@ export class RegisterPlanItemRedoUseCase {
 
   /** ¿Sigue en garantía hoy? 409 si la zona de la sede no vale para saberlo. */
   private isCovered(source: RedoSource): boolean {
-    if (!source.warrantyMonths || !source.completedAt || !source.location) {
+    if (!source.warrantyMonths || !source.warrantyFrom || !source.location) {
       return false;
     }
     const warranty = warrantyOf(

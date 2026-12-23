@@ -8,6 +8,8 @@ export const REDO_NOT_DONE_MESSAGE =
   'Solo se puede registrar el retratamiento de un tratamiento realizado.';
 export const REDO_ALREADY_EXISTS_MESSAGE =
   'Este tratamiento ya tiene un retratamiento registrado.';
+export const REDO_ORIGINAL_LOCKED_MESSAGE =
+  'Este tratamiento tiene un retratamiento registrado: quita antes el retratamiento.';
 export const REDO_NOTE_REQUIRED_MESSAGE =
   'Explica el motivo del retratamiento cuando eliges «Otro».';
 export const REDO_COURTESY_NOTE_REQUIRED_MESSAGE =
@@ -42,15 +44,15 @@ export interface Warranty {
  */
 export function warrantyOf(
   item: {
-    completedAt: Date | null;
+    warrantyFrom: Date | null;
     timeZone: string | null;
     warrantyMonths: number | null;
   },
   now: Date,
 ): Warranty | null {
-  if (!item.completedAt || !item.timeZone || !item.warrantyMonths) return null;
+  if (!item.warrantyFrom || !item.timeZone || !item.warrantyMonths) return null;
   const until = addCivilMonths(
-    civilDateIn(item.completedAt, item.timeZone),
+    civilDateIn(item.warrantyFrom, item.timeZone),
     item.warrantyMonths,
   );
   return { until, active: civilDateIn(now, item.timeZone) <= until };

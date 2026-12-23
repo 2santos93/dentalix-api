@@ -41,7 +41,7 @@ const SOURCE: RedoSource = {
   toothNumber: '16',
   surfaces: [],
   catalogItemId: 'corona',
-  completedAt: new Date('2026-03-10T15:00:00Z'),
+  warrantyFrom: new Date('2026-03-10T15:00:00Z'),
   warrantyMonths: 12,
   location: { id: 'loc-1', timeZone: 'America/Caracas' },
   value: 180,
@@ -112,7 +112,7 @@ describe('RegisterPlanItemRedoUseCase (DX-217)', () => {
     ['vencida', EXPIRED],
     ['0 meses', { warrantyMonths: 0 }],
     ['sin garantía', { warrantyMonths: null }],
-    ['realizado sin fecha', { completedAt: null }],
+    ['realizado sin fecha', { warrantyFrom: null }],
     ['realizado sin sede', { location: null }],
   ])('%s: al precio de catálogo de hoy', async (_label, source) => {
     const { useCase, created } = setup(source);
@@ -241,7 +241,7 @@ describe('GetPlanWarrantiesUseCase (DX-217)', () => {
     done: [
       {
         itemId: 'd1',
-        completedAt: SOURCE.completedAt,
+        warrantyFrom: SOURCE.warrantyFrom,
         timeZone: 'America/Caracas',
         warrantyMonths: 12,
         warrantyConditions: 'Con control anual',
@@ -249,7 +249,7 @@ describe('GetPlanWarrantiesUseCase (DX-217)', () => {
       },
       {
         itemId: 'd2',
-        completedAt: SOURCE.completedAt,
+        warrantyFrom: SOURCE.warrantyFrom,
         timeZone: 'Marte/Base',
         warrantyMonths: 12,
         warrantyConditions: 'No se enseña',

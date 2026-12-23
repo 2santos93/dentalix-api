@@ -17,7 +17,8 @@ export interface RedoSource {
   toothNumber: string;
   surfaces: ToothSurface[];
   catalogItemId: string;
-  completedAt: Date | null;
+  /** Cuándo se realizó por PRIMERA vez: desmarcarlo no reinicia la garantía. */
+  warrantyFrom: Date | null;
   /** Meses del catálogo HOY (también de una prestación retirada). */
   warrantyMonths: number | null;
   /** Sede donde se realizó, con su zona tal como está guardada. */
@@ -42,7 +43,7 @@ export interface NewRedo {
 /** Garantía de un ítem realizado del plan, con sus datos en crudo. */
 export interface DoneItemRow {
   itemId: string;
-  completedAt: Date | null;
+  warrantyFrom: Date | null;
   timeZone: string | null;
   warrantyMonths: number | null;
   warrantyConditions: string | null;

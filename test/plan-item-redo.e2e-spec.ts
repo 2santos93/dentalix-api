@@ -6,6 +6,7 @@ import {
   REDO_ALREADY_EXISTS_MESSAGE,
   REDO_COURTESY_FORBIDDEN_MESSAGE,
   REDO_NOT_DONE_MESSAGE,
+  REDO_ORIGINAL_LOCKED_MESSAGE,
   WAIVED_REDO_PRICE_MESSAGE,
 } from '../src/modules/treatment-plans/domain/plan-item-redo';
 import { REDO_REPORT_FORBIDDEN_MESSAGE } from '../src/modules/reports/presentation/redos.controller';
@@ -49,7 +50,7 @@ describe('DX-217 · garantías y retratamientos (e2e)', () => {
   const completedOn: Record<string, string> = {};
 
   const call = (
-    verb: 'get' | 'post' | 'patch',
+    verb: 'get' | 'post' | 'patch' | 'delete',
     path: string,
     token: string,
     body?: object,
@@ -284,6 +285,65 @@ describe('DX-217 · garantías y retratamientos (e2e)', () => {
       reason: 'OTHER',
       reasonNote: 'x'.repeat(301),
     }).expect(400);
+  });
+
+  it('con un retratamiento vivo, el original no se desmarca ni se quita; sin él, sí, y volver a marcarlo no estrena garantía', async () => {
+    const plan = await newPlan();
+    const original = await doneItem(corona, plan);
+    const path = `/treatment-plans/${plan}/items/${original}`;
+    const free = (
+      await redo(
+        original,
+        { reason: 'FAILURE' },
+        undefined,
+        undefined,
+        plan,
+      ).expect(201)
+    ).body as Item;
+    const revert = () =>
+      call('patch', path, dentist.token, { status: 'ACCEPTED' });
+    for (const denied of [
+      await revert().expect(409),
+      await call('delete', path, dentist.token).expect(409),
+    ]) {
+      expect(denied.body).toMatchObject({
+        message: REDO_ORIGINAL_LOCKED_MESSAGE,
+      });
+    }
+    await call(
+      'delete',
+      `/treatment-plans/${plan}/items/${free.id}`,
+      dentist.token,
+    ).expect(200);
+
+    // Realizado hace dos años (fuera de garantía), desmarcado y vuelto a marcar.
+    await raw.treatmentPlanItem.update({
+      where: { id: original },
+      data: { completedAt: new Date('2024-05-10T15:00:00Z') },
+    });
+    await revert().expect(200);
+    await call('patch', path, dentist.token, { status: 'DONE' }).expect(200);
+    const seen = async () =>
+      (
+        (
+          await call(
+            'get',
+            `/treatment-plans/${plan}/warranties`,
+            dentist.token,
+          ).expect(200)
+        ).body as PlanWarranties
+      ).items[0];
+    expect(await seen()).toMatchObject({
+      warrantyUntil: '2025-05-10',
+      warrantyActive: false,
+    });
+    // Una corrección de fecha de un ADMIN sí la mueve.
+    await call('patch', path, clinic.adminToken, {
+      completedAt: '2026-01-31T15:00:00.000Z',
+    }).expect(200);
+    expect(await seen()).toMatchObject({ warrantyUntil: '2027-01-31' });
+    await call('delete', path, clinic.adminToken).expect(200);
+    delete completedOn[original];
   });
 
   it('dos altas a la vez: una crea y la otra 409', async () => {

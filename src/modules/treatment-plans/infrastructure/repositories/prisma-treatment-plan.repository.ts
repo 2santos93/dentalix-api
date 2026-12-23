@@ -1,3 +1,4 @@
+import { REDO_ORIGINAL_LOCKED_MESSAGE } from '../../domain/plan-item-redo';
 import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
@@ -728,6 +729,7 @@ export class PrismaTreatmentPlanRepository implements TreatmentPlanRepository {
         item: mapItemToEntity(previous),
       });
       const { discountStamp, reference, ...fields } = patch;
+      if (attribution?.kind === 'CLEAR') await assertNoLiveRedo(tx, id);
       const item = await tx.treatmentPlanItem.update({
         where: { id },
         data: {
@@ -918,6 +920,8 @@ export class PrismaTreatmentPlanRepository implements TreatmentPlanRepository {
         performedByMembershipId: null,
         performedLocationId: null,
         completedAt: null,
+        // DX-217: volver a marcarlo no estrena garantía.
+        warrantyFrom: previous.warrantyFrom ?? previous.completedAt,
       };
     }
     if (change.kind === 'SET') {
@@ -981,6 +985,7 @@ export class PrismaTreatmentPlanRepository implements TreatmentPlanRepository {
     }
     if (change.completedAt !== undefined) {
       data.completedAt = change.completedAt;
+      data.warrantyFrom = null;
     }
     return data;
   }
@@ -1000,6 +1005,11 @@ export class PrismaTreatmentPlanRepository implements TreatmentPlanRepository {
         const plan = await lockedPlan(tx, planId);
         if (plan) guard(plan);
       }
+      // DX-217: el alta de un retratamiento bloquea la fila del original.
+      await tx.$queryRaw`
+        SELECT "id" FROM "treatment_plan_items"
+         WHERE "id" = ${id}::uuid FOR UPDATE`;
+      await assertNoLiveRedo(tx, id);
       const existing = await tx.treatmentPlanItem.findFirst({
         where: { id, deletedAt: null },
         select: {
@@ -1153,6 +1163,28 @@ export async function lockedPlan(
     },
   });
   return plan ? mapToEntityWithItems(plan) : null;
+}
+
+/** DX-217: un retratamiento cuenta mientras él y su plan sigan vivos. */
+export const LIVE_REDO = {
+  deletedAt: null,
+  plan: { deletedAt: null, status: { notIn: ['CANCELLED', 'REJECTED'] } },
+} satisfies Prisma.TreatmentPlanItemWhereInput;
+
+/**
+ * DX-217: un realizado con un retratamiento vivo no deja de estarlo ni se quita
+ * (409): el retratamiento se quedaría sin cobro y sin nada que lo justifique.
+ * Con la fila del original bloqueada (el alta del retratamiento la bloquea).
+ */
+async function assertNoLiveRedo(
+  tx: Prisma.TransactionClient,
+  itemId: string,
+): Promise<void> {
+  const redo = await tx.treatmentPlanItem.findFirst({
+    where: { redoOfItemId: itemId, ...LIVE_REDO },
+    select: { id: true },
+  });
+  if (redo) throw new ConflictException(REDO_ORIGINAL_LOCKED_MESSAGE);
 }
 
 /**

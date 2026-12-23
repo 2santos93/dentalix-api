@@ -5,7 +5,7 @@ const at = (iso: string) => new Date(iso);
 
 describe('warrantyOf (DX-217)', () => {
   const item = {
-    completedAt: at('2026-01-31T15:00:00Z'),
+    warrantyFrom: at('2026-01-31T15:00:00Z'),
     timeZone: CARACAS,
     warrantyMonths: 1,
   };
@@ -27,7 +27,7 @@ describe('warrantyOf (DX-217)', () => {
     // 1 de febrero en UTC, todavía 31 de enero en Caracas.
     expect(
       warrantyOf(
-        { ...item, completedAt: at('2026-02-01T02:00:00Z') },
+        { ...item, warrantyFrom: at('2026-02-01T02:00:00Z') },
         at('2026-02-10T12:00:00Z'),
       )?.until,
     ).toBe('2026-02-28');
@@ -38,7 +38,7 @@ describe('warrantyOf (DX-217)', () => {
       warrantyOf(
         {
           ...item,
-          completedAt: at('2028-02-29T15:00:00Z'),
+          warrantyFrom: at('2028-02-29T15:00:00Z'),
           warrantyMonths: 12,
         },
         at('2028-03-01T15:00:00Z'),
@@ -49,7 +49,7 @@ describe('warrantyOf (DX-217)', () => {
   it.each([
     ['garantía 0', { warrantyMonths: 0 }],
     ['sin garantía', { warrantyMonths: null }],
-    ['sin fecha de realización', { completedAt: null }],
+    ['sin fecha de realización', { warrantyFrom: null }],
     ['sin sede de realización', { timeZone: null }],
   ])('%s: null', (_label, change) => {
     expect(warrantyOf({ ...item, ...change }, at('2026-02-01T12:00:00Z'))).toBe(

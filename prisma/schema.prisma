@@ -2850,6 +2850,10 @@ model TreatmentPlanItem {
   redoReasonNote   String?
   redoWaivedAmount Decimal?    @db.Decimal(12, 2)
   redoCourtesy     Boolean     @default(false)
+  // DX-217: desde cuándo cuenta la garantía si el ítem se desmarcó y se volvió a
+  // marcar (la PRIMERA realización: repetirlo no la reinicia). NULL =
+  // "completedAt"; la borra una corrección de fecha de un ADMIN.
+  warrantyFrom     DateTime?
 
   // NO ACTION (no RESTRICT): se comprueba al final de la sentencia, así la
   // fusión de pacientes mueve original y retratamiento a la vez.

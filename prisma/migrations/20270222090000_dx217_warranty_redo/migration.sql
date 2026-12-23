@@ -14,6 +14,8 @@
 --                        OTHER), "redoWaivedAmount" (lo no cobrado, en la
 --                        moneda del plan; con él, precio y descuento son 0) y
 --                        "redoCourtesy" (a 0 sin garantía, por un ADMIN).
+--                        "warrantyFrom": primera realización de un ítem que se
+--                        desmarcó y se volvió a marcar; NULL = "completedAt".
 --   CHECK treatment_plan_items_redo_check y FK treatment_plan_items_redo_of_fkey
 --                        NOT VALID: los valida 20270222090100 (DX-148).
 --   trigger treatment_plan_items_redo_frozen   lo de un retratamiento se escribe
@@ -25,7 +27,7 @@
 -- 20270222090000_dx217_warranty_redo` y de nuevo el deploy.
 --
 -- Vuelta atrás: desplegar la API anterior; DROP TRIGGER y DROP FUNCTION
--- "treatment_plan_items_redo_frozen"; DROP COLUMN de las cinco columnas del ítem
+-- "treatment_plan_items_redo_frozen"; DROP COLUMN de las seis columnas del ítem
 -- y las dos del catálogo (con sus CHECK y la FK); DROP TYPE "RedoReason". Se
 -- pierde el vínculo de los retratamientos, no sus ítems.
 
@@ -46,7 +48,8 @@ ALTER TABLE "treatment_plan_items"
   ADD COLUMN "redoReason" "RedoReason",
   ADD COLUMN "redoReasonNote" TEXT,
   ADD COLUMN "redoWaivedAmount" DECIMAL(12,2),
-  ADD COLUMN "redoCourtesy" BOOLEAN NOT NULL DEFAULT false;
+  ADD COLUMN "redoCourtesy" BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN "warrantyFrom" TIMESTAMP(3);
 
 ALTER TABLE "treatment_plan_items"
   ADD CONSTRAINT "treatment_plan_items_redo_check" CHECK (
@@ -74,6 +77,13 @@ LANGUAGE plpgsql
 SET search_path = pg_catalog, pg_temp
 AS $$
 BEGIN
+  -- DX-266: la fusión de pacientes solo reasigna el paciente (el resto de la
+  -- fila no cambia): ver public.dx_patient_merge_gate.
+  IF public.dx_patient_merge_active() THEN
+    IF public.dx_patient_merge_gate(TG_TABLE_NAME, pg_catalog.to_jsonb(OLD), pg_catalog.to_jsonb(NEW)) THEN
+      RETURN NEW;
+    END IF;
+  END IF;
   IF (NEW."redoOfItemId", NEW."redoReason", NEW."redoReasonNote",
       NEW."redoWaivedAmount", NEW."redoCourtesy")
      IS DISTINCT FROM

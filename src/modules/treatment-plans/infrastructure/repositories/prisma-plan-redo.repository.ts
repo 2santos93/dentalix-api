@@ -27,16 +27,11 @@ import type {
 } from '../../domain/ports/plan-redo-repository.port';
 import { PLAN_ITEM_NOT_FOUND_MESSAGE } from '../../domain/treatment-plan-messages';
 import {
+  LIVE_REDO,
   lockedPlan,
   mapItemToEntity,
   referenceColumns,
 } from './prisma-treatment-plan.repository';
-
-/** Un retratamiento cuenta mientras él y su plan sigan vivos. */
-const LIVE_REDO = {
-  deletedAt: null,
-  plan: { deletedAt: null, status: { notIn: ['CANCELLED', 'REJECTED'] } },
-} satisfies Prisma.TreatmentPlanItemWhereInput;
 
 const PERFORMED_AT = {
   performedLocation: { select: { id: true, timeZone: true } },
@@ -78,7 +73,7 @@ export class PrismaPlanRedoRepository implements PlanRedoRepository {
         toothNumber: item.toothNumber,
         surfaces: item.surfaces,
         catalogItemId: item.catalogItemId,
-        completedAt: item.completedAt,
+        warrantyFrom: item.warrantyFrom ?? item.completedAt,
         warrantyMonths: catalog?.warrantyMonths ?? null,
         location: item.performedLocation,
         value: (
@@ -271,7 +266,7 @@ export class PrismaPlanRedoRepository implements PlanRedoRepository {
             const [redo] = i.redos;
             return {
               itemId: i.id,
-              completedAt: i.completedAt,
+              warrantyFrom: i.warrantyFrom ?? i.completedAt,
               timeZone: i.performedLocation?.timeZone ?? null,
               warrantyMonths: procedure?.warrantyMonths ?? null,
               warrantyConditions: procedure?.warrantyConditions ?? null,
