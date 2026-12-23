@@ -3786,6 +3786,16 @@ describe('Tenant isolation matrix (e2e, DX-068)', () => {
         },
       ];
     }),
+    // DX-471-bis: urgencias. Una sede de A es 403 (sin decir si existe).
+    {
+      name: 'GET /reports/urgencies ?locationId de A',
+      verb: 'get',
+      path: () =>
+        `/reports/urgencies?from=${day(-30)}&to=${day(0)}&locationId=${a.locationId}`,
+      queryIds: ['locationId'],
+      status: 403,
+      message: 'No tienes acceso a esta sede.',
+    },
     // DX-391: embudo de recall. Una sede de A es 403 (sin decir si existe);
     // el tipo o el profesional de A dan un informe vacío.
     ...(['/recall/funnel', '/recall/funnel.csv'] as const).flatMap(

@@ -85,6 +85,7 @@ import {
 import { ScheduledProductionController } from '../reports/presentation/scheduled-production.controller';
 import { ProfessionalReportsController } from '../reports/presentation/professional-reports.controller';
 import { UnallocatedPaymentsController } from '../reports/presentation/unallocated-payments.controller';
+import { UrgenciesController } from '../reports/presentation/urgencies.controller';
 import { RecoveredSlotsController } from '../reports/presentation/recovered-slots.controller';
 import { ChairOccupancyController } from '../reports/presentation/chair-occupancy.controller';
 import { ClosingQueueController } from '../closing-queue/presentation/closing-queue.controller';
@@ -3174,6 +3175,7 @@ const CONTROLLERS: Type[] = [
   ScheduledProductionController,
   ProfessionalReportsController,
   UnallocatedPaymentsController,
+  UrgenciesController,
   RecoveredSlotsController,
   ChairOccupancyController,
   ClosingQueueController,
