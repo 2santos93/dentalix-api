@@ -149,6 +149,14 @@ function throttlers(
     strict('waiting-room'),
     // DX-265: el QR de llegada de la sede, por IP.
     strict('check-in'),
+    // DX-578: la API pública de la clínica, por IP y ruta y, aparte, por clave
+    // (un balde para todas sus rutas; la clave guarda el hash).
+    strict('public-api'),
+    {
+      ...strict('public-api-key'),
+      generateKey: (context, _ip, name) =>
+        publicTokenRateLimitKey(name, request(context).headers.authorization),
+    },
     // DX-126: el webhook de WhatsApp (Meta), por IP.
     strict('whatsapp-webhook'),
     {

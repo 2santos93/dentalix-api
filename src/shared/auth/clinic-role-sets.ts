@@ -782,3 +782,6 @@ export const SATISFACTION_SURVEY_SETTINGS_ROLES: ClinicRole[] = [
   ClinicRole.ADMIN,
 ];
 export const SATISFACTION_REPORT_ROLES: ClinicRole[] = [ClinicRole.ADMIN];
+
+/** DX-578: Ajustes › Integraciones (claves de la API y avisos). */
+export const INTEGRATIONS_ROLES: ClinicRole[] = [ClinicRole.ADMIN];

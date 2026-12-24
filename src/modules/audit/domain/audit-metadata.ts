@@ -697,6 +697,8 @@ export const AUDIT_ORIGINS = [
   // DX-575: el asistente automático de WhatsApp, por lo que el paciente
   // eligió en su menú.
   'ASSISTANT',
+  // DX-578: una petición con una clave de la API pública.
+  'API_KEY',
 ] as const;
 export type AuditOrigin = (typeof AUDIT_ORIGINS)[number];
 
