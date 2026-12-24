@@ -1161,12 +1161,12 @@ export const EXPORT_CATALOG: readonly ExportTable[] = [
       int('Permanencia mínima (meses)', 't."minimumTermMonths"'),
       decimal('Descuento %', 't."discountPercent"'),
       int('Días de gracia', 't."graceDays"'),
-      text(
+      list(
         'Prestaciones incluidas al año',
-        `(SELECT string_agg(b."quantityPerYear" || ' × ' || cat."labelEs", '; ' ORDER BY cat."labelEs", cat."id")
+        `ARRAY(SELECT b."quantityPerYear" || ' × ' || cat."labelEs"
             FROM "membership_plan_benefits" b
             JOIN "dental_catalog_items" cat ON cat."id" = b."catalogItemId" AND cat."tenantId" = b."tenantId"
-           WHERE b."tenantId" = t."tenantId" AND b."planId" = t."id")`,
+           WHERE b."tenantId" = t."tenantId" AND b."planId" = t."id" ORDER BY cat."labelEs", cat."id")`,
       ),
       bool('Activo', 't."active"'),
       instant('Creado el', 't."createdAt"'),
@@ -1192,12 +1192,12 @@ export const EXPORT_CATALOG: readonly ExportTable[] = [
       int('Permanencia mínima (meses)', 't."minimumTermMonths"'),
       decimal('Descuento %', 't."discountPercent"'),
       int('Días de gracia', 't."graceDays"'),
-      text(
+      list(
         'Prestaciones incluidas al año',
-        `(SELECT string_agg(b."quantityPerYear" || ' × ' || cat."labelEs", '; ' ORDER BY cat."labelEs", cat."id")
+        `ARRAY(SELECT b."quantityPerYear" || ' × ' || cat."labelEs"
             FROM "patient_membership_benefits" b
             JOIN "dental_catalog_items" cat ON cat."id" = b."catalogItemId" AND cat."tenantId" = b."tenantId"
-           WHERE b."tenantId" = t."tenantId" AND b."membershipId" = t."id")`,
+           WHERE b."tenantId" = t."tenantId" AND b."membershipId" = t."id" ORDER BY cat."labelEs", cat."id")`,
       ),
       date('Alta', 't."startsOn"'),
       date('Baja', 't."endsOn"'),
