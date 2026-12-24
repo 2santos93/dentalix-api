@@ -467,6 +467,11 @@ model Tenant {
   productSales      ProductSale[]
   productSaleLines  ProductSaleLine[]
 
+  apiKeys           ApiKey[]
+  apiKeyLocations   ApiKeyLocation[]
+  webhookEndpoints  WebhookEndpoint[]
+  webhookDeliveries WebhookDelivery[]
+
   @@map("tenants")
 }
 
@@ -659,6 +664,10 @@ model User {
   // DX-579
   productSalesSold                  ProductSale[]                        @relation("ProductSaleSoldBy")
   productSalesVoided                ProductSale[]                        @relation("ProductSaleVoidedBy")
+
+  apiKeysCreated          ApiKey[]          @relation("ApiKeyCreatedBy")
+  apiKeysRevoked          ApiKey[]          @relation("ApiKeyRevokedBy")
+  webhookEndpointsCreated WebhookEndpoint[]
 
   @@map("users")
 }
@@ -901,6 +910,9 @@ model Location {
   implantMilestones         ImplantMilestone[]
   // DX-579
   productSales              ProductSale[]
+
+  apiKeyLocations   ApiKeyLocation[]
+  webhookDeliveries WebhookDelivery[]
 
   @@unique([tenantId, id], map: "locations_tenant_id_key")
   @@unique([tenantId, receiptPrefix], map: "locations_tenant_receipt_prefix_key")
@@ -5622,6 +5634,9 @@ enum AuditResourceType {
   STERILIZATION_LOAD
   // DX-444: series fotográficas (alta, foto de una toma, anulación y lectura).
   PATIENT_PHOTO_SERIES
+  // DX-578: API pública: claves (alta, revocación y uso) y destinos de avisos.
+  API_KEY
+  WEBHOOK_ENDPOINT
 }
 
 /// Registro de auditoría (DX-009): quién vio o cambió qué dato clínico o
@@ -11914,4 +11929,101 @@ model RecallBookingLink {
   @@index([tenantId, locationId], map: "recall_booking_links_location_idx")
   @@index([tenantId, appointmentTypeId], map: "recall_booking_links_type_idx")
   @@map("recall_booking_links")
+}
+
+/// DX-578: clave de lectura de la API pública. Se guarda el hash, nunca la clave.
+model ApiKey {
+  id           String    @id @default(uuid()) @db.Uuid
+  tenantId     String    @db.Uuid
+  name         String
+  prefix       String
+  keyHash      String
+  scopes       String[]
+  allLocations Boolean
+  expiresAt    DateTime?
+  lastUsedAt   DateTime?
+  createdById  String    @db.Uuid
+  createdAt    DateTime  @default(now())
+  revokedAt    DateTime?
+  revokedById  String?   @db.Uuid
+
+  tenant    Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  createdBy User             @relation("ApiKeyCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  revokedBy User?            @relation("ApiKeyRevokedBy", fields: [revokedById], references: [id], onDelete: Restrict)
+  locations ApiKeyLocation[]
+
+  @@unique([tenantId, id], map: "api_keys_tenant_id_key")
+  @@unique([tenantId, keyHash], map: "api_keys_tenant_hash_key")
+  @@index([createdById], map: "api_keys_created_by_idx")
+  @@index([revokedById], map: "api_keys_revoked_by_idx")
+  @@map("api_keys")
+}
+
+/// DX-578: sedes de una clave con `allLocations = false`.
+model ApiKeyLocation {
+  tenantId   String @db.Uuid
+  apiKeyId   String @db.Uuid
+  locationId String @db.Uuid
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  apiKey   ApiKey   @relation(fields: [tenantId, apiKeyId], references: [tenantId, id], onDelete: Restrict, map: "api_key_locations_key_fkey")
+  location Location @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict, map: "api_key_locations_location_fkey")
+
+  @@id([tenantId, apiKeyId, locationId])
+  @@index([tenantId, locationId], map: "api_key_locations_location_idx")
+  @@map("api_key_locations")
+}
+
+/// DX-578: destino de avisos. `secretCipher` va cifrado (AES-256-GCM).
+model WebhookEndpoint {
+  id           String    @id @default(uuid()) @db.Uuid
+  tenantId     String    @db.Uuid
+  name         String
+  url          String
+  events       String[]
+  secretCipher String
+  active       Boolean   @default(true)
+  createdById  String    @db.Uuid
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
+
+  tenant     Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  createdBy  User              @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  deliveries WebhookDelivery[]
+
+  @@unique([tenantId, id], map: "webhook_endpoints_tenant_id_key")
+  @@index([createdById], map: "webhook_endpoints_created_by_idx")
+  @@map("webhook_endpoints")
+}
+
+enum WebhookDeliveryState {
+  PENDING
+  DELIVERED
+  FAILED
+}
+
+/// DX-578: un aviso para un destino. Lo crean los disparadores dx_webhooks_*.
+model WebhookDelivery {
+  id             String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String               @db.Uuid
+  endpointId     String               @db.Uuid
+  eventType      String
+  resourceId     String               @db.Uuid
+  locationId     String               @db.Uuid
+  occurredAt     DateTime             @default(dbgenerated("timezone('utc'::text, now())"))
+  state          WebhookDeliveryState @default(PENDING)
+  attempts       Int                  @default(0)
+  lastAttemptAt  DateTime?
+  responseStatus Int?                 @db.SmallInt
+  durationMs     Int?
+  errorCode      String?
+
+  tenant   Tenant          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  endpoint WebhookEndpoint @relation(fields: [tenantId, endpointId], references: [tenantId, id], onDelete: Restrict, map: "webhook_deliveries_endpoint_fkey")
+  location Location        @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict, map: "webhook_deliveries_location_fkey")
+
+  @@index([tenantId, endpointId, occurredAt(sort: Desc), id(sort: Desc)], map: "webhook_deliveries_endpoint_idx")
+  @@index([tenantId, locationId], map: "webhook_deliveries_location_idx")
+  @@map("webhook_deliveries")
 }
