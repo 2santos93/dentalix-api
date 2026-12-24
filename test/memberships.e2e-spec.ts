@@ -22,6 +22,7 @@ const raw = new PrismaClient<Prisma.PrismaClientOptions>({
 
 interface Membership {
   id: string;
+  planName: string;
   status: string;
   feePlanId: string;
   startsOn: string;
@@ -343,10 +344,19 @@ describe('Socios (e2e, DX-206)', () => {
     const m = (await enroll(patient, await newPlan()).expect(201))
       .body as Membership;
     const plan = `/api/v1/treatment-plans/${m.feePlanId}`;
-    const { items } = (await as(api().get(plan)).expect(200)).body as {
-      items: Item[];
-    };
+    const { items, membershipFeesOf } = (await as(api().get(plan)).expect(200))
+      .body as { items: Item[]; membershipFeesOf: string | null };
     expect(items).toMatchObject([{ price: 20, membershipFee: true }]);
+    // La lista y el detalle lo dicen: la web no ofrece presupuestar en él.
+    expect(membershipFeesOf).toBe(m.planName);
+    const listed = (
+      await as(api().get(`/api/v1/patients/${patient}/treatment-plans`)).expect(
+        200,
+      )
+    ).body as unknown[];
+    expect(listed).toMatchObject([
+      { id: m.feePlanId, membershipFeesOf: m.planName },
+    ]);
     const itemUrl = `${plan}/items/${items[0].id}`;
     await as(api().patch(itemUrl)).send({ price: 1 }).expect(409);
     await as(api().delete(itemUrl)).expect(409);

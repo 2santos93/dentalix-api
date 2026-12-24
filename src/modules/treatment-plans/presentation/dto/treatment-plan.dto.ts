@@ -128,6 +128,14 @@ export class TreatmentPlanDto {
   })
   partialPendingPlanId?: string | null;
 
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'DX-206: este plan solo lleva las cuotas de un socio de ese plan de la clínica (su nombre): no admite procedimientos, firma ni cambios de estado; null si no. En la lista y en GET by id',
+  })
+  membershipFeesOf?: string | null;
+
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   presentedAt!: Date | null;
 

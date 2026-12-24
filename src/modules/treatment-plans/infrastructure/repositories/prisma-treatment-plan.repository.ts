@@ -155,6 +155,12 @@ export const LIVE_FEE_INCLUDE = {
   membershipCharges: { where: { voidedAt: null }, select: { id: true } },
 } satisfies Prisma.TreatmentPlanItemInclude;
 
+/** DX-206: el plan de socio cuyas cuotas lleva este plan (a lo sumo uno). */
+const MEMBERSHIP_FEES_OF = {
+  select: { planName: true },
+  take: 1,
+} satisfies Prisma.TreatmentPlan$membershipFeesArgs;
+
 /**
  * DX-050: nombre de quien realizó el ítem y de la sede, para «Realizado por
  * Dra. X · fecha · sede». Por la membresía (también la de un miembro ya
@@ -454,10 +460,16 @@ export class PrismaTreatmentPlanRepository implements TreatmentPlanRepository {
         include: {
           items: ITEMS_WITH_ATTRIBUTION,
           acceptance: ACCEPTANCE_SUMMARY,
+          membershipFees: MEMBERSHIP_FEES_OF,
         },
       });
     });
-    return plan ? mapToEntityWithItems(plan) : null;
+    return plan
+      ? {
+          ...mapToEntityWithItems(plan),
+          membershipFeesOf: plan.membershipFees[0]?.planName ?? null,
+        }
+      : null;
   }
 
   async listPlansByPatient(patientId: string): Promise<TreatmentPlan[]> {
@@ -466,11 +478,15 @@ export class PrismaTreatmentPlanRepository implements TreatmentPlanRepository {
         where: { patientId, deletedAt: null },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         // DX-417: para enlazar el aceptado en parte con su pendiente.
-        include: { acceptance: { select: { pendingPlanId: true } } },
+        include: {
+          acceptance: { select: { pendingPlanId: true } },
+          membershipFees: MEMBERSHIP_FEES_OF,
+        },
       });
-      return plans.map(({ acceptance, ...plan }) => ({
+      return plans.map(({ acceptance, membershipFees, ...plan }) => ({
         ...mapToEntity(plan),
         partialPendingPlanId: acceptance?.pendingPlanId ?? null,
+        membershipFeesOf: membershipFees[0]?.planName ?? null,
       }));
     });
   }
