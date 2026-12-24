@@ -172,7 +172,7 @@ export interface CashSessionPayment {
   currency: string;
   method: PaymentMethod | null;
   receiptNumber: string | null;
-  patient: { id: string; fullName: string };
+  patient: { id: string; fullName: string } | null;
   createdBy: StaffRef | null;
   /** DX-516: lo cobrado (importe ± ajustes por medio de pago). */
   collectedAmount: number;
@@ -274,7 +274,7 @@ export interface CashAdjustmentView extends HiddenAmount {
   sessionStatus: CashSessionStatus | null;
   payment: {
     id: string;
-    patient: { id: string; fullName: string };
+    patient: { id: string; fullName: string } | null;
     paidOn: string;
     receiptNumber: string | null;
   } | null;

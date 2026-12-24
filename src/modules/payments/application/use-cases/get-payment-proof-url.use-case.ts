@@ -70,7 +70,10 @@ export class GetPaymentProofUrlUseCase {
         action: disposition === 'inline' ? 'VIEW' : 'EXPORT',
         resourceType: 'PAYMENT',
         resourceId: proof.paymentId,
-        patient: { kind: 'patient', id: proof.patientId },
+        // DX-579: el abono de una venta de productos no tiene paciente.
+        patient: proof.patientId
+          ? { kind: 'patient', id: proof.patientId }
+          : null,
         requestId: ctx.requestId,
         ip: ctx.ip,
         userAgent: ctx.userAgent,

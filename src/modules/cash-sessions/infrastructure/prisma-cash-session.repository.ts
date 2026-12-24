@@ -147,18 +147,30 @@ const PAYMENT_SELECT = {
       patient: { select: { id: true, firstName: true, lastName: true } },
     },
   },
+  productSale: {
+    select: {
+      patient: { select: { id: true, firstName: true, lastName: true } },
+    },
+  },
 } satisfies Prisma.PaymentSelect;
 
 type PaymentRow = Prisma.PaymentGetPayload<{ select: typeof PAYMENT_SELECT }>;
 
-/** Paciente del abono: el del plan o el del saldo migrado (CHECK de payments). */
-function patientOf(row: PaymentRow): { id: string; fullName: string } {
-  const patient = row.plan?.patient ?? row.openingBalance?.patient;
-  if (!patient) throw new Error(`Abono ${row.id} sin plan ni saldo migrado`);
-  return {
-    id: patient.id,
-    fullName: `${patient.firstName} ${patient.lastName}`,
-  };
+/**
+ * Paciente del abono: el del plan, el del saldo migrado o el de la venta de
+ * productos, que puede no tener (DX-579).
+ */
+function patientOf(row: PaymentRow): { id: string; fullName: string } | null {
+  const patient =
+    row.plan?.patient ??
+    row.openingBalance?.patient ??
+    row.productSale?.patient;
+  return patient
+    ? {
+        id: patient.id,
+        fullName: `${patient.firstName} ${patient.lastName}`,
+      }
+    : null;
 }
 
 const ADJUSTMENT_SELECT = {

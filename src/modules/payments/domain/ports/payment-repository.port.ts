@@ -66,12 +66,28 @@ export type PaymentInsertHook = (
   payment: Payment,
 ) => Promise<void>;
 
+export interface PaymentProductSale {
+  id: string;
+  currency: string;
+  /** Solo la línea 1 de un cobro dividido lo lleva. */
+  saveInTx?: (
+    tx: Prisma.TransactionClient,
+    locationId: string,
+  ) => Promise<void>;
+}
+
 export interface CreatePaymentRepoInput {
   /** Exactamente uno de los dos (payments_target_check, DX-262). */
   treatmentPlanId: string | null;
   /** Abono contra un saldo migrado del paciente (DX-262); sin él, a un plan. */
   openingBalanceId?: string | null;
-  patientId: string;
+  /**
+   * DX-579: la venta de productos que cobra (tercer destino): su id, su moneda
+   * y lo que la guarda en ESTA transacción antes de insertar el abono (venta,
+   * líneas y salida de existencias). Con ella `patientId` es `null`.
+   */
+  productSale?: PaymentProductSale | null;
+  patientId: string | null;
   amount: number;
   currency: string;
   /** Instante del pago, o solo su día civil. */
@@ -410,7 +426,7 @@ export const PAYMENT_REPOSITORY = Symbol('PAYMENT_REPOSITORY');
 /** DX-389: el comprobante de un abono y el paciente de éste (para la auditoría). */
 export interface PaymentProofRecord {
   paymentId: string;
-  patientId: string;
+  patientId: string | null;
   /** La sede del abono: manda para quién puede verlo (DX-089). */
   locationId: string;
   attachment: PaymentProofAttachment;

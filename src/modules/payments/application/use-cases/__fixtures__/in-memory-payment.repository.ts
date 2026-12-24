@@ -90,6 +90,7 @@ export class InMemoryPaymentRepository implements PaymentRepository {
           : overrides.treatmentPlanId,
       openingBalanceId: overrides.openingBalanceId ?? null,
       patientId: overrides.patientId ?? 'p1',
+      productSaleId: overrides.productSaleId ?? null,
       amount: overrides.amount ?? 0,
       currency: overrides.currency ?? 'USD',
       paidAt: overrides.paidAt ?? NOW,
@@ -131,6 +132,7 @@ export class InMemoryPaymentRepository implements PaymentRepository {
       treatmentPlanId: row.treatmentPlanId,
       openingBalanceId: row.openingBalanceId,
       patientId: row.patientId,
+      productSaleId: row.productSaleId,
       amount: row.amount,
       currency: row.currency,
       paidAt: row.paidAt,
@@ -262,6 +264,7 @@ export class InMemoryPaymentRepository implements PaymentRepository {
       treatmentPlanId: input.treatmentPlanId,
       openingBalanceId: input.openingBalanceId ?? null,
       patientId: input.patientId,
+      productSaleId: input.productSale?.id ?? null,
       amount: input.amount,
       currency: input.currency,
       paidAt:

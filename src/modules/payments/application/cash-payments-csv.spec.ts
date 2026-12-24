@@ -28,6 +28,7 @@ function row(overrides: Partial<CashPaymentView> = {}): CashPaymentView {
       createdAt: new Date('2026-09-01T15:00:00.000Z'),
     },
     openingBalance: null,
+    productSale: null,
     splitId: null,
     splitLines: null,
     receiptNumber: null,
@@ -285,5 +286,22 @@ describe('CSV de la caja (DX-395)', () => {
     expect(
       line.endsWith(',RSD,150000.50,,0.75,,150001.25,"Comisión +0.75"'),
     ).toBe(true);
+  });
+
+  it('DX-579: una venta de productos dice qué se vendió y admite no tener paciente', () => {
+    const csv = toCashPaymentsCsv([
+      row({
+        patient: null,
+        treatmentPlan: null,
+        productSale: {
+          id: 's1',
+          lines: [
+            { name: 'Cepillo', quantity: 2 },
+            { name: 'Hilo dental', quantity: 1 },
+          ],
+        },
+      }),
+    ]);
+    expect(csv).toContain('Productos · 2 × Cepillo; 1 × Hilo dental');
   });
 });

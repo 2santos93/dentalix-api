@@ -23,7 +23,10 @@ export interface Payment {
   treatmentPlanId: string | null;
   /** Saldo migrado del abono (DX-262); `null` si es a un plan. */
   openingBalanceId: string | null;
-  patientId: string;
+  /** `null` en el abono de una venta de productos (DX-579). */
+  patientId: string | null;
+  /** DX-579: la venta de productos que cobra; `null` en los demás. */
+  productSaleId: string | null;
   amount: number;
   currency: string;
   paidAt: Date;

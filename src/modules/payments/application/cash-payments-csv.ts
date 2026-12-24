@@ -66,6 +66,12 @@ function adjustmentDetail(row: CashPaymentView, currency: string): string {
 
 /** Mismo nombre que la pantalla: «Plan del <día>» o «Saldo migrado · …». */
 function destinationOf(row: CashPaymentView): string {
+  if (row.productSale) {
+    const sold = row.productSale.lines
+      .map((line) => `${line.quantity} × ${line.name}`)
+      .join('; ');
+    return `Productos · ${sold}`;
+  }
   if (row.treatmentPlan) {
     return `Plan del ${row.treatmentPlan.createdAt.toISOString().slice(0, 10)}`;
   }
@@ -82,7 +88,7 @@ export function toCashPaymentsCsv(rows: readonly CashPaymentView[]): string {
         [
           row.paidOn,
           csvText(row.location.name),
-          csvText(row.patient.fullName),
+          csvText(row.patient?.fullName ?? ''),
           csvText(destinationOf(row)),
           csvText(row.paymentMethod?.name ?? NO_METHOD),
           csvText(row.reference),
@@ -102,7 +108,7 @@ export function toCashPaymentsCsv(rows: readonly CashPaymentView[]): string {
       [
         row.paidOn,
         csvText(row.location.name),
-        csvText(row.patient.fullName),
+        csvText(row.patient?.fullName ?? ''),
         csvText(destinationOf(row)),
         csvText(row.paymentMethod?.name ?? NO_METHOD),
         csvText(row.reference),

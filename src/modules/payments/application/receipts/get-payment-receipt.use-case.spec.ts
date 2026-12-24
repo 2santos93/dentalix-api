@@ -209,7 +209,7 @@ describe('GetPaymentReceiptUseCase (DX-136)', () => {
     const view = await makeUseCase(issued({ snapshot: old })).execute(
       PAYMENT_ID,
     );
-    expect(view.snapshot.patient.docTypeName).toBe('Documento sede');
+    expect(view.snapshot.patient?.docTypeName).toBe('Documento sede');
   });
 
   it('un recibo anulado conserva el número y trae fecha y motivo', async () => {
@@ -263,7 +263,7 @@ describe('GetPaymentReceiptUseCase (DX-136)', () => {
       legacy: true,
       voided: false,
     });
-    expect(view.snapshot.patient.docNumberMasked).toBe('****3456');
+    expect(view.snapshot.patient?.docNumberMasked).toBe('****3456');
     expect(view.snapshot.planBalance).toEqual({
       currency: 'EUR',
       billable: 300000,

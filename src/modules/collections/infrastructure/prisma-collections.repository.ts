@@ -114,7 +114,11 @@ async function livePayments(
     },
     select: PAYMENT_SELECT,
   });
-  return rows.map((r) => ({ ...r, amount: r.amount.toNumber() }));
+  return rows.flatMap((r) =>
+    r.patientId === null
+      ? []
+      : [{ ...r, patientId: r.patientId, amount: r.amount.toNumber() }],
+  );
 }
 
 /** Quién anula el abono y desde dónde (para el `audit_event`). */
@@ -160,14 +164,16 @@ export async function reopenPromiseOnVoid(
     where: { id: input.paymentId, tenantId },
     select: PAYMENT_SELECT,
   });
-  if (!voided) return [];
-  await lockPatientPromises(tx, tenantId, voided.patientId);
+  // DX-579: el abono de una venta de productos no contaba para ninguno.
+  if (!voided?.patientId) return [];
+  const { patientId } = voided;
+  await lockPatientPromises(tx, tenantId, patientId);
   // Solo los hechos hasta el alta del abono (si no, no contaba para ellos).
   // Por payment_promises_tenant_patient_created_idx.
   const kept = await tx.paymentPromise.findMany({
     where: {
       tenantId,
-      patientId: voided.patientId,
+      patientId,
       currency: voided.currency,
       status: PaymentPromiseStatus.KEPT,
       createdAt: { lte: voided.createdAt },
@@ -181,7 +187,7 @@ export async function reopenPromiseOnVoid(
     tenantId,
     kept.map((k) => k.locationId),
   );
-  const payment = { ...voided, amount: voided.amount.toNumber() };
+  const payment = { ...voided, patientId, amount: voided.amount.toNumber() };
   const counted = kept
     .map((row) => ({ row, terms: toOpenPromise(row, zoneOf) }))
     .filter(({ terms }) => countsTowardPromise(terms, payment, terms.timeZone));
@@ -190,7 +196,7 @@ export async function reopenPromiseOnVoid(
   const remaining = await livePayments(
     tx,
     tenantId,
-    [voided.patientId],
+    [patientId],
     counted[counted.length - 1].row.createdAt,
     voided.currency,
   );
@@ -198,7 +204,7 @@ export async function reopenPromiseOnVoid(
     (await tx.paymentPromise.count({
       where: {
         tenantId,
-        patientId: voided.patientId,
+        patientId,
         status: PaymentPromiseStatus.OPEN,
       },
     })) > 0;

@@ -107,6 +107,8 @@ export const NO_APP_UPDATE_DELETE = [
   // DX-573: el diagnóstico periodontal confirmado y sus adendas
   // (dx_perio_diagnoses_immutable).
   'perio_diagnoses',
+  // DX-579: lo vendido en el mostrador (dx_product_sale_lines_immutable).
+  'product_sale_lines',
 ] as const;
 
 /** Sin DELETE (ni TRUNCATE); conservan UPDATE para anular, cerrar o bloquear. */
@@ -226,6 +228,8 @@ export const NO_APP_DELETE = [
   // DX-296: un hito de implante se anula, nunca se borra
   // (dx_implant_milestones_guard).
   'implant_milestones',
+  // DX-579: la venta se anula, nunca se borra (dx_product_sales_guard).
+  'product_sales',
 ] as const;
 
 /**

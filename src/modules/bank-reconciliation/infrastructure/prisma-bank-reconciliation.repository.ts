@@ -442,6 +442,11 @@ const PAYMENT_VIEW_SELECT = {
       patient: { select: { id: true, firstName: true, lastName: true } },
     },
   },
+  productSale: {
+    select: {
+      patient: { select: { id: true, firstName: true, lastName: true } },
+    },
+  },
 } satisfies Prisma.PaymentSelect;
 
 type PaymentViewRow = Prisma.PaymentGetPayload<{
@@ -1305,7 +1310,9 @@ export class PrismaBankReconciliationRepository {
   }
 
   private paymentView(r: PaymentViewRow, timeZone: string): PaymentView {
-    const patient = r.plan?.patient ?? r.openingBalance?.patient;
+    // DX-579: la venta de productos puede no tener paciente.
+    const patient =
+      r.plan?.patient ?? r.openingBalance?.patient ?? r.productSale?.patient;
     return {
       id: r.id,
       paidOn: civilDateIn(r.paidAt, timeZone),

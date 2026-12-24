@@ -246,6 +246,8 @@ export function splitPaymentRequestFingerprints(
     : [canonical];
 }
 
+export const PRODUCT_SALE_TARGET_KEY = 'product-sale';
+
 /**
  * El destino de un abono para la idempotencia: el id del plan (como siempre,
  * así las huellas anteriores siguen valiendo) o `ob:<id>` si es contra un
@@ -254,7 +256,10 @@ export function splitPaymentRequestFingerprints(
 export function paymentTargetKey(target: {
   treatmentPlanId: string | null;
   openingBalanceId: string | null;
+  productSaleId?: string | null;
 }): string {
+  // DX-579: el id de la venta nace al registrarla; la distingue la huella.
+  if (target.productSaleId) return PRODUCT_SALE_TARGET_KEY;
   return target.treatmentPlanId ?? `ob:${target.openingBalanceId ?? ''}`;
 }
 

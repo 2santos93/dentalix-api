@@ -181,7 +181,8 @@ BEGIN
     'quote_follow_up_messages', 'recall_notices', 'recall_due_history', 'clinic_sessions',
     'appointment_series', 'payment_change_lines',
     'bank_statement_imports', 'bank_movements',
-    'sterilization_package_uses', 'perio_diagnoses'
+    'sterilization_package_uses', 'perio_diagnoses',
+    'product_sale_lines'
   ] LOOP
     IF pg_catalog.to_regclass('public.' || t) IS NOT NULL THEN
       EXECUTE pg_catalog.format('REVOKE UPDATE, DELETE, TRUNCATE ON TABLE public.%I FROM dentalix_app', t);
@@ -221,7 +222,7 @@ BEGIN
     'satisfaction_survey_dispatches', 'satisfaction_survey_responses',
     'sterilizers', 'sterilization_loads',
     'patient_photo_series', 'patient_photo_series_items',
-    'implant_milestones',
+    'implant_milestones', 'product_sales',
     'location_whatsapp_assistant_settings', 'whatsapp_assistant_sessions'
   ] LOOP
     IF pg_catalog.to_regclass('public.' || t) IS NOT NULL THEN

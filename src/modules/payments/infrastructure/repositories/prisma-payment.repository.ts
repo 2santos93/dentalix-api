@@ -89,6 +89,10 @@ import {
   manualRatesStillMatch,
 } from './frozen-exchange-rate.mapper';
 import { CashPayment } from '../../domain/entities/cash-payment.entity';
+import {
+  PRODUCT_SALE_REF_SELECT,
+  productSaleRefOf,
+} from '../../domain/product-sale';
 import { receiptNumberOf } from '../../domain/receipt-number';
 import {
   SPLIT_PAYMENT_BALANCE_CHANGED,
@@ -219,6 +223,7 @@ function mapToEntity(payment: PrismaPayment, timeZone: string): Payment {
     treatmentPlanId: payment.treatmentPlanId,
     openingBalanceId: payment.openingBalanceId,
     patientId: payment.patientId,
+    productSaleId: payment.productSaleId,
     amount: payment.amount.toNumber(),
     currency: payment.currency,
     paidAt: payment.paidAt,
@@ -288,6 +293,7 @@ const CASH_PAYMENT_SELECT = {
       patient: { select: { id: true, firstName: true, lastName: true } },
     },
   },
+  productSale: PRODUCT_SALE_REF_SELECT,
   // DX-390: el cobro dividido y cuántas líneas tiene (la línea 1 también se
   // apunta a sí misma), aunque el filtro de la caja deje ver solo una.
   splitId: true,
@@ -383,6 +389,7 @@ function mapToCashPayment(
     openingBalance: row.openingBalance
       ? { id: row.openingBalance.id, concept: row.openingBalance.concept }
       : null,
+    productSale: productSaleRefOf(row.productSale),
     splitId: row.splitId,
     splitLines: row.splitHead?._count.splitLines ?? null,
     receiptNumber: receiptNumberOf(
@@ -396,19 +403,20 @@ function mapToCashPayment(
   };
 }
 
-function patientOfCashRow(row: PrismaCashPayment): {
-  id: string;
-  fullName: string;
-} {
-  const patient = row.plan?.patient ?? row.openingBalance?.patient;
-  if (!patient) {
-    // payments_target_check: todo abono tiene plan o saldo migrado.
-    throw new Error(`Abono ${row.id} sin plan ni saldo migrado`);
-  }
-  return {
-    id: patient.id,
-    fullName: `${patient.firstName} ${patient.lastName}`,
-  };
+/** El del plan, el del saldo migrado o el de la venta (que puede no tener). */
+function patientOfCashRow(
+  row: PrismaCashPayment,
+): { id: string; fullName: string } | null {
+  const patient =
+    row.plan?.patient ??
+    row.openingBalance?.patient ??
+    row.productSale?.patient;
+  return patient
+    ? {
+        id: patient.id,
+        fullName: `${patient.firstName} ${patient.lastName}`,
+      }
+    : null;
 }
 
 @Injectable()
@@ -758,14 +766,20 @@ export class PrismaPaymentRepository implements PaymentRepository {
       ? await this.lockOpeningBalance(tx, input)
       : null;
     // DX-051: la moneda del plan bloqueado, la de la base del abono.
-    const planCurrency = input.openingBalanceId
-      ? null
-      : await this.lockPlan(tx, input);
+    // DX-579: la de la venta, que se guarda abajo.
+    const planCurrency = input.productSale
+      ? input.productSale.currency
+      : input.openingBalanceId
+        ? null
+        : await this.lockPlan(tx, input);
     // Sede del request si el cliente la fijó (X-Location-Id, ya validada
     // contra esta clínica); si no, la de escritura de la sesión: la sede por
     // defecto sin restricción (lo de siempre) o la primera permitida
     // (DX-089).
     const locationId = await this.tenantContext.writeLocationId(tx);
+    // DX-579: la venta y su salida de existencias, antes que el abono (que la
+    // referencia) y que el recibo (que la lleva en la foto).
+    await input.productSale?.saveInTx?.(tx, locationId);
     // DX-097: un pago con solo el día se guarda al mediodía de ESA sede, así
     // cae en su día de caja (medianoche UTC sería la tarde del día anterior
     // en una sede al oeste de UTC).
@@ -825,6 +839,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
         cashSessionId: cash.cashSessionId,
         treatmentPlanId: input.treatmentPlanId,
         openingBalanceId: input.openingBalanceId ?? null,
+        productSaleId: input.productSale?.id ?? null,
         patientId: input.patientId,
         amount: input.amount,
         currency: input.currency,
@@ -985,6 +1000,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
         locationId,
         treatmentPlanId: created.treatmentPlanId,
         openingBalanceId: created.openingBalanceId,
+        productSaleId: created.productSaleId,
         patientId: created.patientId,
         amount: entity.amount,
         currency: created.currency,
