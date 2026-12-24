@@ -1,4 +1,5 @@
 import { CheckInSettingsController } from '../self-check-in/presentation/check-in-settings.controller';
+import { IntegrationsController } from '../public-api/presentation/integrations.controller';
 import { WaitingRoomScreensController } from '../waiting-room/presentation/waiting-room-screens.controller';
 import { PlanItemRedoController } from '../treatment-plans/presentation/plan-item-redo.controller';
 import { PlanVisitsController } from '../treatment-plans/presentation/plan-visits.controller';
@@ -2249,6 +2250,39 @@ const EXPECTED: Record<string, AuditOptions> = {
     resourceId: { param: 'seriesId' },
   },
 
+  // DX-578: claves de la API (se revocan, no se borran) y destinos de avisos.
+  'POST /integrations/api-keys': {
+    action: 'CREATE',
+    resource: 'API_KEY',
+    resourceId: RES,
+  },
+  'POST /integrations/api-keys/:id/revoke': {
+    action: 'UPDATE',
+    resource: 'API_KEY',
+    resourceId: { param: 'id' },
+    reason: 'API_KEY_REVOKED',
+  },
+  'POST /integrations/webhooks': {
+    action: 'CREATE',
+    resource: 'WEBHOOK_ENDPOINT',
+    resourceId: RES,
+  },
+  'PATCH /integrations/webhooks/:id': {
+    action: 'UPDATE',
+    resource: 'WEBHOOK_ENDPOINT',
+    resourceId: { param: 'id' },
+  },
+  'DELETE /integrations/webhooks/:id': {
+    action: 'DELETE',
+    resource: 'WEBHOOK_ENDPOINT',
+    resourceId: { param: 'id' },
+  },
+  'POST /integrations/webhook-deliveries/:id/resend': {
+    action: 'SEND',
+    resource: 'WEBHOOK_ENDPOINT',
+    reason: 'WEBHOOK_DELIVERY_RESENT',
+  },
+
   // DX-588: pantallas de sala de espera (sin paciente). No se borran: se
   // revocan. Las lecturas del televisor no se auditan.
   'POST /waiting-room-screens': {
@@ -3240,6 +3274,7 @@ const CONTROLLERS: Type[] = [
   ScheduleBlocksController,
   ChairsController,
   WaitingRoomScreensController,
+  IntegrationsController,
   CheckInSettingsController,
   EquipmentController,
   StaffController,

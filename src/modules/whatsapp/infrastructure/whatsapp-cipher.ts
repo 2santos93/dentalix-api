@@ -1,50 +1,14 @@
-import {
-  createCipheriv,
-  createDecipheriv,
-  createHmac,
-  hkdfSync,
-  randomBytes,
-} from 'node:crypto';
+import { createHmac } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
 import { loadMfaMasterKey } from '../../../shared/crypto/mfa-secret-cipher';
+import { deriveKey, open, seal } from '../../../shared/crypto/sealed-box';
 
-const IV_BYTES = 12;
-const TAG_BYTES = 16;
 const VERSION = 'v1';
 
 export const WHATSAPP_CIPHER = Symbol('WHATSAPP_CIPHER');
 
 /** Qué secreto del canal se cifra (va en el AAD: no se pueden intercambiar). */
 export type ChannelSecretField = 'accessToken' | 'appSecret' | 'verifyToken';
-
-function derive(master: Buffer, info: string): Buffer {
-  return Buffer.from(hkdfSync('sha256', master, Buffer.alloc(0), info, 32));
-}
-
-function seal(key: Buffer, plain: Buffer, aad: string): Buffer {
-  const iv = randomBytes(IV_BYTES);
-  const cipher = createCipheriv('aes-256-gcm', key, iv);
-  cipher.setAAD(Buffer.from(aad, 'utf8'));
-  const ciphertext = Buffer.concat([cipher.update(plain), cipher.final()]);
-  return Buffer.concat([iv, cipher.getAuthTag(), ciphertext]);
-}
-
-function open(key: Buffer, blob: Buffer, aad: string): Buffer {
-  if (blob.length <= IV_BYTES + TAG_BYTES) {
-    throw new Error('dato cifrado de WhatsApp truncado');
-  }
-  const decipher = createDecipheriv(
-    'aes-256-gcm',
-    key,
-    blob.subarray(0, IV_BYTES),
-  );
-  decipher.setAAD(Buffer.from(aad, 'utf8'));
-  decipher.setAuthTag(blob.subarray(IV_BYTES, IV_BYTES + TAG_BYTES));
-  return Buffer.concat([
-    decipher.update(blob.subarray(IV_BYTES + TAG_BYTES)),
-    decipher.final(),
-  ]);
-}
 
 /**
  * DX-126: cifrado en reposo de lo sensible del canal de WhatsApp, con el
@@ -71,10 +35,10 @@ export class WhatsappCipher {
     if (masterKey.length !== 32) {
       throw new Error('La clave maestra de WhatsApp debe tener 32 bytes');
     }
-    this.secretKey = derive(masterKey, 'dentalix-whatsapp-channel-secrets');
-    this.payloadKey = derive(masterKey, 'dentalix-whatsapp-outbox-payload');
-    this.phoneKey = derive(masterKey, 'dentalix-whatsapp-phone-hash');
-    this.verifyKey = derive(masterKey, 'dentalix-whatsapp-verify-token');
+    this.secretKey = deriveKey(masterKey, 'dentalix-whatsapp-channel-secrets');
+    this.payloadKey = deriveKey(masterKey, 'dentalix-whatsapp-outbox-payload');
+    this.phoneKey = deriveKey(masterKey, 'dentalix-whatsapp-phone-hash');
+    this.verifyKey = deriveKey(masterKey, 'dentalix-whatsapp-verify-token');
   }
 
   encryptSecret(

@@ -56,6 +56,7 @@ import { ContingencyAgendaModule } from './modules/contingency-agenda/contingenc
 import { WeeklyDigestModule } from './modules/weekly-digest/weekly-digest.module';
 import { MessageTemplatesModule } from './modules/message-templates/message-templates.module';
 import { BankReconciliationModule } from './modules/bank-reconciliation/bank-reconciliation.module';
+import { PublicApiModule } from './modules/public-api/public-api.module';
 import { WaitingRoomModule } from './modules/waiting-room/waiting-room.module';
 import { SelfCheckInModule } from './modules/self-check-in/self-check-in.module';
 import { SelfCheckInPublicModule } from './modules/self-check-in/self-check-in-public.module';
@@ -186,6 +187,7 @@ import { TenantHostMiddleware } from './shared/tenancy/tenant-host.middleware';
     // DX-571: Caja › Conciliación contra el extracto del banco.
     BankReconciliationModule,
     // DX-588: pantalla de sala de espera (el televisor).
+    PublicApiModule,
     WaitingRoomModule,
     // DX-265: «Ya llegué» (ajustes, enlace de la cita y QR de la sede).
     SelfCheckInModule,

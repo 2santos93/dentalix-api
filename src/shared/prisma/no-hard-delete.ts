@@ -129,6 +129,9 @@ const HARD_DELETE_ALLOWLIST: ReadonlySet<string> = new Set<string>([
   // DX-126: el reclamo técnico de un wamid entrante (solo ids) se libera si
   // aplicar la respuesta falló, para que el reintento de Meta la procese.
   'whatsappInboundMessage',
+  // DX-578: registro técnico de entregas de avisos (solo ids y códigos HTTP),
+  // con caducidad de 30 días: lo limpia la propia entrega.
+  'webhookDelivery',
 ]);
 
 const FORBIDDEN_OPERATIONS: ReadonlySet<string> = new Set([

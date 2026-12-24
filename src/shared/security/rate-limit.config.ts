@@ -166,6 +166,12 @@
  *                  sede e IP es aparte (BD). Una recepción con varios pacientes
  *                  tras el mismo wifi cabe de sobra. Variables:
  *                  RATE_LIMIT_CHECK_IN_*.
+ * - public-api:    la API pública de la clínica (DX-578, `/public/v1/*`), por
+ *                  IP y por ruta: frena a quien pruebe claves.
+ * - public-api-key: las mismas rutas, por CLAVE (hash de la cabecera, sin IP)
+ *                  y con UN balde para todas: 120/min da para sincronizar
+ *                  12.000 registros por minuto. Variables:
+ *                  RATE_LIMIT_PUBLIC_API_* y RATE_LIMIT_PUBLIC_API_KEY_*.
  */
 export type RateLimitPolicy =
   | 'auth'
@@ -208,7 +214,9 @@ export type RateLimitPolicy =
   | 'waiting-room-token'
   | 'check-in'
   | 'clinic-export'
-  | 'whatsapp-webhook';
+  | 'whatsapp-webhook'
+  | 'public-api'
+  | 'public-api-key';
 
 export interface RateLimitRule {
   limit: number;
@@ -264,6 +272,8 @@ export const DEFAULT_RATE_LIMITS: RateLimitConfig = {
   'check-in': { limit: 20, ttlMs: MINUTE },
   'clinic-export': { limit: 10, ttlMs: MINUTE },
   'whatsapp-webhook': { limit: 600, ttlMs: MINUTE },
+  'public-api': { limit: 300, ttlMs: MINUTE },
+  'public-api-key': { limit: 120, ttlMs: MINUTE },
 };
 
 type EnvReader = (key: string) => string | undefined;
@@ -332,5 +342,7 @@ export function loadRateLimitConfig(env: EnvReader): RateLimitConfig {
     'check-in': rule('check-in'),
     'clinic-export': rule('clinic-export'),
     'whatsapp-webhook': rule('whatsapp-webhook'),
+    'public-api': rule('public-api'),
+    'public-api-key': rule('public-api-key'),
   };
 }

@@ -156,6 +156,8 @@ import { PrismaFamilyBlockRepository } from './infrastructure/repositories/prism
     UpdateAppointmentUseCase,
     // DX-471: «Agendar igualmente» desde pendientes guarda el motivo igual.
     RESERVED_OVERRIDE_REPOSITORY,
+    // DX-578: los huecos libres de la API pública.
+    FindOpeningsUseCase,
   ],
 })
 export class AppointmentsModule {}
