@@ -144,6 +144,7 @@ export class PrismaMembershipRepository implements MembershipRepository {
         ),
       });
       await tx.membershipPlan.update({ where: { id }, data: terms });
+      // eslint-disable-next-line no-restricted-syntax -- DX-206: configuración que se sustituye entera (HARD_DELETE_ALLOWLIST).
       await tx.membershipPlanBenefit.deleteMany({
         where: { tenantId, planId: id },
       });
@@ -469,7 +470,8 @@ export class PrismaMembershipRepository implements MembershipRepository {
 
   flags(patientIds: readonly string[]): Promise<Map<string, MembershipFlag>> {
     const ids = [...new Set(patientIds)];
-    if (ids.length === 0) return Promise.resolve(new Map());
+    if (ids.length === 0)
+      return Promise.resolve(new Map<string, MembershipFlag>());
     return this.prisma.runWithTenant(async (tx) => {
       const now = this.now();
       const views = await membershipViewsIn(

@@ -11,10 +11,11 @@ import {
   IsOptional,
   IsString,
   IsUUID,
-  Length,
   Matches,
   Max,
+  MaxLength,
   Min,
+  MinLength,
   ValidateNested,
 } from 'class-validator';
 import { CURRENCY_CODE_MESSAGE } from '../../../../shared/money/currency-messages';
@@ -68,7 +69,8 @@ export class SaveMembershipPlanDto {
   @ApiProperty({ minLength: 1, maxLength: MEMBERSHIP_NAME_MAX })
   @trimmed
   @IsString({ message: NAME_MESSAGE })
-  @Length(1, MEMBERSHIP_NAME_MAX, { message: NAME_MESSAGE })
+  @MinLength(1, { message: NAME_MESSAGE })
+  @MaxLength(MEMBERSHIP_NAME_MAX, { message: NAME_MESSAGE })
   name!: string;
 
   @ApiProperty({
@@ -208,9 +210,8 @@ export class EndPatientMembershipDto {
   @IsOptional()
   @trimmed
   @IsString({ message: REASON_MESSAGE })
-  @Length(MEMBERSHIP_REASON_MIN, MEMBERSHIP_REASON_MAX, {
-    message: REASON_MESSAGE,
-  })
+  @MinLength(MEMBERSHIP_REASON_MIN, { message: REASON_MESSAGE })
+  @MaxLength(MEMBERSHIP_REASON_MAX, { message: REASON_MESSAGE })
   reason?: string;
 }
 
@@ -221,9 +222,8 @@ export class VoidMembershipChargeDto {
   })
   @trimmed
   @IsString({ message: REASON_MESSAGE })
-  @Length(MEMBERSHIP_REASON_MIN, MEMBERSHIP_REASON_MAX, {
-    message: REASON_MESSAGE,
-  })
+  @MinLength(MEMBERSHIP_REASON_MIN, { message: REASON_MESSAGE })
+  @MaxLength(MEMBERSHIP_REASON_MAX, { message: REASON_MESSAGE })
   reason!: string;
 }
 

@@ -95,7 +95,7 @@ export async function generateFeesIn(
   const startsOn = isoDay(membership.startsOn);
   const endsOn = membership.endsOn ? isoDay(membership.endsOn) : null;
   const due = (sequence: number) =>
-    feeDueOn(startsOn, membership.interval as MembershipInterval, sequence);
+    feeDueOn(startsOn, membership.interval, sequence);
   let sequence = membership.nextFeeSequence;
   let dueOn = due(sequence);
   while (dueOn <= today && (endsOn === null || dueOn < endsOn)) {

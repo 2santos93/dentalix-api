@@ -1161,20 +1161,15 @@ export const EXPORT_CATALOG: readonly ExportTable[] = [
       int('Permanencia mínima (meses)', 't."minimumTermMonths"'),
       decimal('Descuento %', 't."discountPercent"'),
       int('Días de gracia', 't."graceDays"'),
+      text(
+        'Prestaciones incluidas al año',
+        `(SELECT string_agg(b."quantityPerYear" || ' × ' || cat."labelEs", '; ' ORDER BY cat."labelEs", cat."id")
+            FROM "membership_plan_benefits" b
+            JOIN "dental_catalog_items" cat ON cat."id" = b."catalogItemId" AND cat."tenantId" = b."tenantId"
+           WHERE b."tenantId" = t."tenantId" AND b."planId" = t."id")`,
+      ),
       bool('Activo', 't."active"'),
       instant('Creado el', 't."createdAt"'),
-    ],
-  },
-  {
-    file: 'planes-clinica-prestaciones.csv',
-    description: 'Prestaciones incluidas al año en cada plan de la clínica.',
-    from: `"membership_plan_benefits" t
-      JOIN "dental_catalog_items" cat ON cat."id" = t."catalogItemId" AND cat."tenantId" = t."tenantId"`,
-    columns: [
-      text('Plan (id)', 't."planId"'),
-      text('Prestación (id)', 't."catalogItemId"'),
-      text('Prestación', 'cat."labelEs"'),
-      int('Cantidad por año', 't."quantityPerYear"'),
     ],
   },
   {
@@ -1197,6 +1192,13 @@ export const EXPORT_CATALOG: readonly ExportTable[] = [
       int('Permanencia mínima (meses)', 't."minimumTermMonths"'),
       decimal('Descuento %', 't."discountPercent"'),
       int('Días de gracia', 't."graceDays"'),
+      text(
+        'Prestaciones incluidas al año',
+        `(SELECT string_agg(b."quantityPerYear" || ' × ' || cat."labelEs", '; ' ORDER BY cat."labelEs", cat."id")
+            FROM "patient_membership_benefits" b
+            JOIN "dental_catalog_items" cat ON cat."id" = b."catalogItemId" AND cat."tenantId" = b."tenantId"
+           WHERE b."tenantId" = t."tenantId" AND b."membershipId" = t."id")`,
+      ),
       date('Alta', 't."startsOn"'),
       date('Baja', 't."endsOn"'),
       bool('Baja anticipada', 't."earlyEnd"'),
@@ -1204,18 +1206,6 @@ export const EXPORT_CATALOG: readonly ExportTable[] = [
       text('Dado de alta por', userName('t."createdById"')),
       text('Dado de baja por', userName('t."endedById"')),
       instant('Creado el', 't."createdAt"'),
-    ],
-  },
-  {
-    file: 'socios-prestaciones.csv',
-    description: 'Prestaciones incluidas al año con las que entró cada socio.',
-    from: `"patient_membership_benefits" t
-      JOIN "dental_catalog_items" cat ON cat."id" = t."catalogItemId" AND cat."tenantId" = t."tenantId"`,
-    columns: [
-      text('Socio (id)', 't."membershipId"'),
-      text('Prestación (id)', 't."catalogItemId"'),
-      text('Prestación', 'cat."labelEs"'),
-      int('Cantidad por año', 't."quantityPerYear"'),
     ],
   },
   {
