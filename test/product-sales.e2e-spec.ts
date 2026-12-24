@@ -24,6 +24,10 @@ const raw = new PrismaClient<Prisma.PrismaClientOptions>({
 });
 
 const RATE = 36.5;
+// Hoy y mañana en la sede: la corrida puede cruzar su medianoche.
+const RATE_DAYS = [0, 1].map((n) =>
+  addCivilDays(civilDateIn(new Date(), SEDE_FIXTURE_ZONE), n),
+);
 
 interface SaleBody {
   id: string;
@@ -108,15 +112,17 @@ describe('Venta de productos (e2e, DX-579)', () => {
       reason: 'Se llevó otro producto',
     });
 
+  /** La tasa es global: otra spec de la misma corrida no puede heredarla. */
+  const cleanRates = () =>
+    raw.exchangeRateSnapshot.deleteMany({
+      where: { date: { in: RATE_DAYS }, currency: 'VES' },
+    });
+
   beforeAll(async () => {
     app = await createE2eApp();
     await resetDatabase(raw);
-    // Hoy y mañana en la sede: la corrida puede cruzar su medianoche.
-    const today = civilDateIn(new Date(), SEDE_FIXTURE_ZONE);
-    for (const date of [today, addCivilDays(today, 1)]) {
-      await raw.exchangeRateSnapshot.deleteMany({
-        where: { date, currency: 'VES' },
-      });
+    await cleanRates();
+    for (const date of RATE_DAYS) {
       await raw.exchangeRateSnapshot.create({
         data: { date, currency: 'VES', rate: RATE },
       });
@@ -164,6 +170,7 @@ describe('Venta de productos (e2e, DX-579)', () => {
   });
 
   afterAll(async () => {
+    await cleanRates();
     await raw.$disconnect();
     await app.close();
   });
