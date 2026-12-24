@@ -46,6 +46,15 @@ export function receiptCashChangeOf(
   };
 }
 
+const RECEIPT_PATIENT_SELECT = {
+  id: true,
+  firstName: true,
+  lastName: true,
+  documentType: true,
+  docTypeLabel: true,
+  docNumber: true,
+} as const;
+
 /** El abono recién insertado, en la misma transacción. */
 export interface ReceiptPaymentRow {
   id: string;
@@ -54,7 +63,9 @@ export interface ReceiptPaymentRow {
   /** Exactamente uno de los dos (DX-262). */
   treatmentPlanId: string | null;
   openingBalanceId: string | null;
-  patientId: string;
+  /** DX-579: la venta de productos (con ella `patientId` es `null`). */
+  productSaleId: string | null;
+  patientId: string | null;
   amount: number;
   currency: string;
   method: Prisma.PaymentGetPayload<Record<string, never>>['method'];
@@ -93,7 +104,7 @@ export async function issuePaymentReceipt(
   payment: ReceiptPaymentRow,
   planBalance: ReceiptPlanBalance | null,
 ): Promise<string> {
-  const [location, tenant, names, patient, plan, opening, cashier] =
+  const [location, tenant, names, planPatient, plan, opening, sale, cashier] =
     await Promise.all([
       tx.location.findFirstOrThrow({
         where: { id: payment.locationId },
@@ -129,17 +140,12 @@ export async function issuePaymentReceipt(
       }),
       // DX-524: el nombre de la sede del abono, congelado en la foto.
       readDocumentTypeNames(tx, payment.tenantId, payment.locationId),
-      tx.patient.findFirstOrThrow({
-        where: { id: payment.patientId },
-        select: {
-          id: true,
-          firstName: true,
-          lastName: true,
-          documentType: true,
-          docTypeLabel: true,
-          docNumber: true,
-        },
-      }),
+      payment.patientId
+        ? tx.patient.findFirstOrThrow({
+            where: { id: payment.patientId },
+            select: RECEIPT_PATIENT_SELECT,
+          })
+        : Promise.resolve(null),
       payment.treatmentPlanId
         ? tx.treatmentPlan.findFirstOrThrow({
             where: { id: payment.treatmentPlanId },
@@ -152,6 +158,26 @@ export async function issuePaymentReceipt(
             select: { id: true, concept: true, asOfDate: true },
           })
         : Promise.resolve(null),
+      payment.productSaleId
+        ? tx.productSale.findFirstOrThrow({
+            where: { id: payment.productSaleId },
+            select: {
+              id: true,
+              currency: true,
+              patient: { select: RECEIPT_PATIENT_SELECT },
+              lines: {
+                select: {
+                  name: true,
+                  unit: true,
+                  quantity: true,
+                  unitPrice: true,
+                  amount: true,
+                },
+                orderBy: { position: 'asc' },
+              },
+            },
+          })
+        : Promise.resolve(null),
       payment.createdById
         ? tx.user.findUnique({
             where: { id: payment.createdById },
@@ -159,6 +185,8 @@ export async function issuePaymentReceipt(
           })
         : Promise.resolve(null),
     ]);
+  // DX-579: una venta de mostrador puede no tener paciente.
+  const patient = planPatient ?? sale?.patient ?? null;
   if (!location.receiptPrefix) {
     // El trigger de `locations` la pone al crear la sede y la migración la
     // rellenó en las existentes: llegar aquí es un fallo de despliegue.
@@ -190,7 +218,7 @@ export async function issuePaymentReceipt(
         name: location.name,
         address: location.address,
       },
-      patient: {
+      patient: patient && {
         id: patient.id,
         firstName: patient.firstName,
         lastName: patient.lastName,
@@ -217,6 +245,17 @@ export async function issuePaymentReceipt(
             asOfDate: opening.asOfDate.toISOString().slice(0, 10),
           }
         : null,
+      productSale: sale && {
+        id: sale.id,
+        currency: sale.currency,
+        lines: sale.lines.map((line) => ({
+          name: line.name,
+          unit: line.unit,
+          quantity: line.quantity.toNumber(),
+          unitPrice: line.unitPrice.toNumber(),
+          amount: line.amount.toNumber(),
+        })),
+      },
       planBalance,
       // SEC-015-bis: la foto congela el nombre visible en la clínica.
       cashier: cashier

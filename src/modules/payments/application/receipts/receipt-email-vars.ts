@@ -82,7 +82,8 @@ export function receiptEmailVars(
   const money = (amount: number, currency: string): string =>
     moneyWithCode(amount, currency, fmt, snapshot.currencyTexts);
   return {
-    patientName: patient.fullName,
+    // Sin paciente no hay a quién enviarlo (422 antes): nunca sale vacío.
+    patientName: patient?.fullName ?? '',
     reference: receipt.reference,
     legacy: receipt.legacy,
     locationName: snapshot.location.name,
@@ -91,7 +92,9 @@ export function receiptEmailVars(
       ? null
       : `${clinic.legalName} · Id. fiscal ${clinic.taxId}`,
     // El nombre visible ya resuelto al leer el recibo (DX-327, R18).
-    patientDocLabel: documentText(patient.docTypeName, patient.docNumberMasked),
+    patientDocLabel: patient
+      ? documentText(patient.docTypeName, patient.docNumberMasked)
+      : null,
     // DX-390: un cobro dividido dice su total y sus formas de pago.
     amountLabel: receipt.split
       ? splitAmountLabel(receipt.split, money)
@@ -102,12 +105,13 @@ export function receiptEmailVars(
       : payment.method
         ? METHOD_LABELS[payment.method]
         : 'Sin especificar',
-    planLabel: targetLabel(
-      plan,
-      snapshot.openingBalance ?? null,
-      timeZone,
-      fmt,
-    ),
+    planLabel: snapshot.productSale
+      ? `Productos · ${snapshot.productSale.lines
+          .map(
+            (line) => `${fmt.number(line.quantity, { max: 3 })} × ${line.name}`,
+          )
+          .join(', ')}`
+      : targetLabel(plan, snapshot.openingBalance ?? null, timeZone, fmt),
     toOpeningBalance: Boolean(snapshot.openingBalance),
     balanceLabel: planBalance
       ? money(planBalance.balance, planBalance.currency)

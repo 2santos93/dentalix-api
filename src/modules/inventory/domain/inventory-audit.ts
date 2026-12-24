@@ -12,6 +12,10 @@ export interface InventoryItemAuditRow {
   supplierId: string | null;
   maxStock: number | null;
   tracksLots: boolean;
+  // DX-579
+  sellable: boolean;
+  salePrice: number | null;
+  salePriceCurrency: string | null;
 }
 
 /**
@@ -33,6 +37,9 @@ export function inventoryItemSnapshot(
     supplierId: item.supplierId,
     maxStock: item.maxStock,
     tracksLots: item.tracksLots,
+    sellable: item.sellable,
+    salePrice: item.salePrice,
+    salePriceCurrency: item.salePriceCurrency,
   };
 }
 

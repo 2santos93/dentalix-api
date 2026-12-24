@@ -400,7 +400,9 @@ export class PaymentsController {
     // abono está confirmado y el barrido horario lo recogería.
     const context = auditRequestContext(req, this.tenantContext);
     if (context) {
-      await this.settlePromises.afterPayment(payment.patientId, context);
+      if (payment.patientId) {
+        await this.settlePromises.afterPayment(payment.patientId, context);
+      }
     }
     return payment;
   }
@@ -500,7 +502,9 @@ export class PaymentsController {
     const context = auditRequestContext(req, this.tenantContext);
     const [head] = split.payments;
     if (context && head) {
-      await this.settlePromises.afterPayment(head.patientId, context);
+      if (head.patientId) {
+        await this.settlePromises.afterPayment(head.patientId, context);
+      }
     }
     return split;
   }
@@ -558,7 +562,9 @@ export class PaymentsController {
     // DX-150: un abono al saldo migrado también cuenta para el compromiso.
     const context = auditRequestContext(req, this.tenantContext);
     if (context) {
-      await this.settlePromises.afterPayment(payment.patientId, context);
+      if (payment.patientId) {
+        await this.settlePromises.afterPayment(payment.patientId, context);
+      }
     }
     return payment;
   }

@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
+import { DentalCatalogModule } from '../dental-catalog/dental-catalog.module';
+import { SalePriceRules } from './application/sale-price-rules';
 import { InventoryController } from './presentation/inventory.controller';
 import { InventoryReportsController } from './presentation/inventory-reports.controller';
 import { InventorySuppliersController } from './presentation/inventory-suppliers.controller';
@@ -29,7 +31,8 @@ import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.in
   // controller. PrismaService/TenantContextService are @Global (see
   // PrismaModule/TenantContextModule in app.module.ts), so PrismaInventoryRepository
   // resolves them without an explicit import here.
-  imports: [JwtAuthModule],
+  // DentalCatalogModule (DX-579): la moneda del precio de venta.
+  imports: [JwtAuthModule, DentalCatalogModule],
   // DX-078: informes (/inventory/expiring, to-order, valuation) y proveedores.
   controllers: [
     InventoryController,
@@ -37,6 +40,7 @@ import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.in
     InventorySuppliersController,
   ],
   providers: [
+    SalePriceRules,
     CreateInventoryItemUseCase,
     ListInventoryItemsUseCase,
     GetInventoryItemUseCase,

@@ -555,6 +555,16 @@ export const ID_INPUTS_COVERED_ELSEWHERE: Record<string, string> = {
   // (400) y no se inserta ni el abono ni el vuelto».
   'POST /treatment-plans/:id/payments body.change[].paymentMethodId':
     'cash-change.e2e-spec.ts',
+  // DX-579: «nada de otra clínica: ni producto, ni paciente, ni medio, ni
+  // comprobante».
+  'POST /product-sales body.patientId': 'product-sales.e2e-spec.ts',
+  'POST /product-sales body.lines[].itemId': 'product-sales.e2e-spec.ts',
+  'POST /product-sales body.payments[].paymentMethodId':
+    'product-sales.e2e-spec.ts',
+  'POST /product-sales body.payments[].proofUploadId':
+    'product-sales.e2e-spec.ts',
+  'POST /product-sales body.change[].paymentMethodId':
+    'product-sales.e2e-spec.ts',
   // DX-253: «un plan de destino o un abono de referencia de otra clínica no
   // se aceptan (404 / 400) y no guardan nada».
   'POST /treatment-plans/:id/credit-transfers body.targetPlanId':

@@ -57,6 +57,7 @@ import { SlotOfferSettingsController } from '../waitlist/presentation/slot-offer
 import { PlanRepricingController } from '../treatment-plans/presentation/plan-repricing.controller';
 import { PlanFollowUpController } from '../treatment-plans/presentation/plan-follow-up.controller';
 import { QuoteFollowUpPauseController } from '../quote-follow-up/presentation/quote-follow-up-pause.controller';
+import { ProductSalesController } from '../product-sales/presentation/product-sales.controller';
 import { PaymentsController } from '../payments/presentation/payments.controller';
 import { PaymentReceiptsController } from '../payments/presentation/payment-receipts.controller';
 import { PaymentReceiptSummaryController } from '../payments/presentation/payment-receipt-summary.controller';
@@ -1185,6 +1186,17 @@ const EXPECTED: Record<string, AuditOptions> = {
     resourceId: { param: 'id' },
     reason: 'IMPORT_UNDONE',
     importBatch: true,
+  },
+  // DX-579: venta de productos (un evento por forma de pago; las salidas de
+  // inventario se auditan en su transacción).
+  'POST /product-sales': {
+    action: 'CREATE',
+    resource: 'PAYMENT',
+    resourceId: RES,
+    reason: 'PRODUCT_SALE_RECORDED',
+    paymentReference: true,
+    cashChange: true,
+    splitPayment: true,
   },
   // DX-390: cobro dividido (un evento por línea, con su recibo único).
   'POST /treatment-plans/:id/split-payments': {
@@ -3191,6 +3203,7 @@ const CONTROLLERS: Type[] = [
   SlotOfferSettingsController,
   PlanRepricingController,
   PaymentsController,
+  ProductSalesController,
   PaymentReceiptsController,
   PaymentReceiptSummaryController,
   ReceiptSettingsController,

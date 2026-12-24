@@ -1,3 +1,4 @@
+import type { SoldLine } from './product-sale';
 import type { DocumentType, PaymentMethod } from '@prisma/client';
 import { maskDocument } from '../../../shared/privacy/mask-document';
 import { splitTotal } from './split-payment';
@@ -124,6 +125,14 @@ export interface ReceiptCashChange {
   lines: ReceiptChangeLine[];
 }
 
+/** DX-579: la venta de productos del recibo, con lo vendido a su precio. */
+export interface ReceiptProductSale {
+  id: string;
+  /** La moneda de los precios (la del cobro puede ser otra). */
+  currency: string;
+  lines: SoldLine[];
+}
+
 /** Lo que se lee, en la transacción del abono, para congelar el recibo. */
 export interface ReceiptSnapshotInput {
   clinic: ReceiptClinicInput;
@@ -136,7 +145,7 @@ export interface ReceiptSnapshotInput {
     /** DX-327: nombre libre del documento (R7); null = sin etiqueta. */
     docTypeLabel: string | null;
     docNumber: string | null;
-  };
+  } | null;
   payment: {
     id: string;
     amount: number;
@@ -154,6 +163,8 @@ export interface ReceiptSnapshotInput {
   plan: { id: string; optionLabel: string | null; createdAt: Date } | null;
   /** Saldo migrado del abono (DX-262); `null`/ausente si es a un plan. */
   openingBalance?: ReceiptOpeningBalance | null;
+  /** DX-579: la venta de productos que cobra; entonces `patient` puede faltar. */
+  productSale?: ReceiptProductSale | null;
   /**
    * Saldo del destino tras el abono, en su moneda (el plan; o el saldo
    * migrado, con `billable` = su importe); null si no se pudo calcular.
@@ -205,7 +216,7 @@ export interface ReceiptSnapshot {
     docTypeLabel?: string | null;
     docTypeName?: string;
     docNumberMasked: string | null;
-  };
+  } | null;
   payment: {
     id: string;
     amount: number;
@@ -228,6 +239,8 @@ export interface ReceiptSnapshot {
   plan: { id: string; optionLabel: string | null; createdAt: string } | null;
   /** Saldo migrado (DX-262); ausente en los recibos anteriores. */
   openingBalance?: ReceiptOpeningBalance | null;
+  /** DX-579: lo vendido; AUSENTE si no es una venta de productos. */
+  productSale?: ReceiptProductSale;
   planBalance: ReceiptPlanBalance | null;
   cashier: { id: string; fullName: string } | null;
   /**
@@ -304,7 +317,6 @@ export function buildReceiptSnapshot(
   input: ReceiptSnapshotInput,
   clinicNames: ClinicDocumentTypeNames,
 ): ReceiptSnapshot {
-  const { docType, docTypeLabel } = input.patient;
   const clinic = receiptClinicData(input.clinic);
   return {
     version: 1,
@@ -315,12 +327,16 @@ export function buildReceiptSnapshot(
       address: blankToNull(input.location.address),
     },
     fiscalDataPending: clinic.legalName === null || clinic.taxId === null,
-    patient: {
+    patient: input.patient && {
       id: input.patient.id,
       fullName: `${input.patient.firstName.trim()} ${input.patient.lastName.trim()}`,
-      documentType: docType,
-      docTypeLabel,
-      docTypeName: documentTypeName(docType, docTypeLabel, clinicNames),
+      documentType: input.patient.docType,
+      docTypeLabel: input.patient.docTypeLabel,
+      docTypeName: documentTypeName(
+        input.patient.docType,
+        input.patient.docTypeLabel,
+        clinicNames,
+      ),
       docNumberMasked: maskDocument(input.patient.docNumber),
     },
     payment: {
@@ -345,6 +361,7 @@ export function buildReceiptSnapshot(
         }
       : null,
     openingBalance: input.openingBalance ?? null,
+    ...(input.productSale ? { productSale: input.productSale } : {}),
     planBalance: input.planBalance,
     cashier: input.cashier,
     ...(input.split ? { split: receiptSplit(input.split) } : {}),
@@ -410,7 +427,8 @@ export type ReceiptViewSnapshot = Omit<
   ReceiptSnapshot,
   'patient' | 'regional'
 > & {
-  patient: ReceiptPatientView;
+  /** `null` en una venta de productos sin paciente (DX-579). */
+  patient: ReceiptPatientView | null;
 };
 
 /**
@@ -422,8 +440,9 @@ export type ReceiptViewSnapshot = Omit<
 export function receiptPatientView(
   snapshot: ReceiptSnapshot,
   clinicNames: ClinicDocumentTypeNames,
-): ReceiptPatientView {
+): ReceiptPatientView | null {
   const { patient } = snapshot;
+  if (!patient) return null;
   const docType = docTypeFromStored(
     String(patient.documentType ?? patient.docType),
   );

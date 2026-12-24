@@ -309,6 +309,37 @@ export class ReceiptCashChangeDto {
   lines!: ReceiptChangeLineDto[];
 }
 
+export class ReceiptSoldLineDto {
+  @ApiProperty({ example: 'Cepillo dental' })
+  name!: string;
+
+  @ApiProperty({ example: 'unidad' })
+  unit!: string;
+
+  @ApiProperty({ example: 2 })
+  quantity!: number;
+
+  @ApiProperty({ example: 3 })
+  unitPrice!: number;
+
+  @ApiProperty({ example: 6 })
+  amount!: number;
+}
+
+/** DX-579: lo vendido, con el nombre y el precio de ese momento. */
+export class ReceiptProductSaleDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({
+    description: 'Moneda de los precios (la del cobro puede ser otra)',
+  })
+  currency!: string;
+
+  @ApiProperty({ type: [ReceiptSoldLineDto] })
+  lines!: ReceiptSoldLineDto[];
+}
+
 export class ReceiptSnapshotDto {
   @ApiProperty({ enum: [1] })
   version!: 1;
@@ -325,8 +356,12 @@ export class ReceiptSnapshotDto {
   })
   fiscalDataPending!: boolean;
 
-  @ApiProperty({ type: ReceiptPatientDto })
-  patient!: ReceiptPatientDto;
+  @ApiProperty({
+    type: ReceiptPatientDto,
+    nullable: true,
+    description: 'null en una venta de productos sin paciente (DX-579)',
+  })
+  patient!: ReceiptPatientDto | null;
 
   @ApiProperty({ type: ReceiptPaymentDto })
   payment!: ReceiptPaymentDto;
@@ -334,7 +369,8 @@ export class ReceiptSnapshotDto {
   @ApiProperty({
     type: ReceiptPlanDto,
     nullable: true,
-    description: 'null si el abono es contra un saldo migrado (DX-262)',
+    description:
+      'null si el abono es contra un saldo migrado (DX-262) o cobra una venta (DX-579)',
   })
   plan!: ReceiptPlanDto | null;
 
@@ -345,6 +381,12 @@ export class ReceiptSnapshotDto {
       'DX-262: saldo migrado del abono (concepto y fecha de corte); ausente o null si es a un plan',
   })
   openingBalance?: ReceiptOpeningBalanceDto | null;
+
+  @ApiPropertyOptional({
+    type: ReceiptProductSaleDto,
+    description: 'DX-579: la venta de productos que cobra; ausente si no lo es',
+  })
+  productSale?: ReceiptProductSaleDto;
 
   @ApiProperty({
     type: ReceiptPlanBalanceDto,

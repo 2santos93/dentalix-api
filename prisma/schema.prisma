@@ -463,6 +463,9 @@ model Tenant {
   photoSeriesItems  PatientPhotoSeriesItem[]
   // DX-296: hitos de los implantes.
   implantMilestones ImplantMilestone[]
+  // DX-579
+  productSales      ProductSale[]
+  productSaleLines  ProductSaleLine[]
 
   @@map("tenants")
 }
@@ -653,6 +656,9 @@ model User {
   // DX-296: hitos de implantes registrados y anulados.
   implantMilestonesRecorded         ImplantMilestone[]                   @relation("ImplantMilestoneProfessional")
   implantMilestonesVoided           ImplantMilestone[]                   @relation("ImplantMilestoneVoidedBy")
+  // DX-579
+  productSalesSold                  ProductSale[]                        @relation("ProductSaleSoldBy")
+  productSalesVoided                ProductSale[]                        @relation("ProductSaleVoidedBy")
 
   @@map("users")
 }
@@ -893,6 +899,8 @@ model Location {
   onlineBookingRequests     OnlineBookingRequest[]
   photoSeries               PatientPhotoSeries[]
   implantMilestones         ImplantMilestone[]
+  // DX-579
+  productSales              ProductSale[]
 
   @@unique([tenantId, id], map: "locations_tenant_id_key")
   @@unique([tenantId, receiptPrefix], map: "locations_tenant_receipt_prefix_key")
@@ -1270,6 +1278,8 @@ model Patient {
   // DX-569: enlace de pago y reporte del paciente.
   paymentLinks PaymentLink[]
   photoSeries  PatientPhotoSeries[]
+  // DX-579
+  productSales ProductSale[]
 
   @@unique([tenantId, docNumber], map: "patients_tenant_doc_key")
   // Requisito de las FK COMPUESTAS de Appointment, TreatmentPlan,
@@ -3368,10 +3378,13 @@ model Currency {
   creditEntries      PatientCreditEntry[]    @relation("CreditEntryCurrency")
 
   // DX-569: enlace de pago y reporte del paciente.
-  paymentLinks   PaymentLink[]
-  paymentReports PaymentReport[]
+  paymentLinks       PaymentLink[]
+  paymentReports     PaymentReport[]
   // DX-285: honorarios de ortodoncia en esa moneda.
-  orthoCaseFees  OrthoCase[]
+  orthoCaseFees      OrthoCase[]
+  // DX-579
+  productSales       ProductSale[]
+  saleInventoryItems InventoryItem[] @relation("InventoryItemSaleCurrency")
 
   @@map("currencies")
 }
@@ -3763,7 +3776,9 @@ model Payment {
   // payments_target_check: exactamente uno de los dos).
   treatmentPlanId          String?             @db.Uuid
   openingBalanceId         String?             @db.Uuid
-  patientId                String              @db.Uuid
+  // DX-579: tercer destino. Con venta, `patientId` es NULL (payments_target_check).
+  productSaleId            String?             @db.Uuid
+  patientId                String?             @db.Uuid
   amount                   Decimal             @db.Decimal(14, 2)
   currency                 String
   paidAt                   DateTime
@@ -3854,6 +3869,7 @@ model Payment {
   plan           TreatmentPlan?  @relation(fields: [tenantId, treatmentPlanId, patientId], references: [tenantId, id, patientId], onDelete: Restrict)
   // DX-262: abono contra el saldo migrado del MISMO paciente y tenant.
   openingBalance OpeningBalance? @relation(fields: [tenantId, openingBalanceId, patientId], references: [tenantId, id, patientId], onDelete: Restrict, map: "payments_opening_balance_fkey")
+  productSale    ProductSale?    @relation(fields: [tenantId, productSaleId], references: [tenantId, id], onDelete: Restrict, map: "payments_product_sale_fkey")
   location       Location        @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict)
 
   // La moneda existe en el catálogo `currencies` (DX-042).
@@ -4079,12 +4095,19 @@ model InventoryItem {
   updatedAt   DateTime  @updatedAt
   deletedAt   DateTime?
 
-  movements InventoryMovement[]
-  lots      InventoryLot[]
+  // DX-579: se vende en el mostrador, a este precio.
+  sellable          Boolean  @default(false)
+  salePrice         Decimal? @db.Decimal(14, 2)
+  salePriceCurrency String?
+
+  movements       InventoryMovement[]
+  saleLines       ProductSaleLine[]
+  saleCurrencyRef Currency?           @relation("InventoryItemSaleCurrency", fields: [salePriceCurrency], references: [code], onDelete: Restrict, map: "inventory_items_sale_currency_fkey")
+  lots            InventoryLot[]
   // FK compuesta: la sede es del MISMO tenant (SEC-004).
-  location  Location            @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict)
+  location        Location            @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict)
   // DX-078: proveedor habitual de la MISMA clínica (SEC-004).
-  supplier  InventorySupplier?  @relation(fields: [tenantId, supplierId], references: [tenantId, id], onDelete: Restrict, map: "inventory_items_supplier_fkey")
+  supplier        InventorySupplier?  @relation(fields: [tenantId, supplierId], references: [tenantId, id], onDelete: Restrict, map: "inventory_items_supplier_fkey")
 
   // Nombre único POR SEDE y sin distinguir mayúsculas, solo entre vivos:
   // índice de EXPRESIÓN ("tenantId", "locationId", lower(name)) WHERE
@@ -4127,9 +4150,73 @@ model InventoryMovement {
   // DX-078: el lote es del MISMO ítem y de la MISMA clínica (SEC-004).
   lot      InventoryLot? @relation(fields: [tenantId, itemId, lotId], references: [tenantId, itemId, id], onDelete: Restrict, map: "inventory_movements_lot_fkey")
 
+  // DX-579: la línea vendida (salida) o anulada (devolución).
+  productSaleLineId String?          @db.Uuid
+  saleLine          ProductSaleLine? @relation(fields: [tenantId, productSaleLineId], references: [tenantId, id], onDelete: Restrict, map: "inventory_movements_sale_line_fkey")
+
+  // Fuera de Prisma (índice parcial): inventory_movements_sale_line_idx.
   @@index([tenantId, itemId])
   @@index([tenantId, lotId])
   @@map("inventory_movements")
+}
+
+/// DX-579: venta de productos de mostrador, con o sin paciente. Solo se anula,
+/// una vez y con motivo (dx_product_sales_guard).
+model ProductSale {
+  id         String    @id @default(uuid()) @db.Uuid
+  tenantId   String    @db.Uuid
+  locationId String    @db.Uuid
+  patientId  String?   @db.Uuid
+  currency   String
+  total      Decimal   @db.Decimal(14, 2)
+  soldById   String    @db.Uuid
+  createdAt  DateTime  @default(now())
+  voidedAt   DateTime?
+  voidedById String?   @db.Uuid
+  voidReason String?
+
+  tenant      Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  location    Location          @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict, map: "product_sales_location_fkey")
+  patient     Patient?          @relation(fields: [tenantId, patientId], references: [tenantId, id], onDelete: Restrict, map: "product_sales_patient_fkey")
+  currencyRef Currency          @relation(fields: [currency], references: [code])
+  soldBy      User              @relation("ProductSaleSoldBy", fields: [soldById], references: [id], onDelete: Restrict)
+  voidedBy    User?             @relation("ProductSaleVoidedBy", fields: [voidedById], references: [id], onDelete: Restrict)
+  lines       ProductSaleLine[]
+  payments    Payment[]
+
+  @@unique([tenantId, id], map: "product_sales_tenant_id_key")
+  @@index([tenantId, locationId, createdAt], map: "product_sales_location_idx")
+  @@index([tenantId, patientId, createdAt], map: "product_sales_patient_idx")
+  @@index([currency], map: "product_sales_currency_idx")
+  @@index([soldById], map: "product_sales_sold_by_idx")
+  @@index([voidedById], map: "product_sales_voided_by_idx")
+  @@map("product_sales")
+}
+
+/// DX-579: lo vendido, con el nombre y el precio de ese momento. Solo de
+/// inserción (dx_product_sale_lines_immutable).
+model ProductSaleLine {
+  id        String  @id @default(uuid()) @db.Uuid
+  tenantId  String  @db.Uuid
+  saleId    String  @db.Uuid
+  position  Int     @db.SmallInt
+  itemId    String  @db.Uuid
+  name      String
+  unit      String
+  quantity  Decimal @db.Decimal(14, 3)
+  unitPrice Decimal @db.Decimal(14, 2)
+  amount    Decimal @db.Decimal(14, 2)
+
+  tenant    Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  sale      ProductSale         @relation(fields: [tenantId, saleId], references: [tenantId, id], onDelete: Restrict, map: "product_sale_lines_sale_fkey")
+  item      InventoryItem       @relation(fields: [tenantId, itemId], references: [tenantId, id], onDelete: Restrict, map: "product_sale_lines_item_fkey")
+  movements InventoryMovement[]
+
+  @@unique([tenantId, id], map: "product_sale_lines_tenant_id_key")
+  @@unique([tenantId, saleId, position], map: "product_sale_lines_position_key")
+  @@unique([tenantId, saleId, itemId], map: "product_sale_lines_item_key")
+  @@index([tenantId, itemId], map: "product_sale_lines_item_idx")
+  @@map("product_sale_lines")
 }
 
 /// DX-078: proveedor de insumos de la clínica (no de una sede). Borrado

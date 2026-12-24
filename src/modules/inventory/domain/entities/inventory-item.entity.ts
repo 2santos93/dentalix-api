@@ -29,6 +29,10 @@ export interface InventoryItem {
   maxStock: number | null;
   /** DX-078: si el insumo controla lotes con caducidad. */
   tracksLots: boolean;
+  /** DX-579: si se vende en el mostrador, su precio y la moneda de este. */
+  sellable: boolean;
+  salePrice: number | null;
+  salePriceCurrency: string | null;
   createdById: string | null;
   createdAt: Date;
   updatedAt: Date;

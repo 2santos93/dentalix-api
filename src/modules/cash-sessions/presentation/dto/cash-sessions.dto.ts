@@ -569,8 +569,12 @@ export class CashSessionPaymentDto {
   })
   receiptNumber!: string | null;
 
-  @ApiProperty({ type: CashPatientRefDto })
-  patient!: CashPatientRefDto;
+  @ApiProperty({
+    type: CashPatientRefDto,
+    nullable: true,
+    description: 'null en una venta de productos sin paciente (DX-579)',
+  })
+  patient!: CashPatientRefDto | null;
 
   @ApiProperty({ type: CashStaffRefDto, nullable: true })
   createdBy!: CashStaffRefDto | null;
@@ -758,8 +762,12 @@ export class CashAdjustmentPaymentDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
 
-  @ApiProperty({ type: CashPatientRefDto })
-  patient!: CashPatientRefDto;
+  @ApiProperty({
+    type: CashPatientRefDto,
+    nullable: true,
+    description: 'null en una venta de productos sin paciente (DX-579)',
+  })
+  patient!: CashPatientRefDto | null;
 
   @ApiProperty({ example: '2026-10-16' })
   paidOn!: string;

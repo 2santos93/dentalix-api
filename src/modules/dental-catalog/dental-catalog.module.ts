@@ -67,6 +67,7 @@ import { TenantContextInterceptor } from '../../shared/tenancy/tenant-context.in
   // AddTreatmentPlanItemUseCase) can inject DENTAL_CATALOG_REPOSITORY to
   // validate `catalogItemId` / resolve `defaultPrice` without duplicating the
   // catalog repository.
-  exports: [DENTAL_CATALOG_REPOSITORY],
+  // CATALOG_CURRENCY_READER (DX-579): la moneda del precio de un producto.
+  exports: [DENTAL_CATALOG_REPOSITORY, CATALOG_CURRENCY_READER],
 })
 export class DentalCatalogModule {}

@@ -226,7 +226,7 @@ describe('receiptPatientView (DX-327)', () => {
     const labelled = buildReceiptSnapshot(
       input({
         patient: {
-          ...input().patient,
+          ...input().patient!,
           docType: 'TAX_ID',
           docTypeLabel: 'ID local',
         },
@@ -242,7 +242,7 @@ describe('receiptPatientView (DX-327)', () => {
     expect(labelled.patient).not.toHaveProperty('docType');
 
     const local = buildReceiptSnapshot(input(), LOCAL);
-    expect(local.patient.docTypeName).toBe('Documento A');
+    expect(local.patient?.docTypeName).toBe('Documento A');
     // Lo congelado manda: cambiar el nombre local después no lo cambia.
     const stored = parseReceiptSnapshot(JSON.parse(JSON.stringify(local)));
     expect(
@@ -276,7 +276,7 @@ describe('receiptPatientView (DX-327)', () => {
       docTypeName: 'Documento A',
       docNumberMasked: '******5678',
     });
-    expect(receiptPatientView(legacy, NO_LOCAL_NAMES).docTypeName).toBe(
+    expect(receiptPatientView(legacy, NO_LOCAL_NAMES)?.docTypeName).toBe(
       'Documento nacional',
     );
     // El código CE es un permiso de residencia, nunca una etiqueta.

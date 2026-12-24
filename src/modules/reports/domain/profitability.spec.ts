@@ -52,6 +52,8 @@ describe('Rentabilidad por sede: la fórmula (DX-410)', () => {
           currency: 'USD',
           income: 1500,
           incomeCount: 12,
+          products: 0,
+          productsCount: 0,
           expenses: 600,
           expenseCount: 7,
           net: 900,
@@ -131,6 +133,8 @@ describe('Rentabilidad por sede: la fórmula (DX-410)', () => {
         currency: 'USD',
         income: 0.3,
         incomeCount: 2,
+        products: 0,
+        productsCount: 0,
         expenses: 0.13,
         expenseCount: 3,
         net: 0.17,
@@ -236,5 +240,37 @@ describe('Rentabilidad por sede: la fórmula (DX-410)', () => {
       expect(def.howItIsCalculated.join(' ')).toMatch(/sin convertir/);
       expect(def.howItIsCalculated.join(' ')).toMatch(/una sola vez/);
     }
+  });
+
+  it('DX-579: los productos van aparte de los ingresos y cuentan en el resultado', () => {
+    const { locations, total } = buildProfitabilityRows(
+      [chacao],
+      [{ locationId: chacao.id, currency: 'USD', cents: 10_000, count: 1 }],
+      [
+        {
+          locationId: chacao.id,
+          currency: 'USD',
+          category: 'Insumos clínicos',
+          cents: 3_000,
+          count: 1,
+        },
+      ],
+      [
+        { locationId: chacao.id, currency: 'USD', cents: 2_000, count: 3 },
+        { locationId: chacao.id, currency: 'VES', cents: 500, count: 1 },
+        { locationId: 'ajena', currency: 'USD', cents: 9_900, count: 1 },
+      ],
+    );
+    const [usd, ves] = locations[0].currencies;
+    expect(usd).toMatchObject({
+      income: 100,
+      incomeCount: 1,
+      products: 20,
+      productsCount: 3,
+      net: 90,
+      margin: 75,
+    });
+    expect(ves).toMatchObject({ income: 0, products: 5, net: 5, margin: 100 });
+    expect(total.currencies).toEqual(locations[0].currencies);
   });
 });

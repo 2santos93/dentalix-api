@@ -66,7 +66,7 @@ export class PrismaPaymentBaseRetryRepository implements PaymentBaseRetryReposit
                p."deletedAt" IS NOT NULL AS "voided",
                p."exchangeRateCurrency", p."exchangeRateFrom",
                p."exchangeRateTo", p."exchangeRateSource", p."exchangeRateDate",
-               COALESCE(t."currency", o."currency") AS "targetCurrency",
+               COALESCE(t."currency", o."currency", s."currency") AS "targetCurrency",
                CASE WHEN t."deletedAt" IS NULL THEN t."currency" END AS "planCurrency",
                EXISTS (
                  SELECT 1 FROM "payment_plan_amounts" b
@@ -79,6 +79,8 @@ export class PrismaPaymentBaseRetryRepository implements PaymentBaseRetryReposit
             ON t."tenantId" = p."tenantId" AND t."id" = p."treatmentPlanId"
           LEFT JOIN "opening_balances" o
             ON o."tenantId" = p."tenantId" AND o."id" = p."openingBalanceId"
+          LEFT JOIN "product_sales" s
+            ON s."tenantId" = p."tenantId" AND s."id" = p."productSaleId"
          WHERE r."tenantId" = ${tenantId}::uuid
            AND r."nextAttemptAt" <= ${NOW}
          ORDER BY r."nextAttemptAt", r."paymentId"
@@ -215,7 +217,7 @@ export class PrismaPaymentBaseRetryRepository implements PaymentBaseRetryReposit
           }[]
         >`
           SELECT p."paidAt", p."locationId", p."currency",
-                 COALESCE(t."currency", o."currency") AS "targetCurrency"
+                 COALESCE(t."currency", o."currency", s."currency") AS "targetCurrency"
             FROM "payment_base_retries" r
             JOIN "payments" p
               ON p."tenantId" = r."tenantId" AND p."id" = r."paymentId"
@@ -223,12 +225,14 @@ export class PrismaPaymentBaseRetryRepository implements PaymentBaseRetryReposit
               ON t."tenantId" = p."tenantId" AND t."id" = p."treatmentPlanId"
             LEFT JOIN "opening_balances" o
               ON o."tenantId" = p."tenantId" AND o."id" = p."openingBalanceId"
+          LEFT JOIN "product_sales" s
+            ON s."tenantId" = p."tenantId" AND s."id" = p."productSaleId"
            WHERE r."tenantId" = ${tenantId}::uuid
              AND p."deletedAt" IS NULL
              AND p."exchangeRateFrom" IS NULL
-             AND COALESCE(t."currency", o."currency") IS NOT NULL
-             AND p."currency" <> COALESCE(t."currency", o."currency")
-             AND ${currency} IN (p."currency", COALESCE(t."currency", o."currency"))
+             AND COALESCE(t."currency", o."currency", s."currency") IS NOT NULL
+             AND p."currency" <> COALESCE(t."currency", o."currency", s."currency")
+             AND ${currency} IN (p."currency", COALESCE(t."currency", o."currency", s."currency"))
              AND p."paidAt" >= ${from} AND p."paidAt" < ${to}`;
         if (found.length === 0) return { pairs: [], manual: new Set<string>() };
         const zoneOf = await resolveLocationTimeZones(

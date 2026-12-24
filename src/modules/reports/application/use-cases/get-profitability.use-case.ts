@@ -151,7 +151,12 @@ export class GetProfitabilityUseCase {
     const period = this.validated(input.from, input.to);
     const locations = await this.scope(input);
     const sums = await this.repo.sums(period, input.basis, locations);
-    const rows = buildProfitabilityRows(locations, sums.income, sums.expenses);
+    const rows = buildProfitabilityRows(
+      locations,
+      sums.income,
+      sums.expenses,
+      sums.products,
+    );
     return {
       from: period.from,
       to: period.to,

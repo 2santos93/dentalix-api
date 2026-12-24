@@ -313,6 +313,8 @@ describe('GET /reports/profitability (DX-410)', () => {
       ]);
       expect(r.total.currencies[0]).toMatchObject({
         incomeCount: 2,
+        products: 0,
+        productsCount: 0,
         expenseCount: 3,
         margin: 65,
         categories: [

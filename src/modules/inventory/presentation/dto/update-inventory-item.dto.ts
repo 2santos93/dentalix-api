@@ -16,6 +16,7 @@ import {
 } from '../../../../shared/validation/input-limits';
 import {
   IsNonNegativeMoney,
+  IsPositiveMoney,
   IsQuantity,
   MONEY_MAX,
   QUANTITY_MAX,
@@ -114,4 +115,24 @@ export class UpdateInventoryItemDto {
   @IsOptional()
   @IsBoolean({ message: 'tracksLots debe ser verdadero o falso.' })
   tracksLots?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'DX-579: si se vende en el mostrador (exige `salePrice`). Solo ADMIN: otro rol recibe 403. Si no se envía, false al crear y sin cambios al editar.',
+  })
+  @IsOptional()
+  @IsBoolean({ message: 'sellable debe ser verdadero o falso.' })
+  sellable?: boolean;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    maximum: MONEY_MAX,
+    example: 3,
+    description:
+      'DX-579: precio de venta por unidad, mayor que 0, en la moneda del catálogo de la clínica (409 INVENTORY_SALE_CURRENCY_MISSING si no la tiene). Solo ADMIN. `null` lo borra.',
+  })
+  @IsOptional()
+  @IsPositiveMoney()
+  salePrice?: number | null;
 }

@@ -68,9 +68,12 @@ export class ProfitabilityQueryDto {
 export class ProfitabilityLinesQueryDto extends ProfitabilityQueryDto {
   @ApiProperty({
     enum: PROFITABILITY_SIDES,
-    description: '`INCOME`: lo que forma los ingresos; `EXPENSE`: los gastos',
+    description:
+      '`INCOME`: lo que forma los ingresos; `PRODUCTS`: las ventas de productos; `EXPENSE`: los gastos',
   })
-  @IsIn(PROFITABILITY_SIDES, { message: 'side debe ser INCOME o EXPENSE.' })
+  @IsIn(PROFITABILITY_SIDES, {
+    message: 'side debe ser INCOME, PRODUCTS o EXPENSE.',
+  })
   side!: ProfitabilitySide;
 
   @ApiProperty({
@@ -122,11 +125,18 @@ export class ProfitabilityDefinitionDto {
   @ApiProperty({ example: 'Cobrado' })
   incomeLabel!: string;
 
+  @ApiProperty({
+    example: 'Productos',
+    description: 'La venta de productos, aparte de los ingresos (DX-579)',
+  })
+  productsLabel!: string;
+
   @ApiProperty({ example: 'Gastos pagados' })
   expensesLabel!: string;
 
   @ApiProperty({
-    example: 'Resultado = cobrado − gastos pagados, por fecha de pago.',
+    example:
+      'Resultado = cobrado + productos − gastos pagados, por fecha de pago.',
   })
   formula!: string;
 
@@ -166,6 +176,17 @@ export class ProfitabilityCurrencyDto {
   })
   incomeCount!: number;
 
+  @ApiProperty({
+    example: 60,
+    description: 'DX-579: venta de productos, aparte de `income`',
+  })
+  products!: number;
+
+  @ApiProperty({
+    description: 'Cobros (Caja) o ventas (Devengo) que la forman',
+  })
+  productsCount!: number;
+
   @ApiProperty({ example: 600, description: 'Gastos en esta moneda' })
   expenses!: number;
 
@@ -176,7 +197,7 @@ export class ProfitabilityCurrencyDto {
 
   @ApiProperty({
     example: 900,
-    description: 'Ingresos − gastos; puede ser negativo',
+    description: 'Ingresos + productos − gastos; puede ser negativo',
   })
   net!: number;
 
@@ -185,7 +206,7 @@ export class ProfitabilityCurrencyDto {
     nullable: true,
     example: 60,
     description:
-      'Resultado ÷ ingresos en %, con 1 decimal; null sin ingresos (puede ser negativo)',
+      'Resultado ÷ (ingresos + productos) en %, con 1 decimal; null sin ingresos (puede ser negativo)',
   })
   margin!: number | null;
 
@@ -269,7 +290,7 @@ export class ProfitabilityLineDto {
   @ApiProperty({
     format: 'uuid',
     description:
-      'Id del abono, del ítem realizado, del pago del gasto (Caja) o del gasto (Devengo)',
+      'Id del abono, de la venta de productos (Devengo), del ítem realizado, del pago del gasto (Caja) o del gasto (Devengo)',
   })
   id!: string;
 
@@ -294,7 +315,7 @@ export class ProfitabilityLineDto {
     nullable: true,
     example: 'CCS-000123',
     description:
-      'Abono: nº de recibo (o la referencia antigua REC-…). Procedimiento: código · nombre del catálogo. Gasto: proveedor o, sin él, descripción. Nunca el paciente.',
+      'Abono o venta de productos: nº de recibo (o la referencia antigua REC-…). Procedimiento: código · nombre del catálogo. Gasto: proveedor o, sin él, descripción. Nunca el paciente.',
   })
   concept!: string | null;
 

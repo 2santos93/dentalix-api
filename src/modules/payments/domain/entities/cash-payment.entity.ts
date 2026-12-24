@@ -1,3 +1,4 @@
+import type { ProductSaleRef } from '../product-sale';
 import type { PaymentRateUsed } from '../payment-exchange-rate';
 import type { PaymentAdjustmentLine } from '../payment-adjustment-line';
 import { PaymentMethod, TreatmentPlanStatus } from '@prisma/client';
@@ -35,7 +36,8 @@ export interface CashPayment {
   externalInvoiceNumber: string | null;
   notes: string | null;
   location: { id: string; name: string };
-  patient: { id: string; fullName: string };
+  /** `null` en una venta de productos sin paciente (DX-579). */
+  patient: { id: string; fullName: string } | null;
   /** `null` si el abono es contra un saldo migrado (DX-262). */
   treatmentPlan: {
     id: string;
@@ -44,6 +46,8 @@ export interface CashPayment {
   } | null;
   /** Saldo migrado del abono (DX-262), o `null` si es a un plan. */
   openingBalance: { id: string; concept: string } | null;
+  /** DX-579: la venta de productos que cobra, o `null`. */
+  productSale: ProductSaleRef | null;
   /**
    * DX-390: el cobro dividido del abono (el id de su línea 1) y cuántas
    * formas de pago tiene; `null` en un abono de una sola forma de pago.

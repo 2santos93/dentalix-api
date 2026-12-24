@@ -195,7 +195,12 @@ export class PaymentReportsController {
       audit,
     );
     // DX-150: como el abono de Caja; nunca falla la petición.
-    await this.settlePromises.afterPayment(confirmed.payment.patientId, audit);
+    if (confirmed.payment.patientId) {
+      await this.settlePromises.afterPayment(
+        confirmed.payment.patientId,
+        audit,
+      );
+    }
     return confirmed;
   }
 

@@ -75,7 +75,7 @@ export const KPI_DEFINITIONS: Readonly<Record<KpiKey, KpiDefinition>> = {
     direction: 'HIGHER_IS_BETTER',
     changeUnit: 'PERCENT',
     howItIsCalculated:
-      'Suma de los abonos no anulados con fecha de pago en el período, en la sede que los recibió y en su moneda (sin convertir). ' +
+      'Suma de los abonos no anulados con fecha de pago en el período, en la sede que los recibió y en su moneda (sin convertir). La venta de productos no cuenta: está aparte en «Rentabilidad». ' +
       DAYS,
   },
   collectionRate: {

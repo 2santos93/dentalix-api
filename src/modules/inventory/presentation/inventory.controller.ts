@@ -111,6 +111,8 @@ export class InventoryController {
         supplierId: dto.supplierId,
         maxStock: dto.maxStock,
         tracksLots: dto.tracksLots,
+        sellable: dto.sellable,
+        salePrice: dto.salePrice,
       },
       this.audit(req),
     );
@@ -183,6 +185,8 @@ export class InventoryController {
         supplierId: dto.supplierId,
         maxStock: dto.maxStock,
         tracksLots: dto.tracksLots,
+        sellable: dto.sellable,
+        salePrice: dto.salePrice,
       },
       this.audit(req),
     );

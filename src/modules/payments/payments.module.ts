@@ -203,6 +203,10 @@ import { PrismaExternalInvoiceRepository } from './infrastructure/repositories/p
     RecordPaymentUseCase,
     RecordOpeningBalancePaymentUseCase,
     PaymentProofUploads,
+    // DX-579: la venta de productos cobra con las mismas piezas.
+    PaymentProofs,
+    CashChangePreparer,
+    PAYMENT_CLOCK,
     PAYMENT_REPOSITORY,
     PAYMENT_PROOF_URL_TTL,
   ],

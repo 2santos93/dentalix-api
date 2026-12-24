@@ -22,6 +22,10 @@ export interface CreateInventoryItemRepoInput {
   supplierId?: string | null;
   maxStock?: number | null;
   tracksLots?: boolean;
+  // DX-579
+  sellable?: boolean;
+  salePrice?: number | null;
+  salePriceCurrency?: string | null;
   createdById?: string;
 }
 
@@ -36,6 +40,10 @@ export interface UpdateInventoryItemRepoInput {
   supplierId?: string | null;
   maxStock?: number | null;
   tracksLots?: boolean;
+  // DX-579
+  sellable?: boolean;
+  salePrice?: number | null;
+  salePriceCurrency?: string | null;
 }
 
 // NOTE: deliberately NO `tenantId`/`id`/`occurredAt` field — tenant from

@@ -1283,6 +1283,9 @@ export const ROUTE_ACCESS: Record<string, RouteAccess> = {
     BILLING,
     'PAYMENT_REGISTER',
   ),
+  // DX-579: vender productos (los mismos que cobran).
+  'GET /product-sales/products': orPermission(BILLING, 'PAYMENT_REGISTER'),
+  'POST /product-sales': orPermission(BILLING, 'PAYMENT_REGISTER'),
   // DX-390: cobro dividido (los mismos roles que cobran).
   'POST /treatment-plans/:id/split-payments': orPermission(
     BILLING,

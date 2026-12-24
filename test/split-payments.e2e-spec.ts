@@ -650,7 +650,7 @@ describe('Cobro dividido con un solo recibo (e2e, DX-390)', () => {
     const target = await raw.treatmentPlan.create({
       data: {
         tenantId: a.tenantId,
-        patientId: payment.patientId,
+        patientId: payment.patientId!,
         currency: 'VES',
       },
     });
@@ -660,7 +660,7 @@ describe('Cobro dividido con un solo recibo (e2e, DX-390)', () => {
     const promise = await raw.paymentPromise.create({
       data: {
         tenantId: a.tenantId,
-        patientId: payment.patientId,
+        patientId: payment.patientId!,
         locationId: payment.locationId,
         amount: 1,
         currency: 'VES',

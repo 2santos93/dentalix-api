@@ -78,6 +78,24 @@ export class InventoryItemDto {
   @ApiProperty({ description: 'Si el insumo controla lotes con caducidad' })
   tracksLots!: boolean;
 
+  @ApiProperty({ description: 'DX-579: si se vende en el mostrador' })
+  sellable!: boolean;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'DX-579: precio de venta por unidad',
+  })
+  salePrice!: number | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Moneda del precio (la del catálogo cuando se guardó), ISO 4217',
+  })
+  salePriceCurrency!: string | null;
+
   @ApiPropertyOptional({
     enum: ['OUT', 'LOW', 'OK'],
     description:

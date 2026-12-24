@@ -17,6 +17,7 @@ import { inPeriod, periodWindow } from './zoned-period-sql';
 import type { CivilPeriod } from '../domain/comparison-period';
 import {
   expensePaymentStatus,
+  type IncomeSum,
   type ProfitabilityBasis,
   type ProfitabilityLocation,
 } from '../domain/profitability';
@@ -51,6 +52,11 @@ interface IncomePaymentRow {
   methodName: string | null;
   legacyMethod: PaymentMethod | null;
 }
+
+type ProductSaleRow = Pick<
+  IncomePaymentRow,
+  'id' | 'locationId' | 'instant' | 'cents' | 'seriesPrefix' | 'number'
+>;
 
 interface IncomeItemRow {
   id: string;
@@ -95,6 +101,8 @@ const cents = (value: bigint | null): number => Number(value ?? 0);
  *  - Caja, gastos: `expense_payments` con `voidedAt` NULL por `paidOn` (día
  *    civil), con la categoría de su gasto (anular un gasto anula sus pagos,
  *    DX-393); `expense_payments_tenant_location_paid_on_idx` (DX-410).
+ *  - Productos (DX-579): los cobros con `productSaleId` (caja) o las ventas no
+ *    anuladas (devengo); nunca dentro de los ingresos.
  *  - Devengo, ingresos: ítems DONE vivos de planes vivos con `completedAt` en
  *    el período, en `performedLocationId` (DX-050) y la moneda del plan, a
  *    precio − descuento (la producción de «Comparar sedes», DX-014);
@@ -169,7 +177,8 @@ export class PrismaProfitabilityRepository implements ProfitabilityRepository {
     locations: readonly ProfitabilityLocation[],
   ): Promise<ProfitabilitySums> {
     const tenantId = this.tenantContext.requireTenantId();
-    if (locations.length === 0) return { income: [], expenses: [] };
+    if (locations.length === 0)
+      return { income: [], products: [], expenses: [] };
     const ids = locations.map((l) => l.id);
     const branches = branchesOf(period, locations);
     return this.prisma.runWithTenant(
@@ -193,6 +202,22 @@ export class PrismaProfitabilityRepository implements ProfitabilityRepository {
               ON p."tenantId" = i."tenantId" AND p."id" = i."planId"
            WHERE ${accrualIncomeWhere(tenantId, ids, branches)}
            GROUP BY 1, 2`;
+        const products =
+          basis === 'CASH'
+            ? await tx.$queryRaw<SumRow[]>`
+          SELECT pay."locationId", pay."currency",
+                 COALESCE(SUM(ROUND(pay."amount" * 100)), 0)::bigint AS "cents",
+                 count(*) AS "count"
+            FROM "payments" pay
+           WHERE ${cashProductsWhere(tenantId, branches)}
+           GROUP BY 1, 2`
+            : await tx.$queryRaw<SumRow[]>`
+          SELECT s."locationId", s."currency",
+                 COALESCE(SUM(ROUND(s."total" * 100)), 0)::bigint AS "cents",
+                 count(*) AS "count"
+            FROM "product_sales" s
+           WHERE ${accrualProductsWhere(tenantId, branches)}
+           GROUP BY 1, 2`;
         const expenses =
           basis === 'CASH'
             ? await tx.$queryRaw<SumRow[]>`
@@ -212,12 +237,8 @@ export class PrismaProfitabilityRepository implements ProfitabilityRepository {
            WHERE ${accrualExpenseWhere(tenantId, ids, period)}
            GROUP BY 1, 2, 3`;
         return {
-          income: income.map((r) => ({
-            locationId: r.locationId,
-            currency: r.currency,
-            cents: cents(r.cents),
-            count: Number(r.count),
-          })),
+          income: income.map(incomeSum),
+          products: products.map(incomeSum),
           expenses: expenses.map((r) => ({
             locationId: r.locationId,
             currency: r.currency,
@@ -252,8 +273,10 @@ export class PrismaProfitabilityRepository implements ProfitabilityRepository {
 
     return this.prisma.runWithTenant(
       async (tx) => {
-        if (query.side === 'INCOME' && query.basis === 'CASH') {
-          const where = Prisma.sql`${cashIncomeWhere(tenantId, branches)} AND pay."currency" = ${currency}`;
+        if (query.side !== 'EXPENSE' && query.basis === 'CASH') {
+          const source =
+            query.side === 'PRODUCTS' ? cashProductsWhere : cashIncomeWhere;
+          const where = Prisma.sql`${source(tenantId, branches)} AND pay."currency" = ${currency}`;
           const [total] = await tx.$queryRaw<TotalRow[]>`
             SELECT SUM(ROUND(pay."amount" * 100))::bigint AS "cents", count(*) AS "count"
               FROM "payments" pay WHERE ${where}`;
@@ -285,6 +308,42 @@ export class PrismaProfitabilityRepository implements ProfitabilityRepository {
               method:
                 r.methodName ??
                 (r.legacyMethod ? METHOD_LABELS[r.legacyMethod] : null),
+              paymentStatus: null,
+            })),
+          );
+        }
+        if (query.side === 'PRODUCTS') {
+          const where = Prisma.sql`${accrualProductsWhere(tenantId, branches)} AND s."currency" = ${currency}`;
+          const [total] = await tx.$queryRaw<TotalRow[]>`
+            SELECT SUM(ROUND(s."total" * 100))::bigint AS "cents", count(*) AS "count"
+              FROM "product_sales" s WHERE ${where}`;
+          // El recibo de la venta es el de su cobro (la línea 1 si se dividió).
+          const rows = await tx.$queryRaw<ProductSaleRow[]>`
+            SELECT s."id", s."locationId", s."createdAt" AS "instant",
+                   ROUND(s."total" * 100)::bigint AS "cents",
+                   r."seriesPrefix", r."number"
+              FROM "product_sales" s
+              LEFT JOIN "payments" pay
+                ON pay."tenantId" = s."tenantId" AND pay."productSaleId" = s."id"
+               AND COALESCE(pay."splitLine", 1) = 1
+              LEFT JOIN "payment_receipts" r
+                ON r."tenantId" = pay."tenantId" AND r."paymentId" = pay."id"
+             WHERE ${where}
+             ORDER BY s."createdAt" DESC, s."id" DESC
+             LIMIT ${limit} OFFSET ${offset}`;
+          return page(
+            total,
+            rows.map((r): ProfitabilityLine => ({
+              id: r.id,
+              date: civilOf(r),
+              locationId: r.locationId,
+              amountCents: cents(r.cents),
+              concept:
+                r.seriesPrefix !== null && r.number !== null
+                  ? formatReceiptNumber(r.seriesPrefix, r.number)
+                  : null,
+              category: null,
+              method: null,
               paymentStatus: null,
             })),
           );
@@ -384,14 +443,51 @@ function branchesOf(
   );
 }
 
-/** Abonos vivos con fecha de pago en el día civil de su sede. */
-function cashIncomeWhere(
+/** Cobros vivos con fecha de pago en el día civil de su sede. */
+function livePaymentsWhere(
   tenantId: string,
   branches: readonly ZonedPeriodBranch[],
 ): Prisma.Sql {
   return Prisma.sql`pay."tenantId" = ${tenantId}::uuid
     AND pay."deletedAt" IS NULL
     AND ${inPeriod(Prisma.sql`pay."locationId"`, Prisma.sql`pay."paidAt"`, branches)}`;
+}
+
+/** Los abonos a planes y saldos: lo clínico. */
+function cashIncomeWhere(
+  tenantId: string,
+  branches: readonly ZonedPeriodBranch[],
+): Prisma.Sql {
+  return Prisma.sql`${livePaymentsWhere(tenantId, branches)}
+    AND pay."productSaleId" IS NULL`;
+}
+
+/** DX-579: los cobros de ventas de productos. */
+function cashProductsWhere(
+  tenantId: string,
+  branches: readonly ZonedPeriodBranch[],
+): Prisma.Sql {
+  return Prisma.sql`${livePaymentsWhere(tenantId, branches)}
+    AND pay."productSaleId" IS NOT NULL`;
+}
+
+/** DX-579: las ventas de productos no anuladas, por el día en que se hicieron. */
+function accrualProductsWhere(
+  tenantId: string,
+  branches: readonly ZonedPeriodBranch[],
+): Prisma.Sql {
+  return Prisma.sql`s."tenantId" = ${tenantId}::uuid
+    AND s."voidedAt" IS NULL
+    AND ${inPeriod(Prisma.sql`s."locationId"`, Prisma.sql`s."createdAt"`, branches)}`;
+}
+
+function incomeSum(r: SumRow): IncomeSum {
+  return {
+    locationId: r.locationId,
+    currency: r.currency,
+    cents: cents(r.cents),
+    count: Number(r.count),
+  };
 }
 
 /** Ítems realizados (DX-050) vivos, de planes vivos, en el período. */

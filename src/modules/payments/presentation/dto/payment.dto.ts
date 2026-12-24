@@ -116,8 +116,21 @@ export class PaymentDto {
   })
   openingBalanceId!: string | null;
 
-  @ApiProperty({ format: 'uuid' })
-  patientId!: string;
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'null en el abono de una venta de productos (DX-579)',
+  })
+  patientId!: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'Venta de productos que cobra (DX-579); null en los demás',
+  })
+  productSaleId!: string | null;
 
   @ApiProperty({ example: 100 })
   amount!: number;

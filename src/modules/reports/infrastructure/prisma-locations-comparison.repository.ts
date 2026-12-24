@@ -229,6 +229,8 @@ export class PrismaLocationsComparisonRepository implements LocationsComparisonR
             FROM "payments" pay
            WHERE pay."tenantId" = ${tenantId}::uuid
              AND pay."deletedAt" IS NULL
+             -- DX-579: la venta de productos no es cobro de tratamientos.
+             AND pay."productSaleId" IS NULL
              AND ${inPeriod(Prisma.sql`pay."locationId"`, Prisma.sql`pay."paidAt"`, branches)}
              ${paymentCurrency}
            GROUP BY 1, 2`;

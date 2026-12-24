@@ -6,12 +6,16 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { UpdateInventoryItemUseCase } from './update-inventory-item.use-case';
+import { salePriceRules } from '../__fixtures__/sale-price-rules';
 import { InMemoryInventoryRepository } from './__fixtures__/in-memory-inventory.repository';
 
 describe('UpdateInventoryItemUseCase', () => {
   function makeUseCase() {
     const repo = new InMemoryInventoryRepository();
-    return { repo, uc: new UpdateInventoryItemUseCase(repo, repo) };
+    return {
+      repo,
+      uc: new UpdateInventoryItemUseCase(repo, repo, salePriceRules()),
+    };
   }
 
   it('throws NotFoundException when the item is absent (or another tenant)', async () => {

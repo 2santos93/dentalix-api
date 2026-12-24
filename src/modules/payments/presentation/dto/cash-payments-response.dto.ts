@@ -31,6 +31,23 @@ export class CashPatientRefDto {
   fullName!: string;
 }
 
+export class SoldProductDto {
+  @ApiProperty({ example: 'Cepillo dental' })
+  name!: string;
+
+  @ApiProperty({ example: 2 })
+  quantity!: number;
+}
+
+/** DX-579: la venta de productos que cobra un abono. */
+export class ProductSaleRefDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ type: [SoldProductDto] })
+  lines!: SoldProductDto[];
+}
+
 export class CashTreatmentPlanRefDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
@@ -173,8 +190,12 @@ export class CashPaymentDto {
   @ApiProperty({ type: CashLocationRefDto })
   location!: CashLocationRefDto;
 
-  @ApiProperty({ type: CashPatientRefDto })
-  patient!: CashPatientRefDto;
+  @ApiProperty({
+    type: CashPatientRefDto,
+    nullable: true,
+    description: 'null en una venta de productos sin paciente (DX-579)',
+  })
+  patient!: CashPatientRefDto | null;
 
   @ApiProperty({
     type: CashTreatmentPlanRefDto,
@@ -189,6 +210,13 @@ export class CashPaymentDto {
     description: 'Saldo migrado del abono (DX-262); null si es a un plan',
   })
   openingBalance!: CashOpeningBalanceRefDto | null;
+
+  @ApiProperty({
+    type: ProductSaleRefDto,
+    nullable: true,
+    description: 'Venta de productos que cobra (DX-579), o null',
+  })
+  productSale!: ProductSaleRefDto | null;
 
   @ApiProperty({
     type: String,

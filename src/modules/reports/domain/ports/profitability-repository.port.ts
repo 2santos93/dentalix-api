@@ -13,6 +13,8 @@ export const PROFITABILITY_REPOSITORY = Symbol('PROFITABILITY_REPOSITORY');
 
 export interface ProfitabilitySums {
   income: IncomeSum[];
+  /** DX-579: ventas de productos, nunca dentro de `income`. */
+  products: IncomeSum[];
   expenses: ExpenseSum[];
 }
 

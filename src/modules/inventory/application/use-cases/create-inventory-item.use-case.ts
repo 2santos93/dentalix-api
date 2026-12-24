@@ -4,6 +4,7 @@ import type { InventoryAuditedWrites } from '../../domain/ports/inventory-audite
 import type { AuditRequestContext } from '../../../audit/domain/audit-request-context';
 import { InventoryItem } from '../../domain/entities/inventory-item.entity';
 import { toInventoryNameConflict } from '../inventory-name-conflict';
+import { SalePriceRules } from '../sale-price-rules';
 import { assertCanWriteCost, assertMaxNotBelowMin } from '../item-rules';
 
 // NOTE: deliberately NO `tenantId`/`id` field — tenant comes from the
@@ -20,6 +21,9 @@ export interface CreateInventoryItemInput {
   supplierId?: string | null;
   maxStock?: number | null;
   tracksLots?: boolean;
+  // DX-579
+  sellable?: boolean;
+  salePrice?: number | null;
 }
 
 @Injectable()
@@ -27,6 +31,7 @@ export class CreateInventoryItemUseCase {
   constructor(
     @Inject(INVENTORY_AUDITED_WRITES)
     private readonly writes: InventoryAuditedWrites,
+    private readonly salePrices: SalePriceRules,
   ) {}
 
   async execute(
@@ -54,6 +59,7 @@ export class CreateInventoryItemUseCase {
 
     assertMaxNotBelowMin(minStock, input.maxStock);
     assertCanWriteCost(audit, input.unitCost);
+    const sale = await this.salePrices.resolve(audit, input);
 
     const sku = input.sku?.trim();
 
@@ -69,6 +75,7 @@ export class CreateInventoryItemUseCase {
           supplierId: input.supplierId,
           maxStock: input.maxStock,
           tracksLots: input.tracksLots,
+          ...sale,
         },
         audit,
       );

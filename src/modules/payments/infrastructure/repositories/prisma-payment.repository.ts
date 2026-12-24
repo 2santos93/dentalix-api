@@ -75,6 +75,7 @@ import {
   SplitPaymentRecord,
   ReceiptBalanceInTx,
 } from '../../domain/ports/payment-repository.port';
+import { returnSoldStock } from '../../../inventory';
 import { netCreditIn } from '../credit/prisma-plan-credit-reader';
 import { readPlanBalanceSnapshotIn } from '../allocations/prisma-plan-allocation.repository';
 import { Payment } from '../../domain/entities/payment.entity';
@@ -89,6 +90,10 @@ import {
   manualRatesStillMatch,
 } from './frozen-exchange-rate.mapper';
 import { CashPayment } from '../../domain/entities/cash-payment.entity';
+import {
+  PRODUCT_SALE_REF_SELECT,
+  productSaleRefOf,
+} from '../../domain/product-sale';
 import { receiptNumberOf } from '../../domain/receipt-number';
 import {
   SPLIT_PAYMENT_BALANCE_CHANGED,
@@ -219,6 +224,7 @@ function mapToEntity(payment: PrismaPayment, timeZone: string): Payment {
     treatmentPlanId: payment.treatmentPlanId,
     openingBalanceId: payment.openingBalanceId,
     patientId: payment.patientId,
+    productSaleId: payment.productSaleId,
     amount: payment.amount.toNumber(),
     currency: payment.currency,
     paidAt: payment.paidAt,
@@ -288,6 +294,7 @@ const CASH_PAYMENT_SELECT = {
       patient: { select: { id: true, firstName: true, lastName: true } },
     },
   },
+  productSale: PRODUCT_SALE_REF_SELECT,
   // DX-390: el cobro dividido y cuántas líneas tiene (la línea 1 también se
   // apunta a sí misma), aunque el filtro de la caja deje ver solo una.
   splitId: true,
@@ -383,6 +390,7 @@ function mapToCashPayment(
     openingBalance: row.openingBalance
       ? { id: row.openingBalance.id, concept: row.openingBalance.concept }
       : null,
+    productSale: productSaleRefOf(row.productSale),
     splitId: row.splitId,
     splitLines: row.splitHead?._count.splitLines ?? null,
     receiptNumber: receiptNumberOf(
@@ -396,19 +404,20 @@ function mapToCashPayment(
   };
 }
 
-function patientOfCashRow(row: PrismaCashPayment): {
-  id: string;
-  fullName: string;
-} {
-  const patient = row.plan?.patient ?? row.openingBalance?.patient;
-  if (!patient) {
-    // payments_target_check: todo abono tiene plan o saldo migrado.
-    throw new Error(`Abono ${row.id} sin plan ni saldo migrado`);
-  }
-  return {
-    id: patient.id,
-    fullName: `${patient.firstName} ${patient.lastName}`,
-  };
+/** El del plan, el del saldo migrado o el de la venta (que puede no tener). */
+function patientOfCashRow(
+  row: PrismaCashPayment,
+): { id: string; fullName: string } | null {
+  const patient =
+    row.plan?.patient ??
+    row.openingBalance?.patient ??
+    row.productSale?.patient;
+  return patient
+    ? {
+        id: patient.id,
+        fullName: `${patient.firstName} ${patient.lastName}`,
+      }
+    : null;
 }
 
 @Injectable()
@@ -554,6 +563,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
               paymentTargetKey({
                 treatmentPlanId: input.treatmentPlanId,
                 openingBalanceId: input.openingBalanceId ?? null,
+                productSaleId: input.productSale?.id ?? null,
               }),
               input.requestFingerprint,
             )
@@ -758,14 +768,20 @@ export class PrismaPaymentRepository implements PaymentRepository {
       ? await this.lockOpeningBalance(tx, input)
       : null;
     // DX-051: la moneda del plan bloqueado, la de la base del abono.
-    const planCurrency = input.openingBalanceId
-      ? null
-      : await this.lockPlan(tx, input);
+    // DX-579: la de la venta, que se guarda abajo.
+    const planCurrency = input.productSale
+      ? input.productSale.currency
+      : input.openingBalanceId
+        ? null
+        : await this.lockPlan(tx, input);
     // Sede del request si el cliente la fijó (X-Location-Id, ya validada
     // contra esta clínica); si no, la de escritura de la sesión: la sede por
     // defecto sin restricción (lo de siempre) o la primera permitida
     // (DX-089).
     const locationId = await this.tenantContext.writeLocationId(tx);
+    // DX-579: la venta y su salida de existencias, antes que el abono (que la
+    // referencia) y que el recibo (que la lleva en la foto).
+    await input.productSale?.saveInTx?.(tx, locationId);
     // DX-097: un pago con solo el día se guarda al mediodía de ESA sede, así
     // cae en su día de caja (medianoche UTC sería la tarde del día anterior
     // en una sede al oeste de UTC).
@@ -825,6 +841,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
         cashSessionId: cash.cashSessionId,
         treatmentPlanId: input.treatmentPlanId,
         openingBalanceId: input.openingBalanceId ?? null,
+        productSaleId: input.productSale?.id ?? null,
         patientId: input.patientId,
         amount: input.amount,
         currency: input.currency,
@@ -945,13 +962,14 @@ export class PrismaPaymentRepository implements PaymentRepository {
     // guardó; el plan queda encolado y el reparto corre tras el COMMIT. Si
     // no, el barrido la crea después (R9.3).
     const planAmount = input.planAmount;
-    const withBase =
+    const converts =
       planAmount !== null &&
-      created.treatmentPlanId !== null &&
       planAmount.planCurrency === planCurrency &&
       planAmount.rateDate === entity.paidOn &&
       // DX-375: la base sale de la tasa congelada; sin ella, tampoco base.
       (input.currency === planCurrency || freeze !== null);
+    // DX-579: una venta no tiene plan: lleva equivalente, pero no base.
+    const withBase = converts && created.treatmentPlanId !== null;
     if (withBase && planAmount && created.treatmentPlanId) {
       await tx.paymentPlanAmount.create({
         data: {
@@ -974,7 +992,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
       equivalentAmount:
         input.currency === targetCurrency
           ? entity.amount
-          : withBase && planAmount
+          : converts && planAmount
             ? planAmount.amount
             : null,
       rateInvalidated: frozen !== null && freeze === null,
@@ -985,6 +1003,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
         locationId,
         treatmentPlanId: created.treatmentPlanId,
         openingBalanceId: created.openingBalanceId,
+        productSaleId: created.productSaleId,
         patientId: created.patientId,
         amount: entity.amount,
         currency: created.currency,
@@ -1573,7 +1592,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
       // vivas y su recibo único (un recibo, una anulación).
       const target = await tx.payment.findFirst({
         where: { id, deletedAt: null },
-        select: { splitId: true },
+        select: { splitId: true, productSaleId: true },
       });
       if (!target) return false;
       const lineIds = target.splitId
@@ -1621,6 +1640,14 @@ export class PrismaPaymentRepository implements PaymentRepository {
           overrideReason: audit.lockOverrideReason ?? null,
         },
       });
+      // DX-579: anular el cobro de una venta es anular la venta. Va antes que
+      // los abonos: mismo orden que al vender (artículos, luego caja).
+      if (
+        target.productSaleId &&
+        !(await this.voidProductSale(tx, target.productSaleId, audit))
+      ) {
+        return false;
+      }
       if (lock.decision.kind === 'override') {
         await openLockOverride(tx, lineIds);
       }
@@ -1663,6 +1690,40 @@ export class PrismaPaymentRepository implements PaymentRepository {
       });
       return true;
     });
+  }
+
+  /**
+   * DX-579: marca la venta como anulada y devuelve sus existencias. `false` si
+   * ya lo estaba (otra anulación simultánea): las existencias vuelven una vez.
+   */
+  private async voidProductSale(
+    tx: Prisma.TransactionClient,
+    saleId: string,
+    audit: PaymentVoidAudit,
+  ): Promise<boolean> {
+    const tenantId = this.tenantContext.requireTenantId();
+    const { count } = await tx.productSale.updateMany({
+      where: { id: saleId, tenantId, voidedAt: null },
+      data: {
+        voidedAt: audit.voidedAt,
+        voidedById: audit.voidedById,
+        voidReason: audit.reason,
+      },
+    });
+    if (count === 0) return false;
+    await returnSoldStock(
+      tx,
+      { tenantId, saleId },
+      {
+        tenantId,
+        locationId: audit.request?.locationId ?? null,
+        actor: { userId: audit.voidedById, role: audit.voidedByRole },
+        requestId: audit.request?.requestId ?? null,
+        ip: audit.request?.ip ?? null,
+        userAgent: audit.request?.userAgent ?? null,
+      },
+    );
+    return true;
   }
 
   /**

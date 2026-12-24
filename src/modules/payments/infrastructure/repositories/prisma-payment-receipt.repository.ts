@@ -91,6 +91,10 @@ const RECEIPT_SOURCE_SELECT = {
       patient: { select: RECEIPT_PATIENT_SELECT },
     },
   },
+  // DX-579: venta de productos (el paciente es opcional).
+  productSale: {
+    select: { patient: { select: RECEIPT_PATIENT_SELECT } },
+  },
 } satisfies Prisma.PaymentSelect;
 
 /**
@@ -115,15 +119,15 @@ export class PrismaPaymentReceiptRepository implements PaymentReceiptRepository 
         select: RECEIPT_SOURCE_SELECT,
       });
       if (!payment) return null;
-      const patient = payment.plan?.patient ?? payment.openingBalance?.patient;
-      if (!patient) {
-        // payments_target_check: todo abono tiene plan o saldo migrado.
-        throw new Error(`Abono ${payment.id} sin plan ni saldo migrado`);
-      }
-      const patientEmail = patient.email?.trim() ? patient.email.trim() : null;
+      const patient =
+        payment.plan?.patient ??
+        payment.openingBalance?.patient ??
+        payment.productSale?.patient ??
+        null;
+      const patientEmail = patient?.email?.trim() || null;
       const [responsibles, majorityReview, settings] = await Promise.all([
-        loadNoticeResponsibles(tx, patient.id),
-        loadMajorityReview(tx, patient.id),
+        patient ? loadNoticeResponsibles(tx, patient.id) : [],
+        patient ? loadMajorityReview(tx, patient.id) : null,
         loadNoticeSettings(tx, payment.tenantId, payment.locationId),
       ]);
       const base = {
@@ -134,10 +138,10 @@ export class PrismaPaymentReceiptRepository implements PaymentReceiptRepository 
         locationRegional: locationRegionalOrNull(payment.location),
         notice: {
           patient: {
-            firstName: patient.firstName,
-            birthDate: patient.birthDate,
+            firstName: patient?.firstName ?? '',
+            birthDate: patient?.birthDate ?? null,
             email: patientEmail,
-            emergencyContactName: patient.emergencyContactName,
+            emergencyContactName: patient?.emergencyContactName ?? null,
           },
           responsibles,
           majorityReview,
@@ -222,7 +226,7 @@ export class PrismaPaymentReceiptRepository implements PaymentReceiptRepository 
               name: payment.location.name,
               address: payment.location.address,
             },
-            patient: {
+            patient: patient && {
               id: patient.id,
               firstName: patient.firstName,
               lastName: patient.lastName,
