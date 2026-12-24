@@ -1,8 +1,5 @@
 import { Prisma, type PatientMembership } from '@prisma/client';
-import {
-  feeDueOn,
-  type MembershipInterval,
-} from '../domain/membership-periods';
+import { feeDueOn } from '../domain/membership-periods';
 import {
   chargeNote,
   MEMBERSHIP_FEE_CATALOG_CATEGORY,
