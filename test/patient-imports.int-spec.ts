@@ -563,6 +563,8 @@ describe('patient_import_batches/rows: RLS, FK, CHECKs, único por documento y d
       // receta emitida (que ya bloquea el deshacer): bloquea igual.
       'prescription_copy_links.patientId',
       'prescriptions.patientId',
+      // DX-579: una compra a su nombre es historia de caja: bloquea el deshacer.
+      'product_sales.patientId',
       // DX-561: un aviso del seguimiento de presupuestos solo existe con un
       // plan presentado (que ya bloquea el deshacer): bloquea igual.
       'quote_follow_up_messages.patientId',

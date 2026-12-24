@@ -406,11 +406,25 @@ describe('Venta de productos (e2e, DX-579)', () => {
     });
   });
 
-  it('nada de otra clínica: ni producto ni paciente', async () => {
+  it('nada de otra clínica: ni producto, ni paciente, ni medio, ni comprobante', async () => {
     const mine = await product('Propio', 3, 5);
     const theirs = await product('Ajeno', 3, 5, {}, b);
     await sell(theirs, 1, 3).expect(404);
     await sell(mine, 1, 3, { patientId: otherPatient }).expect(404);
+    const pay = (over: Record<string, unknown>) => ({
+      payments: [
+        { amount: 3, currency: 'USD', paymentMethodId: cash, ...over },
+      ],
+    });
+    const [{ id: theirCash }] = (
+      await as(api().get('/api/v1/payment-methods'), b).expect(200)
+    ).body as { id: string }[];
+    await sell(mine, 1, 3, pay({ paymentMethodId: theirCash })).expect(400);
+    await sell(mine, 1, 3, pay({ proofUploadId: randomUUID() })).expect(400);
+    await sell(mine, 1, 3, {
+      tendered: 5,
+      change: [{ paymentMethodId: theirCash, currency: 'USD', amount: 2 }],
+    }).expect(400);
     expect(await stockOf(mine)).toBe(5);
     expect(await stockOf(theirs)).toBe(5);
   });
@@ -457,5 +471,57 @@ describe('Venta de productos (e2e, DX-579)', () => {
     const line = { itemId: item, quantity: 1 };
     await sell(item, 1, 6, { lines: [line, line] }).expect(400);
     await sell(item, 1, 3, { lines: [] }).expect(400);
+  });
+
+  it('en rentabilidad van en «Productos», nunca en lo cobrado; anulada, no cuenta', async () => {
+    const today = civilDateIn(new Date(), SEDE_FIXTURE_ZONE);
+    const period = {
+      from: addCivilDays(today, -1),
+      to: addCivilDays(today, 1),
+    };
+    interface Report {
+      total: {
+        currencies: {
+          currency: string;
+          income: number;
+          products: number;
+          productsCount: number;
+        }[];
+      };
+    }
+    const usd = async (basis: string) =>
+      (
+        (
+          await as(api().get('/api/v1/reports/profitability'), a)
+            .query({ ...period, basis })
+            .expect(200)
+        ).body as Report
+      ).total.currencies.find((c) => c.currency === 'USD')!;
+    const before = { CASH: await usd('CASH'), ACCRUAL: await usd('ACCRUAL') };
+    const item = await product('Informe', 7, 5);
+    const sale = (await sell(item, 2, 14).expect(201)).body as SaleBody;
+    for (const basis of ['CASH', 'ACCRUAL'] as const) {
+      const after = await usd(basis);
+      expect(after.income).toBe(0);
+      expect(after.products).toBeCloseTo(before[basis].products + 14, 2);
+      const lines = (
+        await as(api().get('/api/v1/reports/profitability/lines'), a)
+          .query({
+            ...period,
+            basis,
+            side: 'PRODUCTS',
+            currency: 'USD',
+            pageSize: 100,
+          })
+          .expect(200)
+      ).body as { total: number; lines: { concept: string; amount: number }[] };
+      expect(lines.total).toBeCloseTo(after.products, 2);
+      expect(lines.lines).toContainEqual(
+        expect.objectContaining({ concept: sale.receiptNumber, amount: 14 }),
+      );
+    }
+    await voidSale(sale.id).expect(200);
+    expect(await usd('CASH')).toEqual(before.CASH);
+    expect(await usd('ACCRUAL')).toEqual(before.ACCRUAL);
   });
 });

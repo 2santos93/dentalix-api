@@ -203,6 +203,7 @@ describe('Rentabilidad por sede en la BD (DX-410, int)', () => {
     );
     expect(tuples(sums)).toEqual(
       tuples({
+        products: [],
         income: [
           {
             locationId: a.principal.id,
@@ -244,6 +245,7 @@ describe('Rentabilidad por sede en la BD (DX-410, int)', () => {
     );
     expect(tuples(sums)).toEqual(
       tuples({
+        products: [],
         income: [
           {
             locationId: a.principal.id,

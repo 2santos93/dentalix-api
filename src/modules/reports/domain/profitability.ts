@@ -23,7 +23,7 @@ import { fromCents } from '../../../shared/money/money';
 export const PROFITABILITY_BASES = ['CASH', 'ACCRUAL'] as const;
 export type ProfitabilityBasis = (typeof PROFITABILITY_BASES)[number];
 
-export const PROFITABILITY_SIDES = ['INCOME', 'EXPENSE'] as const;
+export const PROFITABILITY_SIDES = ['INCOME', 'PRODUCTS', 'EXPENSE'] as const;
 export type ProfitabilitySide = (typeof PROFITABILITY_SIDES)[number];
 
 export interface ProfitabilityDefinition {
@@ -32,6 +32,8 @@ export interface ProfitabilityDefinition {
   label: string;
   /** Qué son los ingresos en esta base. */
   incomeLabel: string;
+  /** DX-579: la venta de productos, siempre aparte de lo clínico. */
+  productsLabel: string;
   /** Qué son los gastos en esta base. */
   expensesLabel: string;
   /** Una frase: la fórmula de la base. */
@@ -40,10 +42,12 @@ export interface ProfitabilityDefinition {
   howItIsCalculated: string[];
 }
 
+const PRODUCTS_LABEL = 'Productos';
+
 const COMMON_RULES = [
   'Laboratorio, insumos y el resto de gastos cuentan una sola vez: como el gasto registrado en su categoría. La producción va a precio neto y no los descuenta.',
   'Cada moneda va por separado y sin convertir: un ingreso en una moneda nunca se resta de un gasto en otra. El total del grupo suma cada moneda por su lado.',
-  'Margen = resultado ÷ ingresos de la misma moneda; sin ingresos no hay margen.',
+  'Margen = resultado ÷ ingresos (con los productos) de la misma moneda; sin ingresos no hay margen.',
   'Solo las sedes que puedes ver; el total del grupo suma esas sedes. No lleva datos de pacientes.',
 ];
 
@@ -54,10 +58,13 @@ export const PROFITABILITY_DEFINITIONS: Readonly<
     basis: 'CASH',
     label: 'Caja',
     incomeLabel: 'Cobrado',
+    productsLabel: PRODUCTS_LABEL,
     expensesLabel: 'Gastos pagados',
-    formula: 'Resultado = cobrado − gastos pagados, por fecha de pago.',
+    formula:
+      'Resultado = cobrado + productos − gastos pagados, por fecha de pago.',
     howItIsCalculated: [
       'Cobrado: los abonos no anulados con fecha de pago en el período, en la sede que los recibió y en su moneda. Los días son civiles en la zona horaria de cada sede.',
+      'Productos: los cobros no anulados de ventas de productos del mostrador, con las mismas reglas. No están en Cobrado.',
       'Gastos pagados: los pagos de gastos no anulados con fecha de pago en el período, en la sede del gasto, repartidos por la categoría del gasto. Un gasto aún sin pagar no cuenta.',
       ...COMMON_RULES,
     ],
@@ -66,11 +73,13 @@ export const PROFITABILITY_DEFINITIONS: Readonly<
     basis: 'ACCRUAL',
     label: 'Devengo',
     incomeLabel: 'Producción realizada',
+    productsLabel: PRODUCTS_LABEL,
     expensesLabel: 'Gastos facturados',
     formula:
-      'Resultado = producción realizada − gastos por fecha de factura, pagados o no.',
+      'Resultado = producción realizada + productos − gastos por fecha de factura, pagados o no.',
     howItIsCalculated: [
       'Producción realizada: el precio neto (precio − descuento) de los procedimientos marcados como realizados en el período, en la sede donde se realizaron y en la moneda de su plan. Los realizados «Sin atribuir» a una sede no cuentan. Los días son civiles en la zona horaria de cada sede.',
+      'Productos: el total de las ventas de productos no anuladas hechas en el período, en su sede y en la moneda de sus precios. No están en la producción.',
       'Gastos facturados: los gastos no anulados con fecha de factura en el período, pagados o no, en su sede y repartidos por categoría.',
       ...COMMON_RULES,
     ],
@@ -112,11 +121,15 @@ export interface ProfitabilityCurrencyView {
   income: number;
   /** Abonos (caja) o procedimientos realizados (devengo) que lo forman. */
   incomeCount: number;
+  /** DX-579: venta de productos, aparte de `income`. */
+  products: number;
+  /** Cobros (caja) o ventas (devengo) que la forman. */
+  productsCount: number;
   expenses: number;
   expenseCount: number;
-  /** Ingresos − gastos; puede ser negativo. */
+  /** Ingresos + productos − gastos; puede ser negativo. */
   net: number;
-  /** Resultado ÷ ingresos en %, 1 decimal; null sin ingresos. */
+  /** Resultado ÷ (ingresos + productos) en %, 1 decimal; null sin ingresos. */
   margin: number | null;
   /** Mayor primero; empate por nombre. */
   categories: ProfitabilityCategoryView[];
@@ -136,11 +149,19 @@ export interface ProfitabilityRowView {
 interface Bucket {
   incomeCents: number;
   incomeCount: number;
+  productsCents: number;
+  productsCount: number;
   categories: Map<string, { cents: number; count: number }>;
 }
 
 function emptyBucket(): Bucket {
-  return { incomeCents: 0, incomeCount: 0, categories: new Map() };
+  return {
+    incomeCents: 0,
+    incomeCount: 0,
+    productsCents: 0,
+    productsCount: 0,
+    categories: new Map(),
+  };
 }
 
 /** Margen en % con 1 decimal, o null sin ingresos positivos. */
@@ -168,15 +189,18 @@ function currencyView(currency: string, b: Bucket): ProfitabilityCurrencyView {
     (s, c) => s + c.count,
     0,
   );
-  const netCents = b.incomeCents - expenseCents;
+  const earnedCents = b.incomeCents + b.productsCents;
+  const netCents = earnedCents - expenseCents;
   return {
     currency,
     income: fromCents(b.incomeCents),
     incomeCount: b.incomeCount,
+    products: fromCents(b.productsCents),
+    productsCount: b.productsCount,
     expenses: fromCents(expenseCents),
     expenseCount,
     net: fromCents(netCents),
-    margin: marginPercent(netCents, b.incomeCents),
+    margin: marginPercent(netCents, earnedCents),
     categories,
   };
 }
@@ -197,6 +221,7 @@ export function buildProfitabilityRows(
   locations: readonly ProfitabilityLocation[],
   income: readonly IncomeSum[],
   expenses: readonly ExpenseSum[],
+  products: readonly IncomeSum[] = [],
 ): { locations: ProfitabilityRowView[]; total: ProfitabilityRowView } {
   const byLocation = new Map(
     locations.map((l) => [l.id, new Map<string, Bucket>()]),
@@ -219,6 +244,17 @@ export function buildProfitabilityRows(
     ]) {
       b.incomeCents += s.cents;
       b.incomeCount += s.count;
+    }
+  }
+  for (const s of products) {
+    const location = byLocation.get(s.locationId);
+    if (!location) continue;
+    for (const b of [
+      bucketsOf(location, s.currency),
+      bucketsOf(total, s.currency),
+    ]) {
+      b.productsCents += s.cents;
+      b.productsCount += s.count;
     }
   }
   for (const s of expenses) {

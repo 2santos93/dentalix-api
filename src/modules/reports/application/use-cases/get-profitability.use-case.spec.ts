@@ -74,6 +74,7 @@ const OCTOBER = { from: '2026-10-01', to: '2026-10-31' };
 
 function setup(data?: Partial<ProfitabilitySums>) {
   const repo = new FakeRepo([chacao, valencia], {
+    products: [],
     income: [
       { locationId: chacao.id, currency: 'USD', cents: 100_000, count: 4 },
       { locationId: valencia.id, currency: 'USD', cents: 50_000, count: 2 },
