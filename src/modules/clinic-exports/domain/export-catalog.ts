@@ -1434,7 +1434,7 @@ export const EXPORT_CATALOG: readonly ExportTable[] = [
       decimal('Existencia mínima', 't."minStock"'),
       bool('Se vende', 't."sellable"'),
       amount('Precio de venta', 't."salePrice"', 't."salePriceCurrency"'),
-      text('Moneda del precio', 't."salePriceCurrency"'),
+      text('Moneda', 't."salePriceCurrency"'),
       text('Notas', 't."notes"'),
       instant('Creado el', 't."createdAt"'),
       instant('Retirado el', 't."deletedAt"'),

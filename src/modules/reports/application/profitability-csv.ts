@@ -6,7 +6,7 @@ import type { ProfitabilityReport } from './use-cases/get-profitability.use-case
  * CSV de «Rentabilidad por sede» (DX-410), con los mismos filtros y la MISMA
  * definición que la pantalla (la base va en cada línea). Formato largo: por
  * sede (y el «Total del grupo» al final) y moneda, una línea de ingresos, otra
- * de productos (DX-579), una por categoría de gasto, el total de gastos, el resultado y el margen; así
+ * de productos si los hubo (DX-579), una por categoría de gasto, el total de gastos, el resultado y el margen; así
  * una hoja de cálculo lo filtra sin deshacer columnas por moneda. Una sede
  * sin movimientos sale en una línea «Sin movimientos». UTF-8 con BOM, CRLF y
  * celdas de texto protegidas contra fórmulas (`csvText`); importes con los
@@ -71,14 +71,16 @@ export function toProfitabilityCsv(report: ProfitabilityReport): string {
         money(m.income),
         m.incomeCount,
       );
-      line(
-        row,
-        m.currency,
-        def.productsLabel,
-        '',
-        money(m.products),
-        m.productsCount,
-      );
+      if (m.productsCount > 0) {
+        line(
+          row,
+          m.currency,
+          def.productsLabel,
+          '',
+          money(m.products),
+          m.productsCount,
+        );
+      }
       for (const cat of m.categories) {
         line(
           row,

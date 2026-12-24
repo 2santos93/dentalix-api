@@ -1,5 +1,6 @@
 import {
   buildProfitabilityRows,
+  type IncomeSum,
   PROFITABILITY_DEFINITIONS,
 } from '../domain/profitability';
 import {
@@ -8,7 +9,7 @@ import {
 } from './profitability-csv';
 import type { ProfitabilityReport } from './use-cases/get-profitability.use-case';
 
-function report(): ProfitabilityReport {
+function report(products: IncomeSum[] = []): ProfitabilityReport {
   const locations = [
     {
       id: 'l1',
@@ -42,6 +43,7 @@ function report(): ProfitabilityReport {
         count: 1,
       },
     ],
+    products,
   );
   return {
     from: '2026-10-01',
@@ -104,5 +106,18 @@ describe('CSV de rentabilidad por sede (DX-410)', () => {
       '"Devengo","\'=Sede Chacao","USD","Producción realizada"',
     );
     expect(accrual).toContain('"Gastos facturados","Laboratorio"');
+  });
+
+  it('DX-579: con ventas de productos, una línea propia tras los ingresos', () => {
+    const withProducts = toProfitabilityCsv(
+      report([{ locationId: 'l1', currency: 'USD', cents: 600, count: 1 }]),
+    ).split('\r\n');
+    expect(withProducts[2]).toBe(
+      `"2026-10-01 a 2026-10-31","Caja","'=Sede Chacao","USD","Productos","",6.00,1`,
+    );
+    // Una por sede y otra en el total; ninguna en la moneda sin ventas.
+    expect(withProducts.filter((l) => l.includes('"Productos"'))).toHaveLength(
+      2,
+    );
   });
 });

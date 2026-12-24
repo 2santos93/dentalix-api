@@ -1,3 +1,4 @@
+import { round2 } from '../../../shared/money/money';
 import {
   coversTotal,
   priceLines,
@@ -70,7 +71,7 @@ describe('Reglas de la venta de productos (DX-579)', () => {
       const usd = (amount: number) => ({
         amount,
         currency: 'USD',
-        converted: Math.round(amount * 3650) / 100,
+        converted: round2(amount * 36.5),
         unit: 0.01,
       });
       expect(coversTotal(1000, 'VES', [usd(27.4)])).toBe(true);
@@ -83,7 +84,7 @@ describe('Reglas de la venta de productos (DX-579)', () => {
       const jpy = (amount: number) => ({
         amount,
         currency: 'JPY',
-        converted: Math.round((amount * 100) / 150) / 100,
+        converted: round2(amount / 150),
         unit: 1,
       });
       expect(coversTotal(10, 'USD', [jpy(1500)])).toBe(true);

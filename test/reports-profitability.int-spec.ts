@@ -463,7 +463,7 @@ describe('Rentabilidad por sede en la BD (DX-410, int)', () => {
       const sums = await context.run(a.tenantId, () =>
         repo.sums(OCTOBER, basis, [b.principal, b.norte]),
       );
-      expect(sums).toEqual({ income: [], expenses: [] });
+      expect(sums).toEqual({ income: [], products: [], expenses: [] });
     }
   });
 
@@ -477,7 +477,7 @@ describe('Rentabilidad por sede en la BD (DX-410, int)', () => {
           crossed.sums(OCTOBER, basis, [b.principal, b.norte]),
         ),
       );
-      expect(sums).toEqual({ income: [], expenses: [] });
+      expect(sums).toEqual({ income: [], products: [], expenses: [] });
       const page = await context.run(a.tenantId, () =>
         asB.run(b.tenantId, () =>
           crossed.lines({
