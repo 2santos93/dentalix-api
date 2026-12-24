@@ -24,7 +24,7 @@ const CIVIL_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const CIVIL_DATE_MESSAGE = 'La fecha tiene que tener el formato AAAA-MM-DD';
 const LOCATION_MESSAGE = 'La sede no es válida';
 
-export class PublicPageQueryDto {
+export class PublicApiPageQueryDto {
   @ApiPropertyOptional({
     minimum: 1,
     maximum: MAX_PAGE,
@@ -47,7 +47,7 @@ export class PublicPageQueryDto {
   cursor?: string;
 }
 
-export class PublicPatientsQueryDto extends PublicPageQueryDto {
+export class PublicApiPatientsQueryDto extends PublicApiPageQueryDto {
   @ApiPropertyOptional({
     type: String,
     format: 'date-time',
@@ -60,7 +60,7 @@ export class PublicPatientsQueryDto extends PublicPageQueryDto {
   updatedSince?: string;
 }
 
-export class PublicPaymentsQueryDto extends PublicPageQueryDto {
+export class PublicApiPaymentsQueryDto extends PublicApiPageQueryDto {
   @ApiPropertyOptional({
     type: String,
     format: 'date-time',
@@ -94,7 +94,7 @@ export class PublicPaymentsQueryDto extends PublicPageQueryDto {
   locationId?: string;
 }
 
-export class PublicAppointmentsQueryDto extends PublicPaymentsQueryDto {
+export class PublicApiAppointmentsQueryDto extends PublicApiPaymentsQueryDto {
   @ApiPropertyOptional({
     enum: AppointmentStatus,
     enumName: 'AppointmentStatus',
@@ -109,7 +109,7 @@ export class PublicAppointmentsQueryDto extends PublicPaymentsQueryDto {
   patientId?: string;
 }
 
-export class PublicAvailabilityQueryDto {
+export class PublicApiAvailabilityQueryDto {
   @ApiProperty({
     format: 'uuid',
     description: 'Quien atiende (`GET /public/v1/locations`).',
@@ -143,7 +143,7 @@ export class PublicAvailabilityQueryDto {
   durationMinutes!: number;
 }
 
-export class PublicRefDto {
+export class PublicApiRefDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
 
@@ -151,7 +151,7 @@ export class PublicRefDto {
   name!: string;
 }
 
-export class PublicAppointmentDto {
+export class PublicApiAppointmentDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
 
@@ -170,11 +170,11 @@ export class PublicAppointmentDto {
   @ApiProperty({ format: 'uuid' })
   providerId!: string;
 
-  @ApiProperty({ type: PublicRefDto })
-  location!: PublicRefDto;
+  @ApiProperty({ type: PublicApiRefDto })
+  location!: PublicApiRefDto;
 
-  @ApiProperty({ type: PublicRefDto, nullable: true })
-  appointmentType!: PublicRefDto | null;
+  @ApiProperty({ type: PublicApiRefDto, nullable: true })
+  appointmentType!: PublicApiRefDto | null;
 
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt!: Date;
@@ -183,7 +183,7 @@ export class PublicAppointmentDto {
   updatedAt!: Date;
 }
 
-export class PublicPatientDto {
+export class PublicApiPatientDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
 
@@ -211,7 +211,7 @@ export class PublicPatientDto {
 
 const PAYMENT_STATUSES = ['ACTIVE', 'VOIDED'] as const;
 
-export class PublicPaymentDto {
+export class PublicApiPaymentDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
 
@@ -234,8 +234,8 @@ export class PublicPaymentDto {
   })
   method!: PaymentMethod | null;
 
-  @ApiProperty({ type: PublicRefDto, nullable: true })
-  paymentMethod!: PublicRefDto | null;
+  @ApiProperty({ type: PublicApiRefDto, nullable: true })
+  paymentMethod!: PublicApiRefDto | null;
 
   @ApiProperty({
     type: String,
@@ -245,10 +245,10 @@ export class PublicPaymentDto {
   })
   patientId!: string | null;
 
-  @ApiProperty({ type: PublicRefDto })
-  location!: PublicRefDto;
+  @ApiProperty({ type: PublicApiRefDto })
+  location!: PublicApiRefDto;
 
-  @ApiProperty({ enum: PAYMENT_STATUSES, enumName: 'PublicPaymentStatus' })
+  @ApiProperty({ enum: PAYMENT_STATUSES, enumName: 'PublicApiPaymentStatus' })
   status!: (typeof PAYMENT_STATUSES)[number];
 
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
@@ -264,42 +264,42 @@ const NEXT_CURSOR = {
   description: 'Para pedir la página siguiente; null en la última.',
 } as const;
 
-export class PublicAppointmentPageDto {
-  @ApiProperty({ type: [PublicAppointmentDto] })
-  data!: PublicAppointmentDto[];
+export class PublicApiAppointmentPageDto {
+  @ApiProperty({ type: [PublicApiAppointmentDto] })
+  data!: PublicApiAppointmentDto[];
 
   @ApiProperty(NEXT_CURSOR)
   nextCursor!: string | null;
 }
 
-export class PublicPatientPageDto {
-  @ApiProperty({ type: [PublicPatientDto] })
-  data!: PublicPatientDto[];
+export class PublicApiPatientPageDto {
+  @ApiProperty({ type: [PublicApiPatientDto] })
+  data!: PublicApiPatientDto[];
 
   @ApiProperty(NEXT_CURSOR)
   nextCursor!: string | null;
 }
 
-export class PublicPaymentPageDto {
-  @ApiProperty({ type: [PublicPaymentDto] })
-  data!: PublicPaymentDto[];
+export class PublicApiPaymentPageDto {
+  @ApiProperty({ type: [PublicApiPaymentDto] })
+  data!: PublicApiPaymentDto[];
 
   @ApiProperty(NEXT_CURSOR)
   nextCursor!: string | null;
 }
 
-export class PublicLocationDto extends PublicRefDto {
+export class PublicApiLocationDto extends PublicApiRefDto {
   @ApiProperty({ example: 'America/Caracas' })
   timeZone!: string;
 
   @ApiProperty({
-    type: [PublicRefDto],
+    type: [PublicApiRefDto],
     description: 'Quienes atienden en la sede.',
   })
-  providers!: PublicRefDto[];
+  providers!: PublicApiRefDto[];
 }
 
-export class PublicOpeningDto {
+export class PublicApiOpeningDto {
   @ApiProperty({ type: String, format: 'date-time' })
   start!: Date;
 
@@ -307,12 +307,12 @@ export class PublicOpeningDto {
   end!: Date;
 }
 
-export class PublicAvailabilityDto {
+export class PublicApiAvailabilityDto {
   @ApiProperty({ example: 'America/Caracas' })
   timeZone!: string;
 
-  @ApiProperty({ type: [PublicOpeningDto] })
-  openings!: PublicOpeningDto[];
+  @ApiProperty({ type: [PublicApiOpeningDto] })
+  openings!: PublicApiOpeningDto[];
 
   @ApiProperty({ description: 'Hay más huecos de los que se devuelven.' })
   truncated!: boolean;

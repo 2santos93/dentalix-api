@@ -24,18 +24,18 @@ import type { PublicPaymentRow } from '../infrastructure/prisma-public-read.repo
 import { ApiKeyInterceptor, RequireScope } from './api-key.interceptor';
 import {
   DEFAULT_PAGE,
-  PublicAppointmentDto,
-  PublicAppointmentPageDto,
-  PublicAppointmentsQueryDto,
-  PublicAvailabilityDto,
-  PublicAvailabilityQueryDto,
-  PublicLocationDto,
-  PublicPatientDto,
-  PublicPatientPageDto,
-  PublicPatientsQueryDto,
-  PublicPaymentDto,
-  PublicPaymentPageDto,
-  PublicPaymentsQueryDto,
+  PublicApiAppointmentDto,
+  PublicApiAppointmentPageDto,
+  PublicApiAppointmentsQueryDto,
+  PublicApiAvailabilityDto,
+  PublicApiAvailabilityQueryDto,
+  PublicApiLocationDto,
+  PublicApiPatientDto,
+  PublicApiPatientPageDto,
+  PublicApiPatientsQueryDto,
+  PublicApiPaymentDto,
+  PublicApiPaymentPageDto,
+  PublicApiPaymentsQueryDto,
 } from './dto/public-read.dto';
 
 const instant = (value?: string) => (value ? new Date(value) : undefined);
@@ -61,8 +61,8 @@ export class PublicApiController {
   @Get('locations')
   @RequireScope('appointments:read', 'availability:read')
   @ApiOperation({ summary: 'Sedes de la clave y quién atiende en cada una' })
-  @ApiOkResponse({ type: [PublicLocationDto] })
-  locations(): Promise<PublicLocationDto[]> {
+  @ApiOkResponse({ type: [PublicApiLocationDto] })
+  locations(): Promise<PublicApiLocationDto[]> {
     return this.read.locations();
   }
 
@@ -72,11 +72,11 @@ export class PublicApiController {
     summary: 'Citas por hora de inicio',
     description: 'Sin el motivo ni las notas.',
   })
-  @ApiOkResponse({ type: PublicAppointmentPageDto })
+  @ApiOkResponse({ type: PublicApiAppointmentPageDto })
   @ApiBadRequestResponse({ description: 'Parámetro no válido' })
   appointments(
-    @Query() query: PublicAppointmentsQueryDto,
-  ): Promise<PublicAppointmentPageDto> {
+    @Query() query: PublicApiAppointmentsQueryDto,
+  ): Promise<PublicApiAppointmentPageDto> {
     return this.read.appointments({
       limit: query.limit ?? DEFAULT_PAGE,
       cursor: query.cursor,
@@ -91,23 +91,23 @@ export class PublicApiController {
   @Get('appointments/:id')
   @RequireScope('appointments:read')
   @ApiOperation({ summary: 'Una cita' })
-  @ApiOkResponse({ type: PublicAppointmentDto })
+  @ApiOkResponse({ type: PublicApiAppointmentDto })
   @ApiNotFoundResponse({ description: 'No existe, se borró o es de otra sede' })
   appointment(
     @Param('id', ParseUUIDPipe) id: string,
-  ): Promise<PublicAppointmentDto> {
+  ): Promise<PublicApiAppointmentDto> {
     return this.read.appointment(id);
   }
 
   @Get('availability')
   @RequireScope('availability:read')
   @ApiOperation({ summary: 'Huecos libres de un profesional en una sede' })
-  @ApiOkResponse({ type: PublicAvailabilityDto })
+  @ApiOkResponse({ type: PublicApiAvailabilityDto })
   @ApiBadRequestResponse({ description: 'Parámetro no válido' })
   @ApiNotFoundResponse({ description: 'Sede o profesional no encontrado' })
   async availability(
-    @Query() query: PublicAvailabilityQueryDto,
-  ): Promise<PublicAvailabilityDto> {
+    @Query() query: PublicApiAvailabilityQueryDto,
+  ): Promise<PublicApiAvailabilityDto> {
     const view = await this.read.availability({
       providerId: query.providerId,
       locationId: query.locationId,
@@ -129,11 +129,11 @@ export class PublicApiController {
     description:
       'Con una clave limitada a unas sedes, los que tienen una cita o un cobro en ellas.',
   })
-  @ApiOkResponse({ type: PublicPatientPageDto })
+  @ApiOkResponse({ type: PublicApiPatientPageDto })
   @ApiBadRequestResponse({ description: 'Parámetro no válido' })
   patients(
-    @Query() query: PublicPatientsQueryDto,
-  ): Promise<PublicPatientPageDto> {
+    @Query() query: PublicApiPatientsQueryDto,
+  ): Promise<PublicApiPatientPageDto> {
     return this.read.patients({
       limit: query.limit ?? DEFAULT_PAGE,
       cursor: query.cursor,
@@ -144,9 +144,11 @@ export class PublicApiController {
   @Get('patients/:id')
   @RequireScope('patients:read')
   @ApiOperation({ summary: 'Un paciente (datos de contacto)' })
-  @ApiOkResponse({ type: PublicPatientDto })
+  @ApiOkResponse({ type: PublicApiPatientDto })
   @ApiNotFoundResponse({ description: 'No existe o no es de las sedes' })
-  patient(@Param('id', ParseUUIDPipe) id: string): Promise<PublicPatientDto> {
+  patient(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<PublicApiPatientDto> {
     return this.read.patient(id);
   }
 
@@ -155,11 +157,11 @@ export class PublicApiController {
   @ApiOperation({
     summary: 'Cobros por fecha, también los anulados',
   })
-  @ApiOkResponse({ type: PublicPaymentPageDto })
+  @ApiOkResponse({ type: PublicApiPaymentPageDto })
   @ApiBadRequestResponse({ description: 'Parámetro no válido' })
   async payments(
-    @Query() query: PublicPaymentsQueryDto,
-  ): Promise<PublicPaymentPageDto> {
+    @Query() query: PublicApiPaymentsQueryDto,
+  ): Promise<PublicApiPaymentPageDto> {
     const page = await this.read.payments({
       limit: query.limit ?? DEFAULT_PAGE,
       cursor: query.cursor,
@@ -173,16 +175,16 @@ export class PublicApiController {
   @Get('payments/:id')
   @RequireScope('payments:read')
   @ApiOperation({ summary: 'Un cobro, aunque esté anulado' })
-  @ApiOkResponse({ type: PublicPaymentDto })
+  @ApiOkResponse({ type: PublicApiPaymentDto })
   @ApiNotFoundResponse({ description: 'No existe o es de otra sede' })
   async payment(
     @Param('id', ParseUUIDPipe) id: string,
-  ): Promise<PublicPaymentDto> {
+  ): Promise<PublicApiPaymentDto> {
     return toPayment(await this.read.payment(id));
   }
 }
 
-function toPayment(row: PublicPaymentRow): PublicPaymentDto {
+function toPayment(row: PublicPaymentRow): PublicApiPaymentDto {
   const voidedAt = row.voidedAt ?? row.deletedAt;
   return {
     id: row.id,
