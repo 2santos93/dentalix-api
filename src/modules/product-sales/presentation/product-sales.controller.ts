@@ -111,7 +111,7 @@ export class ProductSalesController {
   @ApiNotFoundResponse({ description: 'Producto o paciente no encontrado' })
   @ApiConflictResponse({
     description:
-      '`PRODUCT_SALE_STOCK_INSUFFICIENT` (con `shortages` y `canConfirm`), `PRODUCT_SALE_AMOUNT_MISMATCH` (con `total`, `collected` y `currency`), `PRODUCT_SALE_PRODUCT_CHANGED`, `PRODUCT_SALE_NOT_FOR_SALE`, `PRODUCT_SALE_OTHER_LOCATION`, `PAYMENT_REFERENCE_DUPLICATE`, `PERIOD_LOCKED` o sin caja abierta.',
+      '`PRODUCT_SALE_STOCK_INSUFFICIENT` (con `shortages` y `canOverride`), `PRODUCT_SALE_AMOUNT_MISMATCH` (con `total`, `collected` y `currency`), `PRODUCT_SALE_PRODUCT_CHANGED`, `PRODUCT_SALE_NOT_FOR_SALE`, `PRODUCT_SALE_OTHER_LOCATION`, `PAYMENT_REFERENCE_DUPLICATE`, `PERIOD_LOCKED` o sin caja abierta.',
   })
   @ApiUnprocessableEntityResponse({
     description:

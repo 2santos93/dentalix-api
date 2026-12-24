@@ -35,7 +35,7 @@ interface SaleBody {
 interface ErrorBody {
   code: string;
   message: string;
-  canConfirm?: boolean;
+  canOverride?: boolean;
   total?: number;
   collected?: number;
   shortages?: { itemId: string; available: number }[];
@@ -235,14 +235,14 @@ describe('Venta de productos (e2e, DX-579)', () => {
     const denied = (await sell(item, 2, 2).expect(409)).body as ErrorBody;
     expect(denied).toMatchObject({
       code: 'PRODUCT_SALE_STOCK_INSUFFICIENT',
-      canConfirm: false,
+      canOverride: false,
       shortages: [{ itemId: item, available: 1 }],
     });
     const confirm = { confirmNegativeStock: true };
     await sell(item, 2, 2, confirm).expect(409);
     const asked = (await sell(item, 2, 2, {}, a.adminToken).expect(409))
       .body as ErrorBody;
-    expect(asked.canConfirm).toBe(true);
+    expect(asked.canOverride).toBe(true);
     // Nada quedó de los intentos: ni venta, ni cobro, ni salida.
     expect(await stockOf(item)).toBe(1);
     expect(await raw.productSaleLine.count({ where: { itemId: item } })).toBe(
@@ -283,7 +283,7 @@ describe('Venta de productos (e2e, DX-579)', () => {
       ).expect(409)
     ).body as ErrorBody;
     expect(over).toMatchObject({
-      canConfirm: false,
+      canOverride: false,
       shortages: [{ available: 4 }],
     });
     const sale = (await sell(item, 3, 15).expect(201)).body as SaleBody;

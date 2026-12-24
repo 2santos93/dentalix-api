@@ -15,10 +15,10 @@ function conflict(code: string, message: string, extra: object = {}) {
   });
 }
 
-/** No queda lo pedido. `canConfirm`: quien vende puede confirmarlo. */
+/** No queda lo pedido. `canOverride`: quien vende puede confirmarlo. */
 export function stockInsufficient(
   shortages: StockShortage[],
-  canConfirm: boolean,
+  canOverride: boolean,
 ): ConflictException {
   const detail = shortages
     .map((s) =>
@@ -30,7 +30,7 @@ export function stockInsufficient(
   return conflict(
     'PRODUCT_SALE_STOCK_INSUFFICIENT',
     `No hay existencias suficientes: ${detail}.`,
-    { shortages, canConfirm },
+    { shortages, canOverride },
   );
 }
 

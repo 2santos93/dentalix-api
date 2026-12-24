@@ -58,7 +58,7 @@ interface BalancesView {
 interface Batch {
   id: string;
   status: string;
-  canConfirm: boolean;
+  canOverride: boolean;
   canUndo: boolean;
   balances: BalancesView | null;
   balanceIssues: {
@@ -344,7 +344,7 @@ describe('Saldo migrado — hoja de saldos del importador (DX-262, e2e)', () => 
       ],
     ]);
     expect(view.balanceIssuesTotal).toBe(4);
-    expect(view.canConfirm).toBe(true);
+    expect(view.canOverride).toBe(true);
     // Sin escribir: ni saldos migrados ni pacientes nuevos.
     expect(
       await raw.openingBalance.count({ where: { tenantId: a.tenantId } }),

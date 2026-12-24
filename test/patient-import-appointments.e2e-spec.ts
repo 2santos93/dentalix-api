@@ -53,7 +53,7 @@ interface AppointmentsView {
 interface Batch {
   id: string;
   status: string;
-  canConfirm: boolean;
+  canOverride: boolean;
   appointments: AppointmentsView | null;
   appointmentIssues: Issue[];
   appointmentIssuesTotal: number;

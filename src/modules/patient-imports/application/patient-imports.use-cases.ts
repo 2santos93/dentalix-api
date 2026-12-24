@@ -289,7 +289,7 @@ export interface BatchView {
   undoneAt: Date | null;
   undoneCreated: number | null;
   undoneFilled: number | null;
-  canConfirm: boolean;
+  canOverride: boolean;
   canUndo: boolean;
   /** El informe de errores sigue disponible (ni caducado ni purgado). */
   reportAvailable: boolean;
@@ -1443,7 +1443,7 @@ export class PatientImportsService {
       undoneAt: batch.undoneAt,
       undoneCreated: batch.undoneCreated,
       undoneFilled: batch.undoneFilled,
-      canConfirm:
+      canOverride:
         batch.status === 'VALIDATED' &&
         toProcess > 0 &&
         Date.now() < validUntil,

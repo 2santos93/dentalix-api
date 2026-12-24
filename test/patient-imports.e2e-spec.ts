@@ -62,7 +62,7 @@ interface Batch {
     status: string;
     data: Record<string, string>;
   }[];
-  canConfirm: boolean;
+  canOverride: boolean;
   canUndo: boolean;
   undoneCreated: number | null;
   undoneFilled: number | null;
@@ -275,7 +275,7 @@ describe('Importación de pacientes — /patient-imports (DX-107, e2e)', () => {
       fileSha256: sha,
       totals: { totalRows: 7, validRows: 3, duplicateRows: 2, errorRows: 2 },
       progress: { preparedRows: 4, processedRows: 0 },
-      canConfirm: true,
+      canOverride: true,
       canUndo: false,
     });
     const byRow = (row: number) =>
