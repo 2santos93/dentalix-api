@@ -5069,6 +5069,18 @@ describe('Tenant isolation matrix (e2e, DX-068)', () => {
    */
   const COVERED_ELSEWHERE: readonly IsolationExemption[] = [
     {
+      spec: 'public-api.e2e-spec.ts',
+      checks:
+        'B → 404 al revocar la clave de A y al cambiar, quitar, listar o reenviar los avisos de A, que sigue funcionando.',
+      routes: [
+        'POST /integrations/api-keys/:id/revoke',
+        'PATCH /integrations/webhooks/:id',
+        'DELETE /integrations/webhooks/:id',
+        'GET /integrations/webhooks/:id/deliveries',
+        'POST /integrations/webhook-deliveries/:id/resend',
+      ],
+    },
+    {
       spec: 'whatsapp-reply-resolve.e2e-spec.ts',
       checks:
         'B → 404 «La cita no existe en esta clínica» al marcar «Atendida» la cita de A; su respuesta por WhatsApp sigue y no hay evento (DX-126-bis)',

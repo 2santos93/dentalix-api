@@ -15,7 +15,8 @@ export interface PageInput {
 }
 export interface RangeInput extends PageInput {
   from?: Date;
-  to?: Date;
+  /** Excluido (`to` en la API). */
+  until?: Date;
   locationId?: string;
 }
 
@@ -44,7 +45,7 @@ export class PublicReadUseCases {
   }
 
   private range(input: RangeInput) {
-    if (input.from && input.to && input.from >= input.to) {
+    if (input.from && input.until && input.from >= input.until) {
       throw new BadRequestException('`from` tiene que ser anterior a `to`.');
     }
     if (input.locationId) {
@@ -52,7 +53,7 @@ export class PublicReadUseCases {
     }
     return {
       from: input.from,
-      to: input.to,
+      until: input.until,
       locationId: input.locationId,
       ...this.page(input),
     };

@@ -282,6 +282,7 @@ describe('API pública de la clínica (e2e, DX-578)', () => {
         .expect(400);
     });
 
+    // ISOLATION_COVERS: POST /integrations/api-keys/:id/revoke
     it('otra clínica no la usa, no la ve y no la revoca', async () => {
       const mine = await createKey();
       await open('patients', mine.key, other).expect(401);
@@ -290,7 +291,6 @@ describe('API pública de la clínica (e2e, DX-578)', () => {
         .get('/api/v1/public/v1/patients')
         .set('X-Tenant-Host', clinic.host)
         .expect(401);
-      // ISOLATION_COVERS: POST /integrations/api-keys/:id/revoke
       await staff('post', `api-keys/${mine.id}/revoke`, { c: other }).expect(
         404,
       );
@@ -368,11 +368,8 @@ describe('API pública de la clínica (e2e, DX-578)', () => {
 
     it('otra clínica no lee por id', async () => {
       const { key } = await createKey({}, other);
-      // ISOLATION_COVERS: GET /public/v1/appointments/:id
       await open(`appointments/${eastAppointment}`, key, other).expect(404);
-      // ISOLATION_COVERS: GET /public/v1/patients/:id
       await open(`patients/${patientEast}`, key, other).expect(404);
-      // ISOLATION_COVERS: GET /public/v1/payments/:id
       await open(`payments/${eastPayment}`, key, other).expect(404);
       await open(`appointments?locationId=${east}`, key, other)
         .expect(200)
@@ -639,21 +636,21 @@ describe('API pública de la clínica (e2e, DX-578)', () => {
       expect(stored.secretCipher).toBe('');
     });
 
+    // ISOLATION_COVERS: PATCH /integrations/webhooks/:id
+    // ISOLATION_COVERS: DELETE /integrations/webhooks/:id
+    // ISOLATION_COVERS: GET /integrations/webhooks/:id/deliveries
+    // ISOLATION_COVERS: POST /integrations/webhook-deliveries/:id/resend
     it('otra clínica no ve, cambia, quita ni reenvía', async () => {
       const { id } = await createEndpoint(['appointment.created']);
       await appointment(patientEast, east);
       await drain();
       const [delivery] = await deliveries(id);
       const c = other;
-      // ISOLATION_COVERS: PATCH /integrations/webhooks/:id
       await staff('patch', `webhooks/${id}`, { c })
         .send({ active: false })
         .expect(404);
-      // ISOLATION_COVERS: DELETE /integrations/webhooks/:id
       await staff('delete', `webhooks/${id}`, { c }).expect(404);
-      // ISOLATION_COVERS: GET /integrations/webhooks/:id/deliveries
       await staff('get', `webhooks/${id}/deliveries`, { c }).expect(404);
-      // ISOLATION_COVERS: POST /integrations/webhook-deliveries/:id/resend
       await staff(
         'post',
         `webhook-deliveries/${delivery.id as string}/resend`,

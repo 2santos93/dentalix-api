@@ -12,9 +12,9 @@ import {
   IsOptional,
   IsString,
   IsUUID,
-  Length,
   Matches,
   MaxLength,
+  MinLength,
 } from 'class-validator';
 import {
   API_KEY_SCOPES,
@@ -104,7 +104,8 @@ export class CreateApiKeyDto {
   @ApiProperty({ minLength: 1, maxLength: NAME_MAX, example: 'Contabilidad' })
   @Transform(trim)
   @IsString({ message: NAME_MESSAGE })
-  @Length(1, NAME_MAX, { message: NAME_MESSAGE })
+  @MinLength(1, { message: NAME_MESSAGE })
+  @MaxLength(NAME_MAX, { message: NAME_MESSAGE })
   name!: string;
 
   @ApiProperty({ enum: API_KEY_SCOPES, enumName: 'ApiKeyScope', isArray: true })
@@ -180,7 +181,8 @@ export class CreateWebhookEndpointDto {
   @ApiProperty({ minLength: 1, maxLength: NAME_MAX, example: 'Panel propio' })
   @Transform(trim)
   @IsString({ message: NAME_MESSAGE })
-  @Length(1, NAME_MAX, { message: NAME_MESSAGE })
+  @MinLength(1, { message: NAME_MESSAGE })
+  @MaxLength(NAME_MAX, { message: NAME_MESSAGE })
   name!: string;
 
   @ApiProperty({
@@ -213,7 +215,8 @@ export class UpdateWebhookEndpointDto {
   @IsOptional()
   @Transform(trim)
   @IsString({ message: NAME_MESSAGE })
-  @Length(1, NAME_MAX, { message: NAME_MESSAGE })
+  @MinLength(1, { message: NAME_MESSAGE })
+  @MaxLength(NAME_MAX, { message: NAME_MESSAGE })
   name?: string;
 
   @ApiPropertyOptional({ maxLength: WEBHOOK_URL_MAX_LENGTH })

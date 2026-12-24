@@ -156,6 +156,15 @@ export const PUBLIC_RATE_LIMITS: Record<string, PublicRateLimit> = {
     'waiting-room',
     'waiting-room-token',
   ),
+  // DX-578: la API pública, con clave.
+  'GET /public/v1/locations': limit('public-api', 'public-api-key'),
+  'GET /public/v1/appointments': limit('public-api', 'public-api-key'),
+  'GET /public/v1/appointments/:id': limit('public-api', 'public-api-key'),
+  'GET /public/v1/availability': limit('public-api', 'public-api-key'),
+  'GET /public/v1/patients': limit('public-api', 'public-api-key'),
+  'GET /public/v1/patients/:id': limit('public-api', 'public-api-key'),
+  'GET /public/v1/payments': limit('public-api', 'public-api-key'),
+  'GET /public/v1/payments/:id': limit('public-api', 'public-api-key'),
   'GET /public/appointment-confirmations/:token/arrival': limit('confirmation'),
   'POST /public/appointment-confirmations/:token/arrival':
     limit('confirmation'),
@@ -400,6 +409,15 @@ export const ROUTE_ACCESS: Record<string, RouteAccess> = {
   // DX-464: el enlace de conformidad del profesional (recibo de honorarios).
   // DX-588: el tablero del televisor de la sala de espera.
   'GET /public/waiting-room/:token': PUBLIC_TENANT,
+  // DX-578: la API pública: la clínica es la del host y autentica la clave.
+  'GET /public/v1/locations': PUBLIC_TENANT,
+  'GET /public/v1/appointments': PUBLIC_TENANT,
+  'GET /public/v1/appointments/:id': PUBLIC_TENANT,
+  'GET /public/v1/availability': PUBLIC_TENANT,
+  'GET /public/v1/patients': PUBLIC_TENANT,
+  'GET /public/v1/patients/:id': PUBLIC_TENANT,
+  'GET /public/v1/payments': PUBLIC_TENANT,
+  'GET /public/v1/payments/:id': PUBLIC_TENANT,
   // DX-265: «Ya llegué» desde el enlace de la cita y con el QR de la sede.
   'GET /public/appointment-confirmations/:token/arrival': PUBLIC_TENANT,
   'POST /public/appointment-confirmations/:token/arrival': PUBLIC_TENANT,
@@ -1151,6 +1169,16 @@ export const ROUTE_ACCESS: Record<string, RouteAccess> = {
   'GET /chairs/:id/upcoming-appointments': ADMIN_ONLY,
   'POST /chairs/:id/deactivate': ADMIN_ONLY,
   'POST /chairs/:id/reactivate': ADMIN_ONLY,
+  // DX-578: Ajustes › Integraciones (claves de la API y avisos).
+  'GET /integrations/api-keys': ADMIN_ONLY,
+  'POST /integrations/api-keys': ADMIN_ONLY,
+  'POST /integrations/api-keys/:id/revoke': ADMIN_ONLY,
+  'GET /integrations/webhooks': ADMIN_ONLY,
+  'POST /integrations/webhooks': ADMIN_ONLY,
+  'PATCH /integrations/webhooks/:id': ADMIN_ONLY,
+  'DELETE /integrations/webhooks/:id': ADMIN_ONLY,
+  'GET /integrations/webhooks/:id/deliveries': ADMIN_ONLY,
+  'POST /integrations/webhook-deliveries/:id/resend': ADMIN_ONLY,
   // DX-588: pantallas de sala de espera por sede, solo ADMIN.
   'GET /waiting-room-screens': ADMIN_ONLY,
   'POST /waiting-room-screens': ADMIN_ONLY,

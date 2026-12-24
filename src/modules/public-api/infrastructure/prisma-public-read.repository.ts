@@ -55,7 +55,7 @@ export type PublicPaymentRow = Prisma.PaymentGetPayload<{
 export interface RangeQuery {
   from?: Date;
   /** Excluido. */
-  to?: Date;
+  until?: Date;
   locationId?: string;
   cursor?: Cursor;
   take: number;
@@ -90,7 +90,7 @@ export class PrismaPublicReadRepository {
           ...this.scope(query.locationId),
           status: query.status,
           patientId: query.patientId,
-          start: { gte: query.from, lt: query.to },
+          start: { gte: query.from, lt: query.until },
           ...(cursor && {
             OR: [
               { start: { gt: cursor.at } },
@@ -179,7 +179,7 @@ export class PrismaPublicReadRepository {
       tx.payment.findMany({
         where: {
           ...this.scope(query.locationId),
-          paidAt: { gte: query.from, lt: query.to },
+          paidAt: { gte: query.from, lt: query.until },
           ...(cursor && {
             OR: [
               { paidAt: { gt: cursor.at } },

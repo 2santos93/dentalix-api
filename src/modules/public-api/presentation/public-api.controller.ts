@@ -17,6 +17,7 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { NoStoreHeadersInterceptor } from '../../../shared/http/no-store-headers.interceptor';
+import { decimalAmountText } from '../../../shared/money/decimal-text';
 import { RateLimit } from '../../../shared/security/rate-limit.decorator';
 import { PublicReadUseCases } from '../application/public-read.use-cases';
 import type { PublicPaymentRow } from '../infrastructure/prisma-public-read.repository';
@@ -80,7 +81,7 @@ export class PublicApiController {
       limit: query.limit ?? DEFAULT_PAGE,
       cursor: query.cursor,
       from: instant(query.from),
-      to: instant(query.to),
+      until: instant(query.to),
       locationId: query.locationId,
       status: query.status,
       patientId: query.patientId,
@@ -163,7 +164,7 @@ export class PublicApiController {
       limit: query.limit ?? DEFAULT_PAGE,
       cursor: query.cursor,
       from: instant(query.from),
-      to: instant(query.to),
+      until: instant(query.to),
       locationId: query.locationId,
     });
     return { data: page.data.map(toPayment), nextCursor: page.nextCursor };
@@ -185,7 +186,7 @@ function toPayment(row: PublicPaymentRow): PublicPaymentDto {
   const voidedAt = row.voidedAt ?? row.deletedAt;
   return {
     id: row.id,
-    amount: row.amount.toFixed(2),
+    amount: decimalAmountText(row.amount),
     currency: row.currency,
     paidAt: row.paidAt,
     method: row.method,

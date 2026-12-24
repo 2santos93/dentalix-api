@@ -196,7 +196,7 @@ export class PublicPatientDto {
   @ApiProperty({ example: 'Rivas' })
   lastName!: string;
 
-  @ApiProperty({ type: String, nullable: true, example: '+58 412 555 0101' })
+  @ApiProperty({ type: String, nullable: true })
   phone!: string | null;
 
   @ApiProperty({ type: String, nullable: true, example: 'ana@example.com' })
@@ -221,7 +221,7 @@ export class PublicPaymentDto {
   })
   amount!: string;
 
-  @ApiProperty({ example: 'USD', description: 'ISO 4217.' })
+  @ApiProperty({ description: 'Código ISO 4217.' })
   currency!: string;
 
   @ApiProperty({ type: String, format: 'date-time' })
