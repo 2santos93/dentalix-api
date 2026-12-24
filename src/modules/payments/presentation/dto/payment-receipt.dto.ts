@@ -331,6 +331,11 @@ export class ReceiptProductSaleDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
 
+  @ApiProperty({
+    description: 'Moneda de los precios (la del cobro puede ser otra)',
+  })
+  currency!: string;
+
   @ApiProperty({ type: [ReceiptSoldLineDto] })
   lines!: ReceiptSoldLineDto[];
 }

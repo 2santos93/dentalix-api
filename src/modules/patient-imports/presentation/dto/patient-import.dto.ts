@@ -452,7 +452,7 @@ export class PatientImportBatchDto {
   @ApiProperty({ type: Number, nullable: true }) undoneCreated!: number | null;
   @ApiProperty({ type: Number, nullable: true }) undoneFilled!: number | null;
   @ApiProperty({ description: 'Validado, con filas y sin caducar' })
-  canOverride!: boolean;
+  canConfirm!: boolean;
   @ApiProperty({
     description: 'Terminado o fallido: se puede intentar deshacer',
   })

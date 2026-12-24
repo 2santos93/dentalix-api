@@ -163,6 +163,7 @@ export async function issuePaymentReceipt(
             where: { id: payment.productSaleId },
             select: {
               id: true,
+              currency: true,
               patient: { select: RECEIPT_PATIENT_SELECT },
               lines: {
                 select: {
@@ -246,6 +247,7 @@ export async function issuePaymentReceipt(
         : null,
       productSale: sale && {
         id: sale.id,
+        currency: sale.currency,
         lines: sale.lines.map((line) => ({
           name: line.name,
           unit: line.unit,

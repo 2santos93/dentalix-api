@@ -128,6 +128,8 @@ export interface ReceiptCashChange {
 /** DX-579: la venta de productos del recibo, con lo vendido a su precio. */
 export interface ReceiptProductSale {
   id: string;
+  /** La moneda de los precios (la del cobro puede ser otra). */
+  currency: string;
   lines: SoldLine[];
 }
 

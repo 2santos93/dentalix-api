@@ -191,6 +191,7 @@ describe('Venta de productos (e2e, DX-579)', () => {
       snapshot: {
         patient: null,
         productSale: {
+          currency: 'USD',
           lines: [{ name: 'Cepillo', quantity: 2, unitPrice: 3, amount: 6 }],
         },
       },
