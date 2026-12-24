@@ -536,6 +536,8 @@ describe('patient_import_batches/rows: RLS, FK, CHECKs, único por documento y d
       'patient_majority_reviews.patientId',
       // DX-444: una serie fotográfica es historia clínica del paciente: bloquea
       // el deshacer.
+      // DX-206: ser socio de un plan de la clínica bloquea el deshacer.
+      'patient_memberships.patientId',
       'patient_photo_series.patientId',
       // DX-015: un recall fijado o un contacto de recall es actividad durable.
       'patient_recalls.patientId',

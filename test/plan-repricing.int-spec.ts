@@ -119,6 +119,8 @@ function catalogReference(price: number): RepricingReference {
       source: PriceSource.CATALOG,
       agreementId: null,
       agreementName: null,
+      membershipId: null,
+      membershipYear: null,
       allowDiscount: true,
     },
     catalogCurrency: 'VES',

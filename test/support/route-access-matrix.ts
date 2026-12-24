@@ -1311,6 +1311,18 @@ export const ROUTE_ACCESS: Record<string, RouteAccess> = {
     BILLING,
     'PAYMENT_REGISTER',
   ),
+  // DX-206: planes de la clínica (socios): los define ADMIN; da de alta y de
+  // baja quien cobra; el estado y lo incluido, los cuatro roles.
+  'GET /membership-plans': BILLING,
+  'POST /membership-plans': ADMIN_ONLY,
+  'PUT /membership-plans/:id': ADMIN_ONLY,
+  'GET /patients/:patientId/memberships': EVERY_ROLE,
+  'POST /patients/:patientId/memberships': BILLING,
+  'POST /patients/:patientId/memberships/:membershipId/end': BILLING,
+  'POST /patients/:patientId/memberships/:membershipId/charges/:chargeId/void':
+    ADMIN_ONLY,
+  'GET /reports/memberships': ADMIN_ONLY,
+  'GET /reports/memberships.csv': ADMIN_ONLY,
   // DX-579: vender productos (los mismos que cobran).
   'GET /product-sales/products': orPermission(BILLING, 'PAYMENT_REGISTER'),
   'POST /product-sales': orPermission(BILLING, 'PAYMENT_REGISTER'),

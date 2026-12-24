@@ -43,6 +43,9 @@ export interface PriceQuote {
   source: PriceSource;
   agreementId: string | null;
   agreementName: string | null;
+  /** DX-206: el plan de socio con el que se precia; null si no. */
+  membershipId: string | null;
+  membershipName: string | null;
   allowDiscount: boolean;
   currency: string;
   /**
@@ -116,6 +119,7 @@ export class GetPriceQuoteUseCase {
       patientId,
       catalogItemId,
       currency,
+      { membershipBenefit: true },
     );
     if (!current) {
       throw new NotFoundException(PRICE_QUOTE_CATALOG_ITEM_NOT_FOUND_MESSAGE);

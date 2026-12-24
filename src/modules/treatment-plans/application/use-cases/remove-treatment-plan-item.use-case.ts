@@ -7,6 +7,7 @@ import {
 import { TREATMENT_PLAN_REPOSITORY } from '../../domain/ports/treatment-plan-repository.port';
 import type { TreatmentPlanRepository } from '../../domain/ports/treatment-plan-repository.port';
 import { assertItemsEditable } from './signed-plan-lock';
+import { MEMBERSHIP_FEE_ITEM_LOCKED_MESSAGE } from '../../../memberships';
 import { FEE_ITEM_LOCKED_MESSAGE } from '../../../cancellation-fees/domain/cancellation-fee';
 import type { AuditRequestContext } from '../../../audit/domain/audit-request-context';
 import { PLAN_ITEM_NOT_FOUND_MESSAGE } from '../../domain/treatment-plan-messages';
@@ -36,6 +37,9 @@ export class RemoveTreatmentPlanItemUseCase {
     // `treatment_plan_items_cancellation_fee_locked` es la red.
     if (existing.cancellationFeeAppointmentId) {
       throw new ConflictException(FEE_ITEM_LOCKED_MESSAGE);
+    }
+    if (existing.membershipFee) {
+      throw new ConflictException(MEMBERSHIP_FEE_ITEM_LOCKED_MESSAGE);
     }
     const plan = await this.repo.findPlanById(existing.planId);
     if (plan) assertItemsEditable(plan);

@@ -77,6 +77,8 @@ function state(price: number, discount: number): ItemPriceState {
     priceSource: 'CATALOG',
     agreementId: null,
     agreementName: null,
+    membershipId: null,
+    membershipYear: null,
     pricingLocationId: 'loc-1',
     reference: {
       referenceCurrency: 'USD',

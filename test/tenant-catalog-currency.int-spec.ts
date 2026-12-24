@@ -54,6 +54,7 @@ const pricing = new PrismaPricingSource(
   new PrismaPatientAgreementRepository(prisma, tenantContext),
   () => new Date(),
   new PrismaCurrencyDigitsCatalog(prisma),
+  { pricingFor: () => Promise.resolve(null) },
 );
 const policy = testDiscountPolicy();
 const now = () => new Date();

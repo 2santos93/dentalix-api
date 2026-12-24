@@ -68,6 +68,8 @@ function priceDto(state: ItemPriceState): RepricingPriceDto {
     priceSource: state.priceSource,
     agreementId: state.agreementId,
     agreementName: state.agreementName,
+    // Una recotización guardada antes de DX-206 no lo lleva.
+    membershipId: state.membershipId ?? null,
   };
 }
 

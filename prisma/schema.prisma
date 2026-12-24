@@ -9,6 +9,11 @@ datasource db {
 }
 
 model Tenant {
+  membershipPlans                         MembershipPlan[]
+  membershipPlanBenefits                  MembershipPlanBenefit[]
+  patientMemberships                      PatientMembership[]
+  patientMembershipBenefits               PatientMembershipBenefit[]
+  membershipCharges                       MembershipCharge[]
   id                                      String                               @id @default(uuid()) @db.Uuid
   name                                    String
   subdomain                               String                               @unique
@@ -476,48 +481,52 @@ model Tenant {
 }
 
 model User {
-  id                      String                @id @default(uuid()) @db.Uuid
-  email                   String                @unique
-  passwordHash            String
-  fullName                String
+  membershipPlansCreated    MembershipPlan[]      @relation("MembershipPlanCreatedBy")
+  patientMembershipsCreated PatientMembership[]   @relation("PatientMembershipCreatedBy")
+  patientMembershipsEnded   PatientMembership[]   @relation("PatientMembershipEndedBy")
+  membershipChargesVoided   MembershipCharge[]    @relation("MembershipChargeVoidedBy")
+  id                        String                @id @default(uuid()) @db.Uuid
+  email                     String                @unique
+  passwordHash              String
+  fullName                  String
   // DX-084: CLAVE del fichero en el almacén (`avatars/<id>.<ext>`), nunca
   // una URL; la URL pública se calcula al responder. La columna conserva su
   // nombre de antes (`avatarUrl`) para que la migración sea aditiva.
-  avatarKey               String?               @map("avatarUrl")
-  emailVerifiedAt         DateTime?
+  avatarKey                 String?               @map("avatarUrl")
+  emailVerifiedAt           DateTime?
   // Superadmin de PLATAFORMA: transversal a todos los tenants (por eso no es
   // un ClinicRole, que siempre es por-clínica vía ClinicMembership). Se otorga
   // SOLO por migración; ningún endpoint lo concede.
-  isPlatformAdmin         Boolean               @default(false)
+  isPlatformAdmin           Boolean               @default(false)
   // Versión de sesión: viaja en el claim `tv` de cada token y /auth/refresh
   // exige que coincida. Incrementarla invalida TODOS los refresh tokens del
   // usuario a la vez (lo hace el cambio de contraseña). Los tokens anteriores
   // a esta columna no traen `tv` y cuentan como 0.
-  tokenVersion            Int                   @default(0)
+  tokenVersion              Int                   @default(0)
   // SEC-008: MFA (TOTP) del superadmin, exigido para el acceso break-glass a
   // una clínica sin membresía. Los secretos van cifrados (AES-256-GCM con
   // MFA_ENCRYPTION_KEY y el id del usuario como AAD); nunca en claro.
   // `mfaTotpPendingSecretEnc`: alta pedida y aún sin confirmar con un código.
   // `mfaLastUsedStep`: último paso TOTP aceptado (anti-reutilización).
-  mfaTotpSecretEnc        String?
-  mfaTotpPendingSecretEnc String?
-  mfaEnabledAt            DateTime?
-  mfaLastUsedStep         Int?
+  mfaTotpSecretEnc          String?
+  mfaTotpPendingSecretEnc   String?
+  mfaEnabledAt              DateTime?
+  mfaLastUsedStep           Int?
   // DX-021: el MFA es del USUARIO (global): las mismas columnas sirven al
   // superadmin y a cualquier miembro que lo active desde «Mi perfil», y se
   // pide en el login de TODAS sus clínicas. Códigos de recuperación aparte
   // (`user_mfa_recovery_codes`, solo su HMAC).
-  mfaRecoveryCodes        UserMfaRecoveryCode[]
+  mfaRecoveryCodes          UserMfaRecoveryCode[]
   // DX-021-bis: dispositivos que no piden el código durante 30 días.
-  trustedDevices          UserTrustedDevice[]
+  trustedDevices            UserTrustedDevice[]
   // DX-137: dispositivos ya vistos (aviso de inicio de sesión nuevo) y los
   // enlaces «No fui yo».
-  loginDevices            UserLoginDevice[]
-  sessionAlerts           SessionAlert[]
-  createdAt               DateTime              @default(now())
-  updatedAt               DateTime              @updatedAt
-  deletedAt               DateTime?
-  memberships             ClinicMembership[]
+  loginDevices              UserLoginDevice[]
+  sessionAlerts             SessionAlert[]
+  createdAt                 DateTime              @default(now())
+  updatedAt                 DateTime              @updatedAt
+  deletedAt                 DateTime?
+  memberships               ClinicMembership[]
 
   privacyPoliciesPublished          PrivacyPolicyVersion[]
   dataConsentsRecorded              DataProcessingConsent[]
@@ -704,20 +713,21 @@ enum LegacyPrescriptionCountry {
 }
 
 model Location {
-  id                           String    @id @default(uuid()) @db.Uuid
-  tenantId                     String    @db.Uuid
+  patientMemberships           PatientMembership[]
+  id                           String              @id @default(uuid()) @db.Uuid
+  tenantId                     String              @db.Uuid
   /// DX-058-bis (DB-016): FK directa a tenants (RESTRICT): no hay sede de una clínica inexistente.
-  tenant                       Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant                       Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   name                         String
   address                      String?
   /// DX-312: país de la sede, ISO 3166-1 alfa-2 de `countries` (columna
   /// "countryCode"). Obligatorio y sin default. Ninguna regla lo lee; hasta
   /// DX-329 da el indicativo de los teléfonos escritos sin «+».
-  country                      String    @map("countryCode") @db.Char(2)
+  country                      String              @map("countryCode") @db.Char(2)
   // GLOBAL-G1 (DX-313): moneda ISO 4217 de la sede (FK a currencies).
   // Obligatoria y sin default desde la fase 2 (DX-351): la elige quien crea la
   // sede; nunca se deduce del país (R19).
-  currency                     String    @db.Char(3)
+  currency                     String              @db.Char(3)
   // GLOBAL-G1 (DX-314): zona IANA de la sede, fuente única de su día civil y de
   // su horario. Obligatoria y sin default (DX-351).
   timeZone                     String
@@ -727,7 +737,7 @@ model Location {
   // GLOBAL-G1 (D5): NULL = valores asignados por la migración o el barrido de
   // la fase 1 y aún sin confirmar por un ADMIN. Se rellena al crear la sede o
   // al confirmarla.
-  regionalSettingsReviewedAt   DateTime? @db.Timestamptz(3)
+  regionalSettingsReviewedAt   DateTime?           @db.Timestamptz(3)
   // G1-B (DX-350): reloj de la sede, 'h12' | 'h23' (CHECK en BD). Obligatorio
   // y sin default (DX-351).
   hourCycle                    String
@@ -746,11 +756,11 @@ model Location {
   // Solo lo edita ADMIN.
   healthRegistrationNumber     String?
   // DX-319: si el nº sale en los documentos de la sede. Por defecto no.
-  showHealthRegistrationNumber Boolean   @default(false)
+  showHealthRegistrationNumber Boolean             @default(false)
   /// DX-515: la sede imprime SU leyenda del recibo (`receiptLegend`, NULL =
   /// ninguna) en vez de la de la clínica. false = hereda la de la clínica, y
   /// entonces `receiptLegend` es NULL (CHECK locations_receipt_legend_check).
-  receiptLegendOverride        Boolean   @default(false)
+  receiptLegendOverride        Boolean             @default(false)
   receiptLegend                String?
   /// DX-524: nombre propio de la sede para cada tipo de documento; NULL = el de
   /// la clínica (DX-327) y, sin este, el genérico. Lo cambia el ADMIN
@@ -768,14 +778,14 @@ model Location {
   /// cuyo prefijo se añade a un teléfono escrito sin «+». NULL: sin prefijo
   /// por defecto (el número se escribe con «+»). Se sugiere desde el país al
   /// crear la sede y se edita; ninguna regla lo deduce después del país.
-  defaultPhoneRegion           String?   @db.Char(2)
+  defaultPhoneRegion           String?             @db.Char(2)
   /// DX-329: cuándo la eligió la API (alta, registro o edición). NULL: la
   /// puso el relleno o la sede la creó una réplica anterior. Ningún relleno
   /// toca una sede con fecha (R1).
-  defaultPhoneRegionSetAt      DateTime? @db.Timestamptz(3)
-  isActive                     Boolean   @default(true)
-  createdAt                    DateTime  @default(now())
-  updatedAt                    DateTime  @updatedAt
+  defaultPhoneRegionSetAt      DateTime?           @db.Timestamptz(3)
+  isActive                     Boolean             @default(true)
+  createdAt                    DateTime            @default(now())
+  updatedAt                    DateTime            @updatedAt
   deletedAt                    DateTime?
 
   clinicalEntries              ClinicalEntry[]
@@ -1051,6 +1061,7 @@ enum Sex {
 }
 
 model Patient {
+  memberships                  PatientMembership[]
   id                           String                @id @default(uuid()) @db.Uuid
   tenantId                     String                @db.Uuid
   /// DX-058-bis (DB-016): FK directa a tenants (RESTRICT): no hay paciente de una clínica inexistente.
@@ -1747,46 +1758,48 @@ enum CatalogKind {
 }
 
 model DentalCatalogItem {
-  id                     String      @id @default(uuid()) @db.Uuid
-  tenantId               String      @db.Uuid
-  code                   String
-  category               String?
-  kind                   CatalogKind
-  labelEs                String
-  labelEn                String?
-  labelPt                String?
-  color                  String
-  defaultPrice           Decimal?    @db.Decimal(12, 2)
+  membershipPlanBenefits    MembershipPlanBenefit[]
+  patientMembershipBenefits PatientMembershipBenefit[]
+  id                        String                     @id @default(uuid()) @db.Uuid
+  tenantId                  String                     @db.Uuid
+  code                      String
+  category                  String?
+  kind                      CatalogKind
+  labelEs                   String
+  labelEn                   String?
+  labelPt                   String?
+  color                     String
+  defaultPrice              Decimal?                   @db.Decimal(12, 2)
   // DX-105: false = el procedimiento no recibe convenio ni descuento porcentual.
-  allowDiscount          Boolean     @default(true)
+  allowDiscount             Boolean                    @default(true)
   // DX-566: al marcarlo hecho se crea un control postoperatorio (llamada al
   // paciente) para dentro de `postOpCheckAfterDays` días hábiles de la sede.
   // Solo en PROCEDURE (CHECK dental_catalog_items_post_op_check: 1..30 y
   // false en DIAGNOSIS).
-  requiresPostOpCheck    Boolean     @default(false)
-  postOpCheckAfterDays   Int         @default(1) @db.SmallInt
+  requiresPostOpCheck       Boolean                    @default(false)
+  postOpCheckAfterDays      Int                        @default(1) @db.SmallInt
   // DX-283-bis: duración del procedimiento en minutos; NULL = sin duración.
   // «Agendar visita» suma la de los ítems para sugerir la del hueco. CHECK
   // dental_catalog_items_duration_check: NULL o múltiplo de 5 entre 5 y 480.
-  durationMinutes        Int?
+  durationMinutes           Int?
   // DX-217: garantía del procedimiento en meses civiles desde que se realiza;
   // NULL o 0 = sin garantía. CHECK dental_catalog_items_warranty_check: 0..120
   // y condiciones de hasta 600 caracteres.
-  warrantyMonths         Int?
-  warrantyConditions     String?
+  warrantyMonths            Int?
+  warrantyConditions        String?
   // DX-560: «Descripción para el paciente», mapa idioma BCP 47 → texto (≤ 300
   // caracteres, sin enlaces ni HTML; lo valida la API). '{}' = sin descripción:
   // el paciente lee el nombre del catálogo en su idioma. CHECK
   // dental_catalog_items_patient_description_check: objeto y ≤ 8192 bytes.
-  patientDescription     Json        @default("{}")
-  active                 Boolean     @default(true)
+  patientDescription        Json                       @default("{}")
+  active                    Boolean                    @default(true)
   // DX-455: plantilla de evolución que se sugiere al marcar hecho este
   // procedimiento; NULL = ninguna. FK compuesta: de la MISMA clínica (SEC-004).
   // RESTRICT: las plantillas no se borran (se desactivan).
-  clinicalNoteTemplateId String?     @db.Uuid
-  createdAt              DateTime    @default(now())
-  updatedAt              DateTime    @updatedAt
-  deletedAt              DateTime?
+  clinicalNoteTemplateId    String?                    @db.Uuid
+  createdAt                 DateTime                   @default(now())
+  updatedAt                 DateTime                   @updatedAt
+  deletedAt                 DateTime?
 
   // DX-105: precios de este procedimiento en las listas.
   priceListItems       PriceListItem[]
@@ -2663,6 +2676,8 @@ enum TreatmentPlanItemStatus {
 }
 
 model TreatmentPlan {
+  // DX-206: el alta de socio cuyas cuotas lleva este plan.
+  membershipFees     PatientMembership[]
   visitIntervals     Json                @default("{}")
   acceptedAt         DateTime?
   acceptedLocationId String?             @db.Uuid
@@ -2789,6 +2804,9 @@ model TreatmentPlan {
 }
 
 model TreatmentPlanItem {
+  // DX-206: con qué alta se preció y, si es una cuota, cuál.
+  membership           PatientMembership?      @relation(fields: [tenantId, membershipId], references: [tenantId, id], onDelete: Restrict, map: "treatment_plan_items_membership_fkey")
+  membershipCharges    MembershipCharge[]
   visit                Int                     @default(1)
   visitLabel           String?                 @db.VarChar(60)
   patientId            String                  @default(dbgenerated()) @db.Uuid
@@ -2856,6 +2874,13 @@ model TreatmentPlanItem {
   referenceRateDate    DateTime?               @db.Date
   agreementId          String?                 @db.Uuid
   agreementName        String?
+  // DX-206: el alta de socio con la que se preció (CHECK
+  // treatment_plan_items_membership_check) y, si gastó una prestación
+  // incluida, el año de socio (0 = el primero). Cupo: trigger
+  // dx_membership_benefit_quota. Índice PARCIAL, no declarable:
+  //   treatment_plan_items_membership_idx ("tenantId", "membershipId", "membershipYear") WHERE "membershipId" IS NOT NULL
+  membershipId         String?                 @db.Uuid
+  membershipYear       Int?                    @db.SmallInt
   // Sede con la que se resolvió el precio.
   pricingLocationId    String?                 @db.Uuid
   // SEC-047: quién dio de alta el ítem (puntero suave a User, como
@@ -3326,15 +3351,17 @@ model ManualExchangeRate {
 // ExchangeRateSnapshot: sin tenantId, sin RLS, sin deletedAt. Currency es
 // además la whitelist de códigos ISO 4217 aceptados en planes/abonos.
 model Currency {
-  code           String @id // ISO 4217, p.ej. "USD"
-  name           String // "Dólar estadounidense"
-  symbol         String // "$"
+  membershipPlans    MembershipPlan[]
+  patientMemberships PatientMembership[]
+  code               String              @id // ISO 4217, p.ej. "USD"
+  name               String // "Dólar estadounidense"
+  symbol             String // "$"
   // DX-340: minor units de ISO 4217 (SIX List One); dato normativo.
-  minorUnits     Int    @default(2) @map("minor_units") @db.SmallInt
+  minorUnits         Int                 @default(2) @map("minor_units") @db.SmallInt
   // DX-340: decimales a los que se redondea cada línea (total = suma de
   // líneas). Puede ser menor que minorUnits (RSD, ALL…: README «Redondeo de
   // importes»). Referencia: prisma/reference/currency-digits.ts.
-  roundingDigits Int    @default(2) @map("rounding_digits") @db.SmallInt
+  roundingDigits     Int                 @default(2) @map("rounding_digits") @db.SmallInt
 
   // FK de `currency` (DX-042, 20261016131000_currency_fks).
   treatmentPlans              TreatmentPlan[]
@@ -5637,6 +5664,9 @@ enum AuditResourceType {
   // DX-578: API pública: claves (alta, revocación y uso) y destinos de avisos.
   API_KEY
   WEBHOOK_ENDPOINT
+  // DX-206: planes de socios y altas de pacientes.
+  MEMBERSHIP_PLAN
+  PATIENT_MEMBERSHIP
 }
 
 /// Registro de auditoría (DX-009): quién vio o cambió qué dato clínico o
@@ -6828,6 +6858,11 @@ enum PriceSource {
   PRICE_LIST
   AGREEMENT_PERCENT
   AGREEMENT_PRICE_LIST
+  // DX-206: prestación incluida (precio 0, con cupo) y % del plan de socio
+  // sobre el catálogo o sobre la lista de la sede.
+  MEMBERSHIP_BENEFIT
+  MEMBERSHIP_PERCENT
+  MEMBERSHIP_LIST_PERCENT
 }
 
 /// DX-105: lista de precios de la clínica (toda la clínica o una sede). Se
@@ -12026,4 +12061,162 @@ model WebhookDelivery {
   @@index([tenantId, endpointId, occurredAt(sort: Desc), id(sort: Desc)], map: "webhook_deliveries_endpoint_idx")
   @@index([tenantId, locationId], map: "webhook_deliveries_location_idx")
   @@map("webhook_deliveries")
+}
+
+/// DX-206: periodicidad de la cuota.
+enum MembershipInterval {
+  MONTHLY
+  YEARLY
+}
+
+/// DX-206: cuota de alta (una) o cuota periódica.
+enum MembershipChargeKind {
+  SIGNUP
+  FEE
+}
+
+/// DX-206: plan de la clínica para pacientes. NO es un seguro. Con altas, la
+/// cuota, la moneda y la periodicidad no cambian (API). Único por nombre sin
+/// mayúsculas (índice de expresión `membership_plans_tenant_name_key`, no
+/// declarable). Se retira con `active`.
+model MembershipPlan {
+  id                String             @id @default(uuid()) @db.Uuid
+  tenantId          String             @db.Uuid
+  name              String
+  currency          String
+  interval          MembershipInterval
+  fee               Decimal            @db.Decimal(12, 2)
+  signupFee         Decimal            @default(0) @db.Decimal(12, 2)
+  minimumTermMonths Int                @default(0) @db.SmallInt
+  discountPercent   Decimal            @default(0) @db.Decimal(5, 2)
+  graceDays         Int                @default(5) @db.SmallInt
+  active            Boolean            @default(true)
+  createdById       String             @db.Uuid
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  tenant      Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  currencyRef Currency                @relation(fields: [currency], references: [code], onDelete: Restrict)
+  createdBy   User                    @relation("MembershipPlanCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  benefits    MembershipPlanBenefit[]
+  memberships PatientMembership[]
+
+  @@unique([tenantId, id], map: "membership_plans_tenant_id_key")
+  @@index([currency], map: "membership_plans_currency_idx")
+  @@index([createdById], map: "membership_plans_created_by_idx")
+  @@map("membership_plans")
+}
+
+/// DX-206: prestación incluida en un plan.
+model MembershipPlanBenefit {
+  tenantId        String @db.Uuid
+  planId          String @db.Uuid
+  catalogItemId   String @db.Uuid
+  quantityPerYear Int    @db.SmallInt
+
+  tenant      Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  plan        MembershipPlan    @relation(fields: [tenantId, planId], references: [tenantId, id], onDelete: Restrict, map: "membership_plan_benefits_plan_fkey")
+  catalogItem DentalCatalogItem @relation(fields: [tenantId, catalogItemId], references: [tenantId, id], onDelete: Restrict, map: "membership_plan_benefits_item_fkey")
+
+  @@id([tenantId, planId, catalogItemId])
+  @@index([tenantId, catalogItemId], map: "membership_plan_benefits_item_idx")
+  @@map("membership_plan_benefits")
+}
+
+/// DX-206: el alta de un paciente en un plan, con las condiciones congeladas
+/// (trigger `patient_memberships_guard`). El estado (al día, en mora, baja) se
+/// CALCULA; no se guarda.
+model PatientMembership {
+  id                String             @id @default(uuid()) @db.Uuid
+  tenantId          String             @db.Uuid
+  patientId         String             @db.Uuid
+  planId            String             @db.Uuid
+  locationId        String             @db.Uuid
+  /// El plan de tratamiento que lleva sus cuotas.
+  feePlanId         String             @db.Uuid
+  planName          String
+  currency          String
+  interval          MembershipInterval
+  fee               Decimal            @db.Decimal(12, 2)
+  signupFee         Decimal            @db.Decimal(12, 2)
+  minimumTermMonths Int                @db.SmallInt
+  discountPercent   Decimal            @db.Decimal(5, 2)
+  graceDays         Int                @db.SmallInt
+  /// Días civiles de la sede del alta; `endsOn` es el primer día sin plan.
+  startsOn          DateTime           @db.Date
+  endsOn            DateTime?          @db.Date
+  endReason         String?
+  earlyEnd          Boolean            @default(false)
+  endedById         String?            @db.Uuid
+  endRequestedAt    DateTime?
+  nextFeeSequence   Int                @default(0) @db.SmallInt
+  nextFeeDueOn      DateTime           @db.Date
+  createdById       String             @db.Uuid
+  createdAt         DateTime           @default(now())
+
+  tenant      Tenant                     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  patient     Patient                    @relation(fields: [tenantId, patientId], references: [tenantId, id], onDelete: Restrict, map: "patient_memberships_patient_fkey")
+  plan        MembershipPlan             @relation(fields: [tenantId, planId], references: [tenantId, id], onDelete: Restrict, map: "patient_memberships_plan_fkey")
+  location    Location                   @relation(fields: [tenantId, locationId], references: [tenantId, id], onDelete: Restrict, map: "patient_memberships_location_fkey")
+  feePlan     TreatmentPlan              @relation(fields: [tenantId, feePlanId], references: [tenantId, id], onDelete: Restrict, map: "patient_memberships_fee_plan_fkey")
+  currencyRef Currency                   @relation(fields: [currency], references: [code], onDelete: Restrict)
+  createdBy   User                       @relation("PatientMembershipCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  endedBy     User?                      @relation("PatientMembershipEndedBy", fields: [endedById], references: [id], onDelete: Restrict)
+  benefits    PatientMembershipBenefit[]
+  charges     MembershipCharge[]
+  pricedItems TreatmentPlanItem[]
+
+  @@unique([tenantId, id], map: "patient_memberships_tenant_id_key")
+  @@unique([tenantId, feePlanId], map: "patient_memberships_fee_plan_key")
+  @@index([tenantId, patientId, startsOn], map: "patient_memberships_patient_idx")
+  @@index([tenantId, planId], map: "patient_memberships_plan_idx")
+  @@index([tenantId, locationId, startsOn], map: "patient_memberships_location_idx")
+  @@index([tenantId, nextFeeDueOn], map: "patient_memberships_next_fee_idx")
+  @@index([currency], map: "patient_memberships_currency_idx")
+  @@index([createdById], map: "patient_memberships_created_by_idx")
+  @@index([endedById], map: "patient_memberships_ended_by_idx")
+  @@map("patient_memberships")
+}
+
+/// DX-206: prestaciones incluidas, congeladas en el alta. Append-only.
+model PatientMembershipBenefit {
+  tenantId        String @db.Uuid
+  membershipId    String @db.Uuid
+  catalogItemId   String @db.Uuid
+  quantityPerYear Int    @db.SmallInt
+
+  tenant      Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  membership  PatientMembership @relation(fields: [tenantId, membershipId], references: [tenantId, id], onDelete: Restrict, map: "patient_membership_benefits_membership_fkey")
+  catalogItem DentalCatalogItem @relation(fields: [tenantId, catalogItemId], references: [tenantId, id], onDelete: Restrict, map: "patient_membership_benefits_item_fkey")
+
+  @@id([tenantId, membershipId, catalogItemId])
+  @@index([tenantId, catalogItemId], map: "patient_membership_benefits_item_idx")
+  @@map("patient_membership_benefits")
+}
+
+/// DX-206: qué ítem del plan de tratamiento es cada cuota. Única por (alta,
+/// tipo, n.º). Anular una retira su ítem.
+model MembershipCharge {
+  id           String               @id @default(uuid()) @db.Uuid
+  tenantId     String               @db.Uuid
+  membershipId String               @db.Uuid
+  kind         MembershipChargeKind
+  sequence     Int                  @db.SmallInt
+  dueOn        DateTime             @db.Date
+  planId       String               @db.Uuid
+  planItemId   String               @db.Uuid
+  createdAt    DateTime             @default(now())
+  voidedAt     DateTime?
+  voidedById   String?              @db.Uuid
+  voidReason   String?
+
+  tenant     Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  membership PatientMembership @relation(fields: [tenantId, membershipId], references: [tenantId, id], onDelete: Restrict, map: "membership_charges_membership_fkey")
+  item       TreatmentPlanItem @relation(fields: [tenantId, planItemId, planId], references: [tenantId, id, planId], onDelete: Restrict, map: "membership_charges_item_fkey")
+  voidedBy   User?             @relation("MembershipChargeVoidedBy", fields: [voidedById], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, membershipId, kind, sequence], map: "membership_charges_sequence_key")
+  @@unique([tenantId, planItemId], map: "membership_charges_item_key")
+  @@index([voidedById], map: "membership_charges_voided_by_idx")
+  @@map("membership_charges")
 }

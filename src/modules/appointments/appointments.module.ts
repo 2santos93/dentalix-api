@@ -1,5 +1,6 @@
 import { SelfCheckInModule } from '../self-check-in/self-check-in.module';
 import { Module } from '@nestjs/common';
+import { MembershipsModule } from '../memberships';
 import { OrthodonticsModule } from '../orthodontics/orthodontics.module';
 import { ProviderScheduleModule } from '../provider-schedule/provider-schedule.module';
 import { WaitlistTransitionsModule } from '../waitlist/waitlist-transitions.module';
@@ -81,6 +82,7 @@ import { PrismaFamilyBlockRepository } from './infrastructure/repositories/prism
     ChairsModule,
     // DX-285: «Ortodoncia: saldo vencido» de las tarjetas y de «En clínica».
     OrthodonticsModule,
+    MembershipsModule,
     // DX-562: el aviso único de una serie de citas y su registro de envío.
     EmailModule,
     OutboundMessagesModule,

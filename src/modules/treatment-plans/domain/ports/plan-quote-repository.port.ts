@@ -118,6 +118,8 @@ export interface PlanQuoteSource {
    * componen), cada ítem lleva el nombre del presupuesto.
    */
   presentation?: PlanPresentation;
+  /** DX-206: el plan lleva las cuotas de un socio: no se firma. */
+  membershipFees?: boolean;
   plan: {
     id: string;
     patientId: string;

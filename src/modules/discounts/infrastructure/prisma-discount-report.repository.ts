@@ -16,6 +16,7 @@ import {
   civilPeriodByZone,
   civilRangeInZone,
 } from '../../../shared/time/civil-day';
+import { PLAN_CURRENCY_SOURCES } from '../domain/effective-discount';
 import { itemRates } from '../domain/reference-in-plan';
 import type {
   DiscountReportQuery,
@@ -23,6 +24,11 @@ import type {
   DiscountReportRow,
   DiscountReportSummary,
 } from '../domain/ports/discount-report-repository.port';
+
+/** Los orígenes en la moneda del plan, para un `IN (…)` (constantes del código). */
+const PLAN_CURRENCY_SOURCES_SQL = Prisma.raw(
+  [...PLAN_CURRENCY_SOURCES].map((source) => `'${source}'`).join(', '),
+);
 
 interface RawRow {
   itemId: string;
@@ -263,7 +269,7 @@ export class PrismaDiscountReportRepository implements DiscountReportRepository 
     // conocida y distinta, bajar de ella no es un descuento ni una rebaja de
     // convenio: no se resta entre monedas. Es `referenceInOtherCurrency` del
     // dominio, negado.
-    const referenceInPlanCurrency = Prisma.sql`COALESCE(i."priceSource" IN ('PRICE_LIST', 'AGREEMENT_PRICE_LIST'), FALSE)
+    const referenceInPlanCurrency = Prisma.sql`COALESCE(i."priceSource" IN (${PLAN_CURRENCY_SOURCES_SQL}), FALSE)
                  OR i."catalogCurrency" IS NULL
                  OR i."catalogCurrency" = p."currency"`;
     // DX-513-bis: con foto, frente a la referencia congelada en la moneda del
@@ -286,7 +292,7 @@ export class PrismaDiscountReportRepository implements DiscountReportRepository 
                i."catalogPrice", i."catalogCurrency", i."price",
                CASE WHEN i."catalogPrice" IS NULL THEN NULL
                     ELSE COALESCE(i."referenceCurrency",
-                                  CASE WHEN i."priceSource" IN ('PRICE_LIST', 'AGREEMENT_PRICE_LIST')
+                                  CASE WHEN i."priceSource" IN (${PLAN_CURRENCY_SOURCES_SQL})
                                        THEN p."currency"
                                        ELSE i."catalogCurrency" END) END AS "referenceCurrency",
                i."referencePriceInPlan", i."basePriceInPlan",

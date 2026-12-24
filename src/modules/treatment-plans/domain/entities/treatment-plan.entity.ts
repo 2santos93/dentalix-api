@@ -43,6 +43,11 @@ export interface TreatmentPlan {
    * aceptación).
    */
   partialPendingPlanId?: string | null;
+  /**
+   * DX-206: este plan solo lleva las cuotas de un socio; el nombre de su plan
+   * de la clínica, o `null`. Solo en la lista y en el detalle.
+   */
+  membershipFeesOf?: string | null;
   /** Presentado al paciente: cuándo y en qué sede. */
   presentedAt: Date | null;
   presentedLocationId: string | null;

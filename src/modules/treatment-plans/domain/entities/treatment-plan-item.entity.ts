@@ -61,6 +61,15 @@ export interface TreatmentPlanItem {
   baseRate: FrozenReferenceRate | null;
   agreementId: string | null;
   agreementName: string | null;
+  /**
+   * DX-206: el plan de socio con el que se preció y, si gastó una prestación
+   * incluida, de qué año de socio (0 = el primero).
+   */
+  membershipId?: string | null;
+  membershipName?: string | null;
+  membershipYear?: number | null;
+  /** DX-206: el ítem ES una cuota de un plan de socio: no se toca desde aquí. */
+  membershipFee?: boolean;
   pricingLocationId: string | null;
   price: number;
   /** Descuento del ítem en la moneda del plan (DX-012); 0 ≤ discount ≤ price. */

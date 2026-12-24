@@ -109,6 +109,8 @@ export const NO_APP_UPDATE_DELETE = [
   'perio_diagnoses',
   // DX-579: lo vendido en el mostrador (dx_product_sale_lines_immutable).
   'product_sale_lines',
+  // DX-206: las prestaciones con las que entró cada socio.
+  'patient_membership_benefits',
 ] as const;
 
 /** Sin DELETE (ni TRUNCATE); conservan UPDATE para anular, cerrar o bloquear. */
@@ -230,6 +232,11 @@ export const NO_APP_DELETE = [
   'implant_milestones',
   // DX-579: la venta se anula, nunca se borra (dx_product_sales_guard).
   'product_sales',
+  // DX-206: un plan se desactiva, un alta se da de baja
+  // (dx_patient_memberships_guard) y una cuota se anula; nunca se borran.
+  'membership_plans',
+  'patient_memberships',
+  'membership_charges',
 ] as const;
 
 /**

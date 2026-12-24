@@ -1090,6 +1090,8 @@ export const EXPORT_CATALOG: readonly ExportTable[] = [
       text('Nota del descuento', 't."discountReasonNote"'),
       text('Origen del precio', 't."priceSource"::text'),
       text('Convenio', 't."agreementName"'),
+      text('Socio (id)', 't."membershipId"'),
+      int('Año de socio de la prestación incluida', 't."membershipYear"'),
       text('Realizado por', userName('t."performedById"')),
       text('Sede de realización', 'loc."name"'),
       instant('Completado el', 't."completedAt"'),
@@ -1143,6 +1145,85 @@ export const EXPORT_CATALOG: readonly ExportTable[] = [
       text('Anulado por', userName('t."voidedById"')),
       text('Motivo de anulación', 't."voidReason"'),
       instant('Retirado el', 't."deletedAt"'),
+    ],
+  },
+  {
+    file: 'planes-clinica.csv',
+    description: 'Planes de la clínica para pacientes (socios).',
+    from: '"membership_plans" t',
+    columns: [
+      text('Id', 't."id"'),
+      text('Nombre', 't."name"'),
+      text('Periodicidad', 't."interval"::text'),
+      amount('Cuota', 't."fee"', 't."currency"'),
+      amount('Cuota de alta', 't."signupFee"', 't."currency"'),
+      text('Moneda', 't."currency"'),
+      int('Permanencia mínima (meses)', 't."minimumTermMonths"'),
+      decimal('Descuento %', 't."discountPercent"'),
+      int('Días de gracia', 't."graceDays"'),
+      list(
+        'Prestaciones incluidas al año',
+        `ARRAY(SELECT b."quantityPerYear" || ' × ' || cat."labelEs"
+            FROM "membership_plan_benefits" b
+            JOIN "dental_catalog_items" cat ON cat."id" = b."catalogItemId" AND cat."tenantId" = b."tenantId"
+           WHERE b."tenantId" = t."tenantId" AND b."planId" = t."id" ORDER BY cat."labelEs", cat."id")`,
+      ),
+      bool('Activo', 't."active"'),
+      instant('Creado el', 't."createdAt"'),
+    ],
+  },
+  {
+    file: 'socios.csv',
+    description:
+      'Altas de pacientes en un plan de la clínica, con sus condiciones de entrada y su baja.',
+    from: `"patient_memberships" t ${PATIENT_JOIN} ${LOCATION_JOIN}`,
+    zone: LOCATION_ZONE,
+    columns: [
+      text('Id', 't."id"'),
+      ...PATIENT_COLUMNS,
+      LOCATION_COLUMN,
+      text('Plan (id)', 't."planId"'),
+      text('Plan', 't."planName"'),
+      text('Plan de tratamiento de las cuotas (id)', 't."feePlanId"'),
+      text('Periodicidad', 't."interval"::text'),
+      amount('Cuota', 't."fee"', 't."currency"'),
+      amount('Cuota de alta', 't."signupFee"', 't."currency"'),
+      text('Moneda', 't."currency"'),
+      int('Permanencia mínima (meses)', 't."minimumTermMonths"'),
+      decimal('Descuento %', 't."discountPercent"'),
+      int('Días de gracia', 't."graceDays"'),
+      list(
+        'Prestaciones incluidas al año',
+        `ARRAY(SELECT b."quantityPerYear" || ' × ' || cat."labelEs"
+            FROM "patient_membership_benefits" b
+            JOIN "dental_catalog_items" cat ON cat."id" = b."catalogItemId" AND cat."tenantId" = b."tenantId"
+           WHERE b."tenantId" = t."tenantId" AND b."membershipId" = t."id" ORDER BY cat."labelEs", cat."id")`,
+      ),
+      date('Alta', 't."startsOn"'),
+      date('Baja', 't."endsOn"'),
+      bool('Baja anticipada', 't."earlyEnd"'),
+      text('Motivo de la baja', 't."endReason"'),
+      text('Dado de alta por', userName('t."createdById"')),
+      text('Dado de baja por', userName('t."endedById"')),
+      instant('Creado el', 't."createdAt"'),
+    ],
+  },
+  {
+    file: 'socios-cuotas.csv',
+    description:
+      'Cuotas de los socios. El importe está en su ítem de planes-tratamiento-items.csv.',
+    from: '"membership_charges" t',
+    columns: [
+      text('Id', 't."id"'),
+      text('Socio (id)', 't."membershipId"'),
+      text('Tipo', 't."kind"::text'),
+      int('N.º', 't."sequence"'),
+      date('Vence', 't."dueOn"'),
+      text('Ítem (id)', 't."planItemId"'),
+      instant('Creada el', 't."createdAt"'),
+      instant('Anulada el', 't."voidedAt"'),
+      text('Anulada por', userName('t."voidedById"')),
+      text('Motivo de anulación', 't."voidReason"'),
     ],
   },
   {

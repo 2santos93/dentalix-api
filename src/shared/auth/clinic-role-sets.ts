@@ -785,3 +785,16 @@ export const SATISFACTION_REPORT_ROLES: ClinicRole[] = [ClinicRole.ADMIN];
 
 /** DX-578: Ajustes › Integraciones (claves de la API y avisos). */
 export const INTEGRATIONS_ROLES: ClinicRole[] = [ClinicRole.ADMIN];
+
+// Planes de la clínica para pacientes (DX-206): los define solo ADMIN; da de
+// alta, da de baja en plazo y ve los planes quien cobra. El estado, lo que
+// queda incluido y las cuotas de un paciente, los cuatro roles (como sus
+// planes de tratamiento). Anular una cuota y el informe, solo ADMIN.
+export const MEMBERSHIP_PLAN_WRITE_ROLES: ClinicRole[] = [ClinicRole.ADMIN];
+export const MEMBERSHIP_ENROLL_ROLES: ClinicRole[] = [
+  ClinicRole.ADMIN,
+  ClinicRole.RECEPTION,
+];
+export const MEMBERSHIP_READ_ROLES: ClinicRole[] = [...PATIENT_ROLES];
+export const MEMBERSHIP_CHARGE_VOID_ROLES: ClinicRole[] = [ClinicRole.ADMIN];
+export const MEMBERSHIP_REPORT_ROLES: ClinicRole[] = [ClinicRole.ADMIN];

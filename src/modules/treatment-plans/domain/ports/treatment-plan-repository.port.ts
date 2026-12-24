@@ -148,6 +148,9 @@ export interface PricingSnapshot {
   priceSource: PriceSource;
   agreementId: string | null;
   agreementName: string | null;
+  /** DX-206: el plan de socio con el que se preció (y el año, si gasta cupo). */
+  membershipId: string | null;
+  membershipYear: number | null;
   pricingLocationId: string;
   /** DX-513-bis: la referencia en la moneda del plan (y su tasa), congelada. */
   reference: ReferenceSnapshot;

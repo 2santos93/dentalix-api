@@ -231,6 +231,8 @@ export class RegisterPlanItemRedoUseCase {
         priceSource: resolved.source,
         agreementId: resolved.agreementId,
         agreementName: resolved.agreementName,
+        membershipId: resolved.membershipId,
+        membershipYear: resolved.membershipYear,
         pricingLocationId: context.locationId,
         reference,
       },

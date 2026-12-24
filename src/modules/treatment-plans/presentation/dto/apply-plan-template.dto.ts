@@ -137,6 +137,21 @@ export class TemplatePreviewLineDto {
   agreementName!: string | null;
 
   @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'DX-206: plan de la clínica (socio) con el que se preció; null si ninguno',
+  })
+  membershipName!: string | null;
+
+  @ApiProperty({
+    type: 'integer',
+    description:
+      'DX-206: unidades de la línea incluidas en ese plan (gratis). `lineTotal` ya las descuenta.',
+  })
+  includedUnits!: number;
+
+  @ApiProperty({
     type: Number,
     nullable: true,
     description: '`unitPrice × quantity`; null sin precio u omitida',

@@ -7,6 +7,7 @@ import {
   unitCents,
   unitsToAmount,
 } from '../../../../shared/money/line-rounding';
+import type { PricingMembership } from '../../../memberships';
 import { normalizeCategory } from '../../../agreements/domain/agreement-rules';
 
 /** 400 cuando ni el convenio, ni la lista de la sede, ni el catálogo dan precio. */
@@ -73,6 +74,12 @@ export interface PricingContext {
   } | null;
   /** Lista activa de la sede del request: su moneda y el precio del ítem (o `null`). */
   locationList: { price: number | null; currency: string } | null;
+  /**
+   * DX-206: el plan de la clínica del paciente, si está al día.
+   * `benefitRemaining` es 0 si quien resuelve no puede gastar el cupo
+   * (recotizar, retratamientos).
+   */
+  membership?: PricingMembership | null;
 }
 
 export interface ResolvedItemPrice {
@@ -85,6 +92,11 @@ export interface ResolvedItemPrice {
   source: PriceSource;
   agreementId: string | null;
   agreementName: string | null;
+  /** DX-206: con qué plan de socio se preció; null si no. */
+  membershipId: string | null;
+  membershipName: string | null;
+  /** Año de socio cuya prestación incluida gasta; null si no gasta ninguna. */
+  membershipYear: number | null;
   allowDiscount: boolean;
 }
 
@@ -163,13 +175,16 @@ export function percentPrice(
  * 3. `defaultPrice` del catálogo → `CATALOG` (puede ser null: el caso de uso
  *    pide entonces el precio).
  */
-export function resolveItemPrice(ctx: PricingContext): ResolvedItemPrice {
+function resolveWithoutMembership(ctx: PricingContext): ResolvedItemPrice {
   const { catalogItem } = ctx;
   const base = catalogItem.defaultPrice;
   const common = {
     basePrice: base,
     catalogCurrency: ctx.catalogCurrency,
     allowDiscount: catalogItem.allowDiscount,
+    membershipId: null,
+    membershipName: null,
+    membershipYear: null,
   };
 
   if (agreementApplies(ctx)) {
@@ -218,5 +233,62 @@ export function resolveItemPrice(ctx: PricingContext): ResolvedItemPrice {
     source: PriceSource.CATALOG,
     agreementId: null,
     agreementName: null,
+  };
+}
+
+/**
+ * El precio de referencia de un ítem nuevo, con el plan de socio (DX-206):
+ * 1. Prestación incluida con cupo → precio 0 (`MEMBERSHIP_BENEFIT`), por
+ *    delante del convenio y aunque la prestación no admita descuentos: está
+ *    incluida expresamente.
+ * 2. Si no, el % del plan sobre lo que pagaría sin convenio: la lista de la
+ *    sede (`MEMBERSHIP_LIST_PERCENT`) o el catálogo (`MEMBERSHIP_PERCENT`).
+ * 3. Con convenio NO se suman: el menor de los dos. Si están en monedas
+ *    distintas no se comparan y manda el convenio.
+ * Va en la referencia y no en el descuento, así que no cuenta para el tope de
+ * descuento de quien presupuesta.
+ */
+export function resolveItemPrice(ctx: PricingContext): ResolvedItemPrice {
+  const { membership } = ctx;
+  const without = resolveWithoutMembership(ctx);
+  if (!membership) return without;
+  const fromMembership = {
+    ...without,
+    agreementId: null,
+    agreementName: null,
+    membershipId: membership.id,
+    membershipName: membership.planName,
+  };
+  if (membership.benefitRemaining > 0) {
+    return {
+      ...fromMembership,
+      price: 0,
+      source: PriceSource.MEMBERSHIP_BENEFIT,
+      membershipYear: membership.yearIndex,
+    };
+  }
+  if (membership.percent <= 0 || !ctx.catalogItem.allowDiscount) return without;
+  const regular = resolveWithoutMembership({ ...ctx, agreement: null });
+  if (regular.price === null) return without;
+  const onList = regular.source === PriceSource.PRICE_LIST;
+  const price = percentPrice(
+    regular.price,
+    membership.percent,
+    ctx.planRoundingDigits,
+  );
+  if (without.agreementId !== null) {
+    const agreedOnList = without.source === PriceSource.AGREEMENT_PRICE_LIST;
+    const comparable =
+      agreedOnList === onList || ctx.catalogCurrency === ctx.planCurrency;
+    if (!comparable || (without.price !== null && without.price <= price)) {
+      return without;
+    }
+  }
+  return {
+    ...fromMembership,
+    price,
+    source: onList
+      ? PriceSource.MEMBERSHIP_LIST_PERCENT
+      : PriceSource.MEMBERSHIP_PERCENT,
   };
 }

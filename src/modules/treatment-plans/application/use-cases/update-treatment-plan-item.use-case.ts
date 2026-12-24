@@ -10,6 +10,7 @@ import {
   CatalogKind,
   DiscountReason,
   TreatmentPlanItemStatus,
+  PriceSource,
 } from '@prisma/client';
 import { TREATMENT_PLAN_REPOSITORY } from '../../domain/ports/treatment-plan-repository.port';
 import type {
@@ -60,6 +61,7 @@ import { freezeWithRate, referenceRateFor } from './reference-rate';
 import { PLAN_CURRENCY_CHANGED_MESSAGE } from './add-treatment-plan-item.use-case';
 import { GetDiscountPolicyUseCase } from '../../../discounts/application/use-cases/discount-policy.use-cases';
 import { TREATMENT_PLAN_CLOCK, type PlanClock } from '../plan-clock';
+import { MEMBERSHIP_FEE_ITEM_LOCKED_MESSAGE } from '../../../memberships';
 import { FEE_ITEM_LOCKED_MESSAGE } from '../../../cancellation-fees/domain/cancellation-fee';
 import {
   isWaivedRedo,
@@ -111,6 +113,10 @@ function discountFieldChanges(
           existing.discountReasonNote),
   };
 }
+
+/** 409 (DX-206): cobrar lo que se presupuestó como incluido. */
+export const MEMBERSHIP_BENEFIT_PRICE_MESSAGE =
+  'Este tratamiento está incluido en el plan de la clínica del paciente. Para cobrarlo, quítalo y añádelo con su precio.';
 
 /**
  * SEC-050: ¿la petición cambia el dinero o el estado del ítem? En el de un
@@ -202,6 +208,17 @@ export class UpdateTreatmentPlanItemUseCase {
         // es la red.
         if (item.cancellationFeeAppointmentId && touchesFeeItem(item, patch)) {
           throw new ConflictException(FEE_ITEM_LOCKED_MESSAGE);
+        }
+        if (item.membershipFee) {
+          throw new ConflictException(MEMBERSHIP_FEE_ITEM_LOCKED_MESSAGE);
+        }
+        // DX-206: una prestación incluida sigue a 0; cobrarla es quitarla (y
+        // recuperar su cupo) y añadir el tratamiento con su precio.
+        if (
+          item.priceSource === PriceSource.MEMBERSHIP_BENEFIT &&
+          (patch.price ?? 0) !== 0
+        ) {
+          throw new ConflictException(MEMBERSHIP_BENEFIT_PRICE_MESSAGE);
         }
         // DX-217: un retratamiento sin coste sigue a 0 (el CHECK de la BD es la
         // red): cobrarlo sería quitarlo y añadir el tratamiento.

@@ -65,6 +65,11 @@ const HARD_DELETE_ALLOWLIST: ReadonlySet<string> = new Set<string>([
   // Guardar la plantilla sustituye el conjunto en la misma transacción y el
   // cambio queda en audit_events (CONSENT_TEMPLATE_UPDATED).
   'consentTemplateProcedure',
+  // DX-206: las prestaciones incluidas de un plan de la clínica son
+  // configuración, sin datos de pacientes y sin nada que las referencie (cada
+  // socio guarda su propia copia). Guardar el plan sustituye el conjunto en la
+  // misma transacción y queda en audit_events (MEMBERSHIP_PLAN).
+  'membershipPlanBenefit',
   // DX-018: los % por categoría de una regla de honorarios son configuración,
   // sin datos de pacientes y sin nada que los referencie (la liquidación
   // cerrada guarda su propia foto de la regla). Guardar la regla los sustituye

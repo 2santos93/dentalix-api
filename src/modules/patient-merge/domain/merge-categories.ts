@@ -110,6 +110,8 @@ export const MERGE_TABLE_CATEGORY: Record<string, MergeCategory> = {
   opening_balances: 'payments',
   // DX-579: productos que compró (no son abonos suyos).
   product_sales: 'payments',
+  // DX-206: su alta en un plan de la clínica (las cuotas van con su plan).
+  patient_memberships: 'payments',
   patient_credit_entries: 'payments',
   patient_credit_refunds: 'payments',
   patient_credit_transfers: 'payments',

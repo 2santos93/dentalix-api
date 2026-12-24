@@ -1,6 +1,7 @@
 import { PriceSource, type ExchangeRateSource } from '@prisma/client';
 import {
   discountReference,
+  PLAN_CURRENCY_SOURCES,
   referenceCurrency,
   type ItemReference,
 } from './effective-discount';
@@ -192,9 +193,7 @@ export function itemRates(
   referenceRate: FrozenReferenceRate | null;
   baseRate: FrozenReferenceRate | null;
 } {
-  const isList =
-    priceSource === PriceSource.PRICE_LIST ||
-    priceSource === PriceSource.AGREEMENT_PRICE_LIST;
+  const isList = priceSource !== null && PLAN_CURRENCY_SOURCES.has(priceSource);
   return isList
     ? { referenceRate: null, baseRate: rate }
     : { referenceRate: rate, baseRate: null };

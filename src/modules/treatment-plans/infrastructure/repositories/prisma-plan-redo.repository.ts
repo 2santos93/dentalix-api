@@ -136,6 +136,8 @@ export class PrismaPlanRedoRepository implements PlanRedoRepository {
                 ...referenceColumns(charged.pricing.reference),
                 agreementId: charged.pricing.agreementId,
                 agreementName: charged.pricing.agreementName,
+                membershipId: charged.pricing.membershipId,
+                membershipYear: charged.pricing.membershipYear,
                 pricingLocationId: charged.pricing.pricingLocationId,
               }
             : {}),

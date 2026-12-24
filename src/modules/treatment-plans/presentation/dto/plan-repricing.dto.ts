@@ -76,6 +76,14 @@ export class RepricingPriceDto {
 
   @ApiProperty({ type: String, nullable: true })
   agreementName!: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'DX-206: plan de socio con el que se preció; null si ninguno',
+  })
+  membershipId!: string | null;
 }
 
 export class RepricingLineDto {

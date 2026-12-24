@@ -29,6 +29,7 @@ import { PlanItemRedoController } from './presentation/plan-item-redo.controller
 import { PlanVisitsService } from './application/plan-visits.service';
 import { PlanVisitsController } from './presentation/plan-visits.controller';
 import { Module } from '@nestjs/common';
+import { MembershipsModule } from '../memberships';
 import { JwtAuthModule } from '../../shared/auth/jwt-auth.module';
 import { TreatmentPlansController } from './presentation/treatment-plans.controller';
 import { PlanFollowUpController } from './presentation/plan-follow-up.controller';
@@ -103,6 +104,7 @@ import { PlanTemplateApplyController } from './presentation/plan-template-apply.
   // DX-105: listas de precios, convenios y asignaciones exportan sus
   // repositorios para la resolución del precio de un ítem nuevo (PricingSource).
   imports: [
+    MembershipsModule,
     JwtAuthModule,
     CurrencyWhitelistModule,
     DentalCatalogModule,

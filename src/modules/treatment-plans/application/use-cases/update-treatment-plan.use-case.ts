@@ -24,7 +24,10 @@ import {
 } from '../../domain/plan-status-machine';
 import { normalizeOptionLabel } from '../../domain/plan-options';
 import { TREATMENT_PLAN_CLOCK, type PlanClock } from '../plan-clock';
-import { SIGNED_PLAN_HEADER_LOCKED_MESSAGE } from './signed-plan-lock';
+import {
+  assertNotMembershipFees,
+  SIGNED_PLAN_HEADER_LOCKED_MESSAGE,
+} from './signed-plan-lock';
 import { FEE_PLAN_LOCKED_MESSAGE } from '../../../cancellation-fees/domain/cancellation-fee';
 import { GetDiscountPolicyUseCase } from '../../../discounts/application/use-cases/discount-policy.use-cases';
 import { assertCurrencyChangeKeepsDiscounts } from './item-discount';
@@ -202,6 +205,12 @@ export class UpdateTreatmentPlanUseCase {
           (currency !== undefined && currency !== existing.currency))
       ) {
         throw new ConflictException(FEE_PLAN_LOCKED_MESSAGE);
+      }
+      if (
+        (status !== undefined && status !== existing.status) ||
+        (currency !== undefined && currency !== existing.currency)
+      ) {
+        assertNotMembershipFees(existing);
       }
       const patch: UpdateTreatmentPlanRepoInput = {};
       if (input.notes !== undefined) patch.notes = input.notes;

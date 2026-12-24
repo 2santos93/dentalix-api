@@ -104,6 +104,8 @@ function itemPriceColumns(
     priceSource: state.priceSource,
     agreementId: state.agreementId,
     agreementName: state.agreementName,
+    membershipId: state.membershipId,
+    membershipYear: state.membershipYear,
     pricingLocationId: state.pricingLocationId,
     ...referenceColumns(state.reference),
     price: state.price,

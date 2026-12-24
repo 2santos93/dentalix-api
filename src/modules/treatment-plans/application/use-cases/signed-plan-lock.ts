@@ -1,4 +1,5 @@
 import { ConflictException } from '@nestjs/common';
+import { MEMBERSHIP_FEE_PLAN_LOCKED_MESSAGE } from '../../../memberships';
 import type { TreatmentPlanWithItems } from '../../domain/entities/treatment-plan.entity';
 import {
   closedPlanItemsMessage,
@@ -16,6 +17,7 @@ export const SIGNED_PLAN_HEADER_LOCKED_MESSAGE =
  * es el trigger `treatment_plan_items_locked_when_accepted`.
  */
 export function assertItemsEditable(plan: TreatmentPlanWithItems): void {
+  assertNotMembershipFees(plan);
   assertPlanOpenForItems(plan);
   if (plan.acceptance) {
     throw new ConflictException(SIGNED_PLAN_LOCKED_MESSAGE);
@@ -33,5 +35,17 @@ export function assertPlanOpenForItems(
 ): void {
   if (isPlanClosed(plan.status)) {
     throw new ConflictException(closedPlanItemsMessage(plan.status));
+  }
+}
+
+/**
+ * DX-206: el plan que lleva las cuotas de un socio solo lo escribe su
+ * membresía: firmado o cerrado, la cuota siguiente ya no entraría.
+ */
+export function assertNotMembershipFees(
+  plan: Pick<TreatmentPlanWithItems, 'items'>,
+): void {
+  if (plan.items.some((item) => item.membershipFee)) {
+    throw new ConflictException(MEMBERSHIP_FEE_PLAN_LOCKED_MESSAGE);
   }
 }

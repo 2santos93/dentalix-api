@@ -21,7 +21,14 @@ import {
   PATIENT_AGREEMENT_REPOSITORY,
   type PatientAgreementRepository,
 } from '../../../patient-agreements/domain/ports/patient-agreement-repository.port';
-import type { PricingSource } from '../../domain/ports/pricing-source.port';
+import {
+  MEMBERSHIP_REPOSITORY,
+  type MembershipRepository,
+} from '../../../memberships';
+import type {
+  PricingOptions,
+  PricingSource,
+} from '../../domain/ports/pricing-source.port';
 import type { PricingContext } from '../../domain/pricing/resolve-item-price';
 import { clinicCatalogCurrency } from '../../domain/pricing/catalog-currency';
 import {
@@ -57,12 +64,15 @@ export class PrismaPricingSource implements PricingSource {
     private readonly now: PlanClock,
     @Inject(CURRENCY_DIGITS_CATALOG)
     private readonly currencyDigits: CurrencyDigitsCatalog,
+    @Inject(MEMBERSHIP_REPOSITORY)
+    private readonly memberships: Pick<MembershipRepository, 'pricingFor'>,
   ) {}
 
   async contextFor(
     patientId: string,
     catalogItemId: string,
     planCurrency: string,
+    options: PricingOptions = {},
   ): Promise<PricingContext | null> {
     const catalogItem = await this.catalog.findById(catalogItemId);
     if (!catalogItem) return null;
@@ -75,6 +85,10 @@ export class PrismaPricingSource implements PricingSource {
       ? await this.agreements.findLiveById(assignment.agreementId)
       : null;
     const digits = await this.currencyDigits.table([planCurrency]);
+    const membership = await this.memberships.pricingFor(
+      patientId,
+      catalogItemId,
+    );
 
     return {
       catalogItem: {
@@ -109,6 +123,10 @@ export class PrismaPricingSource implements PricingSource {
         catalogItemId,
       ),
       locationList: await this.locationList(locationId, catalogItemId),
+      membership:
+        membership && !options.membershipBenefit
+          ? { ...membership, benefitRemaining: 0 }
+          : membership,
     };
   }
 

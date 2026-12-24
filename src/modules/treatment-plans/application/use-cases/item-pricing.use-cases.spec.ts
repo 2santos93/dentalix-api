@@ -460,6 +460,9 @@ describe('GetPriceQuoteUseCase (DX-105)', () => {
       source: PriceSource.AGREEMENT_PERCENT,
       agreementId: 'agr-surco',
       agreementName: 'Surco Salud',
+      membershipId: null,
+      membershipName: null,
+      membershipYear: null,
       allowDiscount: true,
       currency: 'VES',
       // DX-513-bis: en la moneda del plan, sin tasa.
