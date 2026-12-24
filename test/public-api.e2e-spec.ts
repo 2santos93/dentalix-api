@@ -366,6 +366,9 @@ describe('API pública de la clínica (e2e, DX-578)', () => {
       ).expect(403);
     });
 
+    // ISOLATION_COVERS: GET /public/v1/appointments/:id
+    // ISOLATION_COVERS: GET /public/v1/patients/:id
+    // ISOLATION_COVERS: GET /public/v1/payments/:id
     it('otra clínica no lee por id', async () => {
       const { key } = await createKey({}, other);
       await open(`appointments/${eastAppointment}`, key, other).expect(404);

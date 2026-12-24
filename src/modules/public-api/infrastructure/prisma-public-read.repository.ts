@@ -93,8 +93,8 @@ export class PrismaPublicReadRepository {
           start: { gte: query.from, lt: query.until },
           ...(cursor && {
             OR: [
-              { start: { gt: cursor.at } },
-              { start: cursor.at, id: { gt: cursor.id } },
+              { start: { gt: cursor.instant } },
+              { start: cursor.instant, id: { gt: cursor.id } },
             ],
           }),
         },
@@ -149,8 +149,8 @@ export class PrismaPublicReadRepository {
             cursor
               ? {
                   OR: [
-                    { createdAt: { gt: cursor.at } },
-                    { createdAt: cursor.at, id: { gt: cursor.id } },
+                    { createdAt: { gt: cursor.instant } },
+                    { createdAt: cursor.instant, id: { gt: cursor.id } },
                   ],
                 }
               : {},
@@ -182,8 +182,8 @@ export class PrismaPublicReadRepository {
           paidAt: { gte: query.from, lt: query.until },
           ...(cursor && {
             OR: [
-              { paidAt: { gt: cursor.at } },
-              { paidAt: cursor.at, id: { gt: cursor.id } },
+              { paidAt: { gt: cursor.instant } },
+              { paidAt: cursor.instant, id: { gt: cursor.id } },
             ],
           }),
         },

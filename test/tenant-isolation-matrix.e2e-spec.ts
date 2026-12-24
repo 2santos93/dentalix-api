@@ -5771,6 +5771,16 @@ describe('Tenant isolation matrix (e2e, DX-068)', () => {
    */
   const PUBLIC_TOKEN_COVERED_ELSEWHERE: readonly IsolationExemption[] = [
     {
+      spec: 'public-api.e2e-spec.ts',
+      checks:
+        'B → 404 con SU clave sobre la cita, el paciente y el cobro de A en su host, y listas vacías con la sede o el paciente de A (DX-578)',
+      routes: [
+        'GET /public/v1/appointments/:id',
+        'GET /public/v1/patients/:id',
+        'GET /public/v1/payments/:id',
+      ],
+    },
+    {
       spec: 'satisfaction-surveys.e2e-spec.ts',
       checks:
         'B → el mismo 404 con el enlace de la encuesta de A en su host, al leer y al responder, igual que uno alterado o mal formado (DX-171)',

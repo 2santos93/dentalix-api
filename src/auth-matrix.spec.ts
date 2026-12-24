@@ -17,6 +17,7 @@ import { AppModule } from './app.module';
 import { JwtAuthGuard } from './shared/auth/jwt-auth.guard';
 import { RolesGuard } from './shared/auth/roles.guard';
 import { PlatformAdminGuard } from './modules/platform/presentation/guards/platform-admin.guard';
+import { ApiKeyInterceptor } from './modules/public-api/presentation/api-key.interceptor';
 import { PublicTenantContextInterceptor } from './shared/tenancy/public-tenant-context.interceptor';
 import { TenantContextInterceptor } from './shared/tenancy/tenant-context.interceptor';
 import { RATE_LIMIT_POLICIES } from './shared/security/rate-limit.decorator';
@@ -85,7 +86,10 @@ function effectiveAccess(route: DiscoveredRoute): RouteAccess {
     }
     return {
       kind: 'public',
-      tenantScoped: hasInterceptor(route, PublicTenantContextInterceptor),
+      tenantScoped:
+        hasInterceptor(route, PublicTenantContextInterceptor) ||
+        // DX-578: la clave de la API, dentro de la clínica del host.
+        hasInterceptor(route, ApiKeyInterceptor),
     };
   }
   if (platform !== -1) {

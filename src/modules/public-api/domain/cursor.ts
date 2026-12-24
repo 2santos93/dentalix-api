@@ -1,13 +1,13 @@
 /** DX-578: posición en una lista ordenada por instante e id. */
 export interface Cursor {
-  at: Date;
+  instant: Date;
   id: string;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export function encodeCursor(cursor: Cursor): string {
-  return Buffer.from(`${cursor.at.getTime()}|${cursor.id}`).toString(
+  return Buffer.from(`${cursor.instant.getTime()}|${cursor.id}`).toString(
     'base64url',
   );
 }
@@ -20,7 +20,7 @@ export function decodeCursor(raw: string): Cursor | null {
   if (rest.length > 0 || !/^-?\d{1,15}$/.test(time) || !UUID.test(id ?? '')) {
     return null;
   }
-  return { at: new Date(Number(time)), id };
+  return { instant: new Date(Number(time)), id };
 }
 
 /** Se pide una fila de más para saber si hay otra página. */

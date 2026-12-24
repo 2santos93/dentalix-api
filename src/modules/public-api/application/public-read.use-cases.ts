@@ -67,7 +67,10 @@ export class PublicReadUseCases {
       status: input.status,
       patientId: input.patientId,
     });
-    return toPage(rows, input.limit, ({ start, id }) => ({ at: start, id }));
+    return toPage(rows, input.limit, ({ start, id }) => ({
+      instant: start,
+      id,
+    }));
   }
 
   async appointment(id: string) {
@@ -79,7 +82,10 @@ export class PublicReadUseCases {
       ...this.page(input),
       updatedSince: input.updatedSince,
     });
-    return toPage(rows, input.limit, (r) => ({ at: r.createdAt, id: r.id }));
+    return toPage(rows, input.limit, (r) => ({
+      instant: r.createdAt,
+      id: r.id,
+    }));
   }
 
   async patient(id: string) {
@@ -88,7 +94,7 @@ export class PublicReadUseCases {
 
   async payments(input: RangeInput) {
     const rows = await this.repo.payments(this.range(input));
-    return toPage(rows, input.limit, (r) => ({ at: r.paidAt, id: r.id }));
+    return toPage(rows, input.limit, (r) => ({ instant: r.paidAt, id: r.id }));
   }
 
   async payment(id: string) {
