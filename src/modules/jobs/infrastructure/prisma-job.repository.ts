@@ -24,8 +24,12 @@ import type {
   ScheduleToFire,
 } from '../domain/job-repository.port';
 
-/** Hora UTC de la BD: las columnas son `timestamp(3)` sin zona, en UTC. */
-const NOW = Prisma.sql`timezone('utc', now())`;
+/**
+ * Hora UTC de la BD: las columnas son `timestamp(3)` sin zona, en UTC. Truncada
+ * a milisegundos (DX-220-ter): al guardar, Postgres REDONDEA, y un trabajo «para
+ * ya» quedaba hasta medio milisegundo en el futuro y el reclamo no lo veía.
+ */
+const NOW = Prisma.sql`date_trunc('milliseconds', timezone('utc', now()))`;
 
 /** Un instante JS como `timestamp` UTC, sin depender del TimeZone de la sesión. */
 const utc = (date: Date): Prisma.Sql =>

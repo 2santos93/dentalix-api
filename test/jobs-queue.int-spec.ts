@@ -850,6 +850,24 @@ describe('DX-085 · cola de trabajos en Postgres (int)', () => {
       });
     });
 
+    it('DX-220-ter: un trabajo «para ya» nunca queda en el futuro por el redondeo a milisegundos', async () => {
+      const name = `${PREFIX}.due-now`;
+      onBoth(name, () => Promise.resolve());
+      // now() es fija en la transacción: con redondeo, la mitad de las veces
+      // runAt la superaba. En 20 transacciones, el fallo sale siempre.
+      let future = 0;
+      for (let i = 0; i < 20; i++) {
+        future += await owner.$transaction(async (tx) => {
+          const { id } = await a.queue.enqueue(name, {}, { tx });
+          const [{ late }] = await tx.$queryRaw<{ late: boolean }[]>`
+            SELECT "runAt" > timezone('utc', now()) AS "late"
+              FROM "jobs" WHERE "id" = ${id}::uuid`;
+          return late ? 1 : 0;
+        });
+      }
+      expect(future).toBe(0);
+    });
+
     it('claim() nunca escribe attempts > maxAttempts + 1: ignora las filas con attempts > maxAttempts aunque vayan primero por runAt', async () => {
       const name = `${PREFIX}.claim-bound`;
       onBoth(name, () => Promise.resolve());
