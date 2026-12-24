@@ -66,6 +66,7 @@ export type PaymentInsertHook = (
   payment: Payment,
 ) => Promise<void>;
 
+/** DX-579: la venta de productos que cobra un abono. */
 export interface PaymentProductSale {
   id: string;
   currency: string;
@@ -77,7 +78,7 @@ export interface PaymentProductSale {
 }
 
 export interface CreatePaymentRepoInput {
-  /** Exactamente uno de los dos (payments_target_check, DX-262). */
+  /** Exactamente un destino: plan, saldo migrado o venta (payments_target_check). */
   treatmentPlanId: string | null;
   /** Abono contra un saldo migrado del paciente (DX-262); sin él, a un plan. */
   openingBalanceId?: string | null;

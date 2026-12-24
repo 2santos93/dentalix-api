@@ -324,17 +324,7 @@ export class RecordSplitPaymentUseCase {
         paidAt,
       );
     } catch (error) {
-      if (
-        error instanceof ConflictException &&
-        (error.getResponse() as { code?: unknown }).code ===
-          PAYMENT_REFERENCE_DUPLICATE
-      ) {
-        throw new ConflictException({
-          ...(error.getResponse() as object),
-          line: index,
-        });
-      }
-      throw error;
+      throw withReferenceLine(error, index);
     }
   }
 
@@ -479,8 +469,17 @@ function frozenAmountIn(payment: Payment, planCurrency: string): number | null {
   });
 }
 
+/** El 409 de referencia repetida, con la línea que la lleva (desde 0). */
+export function withReferenceLine(error: unknown, line: number): unknown {
+  return error instanceof ConflictException &&
+    (error.getResponse() as { code?: unknown }).code ===
+      PAYMENT_REFERENCE_DUPLICATE
+    ? new ConflictException({ ...(error.getResponse() as object), line })
+    : error;
+}
+
 /** Dos líneas con el mismo medio y la misma referencia son un error de la caja. */
-function assertDistinctReferences(lines: PreparedPaymentLine[]): void {
+export function assertDistinctReferences(lines: PreparedPaymentLine[]): void {
   const seen = new Set<string>();
   for (const { method } of lines) {
     if (!method.paymentMethodId || !method.referenceNormalized) continue;

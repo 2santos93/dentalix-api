@@ -22,6 +22,9 @@ export const INVENTORY_MESSAGES = {
   noLotsOnItem: 'Este insumo no controla lotes: no indiques lote ni caducidad.',
   unitCostOnlyIn: 'El coste unitario solo se registra en las entradas.',
   costAdminOnly: 'Solo un administrador puede registrar o cambiar costes.',
+  saleAdminOnly:
+    'Solo un administrador puede poner un artículo a la venta o cambiar su precio.',
+  salePriceRequired: 'Para venderlo, indica su precio de venta.',
   maxBelowMin: 'El stock máximo no puede ser menor que el stock mínimo.',
   supplierNotFound: 'Proveedor no encontrado.',
   lotNotFound: 'Lote no encontrado en este insumo.',
@@ -40,6 +43,14 @@ function conflict(code: string, message: string, extra: object = {}) {
     message,
     ...extra,
   });
+}
+
+/** DX-579: sin moneda del catálogo no se puede poner precio. */
+export function saleCurrencyMissing(): ConflictException {
+  return conflict(
+    'INVENTORY_SALE_CURRENCY_MISSING',
+    'La clínica no tiene moneda del catálogo: elígela en los ajustes antes de poner precio de venta.',
+  );
 }
 
 /** Cantidad para un texto: sin ceros de más (`2.5`, no `2.500`). */

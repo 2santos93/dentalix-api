@@ -75,6 +75,7 @@ import {
   SplitPaymentRecord,
   ReceiptBalanceInTx,
 } from '../../domain/ports/payment-repository.port';
+import { returnSoldStock } from '../../../inventory';
 import { netCreditIn } from '../credit/prisma-plan-credit-reader';
 import { readPlanBalanceSnapshotIn } from '../allocations/prisma-plan-allocation.repository';
 import { Payment } from '../../domain/entities/payment.entity';
@@ -562,6 +563,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
               paymentTargetKey({
                 treatmentPlanId: input.treatmentPlanId,
                 openingBalanceId: input.openingBalanceId ?? null,
+                productSaleId: input.productSale?.id ?? null,
               }),
               input.requestFingerprint,
             )
@@ -960,13 +962,14 @@ export class PrismaPaymentRepository implements PaymentRepository {
     // guardó; el plan queda encolado y el reparto corre tras el COMMIT. Si
     // no, el barrido la crea después (R9.3).
     const planAmount = input.planAmount;
-    const withBase =
+    const converts =
       planAmount !== null &&
-      created.treatmentPlanId !== null &&
       planAmount.planCurrency === planCurrency &&
       planAmount.rateDate === entity.paidOn &&
       // DX-375: la base sale de la tasa congelada; sin ella, tampoco base.
       (input.currency === planCurrency || freeze !== null);
+    // DX-579: una venta no tiene plan: lleva equivalente, pero no base.
+    const withBase = converts && created.treatmentPlanId !== null;
     if (withBase && planAmount && created.treatmentPlanId) {
       await tx.paymentPlanAmount.create({
         data: {
@@ -989,7 +992,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
       equivalentAmount:
         input.currency === targetCurrency
           ? entity.amount
-          : withBase && planAmount
+          : converts && planAmount
             ? planAmount.amount
             : null,
       rateInvalidated: frozen !== null && freeze === null,
@@ -1589,7 +1592,7 @@ export class PrismaPaymentRepository implements PaymentRepository {
       // vivas y su recibo único (un recibo, una anulación).
       const target = await tx.payment.findFirst({
         where: { id, deletedAt: null },
-        select: { splitId: true },
+        select: { splitId: true, productSaleId: true },
       });
       if (!target) return false;
       const lineIds = target.splitId
@@ -1637,6 +1640,14 @@ export class PrismaPaymentRepository implements PaymentRepository {
           overrideReason: audit.lockOverrideReason ?? null,
         },
       });
+      // DX-579: anular el cobro de una venta es anular la venta. Va antes que
+      // los abonos: mismo orden que al vender (artículos, luego caja).
+      if (
+        target.productSaleId &&
+        !(await this.voidProductSale(tx, target.productSaleId, audit))
+      ) {
+        return false;
+      }
       if (lock.decision.kind === 'override') {
         await openLockOverride(tx, lineIds);
       }
@@ -1679,6 +1690,40 @@ export class PrismaPaymentRepository implements PaymentRepository {
       });
       return true;
     });
+  }
+
+  /**
+   * DX-579: marca la venta como anulada y devuelve sus existencias. `false` si
+   * ya lo estaba (otra anulación simultánea): las existencias vuelven una vez.
+   */
+  private async voidProductSale(
+    tx: Prisma.TransactionClient,
+    saleId: string,
+    audit: PaymentVoidAudit,
+  ): Promise<boolean> {
+    const tenantId = this.tenantContext.requireTenantId();
+    const { count } = await tx.productSale.updateMany({
+      where: { id: saleId, tenantId, voidedAt: null },
+      data: {
+        voidedAt: audit.voidedAt,
+        voidedById: audit.voidedById,
+        voidReason: audit.reason,
+      },
+    });
+    if (count === 0) return false;
+    await returnSoldStock(
+      tx,
+      { tenantId, saleId },
+      {
+        tenantId,
+        locationId: audit.request?.locationId ?? null,
+        actor: { userId: audit.voidedById, role: audit.voidedByRole },
+        requestId: audit.request?.requestId ?? null,
+        ip: audit.request?.ip ?? null,
+        userAgent: audit.request?.userAgent ?? null,
+      },
+    );
+    return true;
   }
 
   /**

@@ -11,6 +11,7 @@ import { INVENTORY_AUDITED_WRITES } from '../../domain/ports/inventory-audited-w
 import type { InventoryAuditedWrites } from '../../domain/ports/inventory-audited-writes.port';
 import type { AuditRequestContext } from '../../../audit/domain/audit-request-context';
 import { toInventoryNameConflict } from '../inventory-name-conflict';
+import { SalePriceRules } from '../sale-price-rules';
 import { assertCanWriteCost, assertMaxNotBelowMin } from '../item-rules';
 
 export interface UpdateInventoryItemInput {
@@ -24,6 +25,9 @@ export interface UpdateInventoryItemInput {
   supplierId?: string | null;
   maxStock?: number | null;
   tracksLots?: boolean;
+  // DX-579
+  sellable?: boolean;
+  salePrice?: number | null;
 }
 
 @Injectable()
@@ -33,6 +37,7 @@ export class UpdateInventoryItemUseCase {
     private readonly repo: InventoryRepository,
     @Inject(INVENTORY_AUDITED_WRITES)
     private readonly writes: InventoryAuditedWrites,
+    private readonly salePrices: SalePriceRules,
   ) {}
 
   async execute(
@@ -80,6 +85,7 @@ export class UpdateInventoryItemUseCase {
       input.maxStock === undefined ? existing.maxStock : input.maxStock,
     );
     assertCanWriteCost(audit, input.unitCost);
+    const sale = await this.salePrices.resolve(audit, input, existing);
 
     try {
       return await this.writes.updateItem(
@@ -94,6 +100,7 @@ export class UpdateInventoryItemUseCase {
           supplierId: input.supplierId,
           maxStock: input.maxStock,
           tracksLots: input.tracksLots,
+          ...sale,
         },
         audit,
       );

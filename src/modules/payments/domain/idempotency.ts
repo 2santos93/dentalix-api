@@ -248,6 +248,50 @@ export function splitPaymentRequestFingerprints(
 
 export const PRODUCT_SALE_TARGET_KEY = 'product-sale';
 
+/** DX-579: lo que identifica una venta de productos: a quién, qué y cómo se paga. */
+export interface ProductSaleRequestShape {
+  patientId?: string | null;
+  lines: { itemId: string; quantity: number }[];
+  payments: SplitPaymentRequestShape['lines'];
+  tendered?: unknown;
+  change?: PaymentRequestShape['change'];
+  notes?: unknown;
+}
+
+/**
+ * DX-579: huella de una venta, con marca propia (la misma clave en un abono es
+ * 422). El orden de los productos no cuenta; la confirmación de vender sin
+ * existencias y el motivo de una referencia repetida tampoco: el reintento
+ * tras esos 409 es la misma petición.
+ */
+export function productSaleRequestFingerprint(
+  input: ProductSaleRequestShape,
+): string {
+  const normalized = [
+    PRODUCT_SALE_TARGET_KEY,
+    input.patientId?.toLowerCase() ?? null,
+    input.lines
+      .map((line) => [line.itemId.toLowerCase(), line.quantity] as const)
+      .sort(([a], [b]) => a.localeCompare(b)),
+    normalizeNotes(input.notes),
+    input.payments.map((line) => [
+      normalizeAmount(line.amount),
+      normalizeCurrency(line.currency),
+      line.paymentMethodId?.toLowerCase() ?? null,
+      line.reference?.trim() || null,
+      line.proofUploadId?.toLowerCase() ?? null,
+    ]),
+    ...cashChangeParts({
+      amount: null,
+      currency: null,
+      paidAt: null,
+      tendered: input.tendered,
+      change: input.change,
+    }),
+  ];
+  return createHash('sha256').update(JSON.stringify(normalized)).digest('hex');
+}
+
 /**
  * El destino de un abono para la idempotencia: el id del plan (como siempre,
  * así las huellas anteriores siguen valiendo) o `ob:<id>` si es contra un

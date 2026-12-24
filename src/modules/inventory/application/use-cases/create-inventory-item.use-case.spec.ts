@@ -2,12 +2,13 @@ import { TEST_AUDIT } from '../../../audit/application/__fixtures__/test-audit-c
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { CreateInventoryItemUseCase } from './create-inventory-item.use-case';
+import { salePriceRules } from '../__fixtures__/sale-price-rules';
 import { InMemoryInventoryRepository } from './__fixtures__/in-memory-inventory.repository';
 
 describe('CreateInventoryItemUseCase', () => {
   function makeUseCase() {
     const repo = new InMemoryInventoryRepository();
-    return { repo, uc: new CreateInventoryItemUseCase(repo) };
+    return { repo, uc: new CreateInventoryItemUseCase(repo, salePriceRules()) };
   }
 
   it('creates an item with the given fields and default minStock 0', async () => {

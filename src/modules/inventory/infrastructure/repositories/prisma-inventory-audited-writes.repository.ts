@@ -3,8 +3,6 @@ import { InventoryMovementType, Prisma } from '@prisma/client';
 import { PrismaService } from '../../../../shared/prisma/prisma.service';
 import { lockRow } from '../../../../shared/prisma/lock-row';
 import { TenantContextService } from '../../../../shared/tenancy/tenant-context.service';
-import { requireLocationTimeZone } from '../../../../shared/locations/location-time-zone';
-import { civilDateIn } from '../../../../shared/time/civil-day';
 import type { AuditRequestContext } from '../../../audit/domain/audit-request-context';
 import { configAuditEvent } from '../../../audit/domain/config-audit';
 import { writeAuditEvent } from '../../../audit';
@@ -28,11 +26,9 @@ import {
 import { allocateFefo } from '../../domain/fefo';
 import {
   INVENTORY_MESSAGES,
-  isLotQuantityCheck,
   lotCostMismatch,
   lotExpiryMismatch,
   lotInsufficient,
-  lotWouldGoNegative,
   lotsInsufficient,
   supplierInUse,
   supplierNotFound,
@@ -40,14 +36,19 @@ import {
 } from '../../application/inventory-errors';
 import {
   ITEM_INCLUDE,
-  MOVEMENT_INCLUDE,
   type PrismaInventoryItem,
   civilDateOf,
   dateColumn,
-  mapMovementToEntity,
   mapSupplierToEntity,
   mapToEntity,
 } from './prisma-inventory.repository';
+import {
+  type LockedLot,
+  type PlannedMovement,
+  lockLotsWithStock,
+  sedeToday,
+  writeStockMovement,
+} from '../stock-movements';
 
 type SupplierRow = Prisma.InventorySupplierGetPayload<Record<string, never>>;
 
@@ -60,26 +61,8 @@ const snapshotOf = (row: PrismaInventoryItem) =>
     minStock: row.minStock.toNumber(),
     unitCost: decimalOrNull(row.unitCost),
     maxStock: decimalOrNull(row.maxStock),
+    salePrice: decimalOrNull(row.salePrice),
   });
-
-/** Un lote leído con su fila bloqueada (FOR UPDATE). */
-interface LockedLot {
-  id: string;
-  lotNumber: string;
-  expiresOn: Date;
-  createdAt: Date;
-  unitCost: Prisma.Decimal | null;
-  quantity: Prisma.Decimal;
-}
-
-/** Un movimiento a crear: cantidad positiva (o con signo en un ajuste). */
-interface PlannedMovement {
-  lotId: string | null;
-  quantity: Prisma.Decimal;
-  unitCost: Prisma.Decimal | null;
-  lotNumber: string | null;
-  expiresOn: string | null;
-}
 
 /**
  * DX-360: escrituras del inventario con su evento de auditoría en la misma
@@ -144,6 +127,9 @@ export class PrismaInventoryAuditedWritesRepository implements InventoryAuditedW
           supplierId: input.supplierId ?? null,
           maxStock: input.maxStock ?? null,
           tracksLots: input.tracksLots ?? false,
+          sellable: input.sellable ?? false,
+          salePrice: input.salePrice ?? null,
+          salePriceCurrency: input.salePriceCurrency ?? null,
           createdById: audit.actor.userId,
         },
         include: ITEM_INCLUDE,
@@ -296,8 +282,8 @@ export class PrismaInventoryAuditedWritesRepository implements InventoryAuditedW
       } else {
         // Salida sin lote elegido: FEFO sobre los lotes vigentes en el día
         // civil de la sede (el ajuste sin lote ya lo rechazó el caso de uso).
-        const lots = await this.lockLotsWithStock(tx, input.itemId);
-        const today = await this.sedeToday(tx, item.locationId);
+        const lots = await lockLotsWithStock(tx, input.itemId);
+        const today = await sedeToday(tx, item.locationId);
         const result = allocateFefo(
           lots.map((l) => ({ ...l, expiresOn: civilDateOf(l.expiresOn) })),
           quantity,
@@ -315,55 +301,19 @@ export class PrismaInventoryAuditedWritesRepository implements InventoryAuditedW
 
       const created: InventoryMovement[] = [];
       for (const step of plan) {
-        let row;
-        try {
-          row = await tx.inventoryMovement.create({
-            data: {
-              // El movimiento pertenece a la sede persistida del ítem, leída y
-              // autorizada en esta misma transacción de escritura (DX-089-bis).
-              locationId: item.locationId,
-              tenantId,
-              itemId: input.itemId,
-              type: input.type,
-              quantity: step.quantity,
-              reason: input.reason,
-              lotId: step.lotId,
-              unitCost: step.unitCost,
-              createdById: audit.actor.userId,
-            },
-            include: MOVEMENT_INCLUDE,
-          });
-        } catch (error) {
-          if (isLotQuantityCheck(error)) throw lotWouldGoNegative();
-          throw error;
-        }
-        const movement = mapMovementToEntity(row);
-        // El motivo es texto libre: no entra en el evento (DX-360).
-        await writeAuditEvent(
+        const movement = await writeStockMovement(
           tx,
-          configAuditEvent(audit, {
-            action: 'CREATE',
-            resourceType: 'INVENTORY_MOVEMENT',
-            resourceId: movement.id,
-            locationId: row.locationId,
-            reason: 'INVENTORY_MOVEMENT_RECORDED',
-            after: {
-              type: movement.type,
-              quantity: movement.quantity,
-              ...(step.lotNumber !== null
-                ? { lotNumber: step.lotNumber, expiresOn: step.expiresOn }
-                : {}),
-              ...(movement.unitCost !== null
-                ? { unitCost: movement.unitCost }
-                : {}),
-            },
-            extra: {
-              params: {
-                itemId: movement.itemId,
-                ...(movement.lotId ? { lotId: movement.lotId } : {}),
-              },
-            },
-          }),
+          {
+            tenantId,
+            // El movimiento pertenece a la sede persistida del ítem, leída y
+            // autorizada en esta misma transacción de escritura (DX-089-bis).
+            locationId: item.locationId,
+            itemId: input.itemId,
+            type: input.type,
+            reason: input.reason,
+            step,
+          },
+          audit,
         );
         created.push(movement);
       }
@@ -450,34 +400,6 @@ export class PrismaInventoryAuditedWritesRepository implements InventoryAuditedW
          FOR UPDATE`;
     if (!lot) throw new NotFoundException(INVENTORY_MESSAGES.lotNotFound);
     return lot;
-  }
-
-  /** Los lotes con existencias del ítem, bloqueados, para el reparto FEFO. */
-  private lockLotsWithStock(
-    tx: Prisma.TransactionClient,
-    itemId: string,
-  ): Promise<LockedLot[]> {
-    return tx.$queryRaw<LockedLot[]>`
-      SELECT "id", "lotNumber", "expiresOn", "createdAt", "unitCost", "quantity"
-        FROM "inventory_lots"
-       WHERE "itemId" = ${itemId}::uuid AND "quantity" > 0
-       ORDER BY "expiresOn", "createdAt", "id"
-         FOR UPDATE`;
-  }
-
-  /** Día civil de hoy en la zona de la sede (409 si no tiene una válida). */
-  private async sedeToday(
-    tx: Prisma.TransactionClient,
-    locationId: string,
-  ): Promise<string> {
-    const location = await tx.location.findFirst({
-      where: { id: locationId },
-      select: { id: true, timeZone: true },
-    });
-    const zone = requireLocationTimeZone(
-      location ?? { id: locationId, timeZone: null },
-    );
-    return civilDateIn(new Date(), zone);
   }
 
   // ---- DX-078: proveedores ---------------------------------------------
