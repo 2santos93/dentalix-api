@@ -367,6 +367,10 @@ describe('Precio resuelto y foto en el ítem del plan (e2e, DX-105)', () => {
         source: item.priceSource,
         agreementId: item.agreementId,
         agreementName: item.agreementName,
+        // DX-206: sin plan de socio.
+        membershipId: null,
+        membershipName: null,
+        membershipYear: null,
         allowDiscount: true,
         currency: 'VES',
         // DX-513-bis: la misma foto de la referencia que el alta.
