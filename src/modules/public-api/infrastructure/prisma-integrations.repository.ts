@@ -312,6 +312,13 @@ export class PrismaIntegrationsRepository {
     });
   }
 
+  async endpointExists(id: string): Promise<boolean> {
+    const found = await this.prisma.runWithTenant((tx) =>
+      tx.webhookEndpoint.count({ where: { id, deletedAt: null } }),
+    );
+    return found > 0;
+  }
+
   async removeEndpoint(id: string): Promise<boolean> {
     const { count } = await this.prisma.runWithTenant((tx) =>
       tx.webhookEndpoint.updateMany({

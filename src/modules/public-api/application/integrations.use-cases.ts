@@ -177,6 +177,9 @@ export class IntegrationsUseCases {
     },
     userId: string,
   ): Promise<WebhookEndpointRow> {
+    if (!(await this.repo.endpointExists(id))) {
+      throw new NotFoundException(ENDPOINT_NOT_FOUND);
+    }
     await this.assertMfa(userId);
     this.assertAllLocations();
     if (patch.url !== undefined) this.assertUrl(patch.url);
