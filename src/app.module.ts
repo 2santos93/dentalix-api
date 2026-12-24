@@ -66,6 +66,7 @@ import { SatisfactionSurveysModule } from './modules/satisfaction-surveys/satisf
 import { CollectionsModule } from './modules/collections/collections.module';
 import { CashSessionsModule } from './modules/cash-sessions/cash-sessions.module';
 import { DataConsentsModule } from './modules/data-consents/data-consents.module';
+import { MembershipsModule } from './modules/memberships/memberships.module';
 import { ProductSalesModule } from './modules/product-sales/product-sales.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
 import { LocationsModule } from './modules/locations/locations.module';
@@ -204,6 +205,7 @@ import { TenantHostMiddleware } from './shared/tenancy/tenant-host.middleware';
     ExpensesModule,
     DataConsentsModule,
     InventoryModule,
+    MembershipsModule,
     ProductSalesModule,
     LocationsModule,
     // DX-279: política de cancelación por sede (versiones append-only).

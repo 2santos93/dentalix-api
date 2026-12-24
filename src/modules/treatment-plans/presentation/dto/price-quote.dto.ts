@@ -59,6 +59,17 @@ export class PriceQuoteDto {
   @ApiProperty({ type: String, nullable: true })
   agreementName!: string | null;
 
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  membershipId!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'DX-206: plan de la clínica (socio) con el que se preció; null si ninguno',
+  })
+  membershipName!: string | null;
+
   @ApiProperty({
     description:
       'false = la prestación no admite descuentos (ni % del convenio ni discrecionales)',

@@ -665,6 +665,8 @@ export async function readPlanQuoteSource(
           preferredLanguage: true,
         },
       },
+      // DX-206: ¿lleva las cuotas de un socio?
+      membershipFees: { select: { id: true } },
       items: {
         where: { deletedAt: null },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -827,6 +829,7 @@ export async function readPlanQuoteSource(
         return { itemId: i.id, visit: i.visit, label, language };
       }),
     },
+    membershipFees: plan.membershipFees.length > 0,
     visitOrganization: plan.items.map((i) => ({
       itemId: i.id,
       visit: i.visit,

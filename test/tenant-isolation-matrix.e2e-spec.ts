@@ -5069,6 +5069,18 @@ describe('Tenant isolation matrix (e2e, DX-068)', () => {
    */
   const COVERED_ELSEWHERE: readonly IsolationExemption[] = [
     {
+      spec: 'memberships.e2e-spec.ts',
+      checks:
+        'B → 404 al guardar el plan de la clínica de A y al ver, dar de alta, dar de baja o anular la cuota de su paciente (DX-206).',
+      routes: [
+        'PUT /membership-plans/:id',
+        'GET /patients/:patientId/memberships',
+        'POST /patients/:patientId/memberships',
+        'POST /patients/:patientId/memberships/:membershipId/end',
+        'POST /patients/:patientId/memberships/:membershipId/charges/:chargeId/void',
+      ],
+    },
+    {
       spec: 'public-api.e2e-spec.ts',
       checks:
         'B → 404 al revocar la clave de A y al cambiar, quitar, listar o reenviar los avisos de A, que sigue funcionando.',

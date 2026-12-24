@@ -132,6 +132,8 @@ export class AddTreatmentPlanItemUseCase {
       current.patientId,
       input.catalogItemId,
       current.currency,
+      // DX-206: cobrarlo con un precio escrito no gasta lo incluido.
+      { membershipBenefit: !input.price },
     );
     if (!currentReference) {
       throw new NotFoundException(
@@ -210,6 +212,8 @@ export class AddTreatmentPlanItemUseCase {
             priceSource: resolved.source,
             agreementId: resolved.agreementId,
             agreementName: resolved.agreementName,
+            membershipId: resolved.membershipId,
+            membershipYear: resolved.membershipYear,
             pricingLocationId: context.locationId,
             reference,
           },

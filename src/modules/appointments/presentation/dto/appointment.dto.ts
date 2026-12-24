@@ -1,3 +1,4 @@
+import { MembershipFlagDto } from '../../../memberships';
 import { OrthoBalanceFlagDto } from '../../../orthodontics/presentation/dto/ortho.dto';
 import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 import { AppointmentOrigin, TriageFlag } from '@prisma/client';
@@ -568,6 +569,14 @@ export class AppointmentListItemDto extends OmitType(AppointmentDto, [
       'DX-285: «Ortodoncia: saldo vencido»: un cargo de ortodoncia realizado y sin pagar de hace más de los días del ajuste de la clínica (30 de fábrica). Por lote, sin importe.',
   })
   orthoBalance!: OrthoBalanceFlagDto;
+
+  @ApiProperty({
+    type: MembershipFlagDto,
+    nullable: true,
+    description:
+      'DX-206: «Socio · al día / en mora» de un plan de la clínica; null si no es socio.',
+  })
+  membership!: MembershipFlagDto | null;
 
   @ApiProperty({
     type: MedicalAlertFlagsDto,

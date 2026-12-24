@@ -151,6 +151,8 @@ export const LIVE_FEE_INCLUDE = {
     where: { status: 'CHARGED', voidedAt: null },
     select: { appointmentId: true },
   },
+  // DX-206: ¿es una cuota (sin anular) de un plan de socio?
+  membershipCharges: { where: { voidedAt: null }, select: { id: true } },
 } satisfies Prisma.TreatmentPlanItemInclude;
 
 /**
@@ -161,6 +163,8 @@ export const LIVE_FEE_INCLUDE = {
 export const ITEM_ATTRIBUTION_INCLUDE = {
   performedByMembership: { select: membershipNameSelect },
   performedLocation: { select: { name: true } },
+  // DX-206: el plan de socio con el que se preció.
+  membership: { select: { planName: true } },
   ...LIVE_FEE_INCLUDE,
 } satisfies Prisma.TreatmentPlanItemInclude;
 
@@ -235,6 +239,10 @@ export function mapItemToEntity(
     ...itemRates(item.priceSource, reference.referenceRate),
     agreementId: item.agreementId,
     agreementName: item.agreementName,
+    membershipId: item.membershipId,
+    membershipName: item.membership?.planName ?? null,
+    membershipYear: item.membershipYear,
+    membershipFee: (item.membershipCharges?.length ?? 0) > 0,
     pricingLocationId: item.pricingLocationId,
     price: item.price.toNumber(),
     discount: item.discount.toNumber(),
@@ -578,6 +586,8 @@ export class PrismaTreatmentPlanRepository implements TreatmentPlanRepository {
           ...referenceColumns(input.pricing.reference),
           agreementId: input.pricing.agreementId,
           agreementName: input.pricing.agreementName,
+          membershipId: input.pricing.membershipId,
+          membershipYear: input.pricing.membershipYear,
           pricingLocationId: input.pricing.pricingLocationId,
           // SEC-047: autor del alta, para el informe de descuentos.
           createdById: input.createdById,
@@ -594,6 +604,7 @@ export class PrismaTreatmentPlanRepository implements TreatmentPlanRepository {
           idempotencyKey: idempotency?.key ?? null,
           idempotencyFingerprint: idempotency?.fingerprint ?? null,
         },
+        include: ITEM_ATTRIBUTION_INCLUDE,
       });
     });
     return mapItemToEntity(item);
@@ -636,6 +647,8 @@ export class PrismaTreatmentPlanRepository implements TreatmentPlanRepository {
           ...referenceColumns(input.pricing.reference),
           agreementId: input.pricing.agreementId,
           agreementName: input.pricing.agreementName,
+          membershipId: input.pricing.membershipId,
+          membershipYear: input.pricing.membershipYear,
           pricingLocationId: input.pricing.pricingLocationId,
           createdById: input.createdById,
           price: input.price,

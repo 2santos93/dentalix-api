@@ -155,6 +155,8 @@ describe('plantillas de plan de tratamiento (int, DX-559)', () => {
         priceSource: 'CATALOG',
         agreementId: null,
         agreementName: null,
+        membershipId: null,
+        membershipYear: null,
         pricingLocationId: a.locationId,
         reference: freezeReference(priced, 'USD', 2, null),
       },

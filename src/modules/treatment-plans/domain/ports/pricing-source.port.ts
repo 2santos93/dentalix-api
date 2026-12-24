@@ -10,11 +10,20 @@ export const PRICING_SOURCE = Symbol('PRICING_SOURCE');
  * sella el descuento DX-204) y «hoy» es el día en su zona (R8). Solo lee: el
  * alta del ítem lo llama ANTES de su transacción y `price-quote` sin escribir.
  */
+export interface PricingOptions {
+  /**
+   * DX-206: el ítem que se va a crear puede gastar una prestación incluida del
+   * plan de socio. Sin ella, solo su % general.
+   */
+  membershipBenefit?: boolean;
+}
+
 export interface PricingSource {
   /** `null` si el procedimiento no existe en la clínica (o es de otra). */
   contextFor(
     patientId: string,
     catalogItemId: string,
     planCurrency: string,
+    options?: PricingOptions,
   ): Promise<PricingContext | null>;
 }

@@ -77,6 +77,9 @@ export const REPRICE_ITEM_NOT_PROPOSED_MESSAGE =
   'Solo se actualizan los precios de los ítems propuestos: alguno de los elegidos ya está aceptado, realizado o descartado.';
 export const REPRICE_WAIVED_REDO_MESSAGE =
   'Alguno de los elegidos es un retratamiento sin coste: su precio no se actualiza.';
+/** DX-206. */
+export const REPRICE_INCLUDED_MESSAGE =
+  'Alguno de los elegidos está incluido en el plan de la clínica del paciente: su precio no se actualiza.';
 export const REPRICE_VALIDITY_NOT_RENEWED_MESSAGE =
   'Quedan ítems con precios anteriores: la validez no se renueva.';
 export const REPRICE_ITEM_NOT_FOUND_MESSAGE =
@@ -98,6 +101,7 @@ export const REPRICING_SKIP_REASONS = [
   'NO_CURRENT_PRICE',
   /** El precio vigente está en otra moneda y no hay tasa de hoy. */
   'NO_RATE',
+  'MEMBERSHIP_BENEFIT',
 ] as const;
 export type RepricingSkipReason = (typeof REPRICING_SKIP_REASONS)[number];
 
@@ -115,6 +119,8 @@ export type RepricingReference =
         | 'source'
         | 'agreementId'
         | 'agreementName'
+        | 'membershipId'
+        | 'membershipYear'
         | 'allowDiscount'
       >;
       /** DX-502: moneda de `basePrice`; null sin precio de catálogo. */
@@ -135,6 +141,9 @@ export interface ItemPriceState {
   priceSource: PriceSource | null;
   agreementId: string | null;
   agreementName: string | null;
+  /** DX-206. */
+  membershipId: string | null;
+  membershipYear: number | null;
   pricingLocationId: string | null;
   reference: ReferenceSnapshot;
   price: number;
@@ -307,6 +316,9 @@ function selectItems(
     if (chosen.some(isWaivedRedo)) {
       throw new ConflictException(REPRICE_WAIVED_REDO_MESSAGE);
     }
+    if (chosen.some(isIncluded)) {
+      throw new ConflictException(REPRICE_INCLUDED_MESSAGE);
+    }
     return { candidates: chosen, skipped: [] };
   }
   const candidates: TreatmentPlanItem[] = [];
@@ -318,12 +330,18 @@ function selectItems(
       skipped.push(skipOf(item, 'NOT_PROPOSED'));
     } else if (isWaivedRedo(item)) {
       skipped.push(skipOf(item, 'WAIVED_REDO'));
+    } else if (isIncluded(item)) {
+      skipped.push(skipOf(item, 'MEMBERSHIP_BENEFIT'));
     } else {
       candidates.push(item);
     }
   }
   return { candidates, skipped };
 }
+
+/** DX-206: una prestación incluida en el plan de socio conserva su precio 0. */
+const isIncluded = (item: TreatmentPlanItem): boolean =>
+  item.priceSource === PriceSource.MEMBERSHIP_BENEFIT;
 
 function stateOf(item: TreatmentPlanItem): ItemPriceState {
   return {
@@ -333,6 +351,8 @@ function stateOf(item: TreatmentPlanItem): ItemPriceState {
     priceSource: item.priceSource,
     agreementId: item.agreementId,
     agreementName: item.agreementName,
+    membershipId: item.membershipId ?? null,
+    membershipYear: item.membershipYear ?? null,
     pricingLocationId: item.pricingLocationId,
     reference: {
       referenceCurrency: item.referenceCurrency,
@@ -490,6 +510,8 @@ export function computeRepricing(input: RepricingInput): Repricing {
       priceSource: ref.resolved.source,
       agreementId: ref.resolved.agreementId,
       agreementName: ref.resolved.agreementName,
+      membershipId: ref.resolved.membershipId,
+      membershipYear: ref.resolved.membershipYear,
       pricingLocationId: ref.pricingLocationId,
       reference: ref.reference,
       price: amounts.price,
@@ -530,7 +552,8 @@ export function computeRepricing(input: RepricingInput): Repricing {
     (item) =>
       item.status === TreatmentPlanItemStatus.PROPOSED &&
       !item.cancellationFeeAppointmentId &&
-      !isWaivedRedo(item),
+      !isWaivedRedo(item) &&
+      !isIncluded(item),
   );
   const validityRenewed =
     proposed.length > 0 && proposed.every((item) => repriced.has(item.id));
@@ -576,6 +599,8 @@ function canonicalState(state: ItemPriceState): string {
     state.priceSource,
     state.agreementId,
     state.agreementName,
+    state.membershipId,
+    state.membershipYear,
     state.pricingLocationId,
     state.reference.referenceCurrency,
     amount(state.reference.referencePriceInPlan),

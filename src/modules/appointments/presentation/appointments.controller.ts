@@ -76,6 +76,7 @@ import {
   OrthoBalanceFlags,
 } from '../../orthodontics/application/ortho-balance-flags';
 import type { OrthoBalanceFlag } from '../../orthodontics/domain/entities';
+import { MembershipFlags, type MembershipFlag } from '../../memberships';
 import { CreateWalkInDto, WalkInResultDto } from './dto/walk-in.dto';
 import {
   CreateWalkInUseCase,
@@ -162,6 +163,7 @@ export class AppointmentsController {
     // DX-150: marca «Saldo vencido» de las tarjetas de la agenda.
     private readonly balanceFlags: PatientBalanceFlags,
     private readonly orthoBalanceFlags: OrthoBalanceFlags,
+    private readonly membershipFlags: MembershipFlags,
     // DX-153: resumen de cobertura del paciente en las tarjetas.
     private readonly coverageFlags: PatientCoverageFlags,
     // DX-247: banderas médicas mínimas (nunca la historia) en las tarjetas.
@@ -351,6 +353,7 @@ export class AppointmentsController {
       medicalAlerts: MedicalAlertFlags;
       attendance: PatientIncidentCounts;
       orthoBalance: OrthoBalanceFlag;
+      membership: MembershipFlag | null;
     })[]
   > {
     const appointments = await this.listAppointments.execute({
@@ -372,6 +375,8 @@ export class AppointmentsController {
     const attendance = await this.attendanceFlags.forPatients(patientIds);
     // DX-285: «Ortodoncia: saldo vencido», también por lote y sin importe.
     const ortho = await this.orthoBalanceFlags.forPatients(patientIds);
+    // DX-206: «Socio · al día / en mora», también por lote.
+    const members = await this.membershipFlags.forPatients(patientIds);
     // DX-470: el triaje (datos de salud) no sale en la agenda: solo en GET
     // /appointments/:id y en el panel «En clínica».
     return appointments.map(
@@ -391,6 +396,7 @@ export class AppointmentsController {
         medicalAlerts: medical.get(a.id) ?? NO_ANAMNESIS_FLAGS,
         attendance: attendance.get(a.patientId) ?? NO_INCIDENTS,
         orthoBalance: ortho.get(a.patientId) ?? NO_ORTHO_BALANCE,
+        membership: members.get(a.patientId) ?? null,
       }),
     );
   }
@@ -504,6 +510,7 @@ export class AppointmentsController {
       InClinicItem & {
         medicalAlerts: MedicalAlertFlags;
         orthoBalance: OrthoBalanceFlag;
+        membership: MembershipFlag | null;
         checkInPending: CheckInPending[];
       }
     >
@@ -527,6 +534,7 @@ export class AppointmentsController {
     });
     // DX-285: la misma marca de ortodoncia que la tarjeta de la agenda.
     const ortho = await this.orthoBalanceFlags.forPatients(panelPatients);
+    const members = await this.membershipFlags.forPatients(panelPatients);
     // DX-265: los pendientes de quien llegó por su cuenta y sigue esperando.
     const checkInPending = await this.selfCheckInPending(view);
     const withAlerts = (items: InClinicItem[]) =>
@@ -534,6 +542,7 @@ export class AppointmentsController {
         ...i,
         medicalAlerts: medical.get(i.patientId) ?? NO_ANAMNESIS_FLAGS,
         orthoBalance: ortho.get(i.patientId) ?? NO_ORTHO_BALANCE,
+        membership: members.get(i.patientId) ?? null,
         checkInPending: checkInPending.get(i.appointmentId) ?? [],
       }));
     return {

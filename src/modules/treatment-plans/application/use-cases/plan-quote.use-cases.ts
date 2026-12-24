@@ -1,3 +1,4 @@
+import { MEMBERSHIP_FEE_PLAN_LOCKED_MESSAGE } from '../../../memberships';
 import type { DocumentRegionalDto } from '../../../../shared/locations/document-regional.dto';
 import {
   BadRequestException,
@@ -618,6 +619,10 @@ function parseExpiredChoice(
 function assertSignable(source: PlanQuoteSource): void {
   if (source.acceptance) {
     throw new ConflictException(PLAN_ACCEPTED_CONFLICT_MESSAGE);
+  }
+  // DX-206: firmado, no admitiría la cuota siguiente.
+  if (source.membershipFees) {
+    throw new ConflictException(MEMBERSHIP_FEE_PLAN_LOCKED_MESSAGE);
   }
   // Máquina de estados (DX-040): se firma un borrador o un plan presentado, y
   // también uno ya aceptado sin firma (DX-012). Rechazado, completado o

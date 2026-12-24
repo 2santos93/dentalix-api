@@ -72,6 +72,9 @@ const CATALOG = {
   source: PriceSource.CATALOG,
   agreementId: null,
   agreementName: null,
+  membershipId: null,
+  membershipName: null,
+  membershipYear: null,
   allowDiscount: true,
 };
 
@@ -102,6 +105,9 @@ describe('resolveItemPrice (DX-105 §3)', () => {
       source: PriceSource.AGREEMENT_PERCENT,
       agreementId: 'agr-1',
       agreementName: 'Surco Salud',
+      membershipId: null,
+      membershipName: null,
+      membershipYear: null,
       allowDiscount: true,
     });
   });
@@ -204,6 +210,9 @@ describe('resolveItemPrice (DX-105 §3)', () => {
       source: PriceSource.AGREEMENT_PRICE_LIST,
       agreementId: 'agr-2',
       agreementName: 'Empresa X',
+      membershipId: null,
+      membershipName: null,
+      membershipYear: null,
       allowDiscount: false,
     });
   });
@@ -384,5 +393,95 @@ describe('resolveItemPrice (DX-105 §3)', () => {
         resolveItemPrice(ctx({ catalogCurrency: null })).catalogCurrency,
       ).toBeNull();
     });
+  });
+});
+
+describe('plan de socio (DX-206)', () => {
+  const membership = {
+    id: 'mem-1',
+    planName: 'Sonrisa al día',
+    percent: 10,
+    yearIndex: 1,
+    benefitRemaining: 0,
+  };
+  const included = { ...membership, benefitRemaining: 1 };
+  const source = (over: Partial<PricingContext>) => {
+    const { price, source, membershipId, agreementId } = resolveItemPrice(
+      ctx({ membership, ...over }),
+    );
+    return { price, source, member: membershipId !== null, agreementId };
+  };
+
+  it('la prestación incluida es gratis, gasta su año y gana a cualquier convenio', () => {
+    expect(
+      resolveItemPrice(
+        ctx({
+          membership: included,
+          agreement: percentAgreement({ percent: 100 }),
+          catalogItem: {
+            defaultPrice: 100000,
+            category: null,
+            allowDiscount: false,
+          },
+        }),
+      ),
+    ).toMatchObject({
+      price: 0,
+      basePrice: 100000,
+      source: 'MEMBERSHIP_BENEFIT',
+      membershipYear: 1,
+      membershipName: 'Sonrisa al día',
+      agreementId: null,
+    });
+  });
+
+  it('sin cupo, el % sobre el catálogo o, si la hay, sobre la lista de la sede', () => {
+    expect(source({})).toMatchObject({
+      price: 90000,
+      source: 'MEMBERSHIP_PERCENT',
+      member: true,
+    });
+    expect(
+      source({ locationList: { price: 80000, currency: 'VES' } }),
+    ).toMatchObject({ price: 72000, source: 'MEMBERSHIP_LIST_PERCENT' });
+  });
+
+  it('con convenio no se suman: el menor de los dos', () => {
+    expect(source({ agreement: percentAgreement({ percent: 15 }) })).toEqual({
+      price: 85000,
+      source: 'AGREEMENT_PERCENT',
+      member: false,
+      agreementId: 'agr-1',
+    });
+    expect(source({ agreement: percentAgreement({ percent: 5 }) })).toEqual({
+      price: 90000,
+      source: 'MEMBERSHIP_PERCENT',
+      member: true,
+      agreementId: null,
+    });
+  });
+
+  it('en monedas distintas no se comparan: manda el convenio', () => {
+    expect(
+      source({
+        catalogCurrency: 'USD',
+        agreement: listAgreement(),
+        agreementListPrice: { price: 500000, currency: 'VES', active: true },
+      }),
+    ).toMatchObject({ source: 'AGREEMENT_PRICE_LIST', member: false });
+  });
+
+  it('el % no toca lo que no admite descuentos ni lo que no tiene precio', () => {
+    const item = { defaultPrice: 100000, category: null, allowDiscount: false };
+    expect(source({ catalogItem: item })).toMatchObject({
+      price: 100000,
+      source: 'CATALOG',
+      member: false,
+    });
+    expect(
+      source({
+        catalogItem: { ...item, defaultPrice: null, allowDiscount: true },
+      }),
+    ).toMatchObject({ price: null, member: false });
   });
 });

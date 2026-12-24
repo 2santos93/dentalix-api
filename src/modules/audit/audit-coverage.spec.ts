@@ -58,6 +58,11 @@ import { SlotOfferSettingsController } from '../waitlist/presentation/slot-offer
 import { PlanRepricingController } from '../treatment-plans/presentation/plan-repricing.controller';
 import { PlanFollowUpController } from '../treatment-plans/presentation/plan-follow-up.controller';
 import { QuoteFollowUpPauseController } from '../quote-follow-up/presentation/quote-follow-up-pause.controller';
+import {
+  MembershipPlansController,
+  MembershipReportController,
+  PatientMembershipsController,
+} from '../memberships/presentation/memberships.controller';
 import { ProductSalesController } from '../product-sales/presentation/product-sales.controller';
 import { PaymentsController } from '../payments/presentation/payments.controller';
 import { PaymentReceiptsController } from '../payments/presentation/payment-receipts.controller';
@@ -1188,6 +1193,38 @@ const EXPECTED: Record<string, AuditOptions> = {
     reason: 'IMPORT_UNDONE',
     importBatch: true,
   },
+  // DX-206: planes de la clínica y socios.
+  'POST /membership-plans': {
+    action: 'CREATE',
+    resource: 'MEMBERSHIP_PLAN',
+    resourceId: RES,
+  },
+  'PUT /membership-plans/:id': {
+    action: 'UPDATE',
+    resource: 'MEMBERSHIP_PLAN',
+    resourceId: { param: 'id' },
+  },
+  'POST /patients/:patientId/memberships': {
+    action: 'CREATE',
+    resource: 'PATIENT_MEMBERSHIP',
+    resourceId: RES,
+    patient: { param: 'patientId' },
+  },
+  'POST /patients/:patientId/memberships/:membershipId/end': {
+    action: 'UPDATE',
+    resource: 'PATIENT_MEMBERSHIP',
+    resourceId: { param: 'membershipId' },
+    patient: { param: 'patientId' },
+    reason: 'MEMBERSHIP_ENDED',
+  },
+  'POST /patients/:patientId/memberships/:membershipId/charges/:chargeId/void':
+    {
+      action: 'DELETE',
+      resource: 'PATIENT_MEMBERSHIP',
+      resourceId: { param: 'membershipId' },
+      patient: { param: 'patientId' },
+      reason: 'MEMBERSHIP_CHARGE_VOIDED',
+    },
   // DX-579: venta de productos (un evento por forma de pago; las salidas de
   // inventario se auditan en su transacción).
   'POST /product-sales': {
@@ -3237,6 +3274,9 @@ const CONTROLLERS: Type[] = [
   SlotOfferSettingsController,
   PlanRepricingController,
   PaymentsController,
+  MembershipPlansController,
+  PatientMembershipsController,
+  MembershipReportController,
   ProductSalesController,
   PaymentReceiptsController,
   PaymentReceiptSummaryController,

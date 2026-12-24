@@ -1,3 +1,4 @@
+import { MembershipFlagDto } from '../../../memberships';
 import { OrthoBalanceFlagDto } from '../../../orthodontics/presentation/dto/ortho.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsOptional, Matches } from 'class-validator';
@@ -144,6 +145,14 @@ export class InClinicItemDto {
       'DX-285: la misma marca «Ortodoncia: saldo vencido» que la tarjeta de la agenda (sin importe).',
   })
   orthoBalance!: OrthoBalanceFlagDto;
+
+  @ApiProperty({
+    type: MembershipFlagDto,
+    nullable: true,
+    description:
+      'DX-206: «Socio · al día / en mora» de un plan de la clínica; null si no es socio.',
+  })
+  membership!: MembershipFlagDto | null;
   @ApiProperty({
     description:
       'DX-470: la cita es de un tipo de urgencia (insignia «Urgencia» en el panel).',

@@ -45,9 +45,16 @@ export interface ItemReference {
   priceSource: PriceSource | null;
 }
 
-const PLAN_CURRENCY_SOURCES: ReadonlySet<PriceSource> = new Set([
+/**
+ * Orígenes cuya referencia ya está en la moneda del plan: las listas y, de un
+ * socio (DX-206), el % sobre la lista y la prestación incluida (0 no tiene
+ * nada que convertir).
+ */
+export const PLAN_CURRENCY_SOURCES: ReadonlySet<PriceSource> = new Set([
   PriceSource.PRICE_LIST,
   PriceSource.AGREEMENT_PRICE_LIST,
+  PriceSource.MEMBERSHIP_LIST_PERCENT,
+  PriceSource.MEMBERSHIP_BENEFIT,
 ]);
 
 /** Moneda de `catalogPrice`; `null` si no se sabe. */

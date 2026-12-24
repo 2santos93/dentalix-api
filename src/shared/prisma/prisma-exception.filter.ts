@@ -307,6 +307,11 @@ const PERIOD_LOCKED_BY_DB: ErrorBody = {
   message: PERIOD_LOCKED_DB_MESSAGE,
 };
 
+// DX-206: dos presupuestos a la vez pidieron la última prestación incluida del
+// socio. El segundo, al repetirse, sale con el descuento del plan.
+export const MEMBERSHIP_BENEFIT_USED_MESSAGE =
+  'La prestación incluida en el plan del paciente se acaba de usar en otro presupuesto. Vuelve a intentarlo: se añadirá con el precio que corresponda.';
+
 /** SQLSTATE de Postgres → respuesta, para los que tienen una genérica. */
 // SQLSTATE propios del repo: clase de implementación (primer carácter I–Z o
 // 5–9). Las clases que empiezan por 0–4 o A–H las reserva el estándar SQL.
@@ -330,6 +335,7 @@ export const BY_SQLSTATE: Record<string, ErrorBody> = {
   Q3570: conflict(CASH_CHANGE_INTEGRITY_MESSAGES.Q3570),
   Q3571: conflict(CASH_CHANGE_INTEGRITY_MESSAGES.Q3571),
   Q4270: CLINICAL_TIME_BEFORE_ENTRY, // propio (DX-427): hora clínica anterior a la evolución
+  Q2060: conflict(MEMBERSHIP_BENEFIT_USED_MESSAGE), // propio (DX-206): dx_membership_benefit_quota
   Q0910: PERIOD_LOCKED_BY_DB, // propio (DX-091): payments_financial_lock_guard
 };
 

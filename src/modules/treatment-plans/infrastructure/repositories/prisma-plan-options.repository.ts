@@ -139,6 +139,9 @@ export class PrismaPlanOptionsRepository implements PlanOptionsRepository {
             referenceRateDate: item.referenceRateDate,
             agreementId: item.agreementId,
             agreementName: item.agreementName,
+            // DX-206: es el mismo tratamiento: el cupo del grupo cuenta una vez.
+            membershipId: item.membershipId,
+            membershipYear: item.membershipYear,
             pricingLocationId: item.pricingLocationId,
             // SEC-047: el autor del alta viaja con la foto del precio.
             createdById: item.createdById,

@@ -102,7 +102,11 @@ export interface TemplatePreviewLine {
   unitPrice: number | null;
   priceSource: PriceSource | null;
   agreementName: string | null;
-  /** `unitPrice × quantity`; null sin precio. */
+  /** DX-206: el plan de socio que lo rebaja o lo incluye; null si ninguno. */
+  membershipName: string | null;
+  /** DX-206: unidades incluidas en ese plan (gratis). */
+  includedUnits: number;
+  /** `unitPrice × (quantity − includedUnits)`; null sin precio. */
   lineTotal: number | null;
   priceMissing: boolean;
   priceIssue: TemplatePriceIssue | null;
@@ -139,13 +143,20 @@ export interface TemplateApplication {
 }
 
 /** Precio resuelto de una línea aplicable, o por qué no lo hay. */
+interface PricedLine {
+  ok: true;
+  current: CurrentReference;
+  reference: ReferenceSnapshot;
+  unitPrice: number;
+}
 type LinePrice =
-  | {
-      ok: true;
-      current: CurrentReference;
-      reference: ReferenceSnapshot;
-      unitPrice: number;
-    }
+  | (PricedLine & {
+      /**
+       * DX-206: cuántas unidades de la línea están incluidas en el plan de
+       * socio, y su precio (0). Las demás, a `unitPrice`.
+       */
+      included?: { units: number; price: PricedLine };
+    })
   | { ok: false; issue: TemplatePriceIssue; error?: HttpException }
   | { ok: 'gone' };
 
@@ -218,8 +229,11 @@ export class ApplyPlanTemplateUseCase {
           ? 'CATALOG_ITEM_INACTIVE'
           : null;
       const priced = price?.ok === true ? price : null;
+      const includedUnits = priced?.included?.units ?? 0;
       const lineCents =
-        priced && !skipped ? toCents(priced.unitPrice) * line.quantity : null;
+        priced && !skipped
+          ? toCents(priced.unitPrice) * (line.quantity - includedUnits)
+          : null;
       if (lineCents !== null) totalCents += lineCents;
       if (!skipped) itemCount += line.quantity;
       return {
@@ -238,6 +252,12 @@ export class ApplyPlanTemplateUseCase {
         agreementName: skipped
           ? null
           : (priced?.current.resolved.agreementName ?? null),
+        membershipName: skipped
+          ? null
+          : (priced?.included?.price.current.resolved.membershipName ??
+            priced?.current.resolved.membershipName ??
+            null),
+        includedUnits: skipped ? 0 : includedUnits,
         lineTotal: lineCents === null ? null : fromCents(lineCents),
         priceMissing: !skipped && !priced,
         priceIssue:
@@ -323,29 +343,37 @@ export class ApplyPlanTemplateUseCase {
           const choice = choices.get(line.id);
           const toothNumber = (choice?.toothNumber ?? input.toothNumber)!;
           const surfaces = line.asksSurfaces ? (choice?.surfaces ?? []) : [];
-          const { context, resolved, catalogCurrency } = price.current;
-          return Array.from({ length: line.quantity }, () => ({
-            toothNumber,
-            surfaces,
-            catalogItemId: line.catalogItemId,
-            catalogPrice: resolved.price,
-            pricing: {
-              basePrice: resolved.basePrice,
-              catalogCurrency,
-              priceSource: resolved.source,
-              agreementId: resolved.agreementId,
-              agreementName: resolved.agreementName,
-              pricingLocationId: context.locationId,
-              reference: price.reference,
-            },
-            // D5: el precio es la referencia y el descuento, 0.
-            price: price.unitPrice,
-            discount: 0,
-            createdById: actor.userId,
-            ...NO_DISCOUNT,
-            visit: placedVisit(line.visit, offset),
-            visitLabel: line.visitLabel,
-          }));
+          return Array.from({ length: line.quantity }, (_, unit) => {
+            const { current, reference, unitPrice } =
+              price.included && unit < price.included.units
+                ? price.included.price
+                : price;
+            const { context, resolved, catalogCurrency } = current;
+            return {
+              toothNumber,
+              surfaces,
+              catalogItemId: line.catalogItemId,
+              catalogPrice: resolved.price,
+              pricing: {
+                basePrice: resolved.basePrice,
+                catalogCurrency,
+                priceSource: resolved.source,
+                agreementId: resolved.agreementId,
+                agreementName: resolved.agreementName,
+                membershipId: resolved.membershipId,
+                membershipYear: resolved.membershipYear,
+                pricingLocationId: context.locationId,
+                reference,
+              },
+              // D5: el precio es la referencia y el descuento, 0.
+              price: unitPrice,
+              discount: 0,
+              createdById: actor.userId,
+              ...NO_DISCOUNT,
+              visit: placedVisit(line.visit, offset),
+              visitLabel: line.visitLabel,
+            };
+          });
         });
         const current = locked.visitIntervals ?? {};
         const merged = mergeIntervals(
@@ -427,14 +455,38 @@ export class ApplyPlanTemplateUseCase {
   ): Promise<Map<string, LinePrice>> {
     const rates = memoizedRates(this.rates);
     const byItem = new Map<string, Promise<LinePrice>>();
+    const priceOnce = (line: TreatmentPlanTemplateLine, included: boolean) => {
+      const key = `${line.catalogItemId}|${included}`;
+      let price = byItem.get(key);
+      if (!price) {
+        price = this.priceOf(plan, line, actor, rates, included);
+        byItem.set(key, price);
+      }
+      return price;
+    };
+    // DX-206: lo que queda incluido se reparte por las líneas, en su orden.
+    const left = new Map<string, number>();
     const out = new Map<string, LinePrice>();
     for (const line of template.lines.filter(isApplicable)) {
-      let price = byItem.get(line.catalogItemId);
-      if (!price) {
-        price = this.priceOf(plan, line, actor, rates);
-        byItem.set(line.catalogItemId, price);
+      let resolved = await priceOnce(line, true);
+      if (
+        resolved.ok === true &&
+        resolved.current.resolved.membershipYear !== null
+      ) {
+        const free = resolved;
+        const remaining =
+          left.get(line.catalogItemId) ??
+          free.current.context.membership?.benefitRemaining ??
+          0;
+        const units = Math.min(line.quantity, remaining);
+        left.set(line.catalogItemId, remaining - units);
+        const regular =
+          units < line.quantity ? await priceOnce(line, false) : free;
+        resolved =
+          regular.ok === true && units > 0
+            ? { ...regular, included: { units, price: free } }
+            : regular;
       }
-      const resolved = await price;
       out.set(
         line.id,
         resolved.ok === false && resolved.error
@@ -450,6 +502,7 @@ export class ApplyPlanTemplateUseCase {
     line: TreatmentPlanTemplateLine,
     actor: DiscountActor,
     rates: ReferenceRateSource,
+    membershipBenefit: boolean,
   ): Promise<LinePrice> {
     const current = await resolveCurrentReference(
       this.pricing,
@@ -457,6 +510,7 @@ export class ApplyPlanTemplateUseCase {
       plan.patientId,
       line.catalogItemId,
       plan.currency,
+      { membershipBenefit },
     );
     if (!current) return { ok: 'gone' };
     let frozen: ReferenceSnapshot;

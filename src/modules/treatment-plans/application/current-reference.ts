@@ -1,4 +1,7 @@
-import type { PricingSource } from '../domain/ports/pricing-source.port';
+import type {
+  PricingOptions,
+  PricingSource,
+} from '../domain/ports/pricing-source.port';
 import {
   resolveItemPrice,
   type PricingContext,
@@ -47,11 +50,13 @@ export async function resolveCurrentReference(
   patientId: string,
   catalogItemId: string,
   planCurrency: string,
+  options?: PricingOptions,
 ): Promise<CurrentReference | null> {
   const context = await pricing.contextFor(
     patientId,
     catalogItemId,
     planCurrency,
+    options,
   );
   if (!context) return null;
   const resolved = resolveItemPrice(context);

@@ -124,6 +124,23 @@ export class TreatmentPlanItemDto {
   })
   agreementName!: string | null;
 
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  membershipId!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'DX-206: plan de la clínica (socio) con el que se preció; null si ninguno',
+  })
+  membershipName!: string | null;
+
+  @ApiProperty({
+    description:
+      'DX-206: el ítem ES una cuota de un plan de la clínica: no se cambia ni se quita desde aquí; se anula en la ficha del paciente.',
+  })
+  membershipFee!: boolean;
+
   @ApiProperty({
     type: String,
     format: 'uuid',
